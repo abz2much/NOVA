@@ -28,8 +28,9 @@ and reliable frames.
 
 Eufy Security is supported and needs no extra setup at all. With the
 [eufy_security HACS integration](https://github.com/fuatakgun/eufy_security)
+or the [Anker eufy Integration](https://github.com/abz2much/anker-eufy-integration)
 in place, Nova finds each Eufy camera and doorbell by itself. It uses the
-device's own sensors for doorbell presses, stranger or known face, and
+device's own sensors for doorbell presses, faces (eufy_security only), and
 packages. It needs no Frigate, no go2rtc and no vision model call for the
 routine cases, such as a known face or a normal delivery. Nova finds the
 device by its unique ID, so renaming it in Home Assistant never breaks it.
@@ -54,6 +55,15 @@ it finds every Eufy camera and starts watching these sensors directly:
 `motion_detection_type_vehicle`, `pet_detected`, `package_delivered`,
 `package_stranded` and `package_taken`. All of this uses the camera's own
 detection, with no vision model cost for routine events.
+
+With the [Anker eufy Integration](https://github.com/abz2much/anker-eufy-integration)
+instead, Nova watches the doorbell's press event and the `person_detected`,
+`vehicle_detected`, `pet_detected`, `package_delivered`, `package_stranded`
+and `package_taken` sensors (since 8.86.0). That integration has no stranger
+sensor, so Visitor Learning gets no strangers from it. A press counts only
+when the event's time is new and under a minute old, so a restart, a reload
+or a rename never rings. A doorbell with two lenses is watched once, through
+its main lens.
 
 If you add a camera to Eufy after Nova has started, reload Nova to pick it
 up. You don't need to restart Home Assistant.

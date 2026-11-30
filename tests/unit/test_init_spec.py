@@ -46,6 +46,8 @@ class World:
         self.panel: dict = {}            # nova_config.get_all
         self.last_load_error = None
         self.eufy_roles: dict = {}
+        self.eufy_press = True           # eufy.event_press's answer
+        self.eufy_press_calls: list = []
         self.pkg_sensors: dict = {}
         self.nest_map: dict = {}
         self.away = False
@@ -278,7 +280,9 @@ def _install(monkeypatch, load, world: World):
             "proactive_audio",
             async_setup_proactive_audio=asyn("setup_proactive_audio"),
             async_unload_proactive_audio=asyn("unload_proactive_audio")),
-        "eufy": _mod("eufy", all_camera_roles=lambda hass: world.eufy_roles),
+        "eufy": _mod("eufy", all_camera_roles=lambda hass: world.eufy_roles,
+                     event_press=lambda old, new, now: (
+                         world.eufy_press_calls.append((old, new)) or world.eufy_press)),
         "package_monitor": _mod(
             "package_monitor",
             discover_trigger_sensors=lambda hass: world.pkg_sensors,
@@ -1046,6 +1050,28 @@ async def test_eufy_ringing(env, monkeypatch):
     await env.hass.drain()
     got = [(a[6], k) for a, k in env.world.calls("auto_analyze")]
     assert got == [("Someone is ringing the doorbell", {"doorbell": True})] * 2
+
+
+async def test_eufy_doorbell_event_entity_rings_only_on_a_press(env, monkeypatch):
+    # anker_eufy_integration: the press is an event entity whose state is a
+    # time. Whether a change is a press is eufy.event_press's rule (tested in
+    # test_eufy.py); here, its answer drives the full doorbell analysis.
+    env.world.eufy_roles = {"camera.door_main_lens": {"ringing": "event.door_doorbell"}}
+    await _setup(env)
+    ids, cb = env.world.state_tracks[0]
+    assert ids == ["event.door_doorbell"]
+    old, new = "2026-11-30T17:00:00+00:00", "2026-11-30T18:00:00+00:00"
+    env.world.eufy_press = False
+    with _at(monkeypatch, 5.0):
+        cb(_change("event.door_doorbell", state=new, old=old))
+    env.world.eufy_press = True
+    with _at(monkeypatch, 50.0):
+        cb(_change("event.door_doorbell", state=new, old=old))
+    await env.hass.drain()
+    assert [(o.state, n.state) for o, n in env.world.eufy_press_calls] == [(old, new)] * 2
+    got = [(a[5], a[6], k) for a, k in env.world.calls("auto_analyze")]
+    assert got == [("camera.door_main_lens", "Someone is ringing the doorbell",
+                    {"doorbell": True})]
 
 
 async def test_eufy_stranger(env, monkeypatch):

@@ -1,3 +1,12 @@
+## [8.86.0] Anker eufy cameras and package photo checks
+
+### Added
+- **Eufy cameras through the Anker eufy Integration.** Nova now finds cameras and doorbells from the Anker eufy Integration as well as eufy_security, by unique ID, so a rename never breaks it. It watches their package, person, vehicle and pet sensors and the doorbell's press event, and takes event snapshots from their last-event image. A press counts only when the event's time is new and under a minute old, so a restart, reload or rename never rings. A doorbell with two lenses is watched once, through its main lens. That integration has no stranger sensor.
+- **Package photo checks switch.** Settings, Cameras. On by default, as before. Off stops Package Watch from taking camera pictures (one vision call per camera per check) and leaves only cameras' own package sensors. A check you ask for by camera name still runs.
+
+### Fixed
+- **A doorbell with its own package sensor was checked by picture.** With the Anker eufy Integration, Nova did not see the doorbell's package sensors, so it paid for a picture check of every front camera, several times an hour.
+
 ## [8.85.16] Token totals and cost
 
 ### Added

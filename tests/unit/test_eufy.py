@@ -90,6 +90,135 @@ def test_role_for_unique_id_matches_every_known_suffix(eufy, suffix, expected):
     assert eufy._role_for_unique_id(_uid(suffix)) == expected
 
 
+# ── anker_eufy_integration: unique_id is "<serial>_<role>" (snake case) ───────
+
+ANKER = "anker_eufy_integration"
+ANKER_SERIAL = "T8214000000000AA"
+ANKER_DEVICE = "anker-doorbell-device"
+
+
+def _auid(role: str, serial: str = ANKER_SERIAL) -> str:
+    return f"{serial}_{role}"
+
+
+@pytest.mark.parametrize("suffix,expected", [
+    ("doorbell", "ringing"),
+    ("person_detected", "person"),
+    ("pet_detected", "pet"),
+    ("vehicle_detected", "vehicle"),
+    ("package_delivered", "package_delivered"),
+    ("package_stranded", "package_stranded"),
+    ("package_taken", "package_taken"),
+    ("last_event", "event_image"),
+    # Siblings Nova has no role for.
+    ("motion_detected", None),
+    ("detection", None),
+    ("camera", None),
+    ("main_lens", None),
+    ("preset_0_image", None),
+    ("device_packages_guard_switch", None),
+])
+def test_role_for_unique_id_anker(eufy, suffix, expected):
+    assert eufy._role_for_unique_id(_auid(suffix), ANKER) == expected
+
+
+# The doorbell family as the anker_eufy_integration registers it (shape taken
+# from a live install, serial made up). Two cameras sit on the one device.
+ANKER_DOORBELL_FAMILY = [
+    _Entry("camera.front_door_bell", ANKER, ANKER_DEVICE, _auid("camera")),
+    _Entry("camera.front_door_bell_main_lens", ANKER, ANKER_DEVICE, _auid("main_lens")),
+    _Entry("event.front_door_bell_doorbell", ANKER, ANKER_DEVICE, _auid("doorbell")),
+    _Entry("event.front_door_bell_detection", ANKER, ANKER_DEVICE, _auid("detection")),
+    _Entry("binary_sensor.front_door_bell_motion", ANKER, ANKER_DEVICE, _auid("motion_detected")),
+    _Entry("binary_sensor.front_door_bell_person", ANKER, ANKER_DEVICE, _auid("person_detected")),
+    _Entry("binary_sensor.front_door_bell_pet", ANKER, ANKER_DEVICE, _auid("pet_detected")),
+    _Entry("binary_sensor.front_door_bell_vehicle", ANKER, ANKER_DEVICE, _auid("vehicle_detected")),
+    _Entry("binary_sensor.front_door_bell_package_delivered", ANKER, ANKER_DEVICE, _auid("package_delivered")),
+    _Entry("binary_sensor.front_door_bell_package_stranded", ANKER, ANKER_DEVICE, _auid("package_stranded")),
+    _Entry("binary_sensor.front_door_bell_package_taken", ANKER, ANKER_DEVICE, _auid("package_taken")),
+    _Entry("sensor.front_door_bell_last_visitor", ANKER, ANKER_DEVICE, _auid("last_visitor")),
+    _Entry("image.front_door_bell_last_event", ANKER, ANKER_DEVICE, _auid("last_event")),
+]
+
+ANKER_DOORBELL_ROLES = {
+    "ringing": "event.front_door_bell_doorbell",
+    "person": "binary_sensor.front_door_bell_person",
+    "pet": "binary_sensor.front_door_bell_pet",
+    "vehicle": "binary_sensor.front_door_bell_vehicle",
+    "package_delivered": "binary_sensor.front_door_bell_package_delivered",
+    "package_stranded": "binary_sensor.front_door_bell_package_stranded",
+    "package_taken": "binary_sensor.front_door_bell_package_taken",
+    "event_image": "image.front_door_bell_last_event",
+}
+
+
+@pytest.mark.parametrize("camera", ["camera.front_door_bell", "camera.front_door_bell_main_lens"])
+def test_discover_roles_maps_the_anker_doorbell_family(eufy, fake_hass, camera):
+    _set_registry(eufy, ANKER_DOORBELL_FAMILY)
+    assert eufy.discover_roles(fake_hass, camera) == ANKER_DOORBELL_ROLES
+
+
+def test_discover_roles_anker_event_image_is_the_last_event_not_a_preset(eufy, fake_hass):
+    # A pan/tilt camera also has preset images on its device; registry order
+    # puts one first. Only the last-event image is the frame of the event.
+    dev = "anker-front-cam"
+    family = [
+        _Entry("camera.front", ANKER, dev, _auid("camera", "T8170000000000BB")),
+        _Entry("image.front_preset_0_image", ANKER, dev, _auid("preset_0_image", "T8170000000000BB")),
+        _Entry("image.front_last_event", ANKER, dev, _auid("last_event", "T8170000000000BB")),
+    ]
+    _set_registry(eufy, family)
+    assert eufy.discover_roles(fake_hass, "camera.front")["event_image"] == "image.front_last_event"
+
+
+def test_discover_roles_does_not_mix_the_two_integrations_on_one_device(eufy, fake_hass):
+    # A device set up through both integrations: each camera only gets its
+    # own integration's siblings.
+    mixed = ANKER_DOORBELL_FAMILY + [
+        _Entry("binary_sensor.old_ringing", "eufy_security", ANKER_DEVICE, _uid("ringing")),
+    ]
+    _set_registry(eufy, mixed)
+    roles = eufy.discover_roles(fake_hass, "camera.front_door_bell")
+    assert roles["ringing"] == "event.front_door_bell_doorbell"
+
+
+def test_all_camera_roles_keeps_one_camera_per_device_preferring_the_main_lens(eufy, fake_hass, monkeypatch):
+    # Both doorbell cameras share every sensor. Watching both would map each
+    # sensor twice; the main lens is the one Nova reacts with.
+    _set_registry(eufy, ANKER_DOORBELL_FAMILY)
+    camera_stub = types.SimpleNamespace(
+        active_cameras=lambda hass: ["camera.front_door_bell", "camera.front_door_bell_main_lens"])
+    monkeypatch.setitem(sys.modules, "jc.camera", camera_stub)
+    assert eufy.all_camera_roles(fake_hass) == {"camera.front_door_bell_main_lens": ANKER_DOORBELL_ROLES}
+
+
+# ── event_press: an event entity's new timestamp is a press ─────────────────
+
+NOW = "2026-11-30T18:00:00+00:00"
+PREV = "2026-11-30T17:00:00+00:00"
+
+
+def _st(value):
+    return None if value is None else types.SimpleNamespace(state=value)
+
+
+@pytest.mark.parametrize("old,new,expected", [
+    (PREV, "2026-11-30T17:59:58+00:00", True),        # a real press
+    ("unknown", "2026-11-30T17:59:58+00:00", True),   # first press ever
+    (None, "2026-11-30T17:59:58+00:00", False),       # entity added: startup, rename
+    ("unavailable", "2026-11-30T17:59:58+00:00", False),  # back after a reload
+    (PREV, PREV, False),                               # nothing new
+    (PREV, "unavailable", False),
+    (PREV, "unknown", False),
+    (PREV, None, False),                               # entity removed
+    (PREV, "2026-11-30T17:50:00+00:00", False),        # stale: not a press now
+    (PREV, "not a time", False),
+])
+def test_event_press(eufy, old, new, expected):
+    from datetime import datetime
+    assert eufy.event_press(_st(old), _st(new), datetime.fromisoformat(NOW)) is expected
+
+
 def test_role_for_unique_id_unrecognised_suffix_is_none(eufy):
     assert eufy._role_for_unique_id(_uid("someFutureFeature")) is None
     assert eufy._role_for_unique_id("") is None
@@ -114,8 +243,9 @@ def test_stranger_does_not_also_match_plain_person_role(eufy):
 
 # ── is_eufy_camera ───────────────────────────────────────────────────────────
 
-def test_is_eufy_camera_true_for_eufy_platform(eufy, fake_hass):
-    _set_registry(eufy, FRONT_DOOR_BELL_FAMILY)
+@pytest.mark.parametrize("family", [FRONT_DOOR_BELL_FAMILY, ANKER_DOORBELL_FAMILY])
+def test_is_eufy_camera_true_for_eufy_platform(eufy, fake_hass, family):
+    _set_registry(eufy, family)
     assert eufy.is_eufy_camera(fake_hass, "camera.front_door_bell") is True
 
 

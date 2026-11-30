@@ -134,6 +134,7 @@ _ALL = (
     _b("camera_auto_analyze", True),
     _b("camera_auto_analyze_motion", False),
     _b("package_detection", False),
+    _b("package_photo_checks", True),
     _b("visitor_learning", True),
     _j("disabled_cameras", []),
     _t("recognition_source", "off"),

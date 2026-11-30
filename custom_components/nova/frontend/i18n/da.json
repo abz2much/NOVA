@@ -1371,5 +1371,6 @@
   "spare solar": "ledig solenergi",
   "stated": "angivet",
   "total tokens in/out {input}/{output}": "total tokens in/out {input}/{output}",
-  "cost {cost}": "cost {cost}"
+  "cost {cost}": "cost {cost}",
+  "Package photo checks — look for parcels in camera photos (an AI call each)": "Pakkefototjek — led efter pakker på kamerabilleder (ét AI-kald hver gang)"
 }

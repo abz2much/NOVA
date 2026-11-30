@@ -2,7 +2,7 @@
  * frontend/src/. Edit the sources there, then run the build. */
 /*
  * Nova Command Center Panel.
- * v8.85.16
+ * v8.86.0
  *
  * Started life as "Command Center" — a genuinely separate implementation
  * from the original Classic UI, built with full creative freedom over
@@ -78,7 +78,7 @@ class NovaPanel extends HTMLElement {
   connectedCallback() {
     if (!window.__novaBannerLogged) {
       window.__novaBannerLogged = true;
-      console.log("%c Nova Panel %c v8.85.16 ",
+      console.log("%c Nova Panel %c v8.86.0 ",
         "color: #f4b860; background: #1e0d06; padding: 2px 6px;",   // colour-ok: the browser console banner, not the panel
         "color: #e2542f; background: #050403; padding: 2px 6px;");   // colour-ok: the browser console banner, not the panel
     }
@@ -6013,6 +6013,10 @@ ${this._dockHtml()}`;
       <div class="cfg-row">
         <label>Package Watch — detect packages and mail at the door</label>
         <button class="toggle-btn ${cfg.package_detection === true ? "on" : "off"}" data-cfg-key="package_detection" data-cfg-val="${cfg.package_detection === true ? "false" : "true"}">${cfg.package_detection === true ? "ON" : "OFF"}</button>
+      </div>
+      <div class="cfg-row">
+        <label>Package photo checks — look for parcels in camera photos (an AI call each)</label>
+        <button class="toggle-btn ${cfg.package_photo_checks !== false ? "on" : "off"}" data-cfg-key="package_photo_checks" data-cfg-val="${cfg.package_photo_checks !== false ? "false" : "true"}">${cfg.package_photo_checks !== false ? "ON" : "OFF"}</button>
       </div>
       <div class="cfg-row">
         <label>Visitor Learning — silently log strangers seen at the door</label>

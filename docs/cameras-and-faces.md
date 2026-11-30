@@ -48,6 +48,9 @@ is optional.
 - Each camera announces each kind (delivered, mail, removed, left out) at
   most once every 30 minutes.
 - A camera with Eufy's own package sensors uses those instead of a picture.
+- Each camera Nova checks by picture costs one vision call per check. Turn
+  off **Package photo checks** to stop the picture checks entirely and rely
+  only on cameras with their own package sensors (since 8.86.0).
 - Nova recognises common carriers in Ireland, the UK and the US in what a
   camera describes: Amazon, UPS, FedEx, USPS, DHL, An Post, DPD, GLS, Evri,
   Hermes, Yodel, Parcelforce and Royal Mail, as well as the word "courier".
@@ -122,6 +125,7 @@ Panel, **Settings → Cameras**:
 | Camera Watch | Looks at the picture on a doorbell press or person event. |
 | Also analyze motion events | Also looks at Frigate detection events that are not doorbell presses. Noisier. Off by default. |
 | Package Watch | Watches porch cameras for packages and mail. Off until you turn it on (since 8.41.0). |
+| Package photo checks | Lets Package Watch look at camera pictures (a vision call each). On by default. Off uses only cameras' own package sensors (since 8.86.0). |
 | Visitor Learning | Keeps a quiet log of visitors. Never spoken. |
 | Face recognition source | Off (the default), Both (Double Take + Frigate), Frigate only, or Double Take only. Nothing listens for faces while it is off. |
 | Recognition confidence | How sure a face match must be before Nova uses it. |

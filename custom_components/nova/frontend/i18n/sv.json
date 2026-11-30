@@ -1371,5 +1371,6 @@
   "Use Nova's estimate": "Använd Novas uppskattning",
   "Nova can't use this sensor as a cost, so it uses its own estimate.": "Nova kan inte använda den här sensorn som en kostnad, så den använder sin egen uppskattning.",
   "total tokens in/out {input}/{output}": "total tokens in/out {input}/{output}",
-  "cost {cost}": "cost {cost}"
+  "cost {cost}": "cost {cost}",
+  "Package photo checks — look for parcels in camera photos (an AI call each)": "Paketkontroll med foto — leta efter paket på kamerabilder (ett AI-anrop varje gång)"
 }
