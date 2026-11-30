@@ -57,10 +57,11 @@ it finds every Eufy camera and starts watching these sensors directly:
 detection, with no vision model cost for routine events.
 
 With the [Anker eufy Integration](https://github.com/abz2much/anker-eufy-integration)
-instead, Nova watches the doorbell's press event and the `person_detected`,
-`vehicle_detected`, `pet_detected`, `package_delivered`, `package_stranded`
-and `package_taken` sensors (since 8.86.0). That integration has no stranger
-sensor, so Visitor Learning gets no strangers from it. A press counts only
+instead, Nova watches the doorbell's press event and the `vehicle_detected`,
+`pet_detected`, `package_delivered`, `package_stranded` and `package_taken`
+sensors (since 8.86.0). That integration has no face sensors: its
+`person_detected` fires for anyone, so Nova does not treat it as a known face,
+and Visitor Learning gets nothing from it. A press counts only
 when the event's time is new and under a minute old, so a restart, a reload
 or a rename never rings. A doorbell with two lenses is watched once, through
 its main lens.

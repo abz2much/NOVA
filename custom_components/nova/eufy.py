@@ -82,9 +82,10 @@ _ROLE_ORDER = sorted(_ROLE_SUFFIXES, key=len, reverse=True)
 # an on/off sensor, and it has no stranger sensor. Its last-event image is the
 # frame of the event; other images on a device (pan/tilt presets) are not.
 ANKER_PLATFORM = "anker_eufy_integration"
+# Its person_detected is plain person detection, while Nova's "person" role
+# means a recognised face (logged as a known resident), so it is not mapped.
 _ANKER_ROLES = {
     "doorbell": "ringing",
-    "person_detected": "person",
     "pet_detected": "pet",
     "vehicle_detected": "vehicle",
     "package_delivered": "package_delivered",
@@ -176,8 +177,9 @@ def discover_roles(hass: HomeAssistant, camera_entity_id: str) -> dict[str, str]
 def all_camera_roles(hass: HomeAssistant) -> dict[str, dict[str, str]]:
     """camera_entity_id -> its role map, for every active Eufy camera Nova
     knows about. Only cameras with at least one recognised sibling are
-    included, and one camera per device: two cameras on one device share
-    every sensor, so the main lens is kept (else the first). Never raises."""
+    included. For the anker integration, one camera per device: two cameras
+    on one device share every sensor, so the main lens is kept (else the
+    first). Never raises."""
     out: dict[str, dict[str, str]] = {}
     try:
         from homeassistant.helpers import entity_registry as er
@@ -191,6 +193,9 @@ def all_camera_roles(hass: HomeAssistant) -> dict[str, dict[str, str]]:
             if not roles:
                 continue
             entry = reg.async_get(cam)
+            if getattr(entry, "platform", None) != ANKER_PLATFORM:
+                out[cam] = roles
+                continue
             device = getattr(entry, "device_id", None) or cam
             kept = chosen.get(device)
             if kept is not None:

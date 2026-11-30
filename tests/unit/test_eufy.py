@@ -103,7 +103,9 @@ def _auid(role: str, serial: str = ANKER_SERIAL) -> str:
 
 @pytest.mark.parametrize("suffix,expected", [
     ("doorbell", "ringing"),
-    ("person_detected", "person"),
+    # Plain person detection, not a known face: Nova's "person" role means a
+    # recognised resident (logged as known_resident), so it stays unmapped.
+    ("person_detected", None),
     ("pet_detected", "pet"),
     ("vehicle_detected", "vehicle"),
     ("package_delivered", "package_delivered"),
@@ -142,7 +144,6 @@ ANKER_DOORBELL_FAMILY = [
 
 ANKER_DOORBELL_ROLES = {
     "ringing": "event.front_door_bell_doorbell",
-    "person": "binary_sensor.front_door_bell_person",
     "pet": "binary_sensor.front_door_bell_pet",
     "vehicle": "binary_sensor.front_door_bell_vehicle",
     "package_delivered": "binary_sensor.front_door_bell_package_delivered",
@@ -182,12 +183,15 @@ def test_discover_roles_does_not_mix_the_two_integrations_on_one_device(eufy, fa
     assert roles["ringing"] == "event.front_door_bell_doorbell"
 
 
-def test_all_camera_roles_keeps_one_camera_per_device_preferring_the_main_lens(eufy, fake_hass, monkeypatch):
+@pytest.mark.parametrize("order", [
+    ["camera.front_door_bell", "camera.front_door_bell_main_lens"],
+    ["camera.front_door_bell_main_lens", "camera.front_door_bell"],
+])
+def test_all_camera_roles_keeps_one_camera_per_device_preferring_the_main_lens(eufy, fake_hass, monkeypatch, order):
     # Both doorbell cameras share every sensor. Watching both would map each
     # sensor twice; the main lens is the one Nova reacts with.
     _set_registry(eufy, ANKER_DOORBELL_FAMILY)
-    camera_stub = types.SimpleNamespace(
-        active_cameras=lambda hass: ["camera.front_door_bell", "camera.front_door_bell_main_lens"])
+    camera_stub = types.SimpleNamespace(active_cameras=lambda hass: order)
     monkeypatch.setitem(sys.modules, "jc.camera", camera_stub)
     assert eufy.all_camera_roles(fake_hass) == {"camera.front_door_bell_main_lens": ANKER_DOORBELL_ROLES}
 
@@ -213,6 +217,9 @@ def _st(value):
     (PREV, None, False),                               # entity removed
     (PREV, "2026-11-30T17:50:00+00:00", False),        # stale: not a press now
     (PREV, "not a time", False),
+    (PREV, "2026-11-30T17:59:58", False),              # naive time
+    (PREV, "2026-11-30T18:00:30+00:00", True),         # clock 30 s behind: still a press
+    (PREV, "2026-11-30T18:05:00+00:00", False),        # far in the future
 ])
 def test_event_press(eufy, old, new, expected):
     from datetime import datetime
@@ -357,3 +364,15 @@ def test_discover_roles_ignores_the_unmapped_vehicle_binary_sensor_even_when_pre
     _set_registry(eufy, driveway)
     roles = eufy.discover_roles(fake_hass, "camera.driveway")
     assert roles["vehicle"] == "switch.driveway_motion_detection_type_vehicle"
+
+
+def test_all_camera_roles_keeps_every_eufy_security_camera(eufy, fake_hass, monkeypatch):
+    # The one-camera-per-device rule is only for the anker integration;
+    # eufy_security setups behave exactly as before.
+    family = FRONT_DOOR_BELL_FAMILY + [
+        _Entry("camera.front_door_bell_2", "eufy_security", DEVICE, _uid("camera")),
+    ]
+    _set_registry(eufy, family)
+    monkeypatch.setitem(sys.modules, "jc.camera", types.SimpleNamespace(
+        active_cameras=lambda hass: ["camera.front_door_bell", "camera.front_door_bell_2"]))
+    assert sorted(eufy.all_camera_roles(fake_hass)) == ["camera.front_door_bell", "camera.front_door_bell_2"]
