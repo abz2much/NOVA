@@ -232,6 +232,12 @@ def _package_detection_on(hass) -> bool:
     return _truthy(_runtime(hass, "package_detection", False))
 
 
+def _photo_checks_on(hass) -> bool:
+    """Whether Nova's own sweep may photograph cameras for parcels (a vision
+    call each). Off leaves only the cameras' own package sensors."""
+    return _truthy(_runtime(hass, "package_photo_checks", True))
+
+
 def _in_quiet_hours(hass) -> bool:
     """The household's quiet hours, as delivery.py reads them."""
     from . import delivery
@@ -302,6 +308,8 @@ def watched_cameras(hass, configured=None) -> list[str]:
     if configured:
         chosen = [configured] if isinstance(configured, str) else list(configured)
         return [c for c in chosen if hass.states.get(c)]
+    if not _photo_checks_on(hass):
+        return []
     from . import eufy
     from .camera import active_camera_states
     watched = []

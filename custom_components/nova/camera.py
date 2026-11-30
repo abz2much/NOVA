@@ -357,7 +357,8 @@ def active_cameras(hass) -> list:
     return [st.entity_id for st in active_camera_states(hass)]
 
 
-_PLATFORM_KIND = {"frigate": "frigate", "nest": "nest", "eufy_security": "eufy"}
+_PLATFORM_KIND = {"frigate": "frigate", "nest": "nest", "eufy_security": "eufy",
+                  "anker_eufy_integration": "eufy"}
 
 
 def _camera_integration(hass: HomeAssistant, entity_id: str) -> str:

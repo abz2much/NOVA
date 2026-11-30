@@ -27,8 +27,9 @@ def _stub_registry(monkeypatch, entries: dict):
                             async_get=_async_get, entities={}))
 
 
-def test_camera_integration_recognises_eufy(cam, fake_hass, monkeypatch):
-    _stub_registry(monkeypatch, {"camera.front_door_bell": "eufy_security"})
+@pytest.mark.parametrize("platform", ["eufy_security", "anker_eufy_integration"])
+def test_camera_integration_recognises_eufy(cam, fake_hass, monkeypatch, platform):
+    _stub_registry(monkeypatch, {"camera.front_door_bell": platform})
     assert cam._camera_integration(fake_hass, "camera.front_door_bell") == "eufy"
 
 

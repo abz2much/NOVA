@@ -1371,5 +1371,6 @@
   "spare solar": "solar excedente",
   "stated": "declarado",
   "total tokens in/out {input}/{output}": "total tokens in/out {input}/{output}",
-  "cost {cost}": "cost {cost}"
+  "cost {cost}": "cost {cost}",
+  "Package photo checks — look for parcels in camera photos (an AI call each)": "Verificação de encomendas por fotografia — procurar encomendas nas fotografias das câmaras (uma chamada de IA cada)"
 }

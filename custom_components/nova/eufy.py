@@ -22,10 +22,16 @@ half) and eufy_security encodes each sensor's role directly in it:
 e.g. "eufy_security_T0000000000000000_device_strangerPersonDetected". Matching
 on this suffix means a rename ("Front Door" -> "Porch Camera") can never
 break discovery, unlike matching on entity_id text.
+
+The anker_eufy_integration is supported the same way, with its own unique_id
+shape "<serial>_<role>" (see _ANKER_ROLES). Its doorbell press is an event
+entity, judged by event_press(), and two cameras can share one device, so
+all_camera_roles() keeps one camera per device (the main lens).
 """
 from __future__ import annotations
 
 import logging
+from datetime import datetime
 from typing import Optional
 
 from homeassistant.core import HomeAssistant
@@ -70,22 +76,71 @@ _ROLE_SUFFIXES = {
 # "personDetected" alias of "strangerPersonDetected").
 _ROLE_ORDER = sorted(_ROLE_SUFFIXES, key=len, reverse=True)
 
+# The anker_eufy_integration builds unique_id as "<serial>_<role>", snake
+# case, with no separator inside the serial. Verified live (v0.8, Nov 2026).
+# Its doorbell press is an event entity (state = time of the last press), not
+# an on/off sensor, and it has no stranger sensor. Its last-event image is the
+# frame of the event; other images on a device (pan/tilt presets) are not.
+ANKER_PLATFORM = "anker_eufy_integration"
+# Its person_detected is plain person detection, while Nova's "person" role
+# means a recognised face (logged as a known resident), so it is not mapped.
+_ANKER_ROLES = {
+    "doorbell": "ringing",
+    "pet_detected": "pet",
+    "vehicle_detected": "vehicle",
+    "package_delivered": "package_delivered",
+    "package_stranded": "package_stranded",
+    "package_taken": "package_taken",
+    "last_event": "event_image",
+}
+PLATFORMS = (PLATFORM, ANKER_PLATFORM)
+# Of two cameras on one anker device, the one Nova reacts with.
+_ANKER_PREFERRED_CAMERA = "main_lens"
 
-def _role_for_unique_id(unique_id: str) -> Optional[str]:
+
+def _role_for_unique_id(unique_id: str, platform: str = PLATFORM) -> Optional[str]:
     if not unique_id:
         return None
+    if platform == ANKER_PLATFORM:
+        _serial, _, suffix = unique_id.partition("_")
+        return _ANKER_ROLES.get(suffix)
     for suffix in _ROLE_ORDER:
         if unique_id.endswith(f"_device_{suffix}"):
             return _ROLE_SUFFIXES[suffix]
     return None
 
 
+_PRESS_MAX_AGE_S = 60.0
+_NO_VALUE = ("unknown", "unavailable", "")
+
+
+def event_press(old_state, new_state, now: datetime) -> bool:
+    """Whether an event entity's state change is a fresh press.
+
+    An event entity's state is the time it last fired. A new, recent time is
+    a press. A change from no state (the entity was just added: startup, a
+    rename) or from unavailable (a reload) only restores the last time, so it
+    is never a press. Neither is a time older than a minute."""
+    if new_state is None or old_state is None:
+        return False
+    new, old = str(new_state.state), str(old_state.state)
+    if new in _NO_VALUE or old == "unavailable" or new == old:
+        return False
+    try:
+        fired = datetime.fromisoformat(new)
+    except ValueError:
+        return False
+    if fired.tzinfo is None:
+        return False
+    return abs((now - fired).total_seconds()) <= _PRESS_MAX_AGE_S
+
+
 def is_eufy_camera(hass: HomeAssistant, camera_entity_id: str) -> bool:
-    """Whether this camera entity belongs to the eufy_security integration."""
+    """Whether this camera entity belongs to a supported Eufy integration."""
     try:
         from homeassistant.helpers import entity_registry as er
         entry = er.async_get(hass).async_get(camera_entity_id)
-        return bool(entry and entry.platform == PLATFORM)
+        return bool(entry and entry.platform in PLATFORMS)
     except Exception:
         return False
 
@@ -102,16 +157,16 @@ def discover_roles(hass: HomeAssistant, camera_entity_id: str) -> dict[str, str]
         from homeassistant.helpers import entity_registry as er
         reg = er.async_get(hass)
         cam_entry = reg.async_get(camera_entity_id)
-        if not cam_entry or cam_entry.platform != PLATFORM or not cam_entry.device_id:
+        if not cam_entry or cam_entry.platform not in PLATFORMS or not cam_entry.device_id:
             return out
-        device_id = cam_entry.device_id
+        device_id, platform = cam_entry.device_id, cam_entry.platform
         for entry in reg.entities.values():
-            if entry.device_id != device_id or entry.platform != PLATFORM:
+            if entry.device_id != device_id or entry.platform != platform:
                 continue
-            if entry.domain == "image":
+            if platform == PLATFORM and entry.domain == "image":
                 out.setdefault("event_image", entry.entity_id)
                 continue
-            role = _role_for_unique_id(entry.unique_id or "")
+            role = _role_for_unique_id(entry.unique_id or "", platform)
             if role:
                 out[role] = entry.entity_id
     except Exception as exc:
@@ -122,16 +177,33 @@ def discover_roles(hass: HomeAssistant, camera_entity_id: str) -> dict[str, str]
 def all_camera_roles(hass: HomeAssistant) -> dict[str, dict[str, str]]:
     """camera_entity_id -> its role map, for every active Eufy camera Nova
     knows about. Only cameras with at least one recognised sibling are
-    included. Never raises."""
+    included. For the anker integration, one camera per device: two cameras
+    on one device share every sensor, so the main lens is kept (else the
+    first). Never raises."""
     out: dict[str, dict[str, str]] = {}
     try:
+        from homeassistant.helpers import entity_registry as er
         from .camera import active_cameras
+        reg = er.async_get(hass)
+        chosen: dict[str, str] = {}  # device_id -> camera kept
         for cam in active_cameras(hass):
             if not is_eufy_camera(hass, cam):
                 continue
             roles = discover_roles(hass, cam)
-            if roles:
+            if not roles:
+                continue
+            entry = reg.async_get(cam)
+            if getattr(entry, "platform", None) != ANKER_PLATFORM:
                 out[cam] = roles
+                continue
+            device = getattr(entry, "device_id", None) or cam
+            kept = chosen.get(device)
+            if kept is not None:
+                if not str(getattr(entry, "unique_id", "")).endswith(f"_{_ANKER_PREFERRED_CAMERA}"):
+                    continue
+                out.pop(kept, None)
+            chosen[device] = cam
+            out[cam] = roles
     except Exception as exc:
         _LOGGER.debug("Nova eufy: all_camera_roles failed: %s", exc)
     return out

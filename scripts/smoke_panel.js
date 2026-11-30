@@ -5299,6 +5299,28 @@ if (require.main === module) setTimeout(async () => {
       display(probe.querySelector(".welcome-problem b")) !== "block" && display(probe.firstElementChild) === "block"]);
   }
 
+  // Package photo checks (8.86.0): on until switched off, and the switch
+  // saves through nova/update_config like the other camera toggles.
+  {
+    const saved = [];
+    const el = document.createElement("nova-panel");
+    el._currentTab = "settings";
+    document.body.appendChild(el);
+    el.hass = { ...hass, callWS: async (msg) => {
+      if (msg.type === "nova/update_config") saved.push([msg.key, msg.value]);
+      return hass.callWS(msg);
+    } };
+    await new Promise(r => setTimeout(r, 120));
+    const btn = el.shadowRoot.querySelector('.toggle-btn[data-cfg-key="package_photo_checks"]');
+    checks.push(["package photo checks: the toggle shows ON when never set",
+      !!btn && btn.classList.contains("on")]);
+    btn?.click();
+    await new Promise(r => setTimeout(r, 40));
+    checks.push(["package photo checks: switching it off saves false",
+      saved.some(([k, v]) => k === "package_photo_checks" && v === false)]);
+    el.remove();
+  }
+
   // Keyboard focus survives a redraw (8.70.3). A save, a tab switch and the
   // 20 second poll all rebuild the DOM; the control that had focus keeps it.
   {

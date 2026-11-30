@@ -435,6 +435,24 @@ def test_a_eufy_camera_with_native_sensors_is_left_out_of_the_sweep(pm, load, fa
     assert "camera.porch_no_native" in watched
 
 
+@pytest.mark.parametrize("value,swept", [
+    (None, True),        # not set: photo checks stay on
+    (True, True),
+    (False, False),
+    ("off", False),
+])
+def test_package_photo_checks_switch_decides_the_automatic_sweep(pm, load, fake_hass,
+                                                                  monkeypatch, value, swept):
+    eufy = load("eufy")
+    fake_hass.states.set("camera.porch", "idle")
+    monkeypatch.setattr(eufy, "is_eufy_camera", lambda h, e: False)
+    settings = {} if value is None else {"package_photo_checks": value}
+    monkeypatch.setattr(pm, "_runtime", lambda h, k, d: settings.get(k, d))
+    assert pm.watched_cameras(fake_hass) == (["camera.porch"] if swept else [])
+    # A check asked for by name still looks at that camera.
+    assert pm.watched_cameras(fake_hass, "camera.porch") == ["camera.porch"]
+
+
 # ── doorbell presses ────────────────────────────────────────────────────────
 # The press description is about the caller. It can add a parcel or post,
 # but saying nothing about a parcel is not proof that it has gone.

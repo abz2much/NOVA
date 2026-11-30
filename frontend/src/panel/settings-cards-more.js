@@ -758,6 +758,10 @@
         <button class="toggle-btn ${cfg.package_detection === true ? "on" : "off"}" data-cfg-key="package_detection" data-cfg-val="${cfg.package_detection === true ? "false" : "true"}">${cfg.package_detection === true ? "ON" : "OFF"}</button>
       </div>
       <div class="cfg-row">
+        <label>Package photo checks — look for parcels in camera photos (an AI call each)</label>
+        <button class="toggle-btn ${cfg.package_photo_checks !== false ? "on" : "off"}" data-cfg-key="package_photo_checks" data-cfg-val="${cfg.package_photo_checks !== false ? "false" : "true"}">${cfg.package_photo_checks !== false ? "ON" : "OFF"}</button>
+      </div>
+      <div class="cfg-row">
         <label>Visitor Learning — silently log strangers seen at the door</label>
         <button class="toggle-btn ${cfg.visitor_learning !== false ? "on" : "off"}" data-cfg-key="visitor_learning" data-cfg-val="${cfg.visitor_learning !== false ? "false" : "true"}">${cfg.visitor_learning !== false ? "ON" : "OFF"}</button>
       </div>

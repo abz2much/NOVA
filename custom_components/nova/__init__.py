@@ -12,7 +12,7 @@ import logging
 import time
 from collections.abc import Callable
 from contextlib import suppress
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from functools import partial
 from inspect import isawaitable
 from types import SimpleNamespace
@@ -345,11 +345,19 @@ class _CameraWatch:
 
     @callback
     def on_eufy(self, event: Any) -> None:
+        entity_id = event.data.get("entity_id")
         new_state = event.data.get("new_state")
-        if new_state is None or new_state.state != "on":
-            return
-        hit = self._eufy.get(event.data.get("entity_id"))
+        hit = self._eufy.get(entity_id)
         if not hit:
+            return
+        if str(entity_id).startswith("event."):
+            # anker_eufy_integration's doorbell: the state is the time of the
+            # last press, so a press is a fresh new time (eufy.event_press).
+            from . import eufy
+            if not eufy.event_press(event.data.get("old_state"), new_state,
+                                    datetime.now(timezone.utc)):
+                return
+        elif new_state is None or new_state.state != "on":
             return
         camera, role = hit
         if role == "stranger":

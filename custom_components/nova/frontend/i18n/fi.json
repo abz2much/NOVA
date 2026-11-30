@@ -1371,5 +1371,6 @@
   "spare solar": "ylimääräinen aurinkosähkö",
   "stated": "ilmoitettu",
   "total tokens in/out {input}/{output}": "total tokens in/out {input}/{output}",
-  "cost {cost}": "cost {cost}"
+  "cost {cost}": "cost {cost}",
+  "Package photo checks — look for parcels in camera photos (an AI call each)": "Pakettien kuvatarkistus — etsi paketteja kameran kuvista (yksi tekoälykutsu kerralla)"
 }
