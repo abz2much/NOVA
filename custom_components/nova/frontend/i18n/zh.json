@@ -1370,5 +1370,6 @@
   "Package photo checks — look for parcels in camera photos (an AI call each)": "包裹照片检查 — 在摄像头照片中查找包裹（每次一次 AI 调用）",
   "Check for parcels": "检查包裹",
   "for the camera that sees where parcels are left": "用于能看到包裹放置位置的摄像头",
-  "only the cameras set to check for parcels below": "仅限下方设为检查包裹的摄像头"
+  "only the cameras set to check for parcels below": "仅限下方设为检查包裹的摄像头",
+  "Uses its own package sensors": "使用自己的包裹传感器"
 }

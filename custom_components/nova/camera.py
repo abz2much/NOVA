@@ -276,34 +276,42 @@ _REASONING_RULES = (
 )
 
 # The longest spoken camera line. A longer one, or a reply that could not be
-# read, is replaced by a short fixed line so nothing long or broken is said.
+# read, is replaced so nothing long or broken is said.
 _MAX_SPOKEN_WORDS = 20
+_SENTENCE_SPLIT = re.compile(r"(?<=[.!?…])\s+")
 
 
-def _fallback_line(category: str, camera_name: str) -> str:
-    """A short fixed spoken line: what kind of thing, on which camera."""
+def _first_short_sentence(text: str) -> str:
+    """The first sentence of ``text`` if it is finished and at most
+    _MAX_SPOKEN_WORDS words, else ""."""
+    text = (text or "").strip()
+    first = _SENTENCE_SPLIT.split(text, maxsplit=1)[0] if text else ""
+    if not whole_sentences(first) or len(first.split()) > _MAX_SPOKEN_WORDS:
+        return ""
+    return first
+
+
+def _fallback_line(description: str, camera_name: str, doorbell: bool = False) -> str:
+    """What to say when the judgement gives no usable line: the description's
+    own first sentence when it is short and finished (it says what was seen,
+    or that nobody was), else a line that claims nothing about the scene."""
+    first = _first_short_sentence(description)
+    if first:
+        return first
+    if doorbell:
+        return "Someone rang the doorbell."
     from .prompt_fence import one_line
-    where = f"on the {one_line(camera_name)} camera"
-    if category in ("person", "known_resident"):
-        return f"Someone is {where}."
-    if category == "vehicle":
-        return f"A vehicle is {where}."
-    if category in ("delivery", "package", "mail"):
-        return f"There may be a delivery {where}."
-    if category == "animal":
-        return f"An animal is {where}."
-    if category == "doorbell":
-        return "Someone is at the door."
-    return f"There's movement {where}."
+    return f"The {one_line(camera_name)} camera picked something up, but I couldn't make it out."
 
 
-def _short_spoken_line(line: str, category: str, camera_name: str) -> str:
-    """The first sentence of ``line`` when it is short enough, else the
-    fixed line."""
+def _short_spoken_line(line: str, description: str, camera_name: str,
+                       doorbell: bool = False) -> str:
+    """The first sentence of the model's line when it is short enough, else
+    the fallback."""
     text = (line or "").strip()
-    first = re.split(r"(?<=[.!?…])\s+", text, maxsplit=1)[0] if text else ""
+    first = _SENTENCE_SPLIT.split(text, maxsplit=1)[0] if text else ""
     if not first or len(first.split()) > _MAX_SPOKEN_WORDS:
-        return _fallback_line(category, camera_name)
+        return _fallback_line(description, camera_name, doorbell)
     return first
 
 
@@ -317,7 +325,7 @@ def _recent_activity() -> str:
 
 async def _reason_about_scene(hass: HomeAssistant, reasoning_client, reasoning_model: str,
                               camera_name: str, description: str, det_type: str,
-                              property_only: bool = True) -> dict:
+                              property_only: bool = True, doorbell: bool = False) -> dict:
     """Judge a vision description: {notable, category, summary, speak}.
 
     Any failure counts the scene as notable and speaks a short fixed line, so
@@ -351,7 +359,7 @@ async def _reason_about_scene(hass: HomeAssistant, reasoning_client, reasoning_m
             category = str(verdict.get("category", det_type) or det_type)
             line = str(verdict.get("speak", "") or "").strip()
             if notable:
-                line = _short_spoken_line(line, category, camera_name)
+                line = _short_spoken_line(line, description, camera_name, doorbell)
             return {
                 "notable": notable,
                 "category": category,
@@ -361,7 +369,7 @@ async def _reason_about_scene(hass: HomeAssistant, reasoning_client, reasoning_m
     except Exception as exc:  # noqa: BLE001
         _LOGGER.warning("camera: reasoning failed (%s), treating the scene as notable", exc)
     return {"notable": True, "category": det_type, "summary": description,
-            "speak": _fallback_line(det_type, camera_name)}
+            "speak": _fallback_line(description, camera_name, doorbell)}
 
 
 # ─── Which cameras, and whose ────────────────────────────────────────────────
@@ -1039,7 +1047,7 @@ async def async_analyze_camera(hass: HomeAssistant, call: ServiceCall, groq_clie
                               binding="camera_reasoning") as reasoning_client:
         judgment = await _reason_about_scene(
             hass, reasoning_client, reasoning_model, camera_name, analysis, det_type,
-            property_only)
+            property_only, doorbell=bool(call.data.get("doorbell")))
     summary = judgment["summary"]
     category = judgment["category"]
     notable = judgment["notable"]
@@ -1060,7 +1068,7 @@ async def async_analyze_camera(hass: HomeAssistant, call: ServiceCall, groq_clie
         spoke = sent.spoken
     elif announce and not gate_announce:
         # Someone asked, so a quiet scene is still reported.
-        await async_announce(hass, spoken_analysis or _fallback_line(det_type, camera_name),
+        await async_announce(hass, spoken_analysis or _fallback_line("", camera_name),
                              tts_entity, speakers, context="camera")
         spoke = True
 
@@ -1325,7 +1333,7 @@ async def _analyze_doorbell_press(hass: HomeAssistant, groq_client, honorific: s
               "any vehicle behind them. Focus on what the resident would want to know.")
     result = await async_analyze_camera(
         hass, _FakeCall({"entity_id": entity_id, "prompt": prompt, "announce": False,
-                         "frames": 3, "interval": 1.2}),
+                         "frames": 3, "interval": 1.2, "doorbell": True}),
         groq_client, honorific, tts_entity, speakers, gate_announce=True)
     used = "live"
 
@@ -1337,7 +1345,7 @@ async def _analyze_doorbell_press(hass: HomeAssistant, groq_client, honorific: s
                     "entity_id": entity_id,
                     "prompt": prompt + " (This frame was captured at the moment the "
                                        "doorbell rang.)",
-                    "announce": False}),
+                    "announce": False, "doorbell": True}),
                 groq_client, honorific, tts_entity, speakers,
                 gate_announce=True, force_images=[_downscale_jpeg(media)])
             found = _scene_has_subject(moment.get("analysis", ""))

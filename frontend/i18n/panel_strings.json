@@ -1008,6 +1008,7 @@
  "Use the configured reasoning model first for medium and high-priority events",
  "Use the name exactly as Frigate or Double Take reports it. Case and spacing do not matter. Intrusion stand down is",
  "Use voice to tell who is speaking",
+ "Uses its own package sensors",
  "Usual activity",
  "Utility Room",
  "VOICE",

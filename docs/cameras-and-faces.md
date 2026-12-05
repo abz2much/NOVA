@@ -9,8 +9,8 @@ is optional.
 
 - **Doorbell and person events.** When the doorbell rings, or a camera sees a
   person, Nova looks at the picture and tells you who or what is there in one
-  short sentence. If it can't get a look, it still tells you the doorbell
-  rang.
+  short sentence. If it can't get a look, or can't judge the scene, it still
+  tells you the doorbell rang.
 - **Packages and mail.** Once you turn on Package Watch, Nova watches the
   cameras you choose for a package or mail, and says when one arrives, is left out, or
   is taken.
@@ -53,7 +53,8 @@ is optional.
 - Each camera announces each kind (delivered, mail, removed, left out) at
   most once every 30 minutes.
 - A camera with Eufy's own package sensors uses those with no vision call.
-  It doesn't need **Check for parcels**.
+  It is never photo-checked, and shows "Uses its own package sensors" in
+  place of **Check for parcels**.
 - Each camera Nova checks by picture costs one vision call per check. Turn
   off **Package photo checks** to stop the picture checks entirely and rely
   only on cameras with their own package sensors (since 8.86.0).

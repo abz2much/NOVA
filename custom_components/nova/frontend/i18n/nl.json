@@ -1375,5 +1375,6 @@
   "Package photo checks — look for parcels in camera photos (an AI call each)": "Pakketfotocontrole — zoek pakketten op camerafoto's (elke keer een AI-aanroep)",
   "Check for parcels": "Op pakketten controleren",
   "for the camera that sees where parcels are left": "voor de camera die ziet waar pakketten worden neergezet",
-  "only the cameras set to check for parcels below": "alleen de camera's hieronder die op pakketten controleren"
+  "only the cameras set to check for parcels below": "alleen de camera's hieronder die op pakketten controleren",
+  "Uses its own package sensors": "Gebruikt de eigen pakketsensoren"
 }

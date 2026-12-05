@@ -728,39 +728,62 @@ async def test_reason_about_scene_defaults(cam, chat, fake_hass, monkeypatch):
                                    '{"notable": true, "speak": "A man is standing at the'])
 async def test_reason_about_scene_falls_back(cam, chat, fake_hass, reply):
     chat.replies.append(reply)
-    got = await cam._reason_about_scene(fake_hass, None, "m", "Porch", "desc", "vehicle")
-    assert got == {"notable": True, "category": "vehicle", "summary": "desc",
-                   "speak": "A vehicle is on the Porch camera."}
+    desc = "A van is parked in the drive. Its engine is running."
+    got = await cam._reason_about_scene(fake_hass, None, "m", "Porch", desc, "vehicle")
+    assert got == {"notable": True, "category": "vehicle", "summary": desc,
+                   "speak": "A van is parked in the drive."}
 
 
-@pytest.mark.parametrize("category, line", [
-    ("person", "Someone is on the Porch camera."),
-    ("known_resident", "Someone is on the Porch camera."),
-    ("vehicle", "A vehicle is on the Porch camera."),
-    ("delivery", "There may be a delivery on the Porch camera."),
-    ("package", "There may be a delivery on the Porch camera."),
-    ("mail", "There may be a delivery on the Porch camera."),
-    ("animal", "An animal is on the Porch camera."),
-    ("doorbell", "Someone is at the door."),
-    ("motion", "There's movement on the Porch camera."),
-    ("", "There's movement on the Porch camera."),
+_NO_LOOK = "The Porch camera picked something up, but I couldn't make it out."
+
+
+# Real descriptions from the spoken history (Nov 2026). The fallback says
+# only what the description itself says: a word match on "no package and no
+# vehicle" once turned an empty doorstep into "A vehicle is on the camera".
+@pytest.mark.parametrize("description, doorbell, line", [
+    ("No one is visible in any of the three frames. The path, doorstep and mat are "
+     "empty, with no package and no vehicle on the property.", True,
+     "No one is visible in any of the three frames."),
+    ("Nothing to report across the three frames. Both camera views are static: wet "
+     "brick paving, the doormat, and an empty path. No person, package or vehicle "
+     "appears on the property.", False, "Nothing to report across the three frames."),
+    ("A young child is at the door, alone. He wears a red spider-web-patterned cap.",
+     True, "A young child is at the door, alone."),
+    ("Frame 1 (07:24:15) shows only a hand, two fingers or a thumb, pressed close "
+     "against the lens at lower left, with the image tinted purple. Nothing else.",
+     True, "Someone rang the doorbell."),
+    ("A man is standing at the", True, "Someone rang the doorbell."),
+    ("A man is standing at the", False, _NO_LOOK),
+    ("", False, _NO_LOOK),
 ])
-def test_fallback_line_names_what_and_where(cam, category, line):
-    assert cam._fallback_line(category, "Porch") == line
+def test_fallback_line_repeats_only_what_was_seen(cam, description, doorbell, line):
+    assert cam._fallback_line(description, "Porch", doorbell) == line
 
 
 @pytest.mark.parametrize("speak, said", [
     ("A courier is at the door. He has a parcel and a clipboard.", "A courier is at the door."),
     ("A man in a grey zip-up jacket with dark sleeve stripes over a light grey top and "
      "red check trousers is standing on the front path facing the camera.",
-     "Someone is on the Porch camera."),
-    ("", "Someone is on the Porch camera."),
+     "A man is at the door."),
+    ("", "A man is at the door."),
 ])
 async def test_a_notable_scene_is_spoken_in_one_short_sentence(cam, chat, fake_hass, speak, said):
     chat.replies.append(json.dumps({"notable": True, "category": "person",
                                     "summary": "s", "speak": speak}))
-    got = await cam._reason_about_scene(fake_hass, None, "m", "Porch", "desc", "motion")
+    got = await cam._reason_about_scene(fake_hass, None, "m", "Porch",
+                                        "A man is at the door. He waits.", "motion")
     assert got["speak"] == said and got["notable"] is True
+
+
+async def test_a_failed_doorbell_judgement_says_the_doorbell_rang(cam, env):
+    long = ("Sir, I can see no one at the door across these three frames and the path, "
+            "doormat and step are empty with no package or vehicle on the property.")
+    env.chat.replies[:] = [long, RuntimeError("no credit")]
+    res = await cam.async_analyze_camera(env.hass, env.call(doorbell=True), None, "", None, [],
+                                         gate_announce=True)
+    assert res["speak"] == "Someone rang the doorbell."
+    assert env.delivered[0].message == "Someone rang the doorbell."
+    env.hass.close_pending()
 
 
 async def test_reasoning_asks_for_one_short_spoken_sentence(cam, chat, fake_hass):
@@ -1159,6 +1182,7 @@ async def test_doorbell_live_clip_wins(cam, flows, fake_hass):
         "doing — appearance, clothing, whether they carry a package or wait, any vehicle "
         "behind them. Focus on what the resident would want to know.")
     assert (data["announce"], data["frames"], data["interval"]) == (False, 3, 1.2)
+    assert data["doorbell"] is True
     assert flows.calls[0]["gate"] is True and len(flows.calls) == 1
     assert flows.calls[0]["background"] is False     # someone rang: always answered
     assert res["spoke"] is True

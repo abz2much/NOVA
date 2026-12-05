@@ -5987,8 +5987,10 @@ ${this._dockHtml()}`;
             <button class="toggle-btn ${enabled ? "on" : "off"} new-cam-enable-toggle" data-cam="${this._esc(c.entity_id)}">${enabled ? "ON" : "OFF"}</button>
           </div>
           <div class="cfg-row">
-            <label>Check for parcels <span class="toggle-desc">for the camera that sees where parcels are left</span></label>
-            <button class="toggle-btn ${parcels ? "on" : "off"} new-cam-pkg-toggle" data-cam="${this._esc(c.entity_id)}">${parcels ? "ON" : "OFF"}</button>
+            ${c.own_package_sensors
+              ? `<label>Check for parcels <span class="toggle-desc">Uses its own package sensors</span></label>`
+              : `<label>Check for parcels <span class="toggle-desc">for the camera that sees where parcels are left</span></label>
+            <button class="toggle-btn ${parcels ? "on" : "off"} new-cam-pkg-toggle" data-cam="${this._esc(c.entity_id)}">${parcels ? "ON" : "OFF"}</button>`}
           </div>
           <div class="cfg-row">
             <label class="field"><span>Name</span>

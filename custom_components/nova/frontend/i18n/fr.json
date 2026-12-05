@@ -1375,5 +1375,6 @@
   "Package photo checks — look for parcels in camera photos (an AI call each)": "Vérification des colis par photo — chercher des colis sur les photos des caméras (un appel à l'IA à chaque fois)",
   "Check for parcels": "Rechercher des colis",
   "for the camera that sees where parcels are left": "pour la caméra qui voit où les colis sont déposés",
-  "only the cameras set to check for parcels below": "uniquement les caméras ci-dessous réglées pour rechercher des colis"
+  "only the cameras set to check for parcels below": "uniquement les caméras ci-dessous réglées pour rechercher des colis",
+  "Uses its own package sensors": "Utilise ses propres capteurs de colis"
 }

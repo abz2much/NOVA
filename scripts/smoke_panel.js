@@ -126,7 +126,7 @@ const PANEL = {
         newest_sample_ts: "2026-01-01T00:00:00+00:00",
       },
     },
-    floor_plan_address: "123 Example St, Springfield IL", banter_level: 2, search_backend: "searxng", searxng_url: "http://sx.local:8080", calendar_tight_gap_min: 20, recognition_source: "frigate", voice_confirm_enabled: true, voice_confirm_mode: "gated", intrusion_response_timeout: 120, cameras: [{ entity_id: "camera.front", name: "Front Door", raw_name: "Front Door", outdoor: false, location_mode: "auto" }, { entity_id: "camera.back", name: "Backyard", raw_name: "Backyard", outdoor: true, location_mode: "auto" }], camera_names: {}, lockdown: { active: false },
+    floor_plan_address: "123 Example St, Springfield IL", banter_level: 2, search_backend: "searxng", searxng_url: "http://sx.local:8080", calendar_tight_gap_min: 20, recognition_source: "frigate", voice_confirm_enabled: true, voice_confirm_mode: "gated", intrusion_response_timeout: 120, cameras: [{ entity_id: "camera.front", name: "Front Door", raw_name: "Front Door", outdoor: false, location_mode: "auto" }, { entity_id: "camera.back", name: "Backyard", raw_name: "Backyard", outdoor: true, location_mode: "auto", own_package_sensors: true }], camera_names: {}, lockdown: { active: false },
     cast_devices: [{ entity_id: "media_player.living_room_speaker", name: "Living Room Speaker" }, { entity_id: "media_player.kitchen_speaker", name: "Kitchen Speaker" }],
     voice_id_uri: "tcp://abc123-nova-voice-id:10350", voice_id_fallback_stt: "stt.faster_whisper",
     voice_id_token_set: true, voice_id_hidden_people: ["person.guest"], voice_id_enrol: { state: "idle" }, voice_id_identity: false,
@@ -556,7 +556,7 @@ const hass = {
       _locationCalls.push({ entity_id: m.entity_id, mode: m.mode });
       return { ok: true, cameras: [
         { entity_id: "camera.front", name: "Bedroom 2", raw_name: "Front Door", outdoor: m.mode === "outdoor", location_mode: m.mode },
-        { entity_id: "camera.back", name: "Backyard", raw_name: "Backyard", outdoor: true, location_mode: "auto" },
+        { entity_id: "camera.back", name: "Backyard", raw_name: "Backyard", outdoor: true, location_mode: "auto", own_package_sensors: true },
       ] };
     }
     if (m.type === "nova/rename_camera") {
@@ -565,7 +565,7 @@ const hass = {
         camera_names: m.name ? { [m.entity_id]: m.name } : {},
         cameras: [
           { entity_id: "camera.front", name: m.name || "Front Door", raw_name: "Front Door", outdoor: false, location_mode: "auto" },
-          { entity_id: "camera.back", name: "Backyard", raw_name: "Backyard", outdoor: true, location_mode: "auto" },
+          { entity_id: "camera.back", name: "Backyard", raw_name: "Backyard", outdoor: true, location_mode: "auto", own_package_sensors: true },
         ] };
     }
     if (m.type === "nova/camera_diagnostics") { _cameraDiagnosticCalls.push(m.entity_id); return {
@@ -3707,6 +3707,12 @@ if (require.main === module) setTimeout(async () => {
     !!pkgToggle
     && _updateConfigCalls.some(c => c.key === "package_photo_cameras" && c.value === JSON.stringify(["camera.front"]))
     && elNew.shadowRoot.querySelector('.new-cam-pkg-toggle[data-cam="camera.front"]')?.classList.contains("on")]);
+  // A camera with its own package sensors is never photo-checked, so it gets
+  // no switch, only a note.
+  const backRow = elNew.shadowRoot.querySelector('.new-camset-row[data-cam="camera.back"]');
+  checks.push(["settings tab: a camera with its own package sensors shows a note, not a parcel switch",
+    !!backRow && !backRow.querySelector(".new-cam-pkg-toggle")
+    && /Uses its own package sensors/.test(backRow.textContent)]);
   sRoot = elNew.shadowRoot;
   const outdoorChip = sRoot.querySelector('.new-cam-loc-chip[data-cam="camera.front"][data-loc="outdoor"]');
   outdoorChip.click();

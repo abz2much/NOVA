@@ -379,6 +379,7 @@ def _get_cameras(hass: HomeAssistant) -> list[dict]:
     try:
         from . import outdoor
         from .camera import _disabled_cameras, display_name
+        from .package_monitor import has_own_package_sensors
         indoor_list = outdoor._cfg_list("indoor_entities")
         outdoor_list = outdoor._cfg_list("outdoor_entities")
         off = _disabled_cameras()
@@ -394,6 +395,8 @@ def _get_cameras(hass: HomeAssistant) -> list[dict]:
                 # (intrusion, notable events, the motion scan).
                 "outdoor": outdoor.is_outdoor(hass, entity_id, shown),
                 "location_mode": outdoor.location_mode(entity_id, indoor_list, outdoor_list),
+                # Never photo-checked for parcels: its own sensors report them.
+                "own_package_sensors": has_own_package_sensors(hass, entity_id),
             })
     except Exception:
         pass

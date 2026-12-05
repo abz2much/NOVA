@@ -422,18 +422,18 @@ async def test_an_unknown_eufy_role_changes_nothing(pm, said, fake_hass):
     assert said == []
 
 
-def test_a_chosen_camera_is_swept_even_with_its_own_package_sensors(pm, load, fake_hass,
+def test_a_eufy_camera_with_native_sensors_is_left_out_of_the_sweep(pm, load, fake_hass,
                                                                      monkeypatch):
-    """Choosing a camera is the household's call: Nova no longer second
-    guesses it."""
+    """Even when chosen: its own sensors report parcels at no vision cost."""
     eufy = load("eufy")
     fake_hass.states.set(BELL, "idle")
+    fake_hass.states.set("camera.porch_no_native", "idle")
     monkeypatch.setattr(eufy, "is_eufy_camera", lambda h, e: e == BELL)
     monkeypatch.setattr(eufy, "discover_roles",
-                        lambda h, e: {"package_delivered": "binary_sensor.x"})
-    settings = {"package_photo_cameras": [BELL]}
+                        lambda h, e: {"package_delivered": "binary_sensor.x"} if e == BELL else {})
+    settings = {"package_photo_cameras": [BELL, "camera.porch_no_native"]}
     monkeypatch.setattr(pm, "_runtime", lambda h, k, d: settings.get(k, d))
-    assert pm.watched_cameras(fake_hass) == [BELL]
+    assert pm.watched_cameras(fake_hass) == ["camera.porch_no_native"]
 
 
 @pytest.mark.parametrize("value,swept", [
