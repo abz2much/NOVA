@@ -205,6 +205,25 @@ async def test_a_file_nova_put_in_the_library_is_not_indexed_again(
     assert len(lib.indexed) == 1
 
 
+def test_a_library_reindex_marks_what_it_indexed(lib, fake_hass):
+    """Re-indexing the whole library (panel or agent) indexes each file, so
+    the next library scan must not index them all again."""
+    _place(lib.folder, "manual.txt")
+    report = lib.mod.ingest_directory()
+    assert report["files_ingested"] == 1
+    assert str(lib.folder / "manual.txt") in lib.mod._read_seen()
+
+
+def test_another_folder_indexed_directly_is_not_marked(lib, tmp_path):
+    """A folder other than the library may be a watch folder; marking its
+    files would stop them being copied into the library."""
+    other = tmp_path / "elsewhere"
+    other.mkdir()
+    _place(other, "notes.txt")
+    lib.mod.ingest_directory(str(other))
+    assert lib.mod._read_seen() == {}
+
+
 async def test_folder_ingest_uses_the_executor_for_each_step(lib, load, monkeypatch):
     emb = load("embeddings")
     monkeypatch.setattr(lib.mod, "ingest_directory", lambda d=None: {

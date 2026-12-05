@@ -250,6 +250,10 @@ def ingest_directory(directory: Optional[str] = None) -> dict:
     except Exception as err:  # noqa: BLE001
         return {"ok": False, "error": f"cannot access {folder}: {err}",
                 "files": [], "total_chunks": 0}
+    # Files indexed in the library are marked seen, so the next library scan
+    # does not index them again. Another folder may be a watch folder, whose
+    # files must still be copied in, so it is not marked.
+    library = Path(folder).resolve() == Path(_documents_dir()).resolve()
     results = []
     for path in sorted(Path(folder).iterdir()):
         if not (path.is_file() and _supported(path)):
@@ -261,7 +265,10 @@ def ingest_directory(directory: Optional[str] = None) -> dict:
         if oversized:
             results.append(_failed(path.name, f"larger than {_MAX_FILE_MB}MB — skipped"))
             continue
-        results.append(ingest_file(str(path)))
+        result = ingest_file(str(path))
+        if library and result.get("ok"):
+            _mark_placed_seen(str(path))
+        results.append(result)
     return {"ok": True, "files": results,
             "files_ingested": sum(1 for r in results if r.get("ok")),
             "files_seen": len(results),

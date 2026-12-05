@@ -728,7 +728,8 @@ class NovaOptionsFlow(OptionsFlow):
 
         Home Assistant's form leaves out any field the user emptied, so a
         field missing from the reply was cleared: it goes back to its
-        default, which for a text box is empty."""
+        default (empty for most text boxes; a model or quiet hours field
+        returns to Nova's default)."""
         if user_input is not None:
             submitted = dict(user_input)
             for key, default, _build in _SECTIONS[name]:
