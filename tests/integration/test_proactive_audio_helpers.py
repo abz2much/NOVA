@@ -10,7 +10,7 @@ import types
 import pytest
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import area_registry as ar, entity_registry as er
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from .ha_test_common import MockConfigEntry
 
 from .test_runtime_data import (  # noqa: F401  (autouse fixtures)
     _no_real_config,

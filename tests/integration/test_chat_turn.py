@@ -142,6 +142,19 @@ async def test_with_no_matching_person_chat_has_household_facts_only(hass, tmp_p
     assert rows and all(r[0] is None for r in rows)    # no personal memory attributed
 
 
+def _refused(result) -> bool:
+    """Someone else's chat thread is refused, by either layer. Before Home
+    Assistant 2026.12, Nova refuses it with its own reply. From 2026.12 the
+    chat session belongs to its first user, and Home Assistant answers any
+    other user with an Unauthorized error before Nova sees the turn."""
+    from homeassistant.helpers import intent
+    if "belongs to someone else" in _speech(result):
+        return True
+    response = result.response
+    return (response.response_type == intent.IntentResponseType.ERROR
+            and _speech(result) == "Unauthorized")
+
+
 async def test_another_users_thread_cannot_be_read_or_written(hass, tmp_path, monkeypatch):
     database = _isolate_conversations_db(monkeypatch, tmp_path)
     entity_id = await _setup_nova(hass)
@@ -151,8 +164,8 @@ async def test_another_users_thread_cannot_be_read_or_written(hass, tmp_path, mo
         theirs = await _converse(hass, entity_id, "read it back", "nova_chat_u1", user_id="u2")
         nobody = await _converse(hass, entity_id, "read it back", "nova_chat_u1", user_id=None)
     assert _speech(mine) == "Right away."
-    assert "belongs to someone else" in _speech(theirs)
-    assert "belongs to someone else" in _speech(nobody)
+    assert _refused(theirs)
+    assert _refused(nobody)
     rows = database.get_recent_messages(hours=1, device_id="nova_chat_u1")
     assert [r["content"] for r in rows if r["role"] == "user"] == ["private note"]
     assert seen == ["u1"]

@@ -23,7 +23,7 @@ import logging
 
 import pytest
 from homeassistant.config_entries import ConfigEntryState
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from .ha_test_common import MockConfigEntry
 
 from .test_runtime_data import (  # noqa: F401  (autouse fixtures)
     DOMAIN,
