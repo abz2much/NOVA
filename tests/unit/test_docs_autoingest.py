@@ -164,12 +164,45 @@ async def test_watch_folder_scan_uses_the_executor_for_each_step(lib, tmp_path, 
     assert report["new_files"] == 1
     assert report["watched"] == 1
     assert hass.jobs == ["_read_seen", "_new_docs_in_watch_folder",
-                         "_copy_into_docs", "_mark_seen"]
+                         "_copy_into_docs", "_mark_seen", "_mark_placed_seen"]
     assert (lib.folder / "manual.txt").read_text() == "hello"   # now in the library
     hass.jobs.clear()
     again = await lib.mod.scan_watch_folders(hass)               # already seen
     assert again["new_files"] == 0
     assert hass.jobs == ["_read_seen", "_new_docs_in_watch_folder"]
+
+
+async def _upload(lib, hass, monkeypatch):
+    async def index(hass, path, name):
+        lib.indexed.append(path)
+        return {"ok": True, "filename": name}, {}
+    monkeypatch.setattr(lib.mod, "_index_placed_file", index)
+    import base64
+    await lib.mod.save_and_ingest_upload(hass, "manual.txt", base64.b64encode(b"hello").decode())
+
+
+async def _watch(lib, hass, monkeypatch, tmp_path):
+    watched = tmp_path / "watch"
+    watched.mkdir()
+    _place(watched, "manual.txt")
+    monkeypatch.setattr(
+        lib.mod, "_cfg",
+        lambda key, default: str(watched) if key == "document_watch_folders" else default)
+    await lib.mod.scan_watch_folders(hass)
+
+
+@pytest.mark.parametrize("arrive", [_watch, _upload], ids=["watch folder", "upload"])
+async def test_a_file_nova_put_in_the_library_is_not_indexed_again(
+        lib, fake_hass, monkeypatch, tmp_path, arrive):
+    """A watch folder copy or a panel upload is indexed as it arrives. The
+    library scan that follows must not index the same file a second time."""
+    if arrive is _upload:
+        await arrive(lib, fake_hass, monkeypatch)
+    else:
+        await arrive(lib, fake_hass, monkeypatch, tmp_path)
+    assert len(lib.indexed) == 1
+    await lib.mod.auto_ingest_new(fake_hass)
+    assert len(lib.indexed) == 1
 
 
 async def test_folder_ingest_uses_the_executor_for_each_step(lib, load, monkeypatch):

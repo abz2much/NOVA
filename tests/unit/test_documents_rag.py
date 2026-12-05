@@ -504,8 +504,10 @@ async def test_watch_folders_copy_new_files_into_the_library(docs, tmp_path, mon
     res = await docs.scan_watch_folders(_Hass())
     assert res["ok"] is True and res["watched"] == 2 and res["new_files"] == 1
     assert (Path(docs._documents_dir()) / "Manual (2).txt").exists()
-    # a file that failed to ingest is not remembered, so the next scan retries it
-    assert set(docs._read_seen()) == {str(watch / "Manual (2).txt")}
+    # a file that failed to ingest is not remembered, so the next scan retries
+    # it; the library copy of one that did is, so the library scan skips it
+    assert set(docs._read_seen()) == {str(watch / "Manual (2).txt"),
+                                      str(Path(docs._documents_dir()) / "Manual (2).txt")}
     again = await docs.scan_watch_folders(_Hass())
     assert again["new_files"] == 0
     assert [f["source"] for f in again["files"]] == ["blank.txt"]
