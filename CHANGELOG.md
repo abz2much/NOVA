@@ -1,3 +1,9 @@
+## [8.87.1] The act retry respects caution
+
+### Fixed
+- **The retry no longer pushes a cautious model to act.** In 8.87.0, a device command answered with words and no tool call got one more try. If the model had held back ("I won't do that without your confirmation", "I'd rather not", "for safety that needs your phone"), it was still told to act. Those replies now stand. Every action was, and still is, checked by policy and confirmation.
+- **A held voice phrase is not overridden.** When a voice phrase was held for confirmation, Nova tells the agent to run only that phrase. The retry could tell it to use another tool instead. It is now off for that turn.
+
 ## [8.87.0] Safer night lock-up, honest replies and briefings
 
 ### Changed

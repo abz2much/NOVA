@@ -30,6 +30,13 @@ def test_the_phrase_step_comes_first_and_guards_the_local_engine():
     assert "user_id=turn_user" in SRC[step:guard]
 
 
+def test_a_held_phrase_switches_off_the_agents_act_retry():
+    """The hint says run only the phrase; the retry would name
+    control_device instead, so it is off while a phrase is held."""
+    call = _index("response_text = await run_agent(")
+    assert "retry_unrun=not phrase.defer_hint," in SRC[call:call + 1500]
+
+
 def test_the_gate_counts_a_phrase_as_addressed():
     assert "or _matches_voice_phrase(user_input.text))" in SRC
     # Still computed exactly once, before the persistence gate.
