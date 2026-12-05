@@ -91,6 +91,7 @@ def parse_openai_completion(resp: Any, *, provider: str, model: str) -> ChatResp
         provider=provider,
         model=model,
         raw=openai_raw(text, tool_calls),
+        truncated=getattr(choice, "finish_reason", None) == "length",
     )
 
 

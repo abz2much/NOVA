@@ -678,7 +678,9 @@ def chat(cam, load, monkeypatch):
         reply = replies.pop(0)
         if isinstance(reply, Exception):
             raise reply
-        return types.SimpleNamespace(text=reply)
+        if isinstance(reply, types.SimpleNamespace):
+            return reply
+        return types.SimpleNamespace(text=reply, truncated=False)
     monkeypatch.setattr(activity, "execute_chat", execute_chat)
     observer = load("observer")
     monkeypatch.setattr(observer, "get_recent_context", lambda s=600: "")
@@ -722,11 +724,49 @@ async def test_reason_about_scene_defaults(cam, chat, fake_hass, monkeypatch):
     assert "Recent home activity" not in chat.calls[1]["messages"][1]["content"]
 
 
-@pytest.mark.parametrize("reply", ["not json", "[1, 2]", RuntimeError("down")])
+@pytest.mark.parametrize("reply", ["not json", "[1, 2]", RuntimeError("down"),
+                                   '{"notable": true, "speak": "A man is standing at the'])
 async def test_reason_about_scene_falls_back(cam, chat, fake_hass, reply):
     chat.replies.append(reply)
     got = await cam._reason_about_scene(fake_hass, None, "m", "Porch", "desc", "vehicle")
-    assert got == {"notable": True, "category": "vehicle", "summary": "desc", "speak": "desc"}
+    assert got == {"notable": True, "category": "vehicle", "summary": "desc",
+                   "speak": "A vehicle is on the Porch camera."}
+
+
+@pytest.mark.parametrize("category, line", [
+    ("person", "Someone is on the Porch camera."),
+    ("known_resident", "Someone is on the Porch camera."),
+    ("vehicle", "A vehicle is on the Porch camera."),
+    ("delivery", "There may be a delivery on the Porch camera."),
+    ("package", "There may be a delivery on the Porch camera."),
+    ("mail", "There may be a delivery on the Porch camera."),
+    ("animal", "An animal is on the Porch camera."),
+    ("doorbell", "Someone is at the door."),
+    ("motion", "There's movement on the Porch camera."),
+    ("", "There's movement on the Porch camera."),
+])
+def test_fallback_line_names_what_and_where(cam, category, line):
+    assert cam._fallback_line(category, "Porch") == line
+
+
+@pytest.mark.parametrize("speak, said", [
+    ("A courier is at the door. He has a parcel and a clipboard.", "A courier is at the door."),
+    ("A man in a grey zip-up jacket with dark sleeve stripes over a light grey top and "
+     "red check trousers is standing on the front path facing the camera.",
+     "Someone is on the Porch camera."),
+    ("", "Someone is on the Porch camera."),
+])
+async def test_a_notable_scene_is_spoken_in_one_short_sentence(cam, chat, fake_hass, speak, said):
+    chat.replies.append(json.dumps({"notable": True, "category": "person",
+                                    "summary": "s", "speak": speak}))
+    got = await cam._reason_about_scene(fake_hass, None, "m", "Porch", "desc", "motion")
+    assert got["speak"] == said and got["notable"] is True
+
+
+async def test_reasoning_asks_for_one_short_spoken_sentence(cam, chat, fake_hass):
+    chat.replies.append('{"notable": false}')
+    await cam._reason_about_scene(fake_hass, None, "m", "Porch", "desc", "motion")
+    assert "one sentence of at most 20 words" in chat.calls[0]["messages"][0]["content"]
 
 
 # ── analysing a camera ───────────────────────────────────────────────────────
@@ -854,6 +894,15 @@ async def test_analyse_quiet_scene_manual_and_auto(cam, env):
     env.spoken = False
     res = await cam.async_analyze_camera(env.hass, env.call(announce=False), None, "", None, [])
     assert res["spoke"] is False and len(env.delivered) == 0
+    env.hass.close_pending()
+
+
+async def test_a_cut_description_is_spoken_in_whole_sentences(cam, env):
+    cut = types.SimpleNamespace(text="The drive is empty. A van is parked at the", truncated=True)
+    env.chat.replies[:] = [cut, env.judge(notable=False, speak="")]
+    res = await cam.async_analyze_camera(env.hass, env.call(prompt="Look"), None, "", None, [])
+    assert env.announced == [("The drive is empty.", None, [], "camera")]
+    assert res["analysis"] == "The drive is empty. A van is parked at the"
     env.hass.close_pending()
 
 
@@ -1142,9 +1191,15 @@ async def test_doorbell_media_used_when_live_failed(cam, flows, fake_hass):
 
 async def test_doorbell_total_failure(cam, flows, fake_hass):
     flows.results = [{"success": False}]
-    res = await cam._analyze_doorbell_press(fake_hass, "C", "", None, [], "camera.door", "Ring")
-    assert res == {"success": False}
+    res = await cam._analyze_doorbell_press(fake_hass, "C", "", "tts.x", ["m.k"],
+                                            "camera.door", "Ring")
+    assert res == {"success": False, "spoke": True}
     assert flows.logged == [] and flows.packages == []
+    req = flows.delivered[0]
+    assert (req.source, req.category, req.message, req.entity_id) == \
+        ("doorbell", "doorbell", "Someone rang the doorbell, but I couldn't get a look.",
+         "camera.door")
+    assert req.speakers == ("m.k",) and req.tts_entity == "tts.x"
 
 
 async def test_auto_analyse(cam, flows, fake_hass):

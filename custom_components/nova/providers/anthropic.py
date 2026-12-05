@@ -238,6 +238,7 @@ class AnthropicProvider(LLMProvider):
             provider=self.name,
             model=str(body["model"]),
             raw=anthropic_raw(text, tool_calls),
+            truncated=getattr(reply, "stop_reason", None) == "max_tokens",
         )
 
     def capabilities(self, model: Optional[str] = None) -> ProviderCapabilities:

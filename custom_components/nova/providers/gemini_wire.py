@@ -393,4 +393,4 @@ def parse_interaction(data: Any, *, model: str) -> ChatResponse:
     text = visible_text("".join(text_parts))
     return ChatResponse(
         text=text, tool_calls=calls, usage=_usage(data), provider=PROVIDER,
-        model=model, raw=gemini_raw(text, calls))
+        model=model, raw=gemini_raw(text, calls), truncated=is_incomplete(data))

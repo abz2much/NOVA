@@ -42,3 +42,26 @@ def speech_text(text):
         return out.strip()
     except Exception:
         return text
+
+
+# The end of a sentence: . ! ? or … with any closing quote or bracket, then
+# a space or the end of the text (so "20.5" is not an end).
+_SENTENCE_END = re.compile(r"[.!?…][\"'”’)\]]*(?=\s|$)")
+
+
+def whole_sentences(text):
+    """``text`` up to the last sentence it finished, or "" if none.
+
+    For a reply cut by its token limit: the unfinished end is dropped so a
+    broken sentence is never spoken."""
+    if not isinstance(text, str):
+        return ""
+    ends = list(_SENTENCE_END.finditer(text))
+    return text[:ends[-1].end()].strip() if ends else ""
+
+
+def spoken_reply(reply):
+    """A model reply's text, stripped, and cut back to its finished
+    sentences when the provider stopped at its output limit."""
+    text = (getattr(reply, "text", None) or "").strip()
+    return whole_sentences(text) if getattr(reply, "truncated", False) else text

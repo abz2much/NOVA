@@ -38,3 +38,32 @@ def test_non_string_and_empty_pass_through(load):
 def test_links_and_code_flattened(load):
     st = load("speech_text")
     assert st.speech_text("See [the docs](http://x.y) and `lights`") == "See the docs and lights"
+
+
+import pytest
+
+
+# A reply cut by its token limit keeps only the sentences it finished.
+@pytest.mark.parametrize("cut, kept", [
+    ("No one is visible. The path is empty. I'", "No one is visible. The path is empty."),
+    ("Welcome home, sir. It is Sunday, 25 October, 12", "Welcome home, sir."),
+    ('He said "hello." Then he lef', 'He said "hello."'),
+    ("Is anyone there? Some", "Is anyone there?"),
+    ("The heating is at 20.5 degrees and", ""),
+    ("A man is standing at the", ""),
+    ("A", ""),
+    ("", ""),
+])
+def test_whole_sentences_drops_the_unfinished_end(load, cut, kept):
+    assert load("speech_text").whole_sentences(cut) == kept
+
+
+@pytest.mark.parametrize("text, truncated, said", [
+    ("  Welcome home, sir. It is Sunday, 25 October, 12", True, "Welcome home, sir."),
+    ("  Welcome home, sir  ", False, "Welcome home, sir"),
+    (None, False, ""),
+])
+def test_spoken_reply_trims_only_a_cut_reply(load, text, truncated, said):
+    import types
+    reply = types.SimpleNamespace(text=text, truncated=truncated)
+    assert load("speech_text").spoken_reply(reply) == said

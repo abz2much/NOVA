@@ -311,6 +311,9 @@ class ChatResponse:
     provider: str = ""
     model: str = ""
     raw: Any = field(default=None, repr=False, compare=False)
+    # True when the provider stopped because the output limit was reached,
+    # so the text may end mid-sentence.
+    truncated: bool = False
 
     def to_legacy(self) -> dict:
         return {

@@ -477,13 +477,13 @@ async def test_without_an_entry_the_switches_are_not_read(sm, world):
 def chat(load, monkeypatch):
     activity = load("providers.activity")
     seen = []
-    reply = types.SimpleNamespace(value="  The door is open.  ", error=None)
+    reply = types.SimpleNamespace(value="  The door is open.  ", error=None, truncated=False)
 
     async def _chat(hass, client, messages, **kw):
         seen.append((messages, kw))
         if reply.error:
             raise reply.error
-        return types.SimpleNamespace(text=reply.value)
+        return types.SimpleNamespace(text=reply.value, truncated=reply.truncated)
     monkeypatch.setattr(activity, "execute_chat", _chat)
     ol = load("output_language")
     monkeypatch.setattr(ol, "with_language", lambda hass, system: system + " [lang]")
@@ -514,9 +514,14 @@ async def test_with_nobody_to_address_the_model_is_told_the_household(sm, world,
 @pytest.mark.parametrize("honorific, text", [
     ("sir", "sir, Front door requires your attention."),
     ("", "Front door requires your attention.")])
-async def test_a_model_failure_gives_a_plain_line(sm, world, chat, honorific, text):
+@pytest.mark.parametrize("failure", [
+    {"error": RuntimeError("down")},
+    {"value": "   "},
+    {"value": "Sir, the front door has been open for twelve", "truncated": True}])
+async def test_a_model_failure_gives_a_plain_line(sm, world, chat, honorific, text, failure):
     world.honorific = honorific
-    chat.error = RuntimeError("down")
+    for key, value in failure.items():
+        setattr(chat, key, value)
     await _say(sm, world, rule={"id": "free"})
     assert world.saved[0][2] == text
 

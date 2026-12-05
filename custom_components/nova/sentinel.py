@@ -426,7 +426,11 @@ class NovaSentinel:
                         {"role": "user", "content": prompt}]
             reply = await execute_chat(self.hass, self._groq, messages, role="sentinel",
                                        data_category="text", max_tokens=60, temperature=0.7)
-            return reply.text.strip()
+            from .speech_text import spoken_reply
+            line = spoken_reply(reply)
+            if line:
+                return line
+            # An empty or cut-off reply falls through to the plain line.
         except Exception as exc:  # pylint: disable=broad-except
             _LOGGER.warning("Nova Sentinel LLM error: %s", exc)
         lead = f"{honorific}, " if honorific else ""

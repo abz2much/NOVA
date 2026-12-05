@@ -386,6 +386,17 @@ def test_the_response_names_the_provider_and_the_model_used(make, load):
     assert (response.provider, response.model) == ("anthropic", "claude-vision")
 
 
+@pytest.mark.parametrize("stop_reason, cut", [
+    ("max_tokens", True), ("end_turn", False), ("tool_use", False), (None, False)])
+def test_a_reply_cut_by_its_token_limit_is_marked(make, load, stop_reason, cut):
+    reply = _reply([_Block("text", text="A man is standing at the")])
+    if stop_reason is not None:
+        reply.stop_reason = stop_reason
+    provider, _ = make(reply)
+    request = load("providers.models").ChatRequest.from_legacy([{"role": "user", "content": "q"}])
+    assert provider.complete(request).truncated is cut
+
+
 # ── the retry without temperature ────────────────────────────────────────────
 
 # The API refusing it (older SDK), and the anthropic 2.x SDK refusing it

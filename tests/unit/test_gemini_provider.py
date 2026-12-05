@@ -276,6 +276,13 @@ def test_oversized_recorded_steps_are_dropped_not_truncated(pk):
     assert response.tool_calls[0].extra_content is None
 
 
+@pytest.mark.parametrize("status, cut", [("incomplete", True), ("completed", False)])
+def test_a_reply_cut_by_its_token_limit_is_marked(pk, status, cut):
+    response = pk.gemini_wire.parse_interaction(
+        {"status": status, "steps": [THOUGHT, _text_step("A man is standing at the")]}, model="m")
+    assert response.truncated is cut
+
+
 def test_an_incomplete_empty_reply_is_an_empty_response(pk):
     response = pk.gemini_wire.parse_interaction(
         {"status": "incomplete", "steps": [THOUGHT]}, model="m")
