@@ -7,7 +7,7 @@ of the panel. Each main feature has its own guide, listed at the end.
 
 ## What it needs
 
-- [ ] **Home Assistant 2024.10.0 or newer**, with [HACS](https://hacs.xyz).
+- [ ] **Home Assistant 2026.10.0 or newer**, with [HACS](https://hacs.xyz).
 - [ ] **At least one AI provider**: a key for Groq, Anthropic, OpenAI or
   Gemini, or the address of an Ollama server on your network. You can use
   more than one.

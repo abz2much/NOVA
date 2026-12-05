@@ -7,7 +7,7 @@ blueprint:
     doorbells that report each press as an event, such as Nest, and with any
     binary sensor, such as Frigate's person detection.
   homeassistant:
-    min_version: 2024.10.0
+    min_version: 2026.10.0
   input:
     trigger_entity:
       name: Doorbell or sensor

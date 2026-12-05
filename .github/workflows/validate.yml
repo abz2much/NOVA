@@ -107,8 +107,8 @@ jobs:
     # tests/unit/test_minimum_ha_version.py keeps MIN_HA in step with those.
     # PHACC_FOR_MIN_HA is the PHACC release that pins exactly MIN_HA.
     env:
-      MIN_HA: "2026.6.4"
-      PHACC_FOR_MIN_HA: "0.13.340"
+      MIN_HA: "2026.10.0"
+      PHACC_FOR_MIN_HA: "0.13.371"
     steps:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }

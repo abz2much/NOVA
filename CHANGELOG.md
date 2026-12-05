@@ -1,3 +1,11 @@
+## [8.88.0] Minimum Home Assistant is now 2026.10.0
+
+### Changed
+- **Nova now needs Home Assistant 2026.10.0 or newer.** It said 2024.10.0 before, but nothing tested that, and Home Assistant before 2026.10 pins a `wyoming` library older than the 1.10.2 Nova needs. If you run an older Home Assistant, HACS will stop offering Nova updates until you update Home Assistant. Nova 8.87.2 stays installed and keeps working as it is.
+- The two blueprints now state Home Assistant 2026.10.0 as their minimum too.
+- CI now runs the integration tests against Home Assistant 2026.10.0 itself, as well as the newest version it can test. A check keeps the stated minimum the same in every place.
+- Unit tests run on Python 3.14 only. Every Home Assistant Nova supports runs on 3.14.
+
 ## [8.87.2] Voice setup stops using the Supervisor token
 
 ### Fixed
