@@ -202,7 +202,7 @@ def _history_events(rows, recorder_epoch) -> list:
 async def backfill_from_history(hass: HomeAssistant, days: int = 30) -> dict:
     """Bring recent recorder history into the pattern store for entities Nova
     has no rows for yet (a sensor just opted in, say), so Analyze Now can see
-    past behaviour. It follows live logging's domain rules and rate limits,
+    past behaviour. It follows live logging's domain rules, exclusions and rate limits,
     skips any entity that already has rows so nothing is counted twice, and is
     capped per entity and overall."""
     result = {"imported": 0, "entities": 0, "considered": 0}
@@ -219,10 +219,13 @@ async def backfill_from_history(hass: HomeAssistant, days: int = 30) -> dict:
     classes: dict = {}
     wanted: list = []
     try:
+        from .entity_filter import exclusion_snapshot, is_excluded
+        excluded = exclusion_snapshot(hass)
         for state in hass.states.async_all():
             device_class = state.attributes.get("device_class") or ""
             classes[state.entity_id] = device_class
-            if _learnable(state.entity_id, device_class):
+            if (_learnable(state.entity_id, device_class)
+                    and not is_excluded(hass, state.entity_id, excluded)):
                 wanted.append(state.entity_id)
     except Exception:
         return result
