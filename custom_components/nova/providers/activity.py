@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import asyncio
 import time
+from dataclasses import replace
 from typing import Any, Optional, cast
 
 from .base import LLMProvider
@@ -41,6 +42,13 @@ ROLES = frozenset({
     "package",           # package tracking extraction
     "coverage",          # camera coverage mapping
     "connection_test",   # settings and config-flow connection checks
+})
+
+# Short fixed jobs with small output limits. They run with the model's
+# thinking off unless the caller asks to keep it.
+SHORT_JOB_ROLES = frozenset({
+    "camera_reasoning", "vision", "briefing", "classifier", "package",
+    "suggestion_review",
 })
 
 
@@ -83,6 +91,7 @@ async def execute_chat(
     max_tokens: int = 512,
     temperature: float = 0.7,
     model_override: Optional[str] = None,
+    thinking: Optional[bool] = None,
 ) -> ChatResponse:
     """Run one chat call and record its Provider Activity sample.
 
@@ -95,6 +104,10 @@ async def execute_chat(
     category = data_category if data_category in DATA_CATEGORIES else "text"
     role = role if role in ROLES else "llm"
     request = ChatRequest.from_legacy(messages, tools, max_tokens, temperature, model_override)
+    if thinking is None:
+        thinking = role not in SHORT_JOB_ROLES
+    if not thinking:
+        request = replace(request, thinking=False)
     # Only what the call uses is passed on, so a provider-shaped object with
     # a narrower chat() signature (a test double) still works.
     kwargs: dict[str, Any] = {"max_tokens": max_tokens, "temperature": temperature}

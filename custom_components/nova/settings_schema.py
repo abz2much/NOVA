@@ -135,6 +135,8 @@ _ALL = (
     _b("camera_auto_analyze_motion", False),
     _b("package_detection", False),
     _b("package_photo_checks", True),
+    # The cameras the package photo check uses; none until chosen (8.89.0).
+    _j("package_photo_cameras", []),
     _b("visitor_learning", True),
     _j("disabled_cameras", []),
     _t("recognition_source", "off"),

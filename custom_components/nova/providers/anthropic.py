@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import Any, ClassVar, Optional
 
 from .base import LLMProvider
@@ -11,6 +12,25 @@ from .models import ChatRequest, ChatResponse, ToolCall, Usage
 from .reasoning import visible_text
 
 _DEFAULT_IMAGE_TYPE = "image/jpeg"
+
+# How each model that thinks by default has thinking turned off, from
+# Anthropic's model notes: Sonnet 5.5 refuses "disabled" and takes
+# "between_tools"; the others take "disabled" (at the default effort, which
+# Nova never raises). Opus 5.5 and Fable have no off setting, and older
+# models only think when asked, so they get no field.
+_THINKING_OFF = {
+    "claude-sonnet-5-5": {"type": "between_tools"},
+    "claude-haiku-5-5": {"type": "disabled"},
+    "claude-sonnet-5": {"type": "disabled"},
+    "claude-opus-5": {"type": "disabled"},
+}
+_DATE_SUFFIX = re.compile(r"-\d{8}$")
+
+
+def thinking_off_setting(model: str) -> Optional[dict]:
+    """The ``thinking`` value that turns thinking off for ``model``, or None
+    when there is none to send."""
+    return _THINKING_OFF.get(_DATE_SUFFIX.sub("", str(model or "").strip().lower()))
 
 
 def _system_text(content) -> str:
@@ -104,6 +124,9 @@ class AnthropicProvider(LLMProvider):
     requires_credential = True
     # Turned off for this client once `temperature` is refused (see _create).
     _send_temperature: bool = True
+    # Models that refused their thinking-off setting (see _create): later
+    # calls to them leave it out instead of paying a failed call first.
+    _thinking_refused: frozenset = frozenset()
 
     def __init__(self, api_key: str, model: str, base_url: Optional[str] = None):
         super().__init__(api_key, model, base_url)
@@ -186,6 +209,10 @@ class AnthropicProvider(LLMProvider):
                  "input_schema": tool.parameters}
                 for tool in request.tools
             ]
+        if not request.thinking and body["model"] not in self._thinking_refused:
+            off = thinking_off_setting(body["model"])
+            if off is not None:
+                body["thinking"] = dict(off)
         return body
 
     # ── Running it ──────────────────────────────────────────────────────────
@@ -199,17 +226,24 @@ class AnthropicProvider(LLMProvider):
         retry reacts to the error text instead of listing model ids. The
         anthropic 2.x SDK (HA 2026.11) refuses the argument itself, before
         any request, with "unexpected keyword argument 'temperature'"."""
-        try:
-            return self._client.messages.create(**body)
-        except Exception as exc:
-            text = error_text(exc).lower()
-            refused = "temperature" in text and (
-                "deprecated" in text or "unexpected keyword" in text)
-            if "temperature" not in body or not refused:
-                raise
-            body.pop("temperature")
-            self._send_temperature = False
-            return self._client.messages.create(**body)
+        # Each refused optional field is dropped once and the call sent
+        # again: temperature (kept off for this client) and a thinking-off
+        # setting the model turns down.
+        for _ in range(2):
+            try:
+                return self._client.messages.create(**body)
+            except Exception as exc:
+                text = error_text(exc).lower()
+                if "temperature" in body and "temperature" in text and (
+                        "deprecated" in text or "unexpected keyword" in text):
+                    body.pop("temperature")
+                    self._send_temperature = False
+                elif "thinking" in body and "thinking" in text:
+                    body.pop("thinking")
+                    self._thinking_refused = self._thinking_refused | {body.get("model")}
+                else:
+                    raise
+        return self._client.messages.create(**body)
 
     def complete(self, request: ChatRequest) -> ChatResponse:
         body = self._request_kwargs(request)
@@ -238,6 +272,7 @@ class AnthropicProvider(LLMProvider):
             provider=self.name,
             model=str(body["model"]),
             raw=anthropic_raw(text, tool_calls),
+            truncated=getattr(reply, "stop_reason", None) == "max_tokens",
         )
 
     def capabilities(self, model: Optional[str] = None) -> ProviderCapabilities:

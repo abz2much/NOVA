@@ -304,7 +304,9 @@ def run(br, load, monkeypatch, fake_hass):
             chats.append((messages, kw))
             if isinstance(reply, BaseException):
                 raise reply
-            return types.SimpleNamespace(text=reply)
+            if isinstance(reply, types.SimpleNamespace):
+                return reply
+            return types.SimpleNamespace(text=reply, truncated=False)
         monkeypatch.setattr(load("providers.activity"), "execute_chat", chat)
         call = types.SimpleNamespace(data=dict(data or {}))
         out = await br.async_briefing(fake_hass, call, "client", honorific, tts, list(speakers))
@@ -466,3 +468,11 @@ async def test_announced_follows_delivery(run, load, monkeypatch):
 
 def test_model_constant(br):
     assert br.BRIEFING_MODEL == "openai/gpt-oss-120b"
+
+
+async def test_a_cut_briefing_is_spoken_in_whole_sentences(run):
+    cut = types.SimpleNamespace(text="Good morning, sir. It is Sunday, 25 October, 12",
+                                truncated=True)
+    out, _, _, delivered = await run(reply=cut)
+    assert out["briefing"] == "Good morning, sir."
+    assert delivered[0].message == "Good morning, sir."

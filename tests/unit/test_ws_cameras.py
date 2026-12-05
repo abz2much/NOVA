@@ -429,3 +429,46 @@ async def test_mmwave_orders_detecting_then_most_recent_then_name(cams, load, mo
     monkeypatch.setattr(cams, "_is_outdoor_area", lambda h, a: False)
     res = (await _call(cams.ws_mmwave_overview, hass)).results[0][1]
     assert [r["area_id"] for r in res["rooms"]] == ["d", "c", "b", "e", "a"]
+
+
+def test_the_camera_list_marks_cameras_with_their_own_package_sensors(load, monkeypatch,
+                                                                      fake_hass):
+    """The panel shows those cameras as using their own sensors, since the
+    parcel photo check always leaves them out."""
+    import sys, types
+    if "aiohttp" not in sys.modules:
+        monkeypatch.setitem(sys.modules, "aiohttp", types.ModuleType("aiohttp"))
+    # An earlier test may have left a half loaded camera module in the cache.
+    stale = sys.modules.get("jc.camera")
+    if stale is not None and not hasattr(stale, "_disabled_cameras"):
+        monkeypatch.delitem(sys.modules, "jc.camera")
+    load("camera")
+    mod = load("ws_area_helpers")
+    monkeypatch.setattr(load("package_monitor"), "has_own_package_sensors",
+                        lambda hass, cam: cam == "camera.bell")
+    fake_hass.states.set("camera.bell", "idle", friendly_name="Bell")
+    fake_hass.states.set("camera.yard", "idle", friendly_name="Yard")
+    got = {c["entity_id"]: c["own_package_sensors"] for c in mod._get_cameras(fake_hass)}
+    assert got == {"camera.bell": True, "camera.yard": False}
+
+
+
+def test_one_failed_package_sensor_lookup_hides_no_camera(load, monkeypatch, fake_hass):
+    import sys, types
+    if "aiohttp" not in sys.modules:
+        monkeypatch.setitem(sys.modules, "aiohttp", types.ModuleType("aiohttp"))
+    stale = sys.modules.get("jc.camera")
+    if stale is not None and not hasattr(stale, "_disabled_cameras"):
+        monkeypatch.delitem(sys.modules, "jc.camera")
+    load("camera")
+    mod = load("ws_area_helpers")
+
+    def lookup(hass, cam):
+        if cam == "camera.a":
+            raise RuntimeError("registry hiccup")
+        return False
+    monkeypatch.setattr(load("package_monitor"), "has_own_package_sensors", lookup)
+    fake_hass.states.set("camera.a", "idle", friendly_name="A")
+    fake_hass.states.set("camera.b", "idle", friendly_name="B")
+    got = {c["entity_id"]: c["own_package_sensors"] for c in mod._get_cameras(fake_hass)}
+    assert got == {"camera.a": False, "camera.b": False}

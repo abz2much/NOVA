@@ -370,6 +370,15 @@ def _get_onboarding_state(hass: HomeAssistant, entry, current_notify: str) -> di
     }
 
 
+def _own_package_sensors(hass: HomeAssistant, entity_id: str) -> bool:
+    """One camera's failed lookup must not hide the rest of the list."""
+    try:
+        from .package_monitor import has_own_package_sensors
+        return bool(has_own_package_sensors(hass, entity_id))
+    except Exception:
+        return False
+
+
 def _get_cameras(hass: HomeAssistant) -> list[dict]:
     """Cameras for the picker and chips, by name. ``name`` follows Nova's own
     camera_names; ``raw_name`` keeps Home Assistant's name so the rename box
@@ -394,6 +403,8 @@ def _get_cameras(hass: HomeAssistant) -> list[dict]:
                 # (intrusion, notable events, the motion scan).
                 "outdoor": outdoor.is_outdoor(hass, entity_id, shown),
                 "location_mode": outdoor.location_mode(entity_id, indoor_list, outdoor_list),
+                # Never photo-checked for parcels: its own sensors report them.
+                "own_package_sensors": _own_package_sensors(hass, entity_id),
             })
     except Exception:
         pass

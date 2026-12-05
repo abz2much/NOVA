@@ -298,30 +298,43 @@ def _is_porch_view(entity_id: str) -> bool:
     return bool(tokens & _PORCH_TOKENS) and not tokens & _WIDE_TOKENS
 
 
-def watched_cameras(hass, configured=None) -> list[str]:
-    """The cameras the vision sweep checks.
+def _chosen_photo_cameras(hass) -> list[str]:
+    """The cameras picked in Settings for the photo check, in order."""
+    value = _runtime(hass, "package_photo_cameras", [])
+    if isinstance(value, str):
+        try:
+            value = json.loads(value) if value.strip() else []
+        except ValueError:
+            value = []
+    if not isinstance(value, (list, tuple)):
+        return []
+    return [str(v) for v in value if v]
 
-    A Eufy camera with its own package sensors is left out: note_from_eufy
-    reads those sensors directly, more reliably than a photo and at no
-    vision cost, so a sweep of it would be a wasted call.
-    """
+
+def has_own_package_sensors(hass, camera: str) -> bool:
+    """A Eufy camera with its own package sensors: note_from_eufy reads
+    those directly, more reliably than a photo and at no vision cost."""
+    from . import eufy
+    return (eufy.is_eufy_camera(hass, camera)
+            and "package_delivered" in eufy.discover_roles(hass, camera))
+
+
+def watched_cameras(hass, configured=None) -> list[str]:
+    """The cameras the vision sweep checks: those chosen in Settings that
+    exist and are not switched off. None are chosen by default, so no photo
+    is taken until the household picks the camera that sees the parcels.
+    A camera with its own package sensors is left out even when chosen: a
+    sweep of it would be a wasted call. A check asked for by name looks at
+    that camera."""
     if configured:
         chosen = [configured] if isinstance(configured, str) else list(configured)
         return [c for c in chosen if hass.states.get(c)]
     if not _photo_checks_on(hass):
         return []
-    from . import eufy
-    from .camera import active_camera_states
-    watched = []
-    for state in active_camera_states(hass):
-        camera = state.entity_id
-        if not _is_porch_view(camera):
-            continue
-        native = (eufy.is_eufy_camera(hass, camera)
-                  and "package_delivered" in eufy.discover_roles(hass, camera))
-        if not native:
-            watched.append(camera)
-    return watched
+    from .camera import active_cameras
+    in_use = set(active_cameras(hass))
+    return [c for c in _chosen_photo_cameras(hass)
+            if c in in_use and not has_own_package_sensors(hass, c)]
 
 
 # State machine and announcements

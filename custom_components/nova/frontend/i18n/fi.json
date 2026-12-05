@@ -1372,5 +1372,9 @@
   "stated": "ilmoitettu",
   "total tokens in/out {input}/{output}": "total tokens in/out {input}/{output}",
   "cost {cost}": "cost {cost}",
-  "Package photo checks — look for parcels in camera photos (an AI call each)": "Pakettien kuvatarkistus — etsi paketteja kameran kuvista (yksi tekoälykutsu kerralla)"
+  "Package photo checks — look for parcels in camera photos (an AI call each)": "Pakettien kuvatarkistus — etsi paketteja kameran kuvista (yksi tekoälykutsu kerralla)",
+  "Check for parcels": "Etsi paketteja",
+  "for the camera that sees where parcels are left": "kameralle, joka näkee, minne paketit jätetään",
+  "only the cameras set to check for parcels below": "vain alla pakettien etsintään asetetut kamerat",
+  "Uses its own package sensors": "Käyttää omia pakettiantureitaan"
 }

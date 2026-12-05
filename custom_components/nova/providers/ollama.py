@@ -261,6 +261,7 @@ class OllamaProvider(LLMProvider):
             provider=self.name,
             model=model,
             raw=ollama_raw(text, tool_calls),
+            truncated=data.get("done_reason") == "length",
         )
 
     def capabilities(self, model: Optional[str] = None) -> ProviderCapabilities:

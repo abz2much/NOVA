@@ -193,6 +193,7 @@
     "outdoor_entities",
     "output_language",
     "package_detection",
+    "package_photo_cameras",
     "package_photo_checks",
     "pattern_confidence",
     "pattern_include_entities",

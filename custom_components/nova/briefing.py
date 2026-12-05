@@ -340,7 +340,8 @@ async def _compose(hass, groq_client, system: str, context: str) -> str:
     except Exception as exc:
         _LOGGER.error("Nova briefing error: %s", exc)
         return ""
-    return (reply.text or "").strip()
+    from .speech_text import spoken_reply
+    return spoken_reply(reply)
 
 
 async def async_briefing(

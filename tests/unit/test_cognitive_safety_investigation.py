@@ -851,9 +851,9 @@ def vision_env(safety, monkeypatch):
             self.data = data
 
     async def analyze(hass, call, client, honorific, p1, p2, gate_announce=False,
-                      property_only=True):
+                      property_only=True, keep_thinking=False):
         calls.append({"data": call.data, "client": client, "gate": gate_announce,
-                      "property_only": property_only})
+                      "property_only": property_only, "keep_thinking": keep_thinking})
         if reply["exc"] is not None:
             raise reply["exc"]
         return reply["value"]
@@ -881,6 +881,8 @@ async def test_vision_reply_text_is_read_conservatively(vision_env, text, expect
     assert await vision_env.safety._confirm_person_with_vision("camera.den") is expected
     # The alarm's check sees the whole picture, road and pavement included.
     assert vision_env.calls[-1]["property_only"] is False
+    # A safety judgement: the vision model keeps its thinking.
+    assert vision_env.calls[-1]["keep_thinking"] is True
 
 
 async def test_vision_reads_analysis_then_description_then_message(vision_env):

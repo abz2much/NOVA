@@ -244,3 +244,13 @@ def test_invalid_json_response_is_rejected(llm, monkeypatch):
     provider, _ = _provider(llm, monkeypatch, b"not-json")
     with pytest.raises(RuntimeError, match="invalid JSON"):
         provider.chat([{"role": "user", "content": "hi"}])
+
+
+@pytest.mark.parametrize("done_reason, cut", [("length", True), ("stop", False), (None, False)])
+def test_a_reply_cut_by_its_token_limit_is_marked(llm, load, monkeypatch, done_reason, cut):
+    payload = {"message": {"role": "assistant", "content": "A man is"}, "done": True}
+    if done_reason is not None:
+        payload["done_reason"] = done_reason
+    provider, _ = _provider(llm, monkeypatch, payload)
+    request = load("providers.models").ChatRequest.from_legacy([{"role": "user", "content": "q"}])
+    assert provider.complete(request).truncated is cut

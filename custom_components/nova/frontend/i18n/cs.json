@@ -1372,5 +1372,9 @@
   "Nova can't use this sensor as a cost, so it uses its own estimate.": "Nova tento senzor nemůže použít jako náklady, proto použije vlastní odhad.",
   "total tokens in/out {input}/{output}": "total tokens in/out {input}/{output}",
   "cost {cost}": "cost {cost}",
-  "Package photo checks — look for parcels in camera photos (an AI call each)": "Kontrola balíků na fotkách — hledat balíky na snímcích z kamer (každá je jedno volání AI)"
+  "Package photo checks — look for parcels in camera photos (an AI call each)": "Kontrola balíků na fotkách — hledat balíky na snímcích z kamer (každá je jedno volání AI)",
+  "Check for parcels": "Hledat balíky",
+  "for the camera that sees where parcels are left": "pro kameru, která vidí, kam se balíky odkládají",
+  "only the cameras set to check for parcels below": "jen kamery níže nastavené na hledání balíků",
+  "Uses its own package sensors": "Používá vlastní senzory balíků"
 }

@@ -1372,5 +1372,9 @@
   "stated": "dichiarato",
   "total tokens in/out {input}/{output}": "total tokens in/out {input}/{output}",
   "cost {cost}": "cost {cost}",
-  "Package photo checks — look for parcels in camera photos (an AI call each)": "Controllo pacchi con foto — cerca pacchi nelle foto delle telecamere (una chiamata all'IA ciascuna)"
+  "Package photo checks — look for parcels in camera photos (an AI call each)": "Controllo pacchi con foto — cerca pacchi nelle foto delle telecamere (una chiamata all'IA ciascuna)",
+  "Check for parcels": "Cerca pacchi",
+  "for the camera that sees where parcels are left": "per la telecamera che vede dove vengono lasciati i pacchi",
+  "only the cameras set to check for parcels below": "solo le telecamere qui sotto impostate per cercare pacchi",
+  "Uses its own package sensors": "Usa i propri sensori dei pacchi"
 }

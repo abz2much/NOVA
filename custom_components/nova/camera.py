@@ -31,6 +31,7 @@ from homeassistant.components.camera import async_get_image as camera_get_image
 from homeassistant.helpers import entity_registry as er, device_registry as dr
 
 from .safe_errors import safe_error_message
+from .speech_text import first_sentence, whole_sentences
 from .camera_backends import find_backend
 from .const import DEFAULT_VISION_MODEL, DOMAIN
 from .database import save_message
@@ -269,8 +270,63 @@ _REASONING_RULES = (
     '{"notable": true|false, "category": '
     '"delivery|package|mail|person|known_resident|vehicle|animal|empty|other", '
     '"summary": "<one concise factual sentence for the log>", "speak": '
-    '"<exactly what Nova should say aloud, in his voice, or empty string if not notable>"}'
+    '"<exactly what Nova should say aloud, in his voice, or empty string if not notable>"}. '
+    "The spoken line is one sentence of at most 20 words: who or what is there "
+    "and what they are doing, not a description of clothes or the frames."
 )
+
+# The longest spoken camera line. A longer one, or a reply that could not be
+# read, is replaced so nothing long or broken is said.
+_MAX_SPOKEN_WORDS = 20
+# Chinese and Japanese have no spaces between words: count characters.
+_MAX_SPOKEN_CJK_CHARS = 40
+_CJK = re.compile(r"[\u3040-\u30ff\u3400-\u9fff]")
+
+
+def _too_long(sentence: str) -> bool:
+    cjk = len(_CJK.findall(sentence))
+    if cjk:
+        return cjk > _MAX_SPOKEN_CJK_CHARS
+    return len(sentence.split()) > _MAX_SPOKEN_WORDS
+
+
+def _first_short_sentence(text: str) -> str:
+    """The first sentence of ``text`` if it is finished and short enough,
+    else ""."""
+    first = first_sentence((text or "").strip())
+    return "" if not first or _too_long(first) else first
+
+
+def _fallback_line(description: str, camera_name: str, doorbell: bool = False) -> str:
+    """What to say when the judgement gives no usable line: the description's
+    own first sentence when it is short and finished (it says what was seen,
+    or that nobody was), else a line that claims nothing about the scene."""
+    first = _first_short_sentence(description)
+    if first:
+        return first
+    if doorbell:
+        return "Someone rang the doorbell."
+    from .prompt_fence import one_line
+    return f"The {one_line(camera_name)} camera picked something up, but I couldn't make it out."
+
+
+def _unclear_answer(camera_name: str) -> str:
+    """For a look someone asked for whose answer could not be read: it says
+    nothing about what the camera shows."""
+    from .prompt_fence import one_line
+    return f"I couldn't get a clear answer from the {one_line(camera_name)} camera."
+
+
+def _short_spoken_line(line: str, description: str, camera_name: str,
+                       doorbell: bool = False) -> str:
+    """The first sentence of the model's line when it is short enough, else
+    the fallback. A line with no sentence end at all counts as one sentence:
+    it came whole inside the parsed reply."""
+    text = (line or "").strip()
+    first = first_sentence(text) or text
+    if not first or _too_long(first):
+        return _fallback_line(description, camera_name, doorbell)
+    return first
 
 
 def _recent_activity() -> str:
@@ -283,11 +339,12 @@ def _recent_activity() -> str:
 
 async def _reason_about_scene(hass: HomeAssistant, reasoning_client, reasoning_model: str,
                               camera_name: str, description: str, det_type: str,
-                              property_only: bool = True) -> dict:
+                              property_only: bool = True, doorbell: bool = False) -> dict:
     """Judge a vision description: {notable, category, summary, speak}.
 
-    Any failure counts the scene as notable and speaks the description itself,
-    so a reasoning fault can never swallow a real event."""
+    Any failure counts the scene as notable and speaks a short fixed line, so
+    a reasoning fault can never swallow a real event, and a long or broken
+    description is never read out."""
     stamp = datetime.now().strftime("%A %I:%M %p")
     recent = _recent_activity()
     from . import output_language
@@ -312,17 +369,21 @@ async def _reason_about_scene(hass: HomeAssistant, reasoning_client, reasoning_m
         )
         verdict = _parse_json_obj((reply.text or "").strip())
         if isinstance(verdict, dict):
+            notable = bool(verdict.get("notable", True))
+            category = str(verdict.get("category", det_type) or det_type)
             line = str(verdict.get("speak", "") or "").strip()
+            if notable:
+                line = _short_spoken_line(line, description, camera_name, doorbell)
             return {
-                "notable": bool(verdict.get("notable", True)),
-                "category": str(verdict.get("category", det_type) or det_type),
+                "notable": notable,
+                "category": category,
                 "summary": str(verdict.get("summary", "") or description)[:300],
                 "speak": line if line else None,
             }
     except Exception as exc:  # noqa: BLE001
         _LOGGER.warning("camera: reasoning failed (%s), treating the scene as notable", exc)
     return {"notable": True, "category": det_type, "summary": description,
-            "speak": description}
+            "speak": _fallback_line(description, camera_name, doorbell)}
 
 
 # ─── Which cameras, and whose ────────────────────────────────────────────────
@@ -908,7 +969,8 @@ async def async_analyze_camera(hass: HomeAssistant, call: ServiceCall, groq_clie
                                speakers: list[str], gate_announce: bool = False,
                                force_images: Optional[list] = None,
                                background: bool = False,
-                               property_only: bool = True) -> dict:
+                               property_only: bool = True,
+                               keep_thinking: bool = False) -> dict:
     """The nova.analyze_camera service, also used by the automatic paths.
 
     Gets a frame (or a clip, with ``frames`` above one, or the given
@@ -968,8 +1030,15 @@ async def async_analyze_camera(hass: HomeAssistant, call: ServiceCall, groq_clie
                 [{"role": "system", "content": system}, {"role": "user", "content": content}],
                 role="vision", data_category="vision", max_tokens=300, temperature=0.7,
                 model_override=vision_model or None,
+                # A safety check keeps the model's thinking; other looks are
+                # short jobs and run without it.
+                thinking=True if keep_thinking else None,
             )
         analysis = reply.text.strip()
+        # What may be read out as it is: a reply cut by its limit keeps only
+        # its finished sentences. ``analysis`` stays whole for the log and
+        # the intrusion check.
+        spoken_analysis = whole_sentences(analysis) if reply.truncated else analysis
     except Exception as exc:  # noqa: BLE001
         if _vision_model_rejects_images(exc):
             # A text only model refuses the image list with a 400; say how to fix it.
@@ -992,7 +1061,7 @@ async def async_analyze_camera(hass: HomeAssistant, call: ServiceCall, groq_clie
                               binding="camera_reasoning") as reasoning_client:
         judgment = await _reason_about_scene(
             hass, reasoning_client, reasoning_model, camera_name, analysis, det_type,
-            property_only)
+            property_only, doorbell=bool(call.data.get("doorbell")))
     summary = judgment["summary"]
     category = judgment["category"]
     notable = judgment["notable"]
@@ -1013,7 +1082,8 @@ async def async_analyze_camera(hass: HomeAssistant, call: ServiceCall, groq_clie
         spoke = sent.spoken
     elif announce and not gate_announce:
         # Someone asked, so a quiet scene is still reported.
-        await async_announce(hass, analysis, tts_entity, speakers, context="camera")
+        await async_announce(hass, spoken_analysis or _unclear_answer(camera_name),
+                             tts_entity, speakers, context="camera")
         spoke = True
 
     _LOGGER.info("Nova: %s notable=%s category=%s | %s",
@@ -1258,6 +1328,9 @@ def _scene_has_subject(analysis: str) -> bool:
     return _SUBJECT_PAT.search(analysis) is not None
 
 
+_DOORBELL_NO_LOOK = "Someone rang the doorbell, but I couldn't get a look."
+
+
 async def _analyze_doorbell_press(hass: HomeAssistant, groq_client, honorific: str,
                                   tts_entity: str | None, speakers: list[str],
                                   entity_id: str, reason: str) -> dict:
@@ -1274,7 +1347,7 @@ async def _analyze_doorbell_press(hass: HomeAssistant, groq_client, honorific: s
               "any vehicle behind them. Focus on what the resident would want to know.")
     result = await async_analyze_camera(
         hass, _FakeCall({"entity_id": entity_id, "prompt": prompt, "announce": False,
-                         "frames": 3, "interval": 1.2}),
+                         "frames": 3, "interval": 1.2, "doorbell": True}),
         groq_client, honorific, tts_entity, speakers, gate_announce=True)
     used = "live"
 
@@ -1286,7 +1359,7 @@ async def _analyze_doorbell_press(hass: HomeAssistant, groq_client, honorific: s
                     "entity_id": entity_id,
                     "prompt": prompt + " (This frame was captured at the moment the "
                                        "doorbell rang.)",
-                    "announce": False}),
+                    "announce": False, "doorbell": True}),
                 groq_client, honorific, tts_entity, speakers,
                 gate_announce=True, force_images=[_downscale_jpeg(media)])
             found = _scene_has_subject(moment.get("analysis", ""))
@@ -1309,6 +1382,15 @@ async def _analyze_doorbell_press(hass: HomeAssistant, groq_client, honorific: s
                 entity_id, result.get("analysis", ""))
         except Exception as exc:  # noqa: BLE001
             _LOGGER.debug("Nova: doorbell package check failed: %s", exc)
+    else:
+        # Nova could not look (no image, or the vision call failed), but the
+        # doorbell did ring: that is still said.
+        from . import delivery
+        sent = await delivery.async_deliver(hass, delivery.DeliveryRequest(
+            source="doorbell", message=_DOORBELL_NO_LOOK, entity_id=entity_id,
+            category="doorbell", speakers=tuple(speakers or ()),
+            tts_entity=tts_entity or "", tts_context="camera"))
+        result["spoke"] = sent.spoken
 
     _LOGGER.info("Nova: doorbell press on %s analysed from %s frames, notable=%s",
                  entity_id, used, result.get("notable"))

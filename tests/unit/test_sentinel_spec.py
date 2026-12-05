@@ -198,6 +198,29 @@ def test_entities_are_collected_by_rule(sm, world, reg):
                            "lock.front"]
 
 
+def test_appliance_doors_are_not_watched(sm, world, load, monkeypatch):
+    """An oven or microwave door is not a door left open (real alerts, Dec
+    2026: "Microwave Door has been open for 30 minutes"). The Appliance label
+    says so, or the name does; an Entry Point label still wins over the name."""
+    labels = {"binary_sensor.kitchen_d1": {"appliance"},
+              "binary_sensor.cabinet_way": {"entry_point"}}
+    monkeypatch.setattr(load("entity_filter"), "label_roles",
+                        lambda hass, eid: labels.get(eid, set()))
+    hass = FakeHass()
+    hass.states.async_set("binary_sensor.front", "off", {"device_class": "door"})
+    hass.states.async_set("binary_sensor.kitchen_d1", "off", {"device_class": "door",
+                                                             "friendly_name": "Oven Door"})
+    hass.states.async_set("binary_sensor.kitchen_d2", "off", {"device_class": "door",
+                                                             "friendly_name": "Microwave Door"})
+    hass.states.async_set("binary_sensor.cabinet_way", "off", {"device_class": "door"})
+    s = _make(sm, hass)
+    assert sorted(s._collect_entity_ids()) == ["binary_sensor.cabinet_way",
+                                               "binary_sensor.front"]
+    door = sm.DEFAULT_RULES[0]
+    assert not s._entity_matches_rule("binary_sensor.kitchen_d2", door)
+    assert s._entity_matches_rule("binary_sensor.front", door)
+
+
 def test_an_explicit_entity_rule_is_watched_unless_excluded(sm, world):
     rules = [{"id": "a", "entity_id": "switch.pump", "state": "on"},
              {"id": "b", "entity_id": "switch.hidden", "state": "on"}]
@@ -477,13 +500,13 @@ async def test_without_an_entry_the_switches_are_not_read(sm, world):
 def chat(load, monkeypatch):
     activity = load("providers.activity")
     seen = []
-    reply = types.SimpleNamespace(value="  The door is open.  ", error=None)
+    reply = types.SimpleNamespace(value="  The door is open.  ", error=None, truncated=False)
 
     async def _chat(hass, client, messages, **kw):
         seen.append((messages, kw))
         if reply.error:
             raise reply.error
-        return types.SimpleNamespace(text=reply.value)
+        return types.SimpleNamespace(text=reply.value, truncated=reply.truncated)
     monkeypatch.setattr(activity, "execute_chat", _chat)
     ol = load("output_language")
     monkeypatch.setattr(ol, "with_language", lambda hass, system: system + " [lang]")
@@ -514,9 +537,14 @@ async def test_with_nobody_to_address_the_model_is_told_the_household(sm, world,
 @pytest.mark.parametrize("honorific, text", [
     ("sir", "sir, Front door requires your attention."),
     ("", "Front door requires your attention.")])
-async def test_a_model_failure_gives_a_plain_line(sm, world, chat, honorific, text):
+@pytest.mark.parametrize("failure", [
+    {"error": RuntimeError("down")},
+    {"value": "   "},
+    {"value": "Sir, the front door has been open for twelve", "truncated": True}])
+async def test_a_model_failure_gives_a_plain_line(sm, world, chat, honorific, text, failure):
     world.honorific = honorific
-    chat.error = RuntimeError("down")
+    for key, value in failure.items():
+        setattr(chat, key, value)
     await _say(sm, world, rule={"id": "free"})
     assert world.saved[0][2] == text
 

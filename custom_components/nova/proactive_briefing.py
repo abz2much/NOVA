@@ -506,7 +506,8 @@ async def _generate(hass, config: dict, system: str, context: str) -> str:
              {"role": "user", "content": context}],
             role="briefing", data_category="text",
             tools=None, max_tokens=300, temperature=0.2)
-    return (reply.text or "").strip()
+    from .speech_text import spoken_reply
+    return spoken_reply(reply)
 
 
 async def _trigger_briefing(reason: str, person_name: str = "",

@@ -321,3 +321,21 @@ def test_safe_generated_text_passes_through_unchanged(briefing_mod, monkeypatch)
     assert len(pushes) == 1
     assert pushes[0][2]["message"] == safe_text
     assert provider.chat_calls[0]["tools"] is None
+
+
+def test_a_cut_welcome_home_is_spoken_in_whole_sentences(briefing_mod, load, monkeypatch):
+    """25 Oct 2026: "Welcome home, sir. It is Sunday, 25 October, 12" was read out."""
+    import types
+    _wire_provider(monkeypatch, briefing_mod, "unused")
+
+    async def cut(hass, client, messages, **kw):
+        return types.SimpleNamespace(
+            text="Welcome home, sir. It is Sunday, 25 October, 12", truncated=True)
+    monkeypatch.setattr(load("providers.activity"), "execute_chat", cut)
+    briefing_mod._STATE.hass = _FakeHass()
+    briefing_mod._STATE.config = {}
+    briefing_mod._STATE.last_briefing_time = 0
+
+    import asyncio
+    asyncio.run(briefing_mod._trigger_briefing("arrival", person_name="Alex"))
+    assert [c["text"] for c in briefing_mod._async_announce_calls] == ["Welcome home, sir."]

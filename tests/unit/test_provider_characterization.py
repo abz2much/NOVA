@@ -103,6 +103,16 @@ def test_openai_wire_tool_calls_are_parsed(lp, cls_name):
         {"id": "call_9", "name": "call_service", "args": {"entity_id": "light.a"}}]
 
 
+@pytest.mark.parametrize("cls_name", ["GroqProvider", "OpenAIProvider"])
+@pytest.mark.parametrize("finish, cut", [("length", True), ("stop", False), (None, False)])
+def test_openai_wire_marks_a_reply_cut_by_its_token_limit(lp, load, cls_name, finish, cut):
+    completion = _completion("Two people are at the door: an")
+    completion.choices[0].finish_reason = finish
+    provider = _sdk_adapter(getattr(lp, cls_name), completion, [])
+    request = load("providers.models").ChatRequest.from_legacy([{"role": "user", "content": "q"}])
+    assert provider.complete(request).truncated is cut
+
+
 def test_openai_image_content_passes_through_unchanged(lp):
     captured = []
     provider = _sdk_adapter(lp.OpenAIProvider, _completion("a cat"), captured)
