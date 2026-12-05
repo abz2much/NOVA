@@ -17,6 +17,10 @@ covers how to quieten Nova.
   looks at home events. A cheap first pass decides what deserves a closer
   look, and most decisions are made locally without a cloud call. Safety
   alarms do not need it.
+  A door or window opening while nobody is home waits up to 30 seconds for
+  someone's phone to say they are home, so your own arrival is not read as
+  someone coming into an empty house. Sensors you excluded, appliance doors
+  and sensor groups are never treated as ways in.
 - **How to say it.** Out loud in the right room, on the broadcast speakers, or
   on your phone, depending on urgency, quiet hours, sleep and your settings.
 
