@@ -17,6 +17,9 @@ needs, what it does by itself, and what it never does without you.
   garage door counts whether Home Assistant shows it as a sensor or as a
   cover. It repeats at the same interval, so a door says 10, then 20, then
   30 minutes.
+  Appliance doors (an oven, microwave or fridge) are left out: a sensor
+  with the **Appliance** label, or an appliance name, gets no reminder. An
+  **Entry Point** label keeps it in.
   Door and window reminders stay quiet when it is above 10°C outside.
 - **Garage or no garage.** Nova shows garage settings and wording only when
   your home has a garage: a garage door cover or sensor, or an area named

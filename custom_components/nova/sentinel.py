@@ -91,6 +91,24 @@ def _excluded_now(hass, entity_id) -> bool:
         return False
 
 
+def _is_appliance(hass, entity_id: str, state) -> bool:
+    """An oven, microwave or fridge door: never a door left open. The home's
+    Appliance or Entry Point label decides first, then the name. False on
+    any error, so a fault never hides a real door."""
+    try:
+        from .entity_filter import (ROLE_APPLIANCE, ROLE_ENTRY_POINT,
+                                    is_appliance_opening, label_roles)
+        roles = label_roles(hass, entity_id)
+        if ROLE_APPLIANCE in roles:
+            return True
+        if ROLE_ENTRY_POINT in roles:
+            return False
+        name = state.attributes.get("friendly_name") if state is not None else None
+        return is_appliance_opening(entity_id, name)
+    except Exception:
+        return False
+
+
 def _is_security_relevant_lock(hass: HomeAssistant, entity_id: str) -> bool:
     """True when a lock entity is a real door or access lock.
 
@@ -455,6 +473,8 @@ class NovaSentinel:
                         continue
                     if locks_only and not _is_security_relevant_lock(self.hass, eid):
                         continue
+                    if _is_appliance(self.hass, eid, state):
+                        continue
                     if not is_excluded(self.hass, eid):
                         found.add(eid)
         return list(found)
@@ -479,6 +499,8 @@ class NovaSentinel:
                 self.hass, entity_id):
             return False
         state = self.hass.states.get(entity_id)
+        if not named and _is_appliance(self.hass, entity_id, state):
+            return False
         return any(self._variant_fits(v, entity_id, state) for v in _variants(rule))
 
     def _in_time_window(self, window: dict) -> bool:

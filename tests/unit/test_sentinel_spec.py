@@ -198,6 +198,29 @@ def test_entities_are_collected_by_rule(sm, world, reg):
                            "lock.front"]
 
 
+def test_appliance_doors_are_not_watched(sm, world, load, monkeypatch):
+    """An oven or microwave door is not a door left open (real alerts, Dec
+    2026: "Microwave Door has been open for 30 minutes"). The Appliance label
+    says so, or the name does; an Entry Point label still wins over the name."""
+    labels = {"binary_sensor.kitchen_d1": {"appliance"},
+              "binary_sensor.cabinet_way": {"entry_point"}}
+    monkeypatch.setattr(load("entity_filter"), "label_roles",
+                        lambda hass, eid: labels.get(eid, set()))
+    hass = FakeHass()
+    hass.states.async_set("binary_sensor.front", "off", {"device_class": "door"})
+    hass.states.async_set("binary_sensor.kitchen_d1", "off", {"device_class": "door",
+                                                             "friendly_name": "Oven Door"})
+    hass.states.async_set("binary_sensor.kitchen_d2", "off", {"device_class": "door",
+                                                             "friendly_name": "Microwave Door"})
+    hass.states.async_set("binary_sensor.cabinet_way", "off", {"device_class": "door"})
+    s = _make(sm, hass)
+    assert sorted(s._collect_entity_ids()) == ["binary_sensor.cabinet_way",
+                                               "binary_sensor.front"]
+    door = sm.DEFAULT_RULES[0]
+    assert not s._entity_matches_rule("binary_sensor.kitchen_d2", door)
+    assert s._entity_matches_rule("binary_sensor.front", door)
+
+
 def test_an_explicit_entity_rule_is_watched_unless_excluded(sm, world):
     rules = [{"id": "a", "entity_id": "switch.pump", "state": "on"},
              {"id": "b", "entity_id": "switch.hidden", "state": "on"}]
