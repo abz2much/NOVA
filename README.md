@@ -14,7 +14,7 @@ A home butler for Home Assistant. You talk to it, it watches over your home, and
 
 ## What Nova is
 
-Nova is a custom integration for Home Assistant. You install it through HACS and it runs inside Home Assistant. There is no extra server, and you don't need a Nova account.
+Nova is a custom integration for Home Assistant. You install it through Home Assistant's Marketplace (or HACS on 2026.10) and it runs inside Home Assistant. There is no extra server, and you don't need a Nova account.
 
 You can talk to Nova by voice or text. Ask it to turn on a light, lock the door or tell you what is open. Ask about your calendar or your solar panels. Once you turn on web research, ask about something on the web too. It also keeps an eye on the house in the background. It tells you about a door left open, a leak or someone at the front door, and it suggests automations based on your routines.
 
@@ -34,18 +34,21 @@ Nova can control your home when you ask. What it won't do on its own is take big
 
 ## What you need
 
-- Home Assistant 2026.10.0 or newer, with [HACS](https://hacs.xyz) installed.
-- An AI for Nova to use. Pick one: a key from [Groq](https://console.groq.com), Anthropic, OpenAI or Gemini, or the address of a local Ollama server.
+- Home Assistant 2026.10.0 or newer.
+- A way to install community integrations. From Home Assistant 2026.11 this is built in: the Marketplace, under Settings → Marketplace. Adding Nova there needs your GitHub account connected, and the Marketplace asks for it. On Home Assistant 2026.10 you need [HACS](https://hacs.xyz) instead.
+- An AI for Nova to use. Pick one: a key from [Groq](https://console.groq.com), Anthropic, OpenAI or Gemini, the address of a local Ollama server, or any OpenAI-compatible server.
 
-Everything else is optional. Cameras are covered in [Camera setup](docs/camera-setup.md). On Home Assistant OS or Supervised, Nova can set up the voice add-ons (Piper, Whisper and openWakeWord) for you: turn on "Install voice add-ons" in Settings → Anticipation & Memory. On Container or Core installs you add them yourself. [What Nova includes](docs/product-scope.md) lists every core and optional feature.
+Everything else is optional. Cameras are covered in [Camera setup](docs/camera-setup.md). On Home Assistant OS or Supervised, Nova can set up the voice apps (Piper, Whisper and openWakeWord, which Home Assistant used to call add-ons) for you: turn on "Install voice add-ons" in Settings → Anticipation & Memory. On Container or Core installs you add them yourself. [What Nova includes](docs/product-scope.md) lists every core and optional feature.
 
 ## Install
 
-1. Add the repository to HACS. Click the button below, or open HACS, choose the three dots, then Custom repositories, and add `https://github.com/abz2much/NOVA` as an Integration.
+1. Add the repository. Click the button below; it opens the Marketplace, or HACS on Home Assistant 2026.10. Or add it by hand:
+   - **Marketplace (2026.11 and newer):** Settings → Marketplace → Add from link, enter `abz2much/NOVA`, then select Add.
+   - **HACS (2026.10):** open HACS, choose the three dots, then Custom repositories, and add `https://github.com/abz2much/NOVA` as an Integration.
 
    [![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=abz2much&repository=NOVA&category=Integration)
 
-2. Install "Nova AI Assistant" from HACS and restart Home Assistant.
+2. Install "Nova AI Assistant" and restart Home Assistant.
 3. Go to Settings, Devices & Services, Add Integration, and choose Nova. Enter a key for each cloud provider you use, your Ollama address, or both. Then pick a provider and model for each job. Nova suggests sensible choices and tests each one. Keys are saved in `secrets.yaml`, not in plain settings.
 4. Nova appears in your sidebar. A one time "Nova is ready" notification lists anything that still needs attention.
 
@@ -159,9 +162,9 @@ Nova follows Home Assistant's language, and you can choose another under Setting
 
 **Something isn't working.** Open the Diagnostics tab and run Setup Doctor. It lists problems with a plain fix for each.
 
-**How do I update?** Update through HACS, restart Home Assistant, then hard refresh the panel.
+**How do I update?** Update through the Marketplace (or HACS), restart Home Assistant, then hard refresh the panel.
 
-**How do I remove Nova?** Remove the integration under Devices & Services, then remove it in HACS. Your `nova/` folder stays until you delete it.
+**How do I remove Nova?** Remove the integration under Devices & Services, then uninstall it in the Marketplace (or HACS). Your `nova/` folder stays until you delete it.
 
 **Can I change every setting?** Yes. The full list is in [Settings reference](docs/settings-reference.md).
 
