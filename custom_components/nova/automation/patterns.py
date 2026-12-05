@@ -72,7 +72,11 @@ ANALYSIS_INTERVAL = 21600         # seconds between scheduled analyses (6 h)
 KNOWLEDGE_FACT_CONFIDENCE = 0.75  # routines and commands this sure also become facts
 PERSON_DOMINANCE_RATIO = 0.8      # share of a pattern one person needs to own it
 _AUTOMATED_SOURCE_SQL = "('automation','nova_automation')"
-_LOOKBACK_SQL = "timestamp > datetime('now', '-30 days')"
+# Stored times are local ISO strings ("2026-12-05T10:00:00"), so the bound is
+# written the same way. SQLite's datetime() puts a space where ISO has "T",
+# and "T" sorts after a space, which let the whole cutoff day in (31 days).
+_LOOKBACK_SQL = ("timestamp > strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime', "
+                 "'-30 days')")
 
 # A daily routine is the busiest stretch of ROUTINE_SLOTS_EITHER_SIDE five
 # minute slots either side of a centre (about half an hour each way), so a
