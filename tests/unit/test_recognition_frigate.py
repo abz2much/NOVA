@@ -604,6 +604,20 @@ async def test_one_tracked_person_is_named_once_across_both_channels(rec, mqtt, 
     assert [e for e, _ in hass.fired].count("nova_face_recognized") == 1
 
 
+async def test_a_name_becoming_confident_is_heard_again(rec, mqtt, source):
+    """A greeting or a stand down needs a confident naming; an unsure one
+    first must not hide the confident one that follows."""
+    source["value"] = "frigate"
+    hass = _Hass()
+    await rec.register_recognition_listener(hass)
+    h = _handler(mqtt, "frigate/tracked_object_update")
+    for score in (0.5, 0.95, 0.97):
+        await h(_Msg(json.dumps({"type": "face", "id": "abcdef123", "name": "Sam",
+                                 "score": score, "camera": "front"})))
+    sure = [d["is_confident"] for e, d in hass.fired if e == "nova_face_recognized"]
+    assert sure == [False, True]
+
+
 async def test_tracked_object_face(rec, mqtt, source):
     source["value"] = "frigate"
     hass = _Hass()

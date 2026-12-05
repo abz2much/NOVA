@@ -61,23 +61,26 @@ _PERSON_LOG: deque = deque(maxlen=100)
 UNKNOWN_NAMES = ("unknown", "unknown person", "unknown_face", "unrecognized",
                  "unrecognised")
 _BLANK_NAMES = ("", "none", "null")
-# The name last announced for each Frigate tracked object, by its event id.
-# Frigate repeats a name on every event update and after every recognition
-# attempt, on two topics; a person is announced once per name. Bounded.
-_FACE_NAMED: dict[str, str] = {}
+# The naming last announced for each Frigate tracked object, by its event
+# id: (name, confident). Frigate repeats a name on every event update and
+# after every recognition attempt, on two topics; a person is announced once
+# per name, and once more when an unsure naming becomes confident. Bounded.
+_FACE_NAMED: dict[str, tuple[str, bool]] = {}
 _FACE_NAMED_MAX = 500
 
 
-def _first_naming(event_id: str, name: str) -> bool:
-    """True the first time this tracked object gets this name. A message
-    with no event id is always let through."""
+def _first_naming(event_id: str, name: str, confidence: float) -> bool:
+    """True the first time this tracked object gets this name, or the first
+    time it gets it confidently. A message with no event id always passes."""
     if not event_id:
         return True
-    if _FACE_NAMED.get(event_id) == name:
+    confident = confidence >= CONFIDENCE_THRESHOLD
+    before = _FACE_NAMED.get(event_id)
+    if before is not None and before[0] == name and (before[1] or not confident):
         return False
     if len(_FACE_NAMED) >= _FACE_NAMED_MAX:
         _FACE_NAMED.clear()
-    _FACE_NAMED[event_id] = name
+    _FACE_NAMED[event_id] = (name, confident)
     return True
 
 # Sensor states meaning "no recognised person".
@@ -665,7 +668,7 @@ async def register_recognition_listener(hass: HomeAssistant) -> list:
             # Frigate names a face during tracking, so the name usually
             # arrives on an "update" or "end" event, not on "new".
             name, confidence = _parse_sub_label(after.get("sub_label"))
-            if not name or not _first_naming(event_id, name):
+            if not name or not _first_naming(event_id, name, confidence):
                 return
             remember_recognition(camera, name, confidence, source="frigate")
             event = _face_event(camera, camera_entity, name, confidence,
@@ -685,10 +688,10 @@ async def register_recognition_listener(hass: HomeAssistant) -> list:
             name = str(body.get("name") or "").strip()
             if name.lower() in _BLANK_NAMES:
                 return
-            if not _first_naming(str(body.get("id") or ""), name):
-                return
             camera = str(body.get("camera") or "").strip()
             confidence = _normalize_score(body.get("score"))
+            if not _first_naming(str(body.get("id") or ""), name, confidence):
+                return
             unknown = name.lower() in ("unknown", "unknown person")
             if camera:
                 remember_recognition(camera, name, confidence, source="frigate_tracked")
