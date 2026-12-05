@@ -947,7 +947,8 @@ async def async_analyze_camera(hass: HomeAssistant, call: ServiceCall, groq_clie
                                speakers: list[str], gate_announce: bool = False,
                                force_images: Optional[list] = None,
                                background: bool = False,
-                               property_only: bool = True) -> dict:
+                               property_only: bool = True,
+                               keep_thinking: bool = False) -> dict:
     """The nova.analyze_camera service, also used by the automatic paths.
 
     Gets a frame (or a clip, with ``frames`` above one, or the given
@@ -1007,6 +1008,9 @@ async def async_analyze_camera(hass: HomeAssistant, call: ServiceCall, groq_clie
                 [{"role": "system", "content": system}, {"role": "user", "content": content}],
                 role="vision", data_category="vision", max_tokens=300, temperature=0.7,
                 model_override=vision_model or None,
+                # A safety check keeps the model's thinking; other looks are
+                # short jobs and run without it.
+                thinking=True if keep_thinking else None,
             )
         analysis = reply.text.strip()
         # What may be read out as it is: a reply cut by its limit keeps only

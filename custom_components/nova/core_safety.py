@@ -814,8 +814,10 @@ class SafetyManager:
             call = _FakeCall({"entity_id": cam_entity, "prompt": _VISION_PROMPT,
                               "announce": False, "record_scene": False})
             client = getattr(self, "groq_client", None) or getattr(self, "_groq", None)
+            # A safety judgement, so the vision model keeps its thinking.
             result = await async_analyze_camera(self.hass, call, client, honorific, None, [],
-                                                gate_announce=True, property_only=False)
+                                                gate_announce=True, property_only=False,
+                                                keep_thinking=True)
             text = ""
             if isinstance(result, dict):
                 text = (result.get("analysis") or result.get("description")

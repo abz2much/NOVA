@@ -451,3 +451,44 @@ def test_every_claude_model_is_treated_as_seeing_images(make):
     provider, _ = make()
     assert provider.capabilities().vision is True
     assert provider.capabilities("claude-anything").vision is True
+
+
+# ── thinking off for short jobs ──────────────────────────────────────────────
+
+# Each model's documented way to turn thinking off. Models that think by
+# default and have no off switch (Opus 5.5, Fable), and older models that do
+# not think unless asked, get no thinking field at all.
+@pytest.mark.parametrize("model, setting", [
+    ("claude-sonnet-5-5", {"type": "between_tools"}),
+    ("claude-haiku-5-5", {"type": "disabled"}),
+    ("claude-sonnet-5", {"type": "disabled"}),
+    ("claude-opus-5", {"type": "disabled"}),
+    ("claude-haiku-5-5-20261101", {"type": "disabled"}),
+    ("claude-opus-5-5", None),
+    ("claude-fable-5-2", None),
+    ("claude-haiku-4-5-20251001", None),
+])
+def test_a_short_job_turns_thinking_off_the_models_way(make, load, model, setting):
+    import dataclasses
+    provider, sent = make()
+    request = load("providers.models").ChatRequest.from_legacy(
+        [{"role": "user", "content": "q"}], model_override=model)
+    provider.complete(dataclasses.replace(request, thinking=False))
+    assert sent[0].get("thinking") == setting
+
+
+def test_a_normal_call_sends_no_thinking_field(make, load):
+    provider, sent = make()
+    request = load("providers.models").ChatRequest.from_legacy(
+        [{"role": "user", "content": "q"}], model_override="claude-sonnet-5-5")
+    provider.complete(request)
+    assert "thinking" not in sent[0]
+
+
+def test_a_refused_thinking_setting_is_retried_once_without_it(make, load):
+    import dataclasses
+    provider, sent = make(RuntimeError('"thinking.type.disabled" is not supported for this model'))
+    request = load("providers.models").ChatRequest.from_legacy(
+        [{"role": "user", "content": "q"}], model_override="claude-haiku-5-5")
+    assert provider.complete(dataclasses.replace(request, thinking=False)).text == "ok"
+    assert [s.get("thinking") for s in sent] == [{"type": "disabled"}, None]

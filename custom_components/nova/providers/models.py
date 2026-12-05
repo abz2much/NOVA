@@ -261,6 +261,9 @@ class ChatRequest:
     max_tokens: int = 512
     temperature: float = 0.7
     model: Optional[str] = None     # per-call override; None = the adapter's model
+    # False for a short fixed job: an adapter that knows how turns the
+    # model's thinking off, so it cannot use up a small output limit.
+    thinking: bool = True
 
     @classmethod
     def from_legacy(

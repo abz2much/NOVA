@@ -897,6 +897,16 @@ async def test_analyse_quiet_scene_manual_and_auto(cam, env):
     env.hass.close_pending()
 
 
+@pytest.mark.parametrize("keep, sent", [(False, None), (True, True)])
+async def test_the_vision_call_keeps_thinking_only_when_asked(cam, env, keep, sent):
+    env.chat.replies[:] = ["Empty drive.", env.judge(notable=False, speak="")]
+    await cam.async_analyze_camera(env.hass, env.call(), None, "", None, [],
+                                   gate_announce=True, keep_thinking=keep)
+    vision = env.chat.calls[0]
+    assert vision["role"] == "vision" and vision.get("thinking") is sent
+    env.hass.close_pending()
+
+
 async def test_a_cut_description_is_spoken_in_whole_sentences(cam, env):
     cut = types.SimpleNamespace(text="The drive is empty. A van is parked at the", truncated=True)
     env.chat.replies[:] = [cut, env.judge(notable=False, speak="")]
