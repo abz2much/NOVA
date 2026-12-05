@@ -6,7 +6,7 @@
 
 ### Fixed
 - **The night sweep acted on entities excluded from Nova.** Excluded locks and covers are now left alone, as everywhere else Nova picks entities by itself.
-- **Nova could say a device was done when nothing ran.** When a model answered a device command with words and no tool call, that "done" was passed on. Nova now asks the model once more to act, and if it still does not, says it couldn't do it. English commands only for now.
+- **Nova could say a device was done when nothing ran.** When a model answered a device command with words and no tool call, that "done" was passed on. Nova now asks the model once more to act, and if it still does not, says it couldn't do it. English commands only for now, and only when no tool at all ran in that turn.
 - **A briefing could call the house secure while something was open.** A "secure" or "all clear" claim while a door, window or lock is listed open or unlocked now swaps the briefing for the plain facts.
 - **Briefings missed garages and gates that exist only as a cover.** Open door, garage, gate and window covers are now listed, once each.
 

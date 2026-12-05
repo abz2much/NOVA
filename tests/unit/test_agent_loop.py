@@ -143,9 +143,12 @@ async def test_a_malformed_call_then_a_connection_error_is_reported_as_connectiv
 _FALSE_DONE = {"text": "Done, the front door is locked.", "tool_calls": []}
 
 
+@pytest.mark.parametrize("said", [
+    "lock up", "please lock the front door", "Nova, can you lock the front door",
+    "could you please lock up?"])
 async def test_a_command_answered_without_a_tool_is_asked_once_more_and_then_acts(
-        loop, monkeypatch):
-    result, client, hass, _ = await _run(loop, monkeypatch, [
+        loop, monkeypatch, said):
+    result, client, hass, _ = await _run(loop, monkeypatch, said=said, script=[
         _FALSE_DONE,
         {"text": "", "tool_calls": [_tc("control_device", {"entity_id": "lock.front_door",
                                                           "action": "lock"})]},
@@ -168,6 +171,9 @@ async def test_a_command_still_answered_without_a_tool_is_never_reported_done(
     ("is the front door locked?", "Yes, the front door is locked."),     # a question
     ("lock up", "I couldn't find a lock called that."),                  # admits it
     ("lock up", "Which lock do you mean?"),                              # asks back
+    ("anything open?", "The back door is open."),                        # questions that
+    ("tell me what's open", "The back door is open."),                   # use a command
+    ("let me know if the garage is open", "The garage is closed."),      # word
 ])
 async def test_a_reply_without_a_tool_is_kept_when_it_claims_no_action(
         loop, monkeypatch, said, reply):

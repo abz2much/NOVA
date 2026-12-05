@@ -10,6 +10,7 @@ tier before Nova admits it cannot connect.
 from __future__ import annotations
 
 import json
+import re
 import logging
 from contextlib import AsyncExitStack
 from typing import Any, Optional
@@ -292,11 +293,13 @@ _ACT_NOW = (
     "You replied without calling any tool, so nothing was done. The person "
     "asked you to control a device. Call control_device for it now (or "
     "bulk_control for several); call search_entities first if you need an "
-    "entity_id. Do not say it is done until a tool has done it.")
+    "entity_id. Do not say it is done until a tool has done it. If they only "
+    "asked a question, answer it and do not claim any change.")
 _NOT_DONE = ("I couldn't carry that out, so nothing was changed. "
              "Please try again or name the device.")
-_QUESTION_START = ("is ", "are ", "was ", "were ", "what", "which", "who", "when",
-                   "where", "why", "how", "did ", "does ", "do ", "has ", "have ")
+_LEAD_IN = re.compile(
+    r"^(?:hey |ok |okay )?(?:nova|please|kindly|go ahead and|and|then|now|just"
+    r"|can you|could you|would you|will you|i want you to|i'd like you to)\s+")
 _ADMITS = ("couldn't", "could not", "can't", "cannot", "unable", "not able",
            "didn't", "did not", "don't see", "do not see", "not found", "no device",
            "no matching", "wasn't able", "was not able", "not sure which")
@@ -317,9 +320,17 @@ def _person_words(user_input, messages) -> str:
 def _unrun_command(said: str, reply: str) -> bool:
     """True when the person gave a device command and the reply, with no
     tool run, neither admits it did nothing nor asks back."""
-    from ..local_engine import _COMMAND_WORDS, _any_word
-    words = " ".join(said.lower().split())
-    if not words or words.startswith(_QUESTION_START) or not _any_word(words, _COMMAND_WORDS):
+    from ..local_engine import _COMMAND_WORDS
+    words = re.sub(r"[^\w\s']", " ", said.lower())
+    words = " ".join(words.split())
+    # Polite lead-ins go first; the rest must start with a command word, so
+    # "tell me what's open" or "anything open?" stay questions.
+    while True:
+        shorter = _LEAD_IN.sub("", words, count=1)
+        if shorter == words:
+            break
+        words = shorter
+    if not words.startswith(tuple(w + " " for w in _COMMAND_WORDS) + _COMMAND_WORDS):
         return False
     answer = (reply or "").strip().lower().replace("’", "'")
     return bool(answer) and not answer.endswith("?") and not any(m in answer for m in _ADMITS)

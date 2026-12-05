@@ -484,7 +484,7 @@ _WAY_IN_REASON = ("unlocking, disarming or opening a way in is never automated f
 
 def _opens_a_way_in(hass, steps) -> bool:
     """Whether any step, however nested, unlocks, disarms, or opens a door,
-    garage or gate cover."""
+    garage or gate cover, or a cover that cannot be read."""
     if isinstance(steps, list):
         return any(_opens_a_way_in(hass, step) for step in steps)
     if not isinstance(steps, dict):
@@ -496,7 +496,9 @@ def _opens_a_way_in(hass, steps) -> bool:
         targets = steps.get("entity_id") or (steps.get("target") or {}).get("entity_id")
         for eid in targets if isinstance(targets, list) else [targets]:
             state = hass.states.get(eid) if isinstance(eid, str) else None
-            if state is not None and state.attributes.get("device_class") in _WAY_IN_COVERS:
+            # A cover that cannot be read right now might be a garage: fail closed.
+            if (state is None or state.state in ("unavailable", "unknown")
+                    or state.attributes.get("device_class") in _WAY_IN_COVERS):
                 return True
     return any(_opens_a_way_in(hass, value) for value in steps.values()
                if isinstance(value, (list, dict)))
