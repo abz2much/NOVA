@@ -297,6 +297,28 @@ _ACT_NOW = (
     "asked a question, answer it and do not claim any change.")
 _NOT_DONE = ("I couldn't carry that out, so nothing was changed. "
              "Please try again or name the device.")
+_UNREADABLE_CALL = "I couldn't carry that out. Please ask again."
+
+
+def _written_call(result, tools: list):
+    """(result, None) with a tool call the model wrote as text made a real
+    call, when it names a tool on offer; (result, None) unchanged when the
+    reply is not a call; (None, reply) when it is shaped like a call that
+    cannot be run, so the raw call is never spoken."""
+    from dataclasses import replace
+    from ..providers.models import ToolCall
+    from .text_calls import looks_like_call, written_call
+    found = written_call(result.text)
+    offered = {t.get("function", {}).get("name") for t in tools or ()}
+    if found is not None and found[0] in offered:
+        _LOGGER.info("Agent: running the %s call the model wrote as text", found[0])
+        import uuid
+        call = ToolCall(id=f"written-{uuid.uuid4().hex[:12]}", name=found[0], args=found[1])
+        return replace(result, text="", tool_calls=(call,)), None
+    if found is not None or looks_like_call(result.text):
+        _LOGGER.warning("Agent: the model wrote a tool call as text that cannot be run")
+        return None, _UNREADABLE_CALL
+    return result, None
 _LEAD_IN = re.compile(
     r"^(?:hey |ok |okay )?(?:nova|please|kindly|go ahead and|and|then|now|just"
     r"|can you|could you|would you|will you|i want you to|i'd like you to)\s+")
@@ -677,6 +699,10 @@ async def _run_agent_turn(
             return final
         if result is None:
             continue
+        if not result.tool_calls:
+            result, unreadable = _written_call(result, exchange.tools)
+            if unreadable is not None:
+                return unreadable
         tool_calls = list(result.tool_calls)
         if not tool_calls and not exchange.tools_called and _unrun_command(said, result.text):
             # A device command answered with words alone: nothing happened.
