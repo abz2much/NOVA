@@ -1,3 +1,14 @@
+## [8.87.2] Voice setup stops using the Supervisor token
+
+### Fixed
+- **No more "Deprecated use of the Supervisor API token" Repair.** The voice add-on setup (Piper, Whisper, openWakeWord) called the Supervisor at `http://supervisor` with `SUPERVISOR_TOKEN`. Supervisor 2026.12 reports this, and Home Assistant 2027.6 removes it. Nova now uses Home Assistant's own Supervisor client, which goes over the Supervisor's socket from Home Assistant 2026.12. On older Home Assistant the client works as before.
+- Whether Home Assistant runs under the Supervisor is now read from its hassio integration, not from the token.
+
+### Changed
+- An add-on is installed through the add-on store only. The second route, `/addons/<slug>/install`, is gone.
+- An install or start request that times out (older Home Assistant gives up after 10 seconds) no longer counts as a failure. The Supervisor carries on, so Nova keeps waiting: up to 5 minutes for an install and 60 seconds for a start, as before.
+- A refused install or start is now logged as a warning.
+
 ## [8.87.1] The act retry respects caution
 
 ### Fixed
