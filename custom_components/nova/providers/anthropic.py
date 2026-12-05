@@ -124,6 +124,9 @@ class AnthropicProvider(LLMProvider):
     requires_credential = True
     # Turned off for this client once `temperature` is refused (see _create).
     _send_temperature: bool = True
+    # Models that refused their thinking-off setting (see _create): later
+    # calls to them leave it out instead of paying a failed call first.
+    _thinking_refused: frozenset = frozenset()
 
     def __init__(self, api_key: str, model: str, base_url: Optional[str] = None):
         super().__init__(api_key, model, base_url)
@@ -206,7 +209,7 @@ class AnthropicProvider(LLMProvider):
                  "input_schema": tool.parameters}
                 for tool in request.tools
             ]
-        if not request.thinking:
+        if not request.thinking and body["model"] not in self._thinking_refused:
             off = thinking_off_setting(body["model"])
             if off is not None:
                 body["thinking"] = dict(off)
@@ -237,6 +240,7 @@ class AnthropicProvider(LLMProvider):
                     self._send_temperature = False
                 elif "thinking" in body and "thinking" in text:
                     body.pop("thinking")
+                    self._thinking_refused = self._thinking_refused | {body.get("model")}
                 else:
                     raise
         return self._client.messages.create(**body)

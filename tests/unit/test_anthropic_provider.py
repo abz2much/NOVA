@@ -492,3 +492,20 @@ def test_a_refused_thinking_setting_is_retried_once_without_it(make, load):
         [{"role": "user", "content": "q"}], model_override="claude-haiku-5-5")
     assert provider.complete(dataclasses.replace(request, thinking=False)).text == "ok"
     assert [s.get("thinking") for s in sent] == [{"type": "disabled"}, None]
+
+
+def test_after_a_model_refuses_thinking_off_later_calls_leave_it_out(make, load):
+    """Only for that model: another model on the same client still gets it."""
+    import dataclasses
+    provider, sent = make(RuntimeError('"thinking.type.disabled" is not supported'))
+    models = load("providers.models")
+
+    def short(model):
+        request = models.ChatRequest.from_legacy([{"role": "user", "content": "q"}],
+                                                 model_override=model)
+        provider.complete(dataclasses.replace(request, thinking=False))
+    short("claude-haiku-5-5")
+    short("claude-haiku-5-5")
+    short("claude-sonnet-5")
+    assert [s.get("thinking") for s in sent] == [
+        {"type": "disabled"}, None, None, {"type": "disabled"}]
