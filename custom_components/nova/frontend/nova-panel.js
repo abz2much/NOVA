@@ -5972,8 +5972,10 @@ ${this._dockHtml()}`;
           <button class="mode-chip danger" id="newCamDisableAll">Disable all</button>
         </div>
       </div>`;
+    const pkg = new Set(this._exclArr(cfg.package_photo_cameras));
     const rows = cams.map(c => {
       const enabled = c.enabled !== false;
+      const parcels = pkg.has(c.entity_id);
       const custom = names[c.entity_id] || "";
       const mode = c.location_mode || "auto";
       const resolved = c.outdoor ? "outdoor" : "indoor";
@@ -5983,6 +5985,10 @@ ${this._dockHtml()}`;
           <div class="cfg-row">
             <label>${this._esc(c.entity_id)}</label>
             <button class="toggle-btn ${enabled ? "on" : "off"} new-cam-enable-toggle" data-cam="${this._esc(c.entity_id)}">${enabled ? "ON" : "OFF"}</button>
+          </div>
+          <div class="cfg-row">
+            <label>Check for parcels <span class="toggle-desc">for the camera that sees where parcels are left</span></label>
+            <button class="toggle-btn ${parcels ? "on" : "off"} new-cam-pkg-toggle" data-cam="${this._esc(c.entity_id)}">${parcels ? "ON" : "OFF"}</button>
           </div>
           <div class="cfg-row">
             <label class="field"><span>Name</span>
@@ -6015,7 +6021,7 @@ ${this._dockHtml()}`;
         <button class="toggle-btn ${cfg.package_detection === true ? "on" : "off"}" data-cfg-key="package_detection" data-cfg-val="${cfg.package_detection === true ? "false" : "true"}">${cfg.package_detection === true ? "ON" : "OFF"}</button>
       </div>
       <div class="cfg-row">
-        <label>Package photo checks — look for parcels in camera photos (an AI call each)</label>
+        <label>Package photo checks — look for parcels in camera photos (an AI call each) <span class="toggle-desc">only the cameras set to check for parcels below</span></label>
         <button class="toggle-btn ${cfg.package_photo_checks !== false ? "on" : "off"}" data-cfg-key="package_photo_checks" data-cfg-val="${cfg.package_photo_checks !== false ? "false" : "true"}">${cfg.package_photo_checks !== false ? "ON" : "OFF"}</button>
       </div>
       <div class="cfg-row">
@@ -6061,6 +6067,18 @@ ${this._dockHtml()}`;
       btn.addEventListener("click", () => {
         const cam = btn.getAttribute("data-cam"), cur = curDisabled(), isOff = cur.includes(cam);
         applyDisabled(isOff ? cur.filter(c => c !== cam) : [...cur, cam]);
+      });
+    });
+    root.querySelectorAll(".new-cam-pkg-toggle[data-cam]").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        const cam = btn.getAttribute("data-cam");
+        const cur = this._exclArr((this._data()?.config || {}).package_photo_cameras);
+        const next = cur.includes(cam) ? cur.filter(c => c !== cam) : [...cur, cam];
+        try {
+          await this._hass.callWS({ type: "nova/update_config", key: "package_photo_cameras", value: JSON.stringify(next) });
+          if (this._liveData?.config) this._liveData.config.package_photo_cameras = next;
+          this._rerenderCameraSettings();
+        } catch (err) { this._fail(err, "parcel check camera"); }
       });
     });
     root.getElementById("newCamListToggle")?.addEventListener("click", () => {

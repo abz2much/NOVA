@@ -1,7 +1,8 @@
 """Delivery and mail improvements to package_monitor (8.7.6):
 
-  1. watched_cameras matches whole word tokens, so wide views such as
-     camera.front_yard are no longer swept.
+  1. The photo sweep checks only the cameras chosen in Settings (8.89.0;
+     it used to guess porch views from their names). Names are still
+     matched on whole word tokens to pick porch motion sensors.
   2. A 30 minute speech cooldown per (camera, kind). Only speech is gated.
   3. Porch motion and mailbox sensors can bring a check forward.
 """
@@ -88,24 +89,31 @@ def cams(pm, load, fake_hass, monkeypatch):
     return fake_hass
 
 
-@pytest.mark.parametrize("name", [
-    "front_door", "frontdoor", "front_door_hd", "porch", "doorbell",
-    "front", "frontdoor_hd", "front_porch_wide", "frontporch", "frontdoorbell",
-    "back_porch", "front_door_2", "frontdoor2", "my_doorbell",
-])
-def test_front_door_and_porch_names_are_watched(pm, cams, name):
-    cams.states.set(f"camera.{name}", "idle")
-    assert pm.watched_cameras(cams) == [f"camera.{name}"]
+def _choose(pm, monkeypatch, cameras):
+    settings = {"package_photo_cameras": cameras}
+    monkeypatch.setattr(pm, "_runtime", lambda h, k, d: settings.get(k, d))
 
 
-@pytest.mark.parametrize("name", [
-    "front_yard", "front_garden", "front_driveway", "backyard", "garage",
-    "frontyard", "front_garage_door", "porch_driveway", "front_lawn",
-    "street", "front_gate", "porch_patio", "hallway", "kitchen",
-])
-def test_wide_views_and_other_rooms_are_not_watched(pm, cams, name):
-    cams.states.set(f"camera.{name}", "idle")
+def test_no_camera_is_swept_until_one_is_chosen(pm, cams):
+    """5 Dec 2026: the sweep picked camera.front by its name, a camera that
+    does not see the parcels, while the doorbell that does was skipped."""
+    for name in ("front", "front_door", "doorbell", "porch"):
+        cams.states.set(f"camera.{name}", "idle")
     assert pm.watched_cameras(cams) == []
+
+
+@pytest.mark.parametrize("chosen", [
+    ["camera.front_yard", "camera.missing", "camera.switched_off"],
+    '["camera.front_yard", "camera.missing", "camera.switched_off"]',
+])
+def test_only_the_chosen_cameras_that_are_in_use_are_swept(pm, cams, load, monkeypatch,
+                                                            chosen):
+    cams.states.set("camera.front_yard", "idle")
+    cams.states.set("camera.front", "idle")
+    cams.states.set("camera.switched_off", "idle")
+    monkeypatch.setattr(load("camera"), "_disabled_cameras", lambda: {"camera.switched_off"})
+    _choose(pm, monkeypatch, chosen)
+    assert pm.watched_cameras(cams) == ["camera.front_yard"]
 
 
 def test_configured_camera_bypasses_the_name_filter(pm, cams):
@@ -418,6 +426,7 @@ async def test_motion_sweep_keeps_the_existing_second_look_and_cooldown(
     monkeypatch.setattr(pm.asyncio, "sleep", _sleep)
     fake_hass = cams
     fake_hass.states.set("camera.front_door", "idle")
+    _choose(pm, monkeypatch, ["camera.front_door"])
     frames = []
 
     async def _detect(hass, client, eid):

@@ -1372,5 +1372,8 @@
   "stated": "angivet",
   "total tokens in/out {input}/{output}": "total tokens in/out {input}/{output}",
   "cost {cost}": "cost {cost}",
-  "Package photo checks — look for parcels in camera photos (an AI call each)": "Pakkefototjek — led efter pakker på kamerabilleder (ét AI-kald hver gang)"
+  "Package photo checks — look for parcels in camera photos (an AI call each)": "Pakkefototjek — led efter pakker på kamerabilleder (ét AI-kald hver gang)",
+  "Check for parcels": "Tjek for pakker",
+  "for the camera that sees where parcels are left": "for kameraet, der ser, hvor pakker bliver stillet",
+  "only the cameras set to check for parcels below": "kun kameraerne nedenfor, der er sat til at tjekke for pakker"
 }

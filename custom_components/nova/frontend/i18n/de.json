@@ -1372,5 +1372,8 @@
   "Nova can't use this sensor as a cost, so it uses its own estimate.": "Nova kann diesen Sensor nicht als Kosten verwenden und nutzt daher die eigene Schätzung.",
   "total tokens in/out {input}/{output}": "total tokens in/out {input}/{output}",
   "cost {cost}": "cost {cost}",
-  "Package photo checks — look for parcels in camera photos (an AI call each)": "Paket-Fotoprüfung — Pakete auf Kamerafotos suchen (je ein KI-Aufruf)"
+  "Package photo checks — look for parcels in camera photos (an AI call each)": "Paket-Fotoprüfung — Pakete auf Kamerafotos suchen (je ein KI-Aufruf)",
+  "Check for parcels": "Nach Paketen suchen",
+  "for the camera that sees where parcels are left": "für die Kamera, die sieht, wo Pakete abgelegt werden",
+  "only the cameras set to check for parcels below": "nur die unten zur Paketsuche eingestellten Kameras"
 }

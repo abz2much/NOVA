@@ -3699,6 +3699,14 @@ if (require.main === module) setTimeout(async () => {
   checks.push(["settings tab: Cameras disable toggle saves disabled_cameras and re-renders just the camera list",
     _updateConfigCalls.some(c => c.key === "disabled_cameras" && c.value === JSON.stringify(["camera.front"]))
     && sRoot.querySelector('.new-cam-enable-toggle[data-cam="camera.front"]')?.classList.contains("off")]);
+  // 8.89.0: the package photo check uses only the cameras picked here.
+  const pkgToggle = sRoot.querySelector('.new-cam-pkg-toggle[data-cam="camera.front"]');
+  pkgToggle?.click();
+  await new Promise(r => setTimeout(r, 20));
+  checks.push(["settings tab: a camera's parcel check toggle saves package_photo_cameras",
+    !!pkgToggle
+    && _updateConfigCalls.some(c => c.key === "package_photo_cameras" && c.value === JSON.stringify(["camera.front"]))
+    && elNew.shadowRoot.querySelector('.new-cam-pkg-toggle[data-cam="camera.front"]')?.classList.contains("on")]);
   sRoot = elNew.shadowRoot;
   const outdoorChip = sRoot.querySelector('.new-cam-loc-chip[data-cam="camera.front"][data-loc="outdoor"]');
   outdoorChip.click();
