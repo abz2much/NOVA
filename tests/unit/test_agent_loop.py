@@ -50,7 +50,8 @@ def loop(load, monkeypatch):
     return mod
 
 
-async def _run(loop, monkeypatch, script, *, fallback=None, config=None, user_input=True):
+async def _run(loop, monkeypatch, script, *, fallback=None, config=None, user_input=True,
+               said="lock up"):
     client = _Client(script)
 
     async def primary(*a, **k):
@@ -68,9 +69,9 @@ async def _run(loop, monkeypatch, script, *, fallback=None, config=None, user_in
     hass = FakeHass()
     hass.states.set("lock.front_door", "unlocked", friendly_name="Front Door")
     result = await loop.run_agent(
-        hass, messages=[{"role": "user", "content": "lock up"}], persona="P",
+        hass, messages=[{"role": "user", "content": said}], persona="P",
         provider_name="fake", api_key="", model="m",
-        user_input=FakeUserInput("lock up") if user_input else None,
+        user_input=FakeUserInput(said) if user_input else None,
         config={} if config is None else config)
     hass.close_pending()
     return result, client, hass, tiers
@@ -82,7 +83,7 @@ async def test_a_too_large_request_is_retried_once_with_the_slim_tool_set(loop, 
     result, client, hass, _ = await _run(loop, monkeypatch, [
         RuntimeError("Error code: 413 - request too large for model"),
         {"text": "All locked.", "tool_calls": []},
-    ])
+    ], said="how is the house?")
     assert result == "All locked."
     assert len(_tool_names(client.calls[0])) > len(loop._SLIM_TOOLS)
     assert _tool_names(client.calls[1]) == set(loop._SLIM_TOOLS)
@@ -134,13 +135,78 @@ async def test_a_malformed_call_then_a_connection_error_is_reported_as_connectiv
     assert "connectivity issues" in result and hass.service_calls == []
 
 
+# ── a device command answered with words and no tool call ───────────────────
+# A model can reply "Done, it's locked" without calling any tool, so nothing
+# happened. Nova asks it once more to act, and never passes on a "done" it
+# did not do.
+
+_FALSE_DONE = {"text": "Done, the front door is locked.", "tool_calls": []}
+
+
+@pytest.mark.parametrize("said", [
+    "lock up", "please lock the front door", "Nova, can you lock the front door",
+    "could you please lock up?"])
+async def test_a_command_answered_without_a_tool_is_asked_once_more_and_then_acts(
+        loop, monkeypatch, said):
+    result, client, hass, _ = await _run(loop, monkeypatch, said=said, script=[
+        _FALSE_DONE,
+        {"text": "", "tool_calls": [_tc("control_device", {"entity_id": "lock.front_door",
+                                                          "action": "lock"})]},
+        {"text": "Locked.", "tool_calls": []}])
+    assert result == "Locked."
+    assert hass.service_calls == [("lock", "lock", {"entity_id": "lock.front_door"})]
+    assert "control_device" in client.calls[1]["messages"][-1]["content"]
+
+
+async def test_a_command_still_answered_without_a_tool_is_never_reported_done(
+        loop, monkeypatch):
+    result, client, hass, _ = await _run(loop, monkeypatch, [_FALSE_DONE, _FALSE_DONE])
+    assert hass.service_calls == []
+    assert result != _FALSE_DONE["text"]
+    assert "couldn't" in result.lower()
+    assert len(client.calls) == 2                                   # asked once more, no loop
+
+
+async def test_a_tool_that_failed_keeps_the_models_own_explanation(loop, monkeypatch):
+    """A call was made and failed: the model's account of it stands; it is
+    never told it called no tool."""
+    explained = {"text": "The garage door is offline right now.", "tool_calls": []}
+    result, client, hass, _ = await _run(loop, monkeypatch, [
+        {"text": "", "tool_calls": [_tc("control_device", {"entity_id": "lock.nowhere",
+                                                          "action": "lock"})]},
+        explained], said="lock the garage")
+    assert result == explained["text"] and len(client.calls) == 2
+
+
+@pytest.mark.parametrize("said, reply", [
+    ("is the front door locked?", "Yes, the front door is locked."),     # a question
+    ("lock up", "I couldn't find a lock called that."),                  # admits it
+    ("lock up", "Which lock do you mean?"),                              # asks back
+    ("anything open?", "The back door is open."),                        # questions that
+    ("tell me what's open", "The back door is open."),                   # use a command
+    ("let me know if the garage is open", "The garage is closed."),      # word
+    ("Closest pharmacy to me?", "The nearest is on Main Street."),       # a command word
+    ("Playlist ideas for a party", "Try some 80s pop."),                 # only as the
+    ("Opening hours of the tip", "It opens at nine."),                   # start of a
+    ("Volume of a cylinder?", "Pi r squared h."),                        # longer word
+    ("locks", "You have two locks."),
+    ("lock the front door", "The front door is already locked."),        # nothing to do
+    ("lock the front door", "I'm not allowed to do that."),              # refused
+])
+async def test_a_reply_without_a_tool_is_kept_when_it_claims_no_action(
+        loop, monkeypatch, said, reply):
+    result, client, hass, _ = await _run(
+        loop, monkeypatch, [{"text": reply, "tool_calls": []}], said=said)
+    assert result == reply and len(client.calls) == 1
+
+
 # ── provider fallback ───────────────────────────────────────────────────────
 
 async def test_a_failing_primary_hands_the_turn_to_the_reasoning_tier(loop, monkeypatch):
     fallback = _Client([{"text": "Fallback here.", "tool_calls": []}])
     result, client, _h, tiers = await _run(
         loop, monkeypatch, [RuntimeError("503 service unavailable")],
-        fallback=fallback, config={"llm_provider": "fake"})
+        fallback=fallback, config={"llm_provider": "fake"}, said="how is the house?")
     assert result == "Fallback here." and tiers == ["reasoning"]
     # The fallback sees the same conversation and the same tools.
     assert fallback.calls[0]["messages"] == client.calls[0]["messages"]

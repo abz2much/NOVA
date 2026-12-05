@@ -10,6 +10,7 @@ tier before Nova admits it cannot connect.
 from __future__ import annotations
 
 import json
+import re
 import logging
 from contextlib import AsyncExitStack
 from typing import Any, Optional
@@ -283,6 +284,61 @@ def _is_too_large(exc: Exception) -> bool:
     return any(marker in text for marker in _TOO_LARGE_MARKERS)
 
 
+# ── a device command answered with words alone ──────────────────────────────
+# A model (often a small local one) can answer "turn on the TV and the lamp"
+# with "Done, both are on" and call no tool, so nothing happened. English
+# only for now: the command words are the local engine's.
+
+_ACT_NOW = (
+    "You replied without calling any tool, so nothing was done. The person "
+    "asked you to control a device. Call control_device for it now (or "
+    "bulk_control for several); call search_entities first if you need an "
+    "entity_id. Do not say it is done until a tool has done it. If they only "
+    "asked a question, answer it and do not claim any change.")
+_NOT_DONE = ("I couldn't carry that out, so nothing was changed. "
+             "Please try again or name the device.")
+_LEAD_IN = re.compile(
+    r"^(?:hey |ok |okay )?(?:nova|please|kindly|go ahead and|and|then|now|just"
+    r"|can you|could you|would you|will you|i want you to|i'd like you to)\s+")
+_ADMITS = ("couldn't", "could not", "can't", "cannot", "unable", "not able",
+           "didn't", "did not", "don't see", "do not see", "not found", "no device",
+           "no matching", "wasn't able", "was not able", "not sure which", "already",
+           "not allowed", "not permitted", "isn't possible", "not possible", "refuse")
+
+
+def _person_words(user_input, messages) -> str:
+    """What the person said this turn, or "" when nobody did (scheduled
+    work, follow ups)."""
+    if user_input is None:
+        return ""
+    text = getattr(user_input, "text", "") or ""
+    if not text:
+        last: dict = next((m for m in reversed(messages or []) if m.get("role") == "user"), {})
+        text = str(last.get("content") or "")
+    return text
+
+
+def _unrun_command(said: str, reply: str) -> bool:
+    """True when the person gave a device command and the reply, with no
+    tool call made, neither admits it did nothing nor asks back."""
+    from ..local_engine import _COMMAND_WORDS
+    words = re.sub(r"[^\w\s']", " ", said.lower())
+    words = " ".join(words.split())
+    # Polite lead-ins go first; the rest must start with a command word, so
+    # "tell me what's open" or "anything open?" stay questions.
+    while True:
+        shorter = _LEAD_IN.sub("", words, count=1)
+        if shorter == words:
+            break
+        words = shorter
+    # A whole command word, not used as a noun ("volume of a cylinder").
+    starts = r"(?:" + "|".join(re.escape(w) for w in _COMMAND_WORDS) + r")\b(?!\s+of\b)"
+    if not re.match(starts, words):
+        return False
+    answer = (reply or "").strip().lower().replace("’", "'")
+    return bool(answer) and not answer.endswith("?") and not any(m in answer for m in _ADMITS)
+
+
 async def run_agent(
     hass: HomeAssistant,
     *,
@@ -401,6 +457,7 @@ class _Exchange:
         self.model = model
         self.slimmed = False   # the one slim retry after a 413 has been used
         self.tools_used: set[str] = set()   # tools that ran without error this turn
+        self.tools_called = False           # any tool call was made this turn, even a failed one
 
     async def ask(self, tools, max_tokens: int = 1024):
         """One provider round trip, recorded as activity."""
@@ -518,6 +575,7 @@ async def _run_tool_calls(hass, tool_calls, exchange: _Exchange, *, grant, ctx,
     unique_search = any(c.name == "search_entities" and _arg(c, "require_unique")
                         for c in tool_calls)
     defer_mutating = unique_search and bool(names & _MUTATING_TOOL_NAMES)
+    exchange.tools_called = True
     for call in tool_calls:
         # The dispatcher's precheck (malformed call, then the grant, which is
         # the security boundary, then deferral) runs before anything at all,
@@ -603,6 +661,8 @@ async def _run_agent_turn(
     if max_iterations is not None:
         rounds = min(MAX_TOOL_ITERATIONS, max(1, int(max_iterations)))
 
+    said = _person_words(user_input, messages) if depth == 0 else ""
+    asked_to_act = False
     for iteration in range(rounds):
         result, final = await exchange.respond(iteration)
         if final is not None:
@@ -610,6 +670,17 @@ async def _run_agent_turn(
         if result is None:
             continue
         tool_calls = list(result.tool_calls)
+        if not tool_calls and not exchange.tools_called and _unrun_command(said, result.text):
+            # A device command answered with words alone: nothing happened.
+            # Ask once more to act; never pass on a "done" that was not done.
+            if asked_to_act:
+                _LOGGER.warning("Agent: a device command got no tool call twice; "
+                                "not reporting it done")
+                return _NOT_DONE
+            asked_to_act = True
+            exchange.working.append(result.assistant_message())
+            exchange.working.append({"role": "user", "content": _ACT_NOW})
+            continue
         if not tool_calls:
             if depth == 0:
                 await presentation.present_turn(hass, exchange.tools_used)

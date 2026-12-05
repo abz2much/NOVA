@@ -35,8 +35,12 @@ needs, what it does by itself, and what it never does without you.
 - **Lockdown.** When the alarm is armed, Nova can lock the doors and close
   the covers it controls. It is off until you turn it on. With it on, Nova
   also locks the doors and closes open covers at night while the household
-  is asleep. The night sweep closes every open cover, blinds included; the
-  armed lockdown closes only doors, garages, windows and gates. About 25
+  is asleep. The night sweep closes only door, garage and gate covers that
+  can close. It never closes windows, blinds, shutters or curtains, which may
+  be the way out of a room in a fire, and never touches anything you have
+  excluded from Nova. A cover with no device class is not closed either, so
+  give a garage, door or gate cover that device class in Home Assistant. The armed lockdown closes doors, garages, windows and
+  gates. About 25
   seconds later the night sweep checks each one, and only says the house is
   secured when every lock reads locked and every cover reads closed. Anything
   that did not take is named and sent to your phones once, then left alone

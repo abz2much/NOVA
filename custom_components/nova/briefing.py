@@ -38,6 +38,7 @@ CONVERSATIONS_DB: Optional[str] = None
 _POWER_WATCH_LEVEL = 500     # a reading above this is worth mentioning
 _EVENT_LIMIT = 10
 _OPENING_CLASSES = frozenset({"door", "window", "garage_door"})
+_OPENING_COVER_CLASSES = frozenset({"door", "garage", "gate", "window"})
 _SERIOUS_LEVELS = ("orange", "red")
 
 
@@ -84,6 +85,14 @@ def _gather_open_things(hass: HomeAssistant) -> list[str]:
     found = [f"{_label(s)} is open"
              for s in hass.states.async_all("binary_sensor")
              if s.state == "on" and s.attributes.get("device_class") in _OPENING_CLASSES]
+    # A garage or gate may exist only as a cover. Blinds and shades are not
+    # ways in. A sensor and a cover with the same name are named once (best
+    # effort: different names are both named).
+    for s in hass.states.async_all("cover"):
+        if s.state == "open" and s.attributes.get("device_class") in _OPENING_COVER_CLASSES:
+            line = f"{_label(s)} is open"
+            if line not in found:
+                found.append(line)
     from .cognitive_core import _lockdown_exempt_locks
     skip = _lockdown_exempt_locks()
     found.extend(f"{_label(s)} is unlocked"
@@ -171,6 +180,9 @@ _GROUNDED_DEVICE_WORDS = (
     ("thermostat", re.compile(r"\b(?:thermostat|heating|setpoint)s?\b"),
      re.compile(r"thermostat|heating|setpoint|climate")),
 )
+# "Secure", "all clear" or "locked up" said while the facts list something
+# open or unlocked is false reassurance. "Security" is not a claim.
+_ALL_CLEAR = re.compile(r"\b(?:secured?|all[\s-]clear|locked\s+up)\b")
 _CLOCK_TIME = re.compile(r"\b(\d{1,2}):(\d{2})\b")
 
 
@@ -187,7 +199,8 @@ def _clock_times(text: str) -> set[tuple[int, int]]:
 
 def ungrounded_briefing_fact(text: str, context: str) -> str:
     """The first thing the briefing says that the facts do not support, or ""
-    when it all checks out. A device kind is checked first, then any clock
+    when it all checks out. A device kind is checked first, then an "all
+    clear" while something is listed open or unlocked, then any clock
     time missing from the facts (reported as "time H:MM", 12 hour). The
     caller swaps a failing briefing for the plain facts; it is never patched."""
     spoken = (text or "").lower()
@@ -195,6 +208,8 @@ def ungrounded_briefing_fact(text: str, context: str) -> str:
     for label, said_pattern, fact_pattern in _GROUNDED_DEVICE_WORDS:
         if said_pattern.search(spoken) and not fact_pattern.search(facts):
             return label
+    if _ALL_CLEAR.search(spoken) and "open/unlocked:" in facts:
+        return "all clear"
     unknown = sorted(_clock_times(spoken) - _clock_times(facts))
     if not unknown:
         return ""

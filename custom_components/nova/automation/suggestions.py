@@ -143,9 +143,9 @@ def service_for(entity_id: str, state: str) -> Optional[dict]:
     wanted = str(state).lower().strip()
     if domain in _ON_OFF_DOMAINS and wanted in ("on", "off"):
         return {"service": f"{domain}.turn_{wanted}", "entity_id": entity_id}
-    if domain == "lock" and wanted in ("locked", "unlocked"):
-        verb = "lock" if wanted == "locked" else "unlock"
-        return {"service": f"lock.{verb}", "entity_id": entity_id}
+    if domain == "lock" and wanted == "locked":
+        # Unlocking is never learned into an automation; it stays advice.
+        return {"service": "lock.lock", "entity_id": entity_id}
     if domain == "cover" and wanted in ("open", "closed", "opening", "closing"):
         # A moving cover is heading for its end state; aim for that.
         verb = "open" if wanted in ("open", "opening") else "close"
