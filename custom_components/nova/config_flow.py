@@ -724,9 +724,17 @@ class NovaOptionsFlow(OptionsFlow):
         return await self._section("email", user_input)
 
     async def _section(self, name: str, user_input: dict[str, Any] | None) -> dict:
-        """Show one section pre-filled with current values, or save it."""
+        """Show one section pre-filled with current values, or save it.
+
+        Home Assistant's form leaves out any field the user emptied, so a
+        field missing from the reply was cleared: it goes back to its
+        default, which for a text box is empty."""
         if user_input is not None:
-            return await self._keep(user_input)
+            submitted = dict(user_input)
+            for key, default, _build in _SECTIONS[name]:
+                if key not in submitted:
+                    submitted[key] = list(default) if isinstance(default, list) else default
+            return await self._keep(submitted)
         fields: dict[Any, Any] = {}
         for key, default, build in _SECTIONS[name]:
             fallback = list(default) if isinstance(default, list) else default

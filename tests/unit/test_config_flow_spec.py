@@ -890,22 +890,41 @@ async def test_runtime_config_falsy_values_other_than_blank_win(opts):
     assert _field(await flow.async_step_routing(None), "bedroom_areas")[2] == []
 
 
+def _defaults(cf, section):
+    """A section's fields at their defaults: what a submit with every
+    field emptied saves."""
+    return {key: list(default) if isinstance(default, list) else default
+            for key, default, _build in cf._SECTIONS[section]}
+
+
 @pytest.mark.parametrize("section", ["core", "routing", "observer", "identity", "email"])
-async def test_section_submit_saves_to_runtime_config_and_entry(opts, section):
+async def test_section_submit_saves_to_runtime_config_and_entry(cf, opts, section):
     flow = opts.make(options={"kept": 1, "imap_host": "old"})
     submitted = {"imap_host": "mail.example", "x": 2}
     res = await getattr(flow, f"async_step_{section}")(submitted)
-    assert res == {"type": "create_entry", "title": "",
-                   "data": {"kept": 1, "imap_host": "mail.example", "x": 2}}
-    assert opts.saved == [submitted] and opts.saved[0] is not submitted
-    assert flow._data == submitted
+    saved = {**_defaults(cf, section), **submitted}
+    assert res == {"type": "create_entry", "title": "", "data": {"kept": 1, **saved}}
+    assert opts.saved == [saved] and opts.saved[0] is not submitted
+    assert flow._data == saved
 
 
-async def test_section_submit_still_finishes_when_the_write_fails(opts, caplog):
+async def test_a_cleared_field_goes_back_to_its_default(opts):
+    """Home Assistant's form leaves out a field the user emptied, so a field
+    missing from the reply was cleared: it goes back to its section default
+    (empty for a text box) instead of keeping the old value."""
+    flow = opts.make(options={"notify_service": "notify.old", "broadcast_group": "media_player.old",
+                              "bedroom_areas": ["area_one"]})
+    res = await flow.async_step_routing({"bedroom_areas": ["area_two"]})
+    assert opts.saved == [{"bedroom_areas": ["area_two"], "ground_floor_areas": [],
+                           "broadcast_group": "", "notify_service": ""}]
+    assert res["data"]["notify_service"] == "" and res["data"]["broadcast_group"] == ""
+
+
+async def test_section_submit_still_finishes_when_the_write_fails(cf, opts, caplog):
     opts.fail = OSError("disk full")
     with caplog.at_level(logging.WARNING):
         res = await opts.make().async_step_routing({"notify_service": "notify.one"})
-    assert res["data"] == {"notify_service": "notify.one"}
+    assert res["data"] == {**_defaults(cf, "routing"), "notify_service": "notify.one"}
     assert "Nova options: nova_config write failed: disk full" in caplog.text
 
 

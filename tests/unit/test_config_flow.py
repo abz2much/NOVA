@@ -164,8 +164,11 @@ async def test_section_saves_independently(config_flow, fake_hass):
     flow = _flow(config_flow, fake_hass)
     res = await flow.async_step_core({"honorific": "boss", "model": "x"})
     assert res["type"] == "create_entry"
-    # only the submitted keys are carried in _data (other sections untouched)
-    assert flow._data == {"honorific": "boss", "model": "x"}
+    # only the core section's keys are carried in _data (other sections
+    # untouched); a core field left out was cleared and is at its default
+    core = {key for key, _default, _build in config_flow._SECTIONS["core"]}
+    assert set(flow._data) == core
+    assert flow._data["honorific"] == "boss" and flow._data["model"] == "x"
 
 
 # ── Credentials step (Phase 2, v7.107.0) ──────────────────────────────────────
