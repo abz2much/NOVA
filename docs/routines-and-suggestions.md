@@ -81,8 +81,9 @@ change how chatty it is.
 
 - Install an automation without your approval.
 - Install a learned automation that unlocks a door, disarms the alarm or
-  opens a door, garage or gate cover, even when you approve it. It stays as
-  advice; set it up yourself if you want it.
+  opens, toggles or moves a door, garage, gate or unclassified cover, even
+  when you approve it. It stays as advice; set it up yourself if you want
+  it.
 - Say in a briefing that the house is secure or all clear while something is
   open or unlocked. That briefing is replaced by the plain facts.
 - Act on an offer before it has earned your trust, or offer what it cannot

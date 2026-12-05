@@ -478,13 +478,15 @@ def _log_install(alias: str, suggestion_id: int) -> None:
 
 _WAY_IN_SERVICES = frozenset({"lock.unlock", "lock.open", "alarm_control_panel.alarm_disarm"})
 _WAY_IN_COVERS = frozenset({"door", "garage", "gate"})
+_COVER_OPENERS = frozenset({"cover.open_cover", "cover.toggle", "cover.set_cover_position"})
 _WAY_IN_REASON = ("unlocking, disarming or opening a way in is never automated from "
                   "learning; set it up yourself if you want it")
 
 
 def _opens_a_way_in(hass, steps) -> bool:
     """Whether any step, however nested, unlocks, disarms, or opens a door,
-    garage or gate cover, or a cover that cannot be read."""
+    garage or gate cover, or a cover whose kind cannot be read. Toggling or
+    setting a position can open a cover too."""
     if isinstance(steps, list):
         return any(_opens_a_way_in(hass, step) for step in steps)
     if not isinstance(steps, dict):
@@ -492,13 +494,15 @@ def _opens_a_way_in(hass, steps) -> bool:
     service = str(steps.get("action") or steps.get("service") or "").lower()
     if service in _WAY_IN_SERVICES:
         return True
-    if service == "cover.open_cover":
+    if service in _COVER_OPENERS:
         targets = steps.get("entity_id") or (steps.get("target") or {}).get("entity_id")
         for eid in targets if isinstance(targets, list) else [targets]:
             state = hass.states.get(eid) if isinstance(eid, str) else None
-            # A cover that cannot be read right now might be a garage: fail closed.
+            # A cover that cannot be read, or has no kind, might be a garage:
+            # fail closed.
+            kind = state.attributes.get("device_class") if state is not None else None
             if (state is None or state.state in ("unavailable", "unknown")
-                    or state.attributes.get("device_class") in _WAY_IN_COVERS):
+                    or kind is None or kind in _WAY_IN_COVERS):
                 return True
     return any(_opens_a_way_in(hass, value) for value in steps.values()
                if isinstance(value, (list, dict)))

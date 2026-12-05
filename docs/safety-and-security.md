@@ -38,7 +38,8 @@ needs, what it does by itself, and what it never does without you.
   is asleep. The night sweep closes only door, garage and gate covers that
   can close. It never closes windows, blinds, shutters or curtains, which may
   be the way out of a room in a fire, and never touches anything you have
-  excluded from Nova. The armed lockdown closes doors, garages, windows and
+  excluded from Nova. A cover with no device class is not closed either, so
+  give a garage, door or gate cover that device class in Home Assistant. The armed lockdown closes doors, garages, windows and
   gates. About 25
   seconds later the night sweep checks each one, and only says the house is
   secured when every lock reads locked and every cover reads closed. Anything

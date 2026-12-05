@@ -167,6 +167,17 @@ async def test_a_command_still_answered_without_a_tool_is_never_reported_done(
     assert len(client.calls) == 2                                   # asked once more, no loop
 
 
+async def test_a_tool_that_failed_keeps_the_models_own_explanation(loop, monkeypatch):
+    """A call was made and failed: the model's account of it stands; it is
+    never told it called no tool."""
+    explained = {"text": "The garage door is offline right now.", "tool_calls": []}
+    result, client, hass, _ = await _run(loop, monkeypatch, [
+        {"text": "", "tool_calls": [_tc("control_device", {"entity_id": "lock.nowhere",
+                                                          "action": "lock"})]},
+        explained], said="lock the garage")
+    assert result == explained["text"] and len(client.calls) == 2
+
+
 @pytest.mark.parametrize("said, reply", [
     ("is the front door locked?", "Yes, the front door is locked."),     # a question
     ("lock up", "I couldn't find a lock called that."),                  # admits it
@@ -174,6 +185,13 @@ async def test_a_command_still_answered_without_a_tool_is_never_reported_done(
     ("anything open?", "The back door is open."),                        # questions that
     ("tell me what's open", "The back door is open."),                   # use a command
     ("let me know if the garage is open", "The garage is closed."),      # word
+    ("Closest pharmacy to me?", "The nearest is on Main Street."),       # a command word
+    ("Playlist ideas for a party", "Try some 80s pop."),                 # only as the
+    ("Opening hours of the tip", "It opens at nine."),                   # start of a
+    ("Volume of a cylinder?", "Pi r squared h."),                        # longer word
+    ("locks", "You have two locks."),
+    ("lock the front door", "The front door is already locked."),        # nothing to do
+    ("lock the front door", "I'm not allowed to do that."),              # refused
 ])
 async def test_a_reply_without_a_tool_is_kept_when_it_claims_no_action(
         loop, monkeypatch, said, reply):

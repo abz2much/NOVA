@@ -231,12 +231,17 @@ async def test_an_advice_only_suggestion_is_acknowledged_but_nothing_is_written(
     [{"delay": "00:01:00"}, {"service": "cover.open_cover", "entity_id": "cover.gate"}],
     {"service": "cover.open_cover", "entity_id": "cover.missing"},  # can't be read: fail closed
     {"service": "cover.open_cover", "entity_id": "cover.offline"},
+    {"service": "cover.toggle", "entity_id": "cover.garage"},
+    {"service": "cover.set_cover_position", "entity_id": "cover.gate", "position": 100},
+    {"action": "cover.open_cover", "target": {"entity_id": "cover.garage"}},
+    {"service": "cover.open_cover", "entity_id": "cover.no_class"},  # might be a garage
 ])
 async def test_a_suggestion_that_opens_a_way_in_is_kept_as_advice(pa, wire, action):
     w = wire(_row(10, "learned", _stored("a", {"platform": "time", "at": "07:30:00"}, action)))
     w.hass.states.set("cover.garage", "closed", device_class="garage")
     w.hass.states.set("cover.gate", "closed", device_class="gate")
     w.hass.states.set("cover.offline", "unavailable")
+    w.hass.states.set("cover.no_class", "closed")
     res = await pa.install_approved_suggestion(w.hass, 10)
     assert res["ok"] is True and res["installed"] is False
     assert "never automated" in res["reason"]

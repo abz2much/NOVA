@@ -86,7 +86,8 @@ def _gather_open_things(hass: HomeAssistant) -> list[str]:
              for s in hass.states.async_all("binary_sensor")
              if s.state == "on" and s.attributes.get("device_class") in _OPENING_CLASSES]
     # A garage or gate may exist only as a cover. Blinds and shades are not
-    # ways in. One opening seen by a sensor and a cover is named once.
+    # ways in. A sensor and a cover with the same name are named once (best
+    # effort: different names are both named).
     for s in hass.states.async_all("cover"):
         if s.state == "open" and s.attributes.get("device_class") in _OPENING_COVER_CLASSES:
             line = f"{_label(s)} is open"

@@ -302,7 +302,8 @@ _LEAD_IN = re.compile(
     r"|can you|could you|would you|will you|i want you to|i'd like you to)\s+")
 _ADMITS = ("couldn't", "could not", "can't", "cannot", "unable", "not able",
            "didn't", "did not", "don't see", "do not see", "not found", "no device",
-           "no matching", "wasn't able", "was not able", "not sure which")
+           "no matching", "wasn't able", "was not able", "not sure which", "already",
+           "not allowed", "not permitted", "isn't possible", "not possible", "refuse")
 
 
 def _person_words(user_input, messages) -> str:
@@ -319,7 +320,7 @@ def _person_words(user_input, messages) -> str:
 
 def _unrun_command(said: str, reply: str) -> bool:
     """True when the person gave a device command and the reply, with no
-    tool run, neither admits it did nothing nor asks back."""
+    tool call made, neither admits it did nothing nor asks back."""
     from ..local_engine import _COMMAND_WORDS
     words = re.sub(r"[^\w\s']", " ", said.lower())
     words = " ".join(words.split())
@@ -330,7 +331,9 @@ def _unrun_command(said: str, reply: str) -> bool:
         if shorter == words:
             break
         words = shorter
-    if not words.startswith(tuple(w + " " for w in _COMMAND_WORDS) + _COMMAND_WORDS):
+    # A whole command word, not used as a noun ("volume of a cylinder").
+    starts = r"(?:" + "|".join(re.escape(w) for w in _COMMAND_WORDS) + r")\b(?!\s+of\b)"
+    if not re.match(starts, words):
         return False
     answer = (reply or "").strip().lower().replace("’", "'")
     return bool(answer) and not answer.endswith("?") and not any(m in answer for m in _ADMITS)
@@ -454,6 +457,7 @@ class _Exchange:
         self.model = model
         self.slimmed = False   # the one slim retry after a 413 has been used
         self.tools_used: set[str] = set()   # tools that ran without error this turn
+        self.tools_called = False           # any tool call was made this turn, even a failed one
 
     async def ask(self, tools, max_tokens: int = 1024):
         """One provider round trip, recorded as activity."""
@@ -571,6 +575,7 @@ async def _run_tool_calls(hass, tool_calls, exchange: _Exchange, *, grant, ctx,
     unique_search = any(c.name == "search_entities" and _arg(c, "require_unique")
                         for c in tool_calls)
     defer_mutating = unique_search and bool(names & _MUTATING_TOOL_NAMES)
+    exchange.tools_called = True
     for call in tool_calls:
         # The dispatcher's precheck (malformed call, then the grant, which is
         # the security boundary, then deferral) runs before anything at all,
@@ -665,7 +670,7 @@ async def _run_agent_turn(
         if result is None:
             continue
         tool_calls = list(result.tool_calls)
-        if not tool_calls and not exchange.tools_used and _unrun_command(said, result.text):
+        if not tool_calls and not exchange.tools_called and _unrun_command(said, result.text):
             # A device command answered with words alone: nothing happened.
             # Ask once more to act; never pass on a "done" that was not done.
             if asked_to_act:
