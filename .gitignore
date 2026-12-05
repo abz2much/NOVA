@@ -34,3 +34,7 @@ lockdown_state.json
 *.zip
 build/
 dist/
+
+# pytest-homeassistant writes a Home Assistant config folder here during
+# integration tests (fake keys, databases). Never commit it.
+tests/testing_config/
