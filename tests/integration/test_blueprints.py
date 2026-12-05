@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import (
+from .ha_test_common import (
     async_fire_time_changed,
     async_mock_service,
 )

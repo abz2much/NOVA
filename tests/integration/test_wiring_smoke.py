@@ -275,7 +275,7 @@ async def test_config_flow_auto_imports_from_this_instances_config_dir(hass, tmp
     """The auto-import step must read <this hass's config dir>/nova/config.json,
     not a hardcoded /config — PHACC's own hass fixture already proves this,
     since its config dir lives under the installed package
-    (pytest_homeassistant_custom_component/testing_config), nowhere near
+    (testing_config, in the package or under tests/), nowhere near
     /config. Confirms config_flow.py resolves the path itself, per-flow, via
     self.hass.config.path() rather than a module-level constant."""
     assert hass.config.config_dir != "/config"

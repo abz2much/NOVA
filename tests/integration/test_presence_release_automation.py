@@ -11,7 +11,7 @@ import pytest
 from homeassistant.core import ServiceCall, callback
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import async_fire_time_changed
+from .ha_test_common import async_fire_time_changed
 
 from custom_components.nova.automation.models import DetectedPattern
 from custom_components.nova.automation.suggestions import generate_automation

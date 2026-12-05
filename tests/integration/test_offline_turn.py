@@ -8,7 +8,7 @@ files here.
 """
 from unittest.mock import AsyncMock, patch
 
-from pytest_homeassistant_custom_component.common import async_mock_service
+from .ha_test_common import async_mock_service
 
 from .test_chat_turn import _converse, _isolate_conversations_db, _setup_nova, _speech
 

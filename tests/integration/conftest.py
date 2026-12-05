@@ -5,24 +5,29 @@ the small number of tests that need a REAL Home Assistant instance — config-fl
 validation, actual entity/service registration, the setup path — where a fake
 can't credibly prove the integration loads.
 
-It relies on `pytest-homeassistant-custom-component` (PHACC), which provides the
-real `hass` fixture. PHACC is a heavy, version-pinned dependency, so it is NOT
-required for the unit suite; these tests skip cleanly when it is absent.
+It relies on Home Assistant's test package for the real `hass` fixture:
+`pytest-homeassistant` for the newest Home Assistant, and the retired
+`pytest-homeassistant-custom-component` (PHACC) release that pins the minimum
+Home Assistant, which predates the new package. Never install both in one
+venv. The package is heavy and version-pinned, so it is NOT required for the
+unit suite; these tests skip cleanly when neither is present.
 
-    pip install pytest-homeassistant-custom-component
+    pip install pytest-homeassistant
 
-Must run in its OWN venv, never the one used for tests/unit/ — PHACC pulls in
+Must run in its OWN venv, never the one used for tests/unit/ — the package pulls in
 the real `homeassistant` package, which collides with tests/unit/'s
 hand-rolled fakes and sys.modules stubs (confirmed live: installing PHACC
 into the shared dev venv took 1634 passing unit tests to 1465 errors).
 """
 
-# PHACC's hass fixture uses one shared config folder inside the installed
-# package (pytest_homeassistant_custom_component/testing_config), and Nova's
-# setup writes config.json, secrets.yaml and nova.db there. It is not reset
+# The hass fixture uses one shared config folder: tests/testing_config in this
+# repo with pytest-homeassistant (ignored by git), or testing_config inside the
+# installed PHACC package. Nova's setup writes config.json, secrets.yaml and
+# nova.db there. It is not reset
 # between runs, so a test that reads keys or config must isolate them (see
 # test_new_choices_beat_a_leftover_config_json_after_real_setup).
 
+import importlib.util
 import os
 import sys
 
@@ -30,16 +35,13 @@ import pytest
 
 _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-# Skip this entire directory unless PHACC is installed.
-pytest.importorskip(
-    "pytest_homeassistant_custom_component",
-    reason="install pytest-homeassistant-custom-component to run integration tests",
-)
+# Skip this entire directory unless a Home Assistant test package is installed.
+if not any(importlib.util.find_spec(name) for name in
+           ("pytest_homeassistant", "pytest_homeassistant_custom_component")):
+    pytest.skip("install pytest-homeassistant to run integration tests",
+                allow_module_level=True)
 
-# PHACC requires this opt-in fixture to enable loading custom integrations.
-from pytest_homeassistant_custom_component.common import (  # noqa: E402
-    MockConfigEntry,  # re-exported for test modules
-)
+from .ha_test_common import MockConfigEntry  # noqa: E402,F401  (re-exported for test modules)
 
 
 def _enable_custom_components() -> None:
