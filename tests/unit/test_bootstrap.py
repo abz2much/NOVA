@@ -47,8 +47,9 @@ def settings(load, monkeypatch):
 
 
 @pytest.fixture
-def supervised(monkeypatch):
-    monkeypatch.setenv("SUPERVISOR_TOKEN", "test-token")
+def supervised(fake_hass):
+    """Home Assistant under the Supervisor: its hassio integration is loaded."""
+    fake_hass.config.components = {"hassio"}
 
 
 def _returning(value):
@@ -73,13 +74,10 @@ def _fake_phases(boot, monkeypatch, *, addons=True, pipeline=True, agent=AGENT):
 
 # ── is this a Supervisor install? ───────────────────────────────────────────
 
-def test_supervised_only_with_a_token(boot, monkeypatch):
-    monkeypatch.delenv("SUPERVISOR_TOKEN", raising=False)
-    assert boot.is_supervised() is False
-    assert boot.supervisor_token() == ""
-    monkeypatch.setenv("SUPERVISOR_TOKEN", "test-token")
-    assert boot.is_supervised() is True
-    assert boot.supervisor_token() == "test-token"
+def test_supervised_only_with_the_hassio_integration(boot, fake_hass):
+    assert boot.is_supervised(fake_hass) is False
+    fake_hass.config.components = {"hassio"}
+    assert boot.is_supervised(fake_hass) is True
 
 
 # ── the marker that makes it run once per version ───────────────────────────
@@ -116,7 +114,6 @@ async def test_off_unless_switched_on(boot, settings, supervised, fake_hass, mon
 
 
 async def test_needs_the_supervisor(boot, settings, fake_hass, monkeypatch):
-    monkeypatch.delenv("SUPERVISOR_TOKEN", raising=False)
     settings["auto_bootstrap"] = True
     asked = _fake_phases(boot, monkeypatch)
     status = await boot.async_run_bootstrap(fake_hass)
@@ -335,6 +332,6 @@ async def test_skipped_start_rechecks_a_failed_pipeline(boot, switched_on, notic
 async def test_no_notices_without_the_supervisor(boot, switched_on, notices, fake_hass,
                                                  monkeypatch):
     _fake_phases(boot, monkeypatch)
-    monkeypatch.delenv("SUPERVISOR_TOKEN")
+    fake_hass.config.components = set()
     await boot.async_run_bootstrap(fake_hass)
     assert notices == []

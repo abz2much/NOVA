@@ -17,20 +17,15 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-from os import environ
 from pathlib import Path
 from typing import Any, Optional
 
-import aiohttp
-
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from . import paths
 
 _LOGGER = logging.getLogger(__name__)
 
-SUPERVISOR = "http://supervisor"
 PIPER_DIR = Path("/share/piper")
 # Tests point this elsewhere; left as None it resolves under Nova's folder.
 MARKER_PATH: Optional[Path] = None
@@ -45,7 +40,6 @@ REQUIRED_ADDONS = {
 # Older releases shipped their own Piper voice under this name.
 LEGACY_VOICE_PREFIX = "en_GB-nova-"
 
-_OK_STATUSES = (200, 202)
 _PREFIX = "Nova bootstrap:"
 
 
@@ -55,64 +49,72 @@ def _marker_file() -> Path:
     return Path(paths.nova_path(".bootstrap_done"))
 
 
-def supervisor_token() -> str:
-    return environ.get("SUPERVISOR_TOKEN", "")
-
-
-def is_supervised() -> bool:
+def is_supervised(hass: HomeAssistant) -> bool:
     """Whether Home Assistant runs under the Supervisor, which is the only
-    place add-ons can be installed from."""
-    return supervisor_token() != ""
+    place add-ons can be installed from. Home Assistant loads its hassio
+    integration there, in its first setup stage."""
+    return "hassio" in getattr(hass.config, "components", ())
 
 
 # ── Supervisor add-ons ──────────────────────────────────────────────────────
+# Through Home Assistant's own Supervisor client, never the token over TCP
+# (Home Assistant 2027.6 removes that). From 2026.12 the client talks to the
+# Supervisor over its Unix socket.
 
-async def _supervisor_call(hass: HomeAssistant, method: str, path: str,
-                           *, timeout: int = 60) -> tuple[int, Any]:
-    """One Supervisor REST request: (HTTP status, JSON body or None).
-    A request that fails outright reads as status 0."""
-    client = async_get_clientsession(hass)
-    auth = {"Authorization": "Bearer " + supervisor_token()}
-    try:
-        async with client.request(method, SUPERVISOR + path, headers=auth,
-                                  timeout=aiohttp.ClientTimeout(total=timeout)) as reply:
-            try:
-                payload = await reply.json()
-            except Exception:
-                payload = None
-            return reply.status, payload
-    except Exception as exc:
-        _LOGGER.warning("%s supervisor %s %s failed: %s", _PREFIX, method, path, exc)
-        return 0, None
+def _client(hass: HomeAssistant) -> Any:
+    from homeassistant.components.hassio import get_supervisor_client
+    return get_supervisor_client(hass)
+
+
+def _not_found(exc: Exception) -> bool:
+    return type(exc).__name__ == "SupervisorNotFoundError"
+
+
+def _enum_value(value: Any) -> Any:
+    return getattr(value, "value", value)
 
 
 async def _fetch_addon(hass: HomeAssistant, slug: str) -> Optional[dict]:
-    code, payload = await _supervisor_call(hass, "GET", f"/addons/{slug}/info")
-    if code != 200 or not payload or "data" not in payload:
+    """The add-on's version and state, or None when it is not installed or
+    the Supervisor could not be asked."""
+    try:
+        info = await _client(hass).addons.addon_info(slug)
+    except Exception as exc:
+        if not _not_found(exc):
+            _LOGGER.warning("%s supervisor GET /addons/%s/info failed: %s",
+                            _PREFIX, slug, exc)
         return None
-    return payload["data"]
+    return {"version": getattr(info, "version", None),
+            "state": _enum_value(getattr(info, "state", None))}
 
 
 async def _post_addon(hass: HomeAssistant, slug: str, verb: str,
-                      *, timeout: int = 600) -> bool:
-    """Ask the Supervisor to act on an add-on. An install goes through the
-    store first, then the plain add-on endpoint if the store refuses."""
+                      friendly: str = "") -> bool:
+    """Ask the Supervisor to install (through the store) or start an add-on.
+    A request that times out (older clients give up after 10 s) is still
+    running in the Supervisor, so it counts as accepted and the caller keeps
+    polling."""
+    client = _client(hass)
     if verb == "install":
-        targets = [f"/store/addons/{slug}/install", f"/addons/{slug}/install"]
+        call, path = client.store.install_addon, f"/store/addons/{slug}/install"
     else:
-        targets = [f"/addons/{slug}/{verb}"]
-    for target in targets:
-        code, _ = await _supervisor_call(hass, "POST", target, timeout=timeout)
-        if code in _OK_STATUSES:
-            return True
-    return False
+        call, path = client.addons.start_addon, f"/addons/{slug}/{verb}"
+    try:
+        await call(slug)
+    except TimeoutError:
+        _LOGGER.info("%s %s %s still running; waiting for it", _PREFIX,
+                     friendly or slug, verb)
+    except Exception as exc:
+        _LOGGER.warning("%s supervisor POST %s failed: %s", _PREFIX, path, exc)
+        return False
+    return True
 
 
 async def _install_and_wait(hass: HomeAssistant, slug: str, friendly: str) -> Optional[dict]:
     """Install an add-on and give its image up to five minutes to land.
     Returns its info once it reports a version, or None."""
     _LOGGER.info("%s installing %s", _PREFIX, friendly)
-    if not await _post_addon(hass, slug, "install"):
+    if not await _post_addon(hass, slug, "install", friendly):
         return None
     for _ in range(60):
         await asyncio.sleep(5)
@@ -143,7 +145,7 @@ async def _ensure_addon(hass: HomeAssistant, slug: str, friendly: str) -> bool:
     if details is not None and details.get("state") == "started":
         return True
     _LOGGER.info("%s starting %s", _PREFIX, friendly)
-    started = await _post_addon(hass, slug, "start", timeout=60)
+    started = await _post_addon(hass, slug, "start", friendly)
     return started and await _reaches_state(hass, slug, "started")
 
 
@@ -419,7 +421,7 @@ async def async_run_bootstrap(hass: HomeAssistant, *, force: bool = False) -> di
     if not nova_config.get("auto_bootstrap", False):
         status["skipped"] = "auto_bootstrap disabled"
         return status
-    if not is_supervised():
+    if not is_supervised(hass):
         status["skipped"] = "no Supervisor — voice auto-setup needs HA OS/Supervised"
         _LOGGER.info("%s %s; skipping voice-stack setup", _PREFIX, status["skipped"])
         return status
@@ -549,7 +551,7 @@ def schedule_bootstrap(hass: HomeAssistant) -> BootstrapHandle:
             await async_ensure_pipeline_agent(hass)
         except Exception as exc:
             _LOGGER.debug("Nova: pipeline-agent repair error: %s", exc)
-        if is_supervised():
+        if is_supervised(hass):
             try:
                 await async_run_bootstrap(hass)
             except Exception as exc:

@@ -13,7 +13,8 @@
     "logbook",
     "energy",
     "automation",
-    "stt"
+    "stt",
+    "hassio"
   ],
   "codeowners": [
     "@abz2much"
@@ -35,5 +36,5 @@
     "pypdf>=4.0.0",
     "wyoming>=1.10.2"
   ],
-  "version": "8.87.1"
+  "version": "8.87.2"
 }
