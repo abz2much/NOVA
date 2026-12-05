@@ -98,8 +98,8 @@ def test_a_lock_uses_lock_and_unlock_never_turn_locked(pa):
     lock.turn_locked."""
     assert pa.service_for("lock.front", "locked") == {
         "service": "lock.lock", "entity_id": "lock.front"}
-    assert pa.service_for("lock.front", "unlocked") == {
-        "service": "lock.unlock", "entity_id": "lock.front"}
+    # Unlocking is never learned into an automation: it becomes advice.
+    assert pa.service_for("lock.front", "unlocked") is None
 
 
 @pytest.mark.parametrize("state, service", [
@@ -221,6 +221,33 @@ async def test_an_advice_only_suggestion_is_acknowledged_but_nothing_is_written(
     assert w.analyzer.approved == 9
     assert w.analyzer.installed is None
     assert w.seen["calls"] == 0
+
+
+@pytest.mark.parametrize("action", [
+    {"service": "lock.unlock", "entity_id": "lock.front"},          # stored by an older release
+    {"service": "lock.open", "entity_id": "lock.front"},
+    {"service": "alarm_control_panel.alarm_disarm", "entity_id": "alarm_control_panel.home"},
+    {"service": "cover.open_cover", "entity_id": "cover.garage"},   # a way in
+    [{"delay": "00:01:00"}, {"service": "cover.open_cover", "entity_id": "cover.gate"}],
+])
+async def test_a_suggestion_that_opens_a_way_in_is_kept_as_advice(pa, wire, action):
+    w = wire(_row(10, "learned", _stored("a", {"platform": "time", "at": "07:30:00"}, action)))
+    w.hass.states.set("cover.garage", "closed", device_class="garage")
+    w.hass.states.set("cover.gate", "closed", device_class="gate")
+    res = await pa.install_approved_suggestion(w.hass, 10)
+    assert res["ok"] is True and res["installed"] is False
+    assert "never automated" in res["reason"]
+    assert w.seen["calls"] == 0 and w.analyzer.installed is None
+
+
+async def test_opening_a_blind_is_still_installed(pa, wire):
+    w = wire(_row(11, "learned", _stored(
+        "blind", {"platform": "time", "at": "07:30:00"},
+        {"service": "cover.open_cover", "entity_id": "cover.blind"})),
+        {"success": True, "automation_id": "nova_auto_blind", "alias": "Nova · blind"})
+    w.hass.states.set("cover.blind", "closed", device_class="blind")
+    res = await pa.install_approved_suggestion(w.hass, 11)
+    assert res["installed"] is True
 
 
 async def test_a_suggestion_that_does_not_exist_is_reported(pa, wire):

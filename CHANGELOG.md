@@ -1,3 +1,15 @@
+## [8.87.0] Safer night lock-up, honest replies and briefings
+
+### Changed
+- **The night sweep closes only doors, garages and gates.** With Automatic lockdown on, the sweep used to close every open cover while the house slept, blinds, shutters and windows included. Those can be the way out of a room in a fire, so it now closes only door, garage and gate covers, and only ones that can close. Blinds you want closed at night need your own automation. The armed lockdown is unchanged.
+- **Learned suggestions never unlock or open a way in.** Nova no longer turns a habit into an automation that unlocks a door, disarms the alarm or opens a door, garage or gate cover. Such a suggestion stays as advice, and approving an older one marks it read without installing it.
+
+### Fixed
+- **The night sweep acted on entities excluded from Nova.** Excluded locks and covers are now left alone, as everywhere else Nova picks entities by itself.
+- **Nova could say a device was done when nothing ran.** When a model answered a device command with words and no tool call, that "done" was passed on. Nova now asks the model once more to act, and if it still does not, says it couldn't do it. English commands only for now.
+- **A briefing could call the house secure while something was open.** A "secure" or "all clear" claim while a door, window or lock is listed open or unlocked now swaps the briefing for the plain facts.
+- **Briefings missed garages and gates that exist only as a cover.** Open door, garage, gate and window covers are now listed, once each.
+
 ## [8.86.0] Anker eufy cameras and package photo checks
 
 ### Added

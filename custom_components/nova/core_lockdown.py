@@ -125,8 +125,9 @@ def build_lockdown_message(honorific: str, locked: list, closed: list,
 
 # Shared with the nighttime sweep (core_safety.py), which chooses locks and
 # sends commands the same way. Which covers each one closes stays separate:
-# the sweep closes every open cover, the lockdown only door, garage, window
-# and gate covers.
+# the sweep closes only door, garage and gate covers that can close (never a
+# window someone may need to get out through), the lockdown door, garage,
+# window and gate covers.
 
 def exempt_lock_set(value) -> set:
     """The saved list of exempt locks as a set of lock ids. The panel saves

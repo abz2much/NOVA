@@ -87,6 +87,24 @@ def _changed_ts(state) -> Optional[float]:
         return None
 
 
+_COVER_CAN_CLOSE = 2            # Home Assistant's CoverEntityFeature.CLOSE bit
+
+
+def _sweep_may_close(state) -> bool:
+    """Whether the night sweep may close this cover: a door, garage or gate
+    that can close. A cover that does not say what it supports is trusted
+    to close, as before."""
+    if state.attributes.get("device_class") not in _OPENING_COVERS:
+        return False
+    features = state.attributes.get("supported_features")
+    if features is None:
+        return True
+    try:
+        return bool(int(features) & _COVER_CAN_CLOSE)
+    except (TypeError, ValueError):
+        return False
+
+
 def _setting(config: dict, key: str, default, kind):
     """A number from the config, or ``default`` when it is not one."""
     try:
@@ -1090,12 +1108,16 @@ class SafetyManager:
         now = time.time()
         memory = self._sweep_memory(now)
         request_id = action_log.new_request_id()
-        # Locks are chosen as the formal lockdown chooses them. Every open
-        # cover is closed whatever its class, unlike the formal lockdown,
-        # which closes only doors, garages, windows and gates; kept so on
-        # purpose.
-        locks = unlocked_locks(self.hass, _lockdown_exempt_locks())
-        covers = [s for s in self.hass.states.async_all("cover") if s.state == "open"]
+        # Locks are chosen as the formal lockdown chooses them. Covers are
+        # only doors, garages and gates that can close: a window, blind or
+        # shutter may be the way out of a room in a fire, and people sleep
+        # behind it. Anything excluded from Nova is never touched.
+        from .entity_filter import is_excluded
+        locks = [s for s in unlocked_locks(self.hass, _lockdown_exempt_locks())
+                 if not is_excluded(self.hass, s.entity_id)]
+        covers = [s for s in self.hass.states.async_all("cover")
+                  if s.state == "open" and _sweep_may_close(s)
+                  and not is_excluded(self.hass, s.entity_id)]
         locks, covers, reopened = self._tonights_targets(memory, locks, covers)
         locks, covers = self._within_hourly_cap(memory, now, locks, covers)
         planned = ([(s.entity_id, "lock", "lock") for s in locks]

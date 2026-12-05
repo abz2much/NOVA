@@ -124,12 +124,12 @@ async def test_the_nighttime_sweep(load, fake_hass, records):
                              **dict(fake_hass.states.get(eid).attributes))
     fake_hass.services.async_call = obey
     fake_hass.states.set("lock.front", "unlocked", friendly_name="Front")
-    fake_hass.states.set("cover.living_blind", "open", device_class="blind",
-                         friendly_name="Living blind")
+    fake_hass.states.set("cover.garage", "open", device_class="garage",
+                         friendly_name="Garage")
     await safety._nighttime_lockdown(0)
     row = _one(records, "lockdown_sweep")
     assert row["observation"]["locked"] == ["Front"]
-    assert row["observation"]["closed"] == ["Living blind"]       # bug 10 kept
+    assert row["observation"]["closed"] == ["Garage"]
     assert row["observation"]["asleep"] is True
 
 

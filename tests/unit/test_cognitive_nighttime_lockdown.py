@@ -96,20 +96,42 @@ async def test_only_covers_that_are_open_get_a_close_command(safety, fake_hass):
     assert [c[2]["entity_id"] for c in service_calls(fake_hass, "cover", "close_cover")] == ["cover.a"]
 
 
-async def test_current_behaviour_every_open_cover_is_closed_whatever_its_class(
-        safety, fake_hass):
-    """The formal lockdown only closes door, garage, window and gate covers.
-    The sleeping sweep has no class filter, so blinds, curtains and awnings
-    that are open at night are closed too."""
-    for eid, dc in (("cover.living_blind", "blind"), ("cover.curtain", "curtain"),
-                    ("cover.awning", "awning"), ("cover.shed_door", "door"),
-                    ("cover.no_class", None)):
-        attrs = {"device_class": dc} if dc else {}
-        fake_hass.states.set(eid, "open", **attrs)
+@pytest.mark.parametrize("attrs, closed", [
+    ({"device_class": "door"}, True),
+    ({"device_class": "garage"}, True),
+    ({"device_class": "gate"}, True),
+    ({"device_class": "garage", "supported_features": 3}, True),    # open + close
+    # A window, blind or shutter can be the way out of a room in a fire, and
+    # people sleep behind them: the sweep never closes them.
+    ({"device_class": "window"}, False),
+    ({"device_class": "blind"}, False),
+    ({"device_class": "shutter"}, False),
+    ({"device_class": "curtain"}, False),
+    ({"device_class": "awning"}, False),
+    ({}, False),                                                     # no class: unknown
+    # A cover that cannot be closed is never sent a close command.
+    ({"device_class": "garage", "supported_features": 0}, False),
+])
+async def test_the_sweep_closes_only_door_garage_and_gate_covers_that_can_close(
+        safety, fake_hass, attrs, closed):
+    fake_hass.states.set("cover.x", "open", **attrs)
     await safety._nighttime_lockdown(0)
-    closed = sorted(c[2]["entity_id"] for c in service_calls(fake_hass, "cover", "close_cover"))
-    assert closed == ["cover.awning", "cover.curtain", "cover.living_blind",
-                      "cover.no_class", "cover.shed_door"]
+    sent = [c[2]["entity_id"] for c in service_calls(fake_hass, "cover", "close_cover")]
+    assert sent == (["cover.x"] if closed else [])
+
+
+@pytest.mark.parametrize("excluded", ["lock.front", "cover.garage"])
+async def test_the_sweep_never_touches_what_is_excluded_from_nova(
+        safety, fake_hass, nova_runtime, excluded):
+    """Excluded entities are left out wherever Nova picks entities by itself
+    (entity_filter.py), and the sweep picks its own."""
+    nova_runtime(fake_hass, {"excluded_entities": [excluded]})
+    fake_hass.states.set("lock.front", "unlocked")
+    fake_hass.states.set("cover.garage", "open", device_class="garage")
+    await safety._nighttime_lockdown(0)
+    sent = [c[2]["entity_id"] for c in fake_hass.service_calls]
+    assert excluded not in sent
+    assert len(sent) == 1                                        # the other one is still secured
 
 
 async def test_saved_exempt_thermostat_locks_are_never_touched(safety, cc, fake_hass):
@@ -162,7 +184,7 @@ async def test_the_message_names_what_was_locked_and_closed_and_is_low_urgency(
     monkeypatch.setattr(cc, "_live_honorific", lambda hass: "sir")
     fake_hass.states.set("lock.front", "unlocked", friendly_name="Front Door")
     fake_hass.states.set("lock.back", "unlocked")                   # no friendly name: the id is used
-    fake_hass.states.set("cover.garage", "open", friendly_name="Garage")
+    fake_hass.states.set("cover.garage", "open", device_class="garage", friendly_name="Garage")
     (action,) = await safety._nighttime_lockdown(0)
     i18n = cc._notify_i18n()
     parts = [i18n.message("lockdown_locked", "en", names=i18n.join_names(["Front Door", "lock.back"], "en")),
@@ -214,7 +236,7 @@ async def test_one_lock_that_fails_does_not_stop_the_others_and_is_named_as_not_
 async def test_a_failing_cover_does_not_stop_the_locks_and_is_named_as_not_secured(
         safety, fake_hass, al):
     fake_hass.states.set("lock.front", "unlocked", friendly_name="Front")
-    fake_hass.states.set("cover.garage", "open", friendly_name="Garage")
+    fake_hass.states.set("cover.garage", "open", device_class="garage", friendly_name="Garage")
     _fail_for(fake_hass, "cover.garage")
     (action,) = await safety._nighttime_lockdown(0)
     assert "Front" in action["message"] and "Garage" in action["message"]
@@ -229,7 +251,7 @@ async def test_when_everything_fails_the_message_says_so_and_never_claims_succes
     failed produced no message."""
     monkeypatch.setattr(cc, "_live_honorific", lambda hass: "sir")
     fake_hass.states.set("lock.front", "unlocked", friendly_name="Front")
-    fake_hass.states.set("cover.garage", "open", friendly_name="Garage")
+    fake_hass.states.set("cover.garage", "open", device_class="garage", friendly_name="Garage")
     _fail_for(fake_hass, "lock.front", "cover.garage")
     (action,) = await safety._nighttime_lockdown(0)
     i18n = cc._notify_i18n()
@@ -244,7 +266,7 @@ async def test_when_everything_fails_the_message_says_so_and_never_claims_succes
 
 async def test_one_request_covers_every_target_of_one_sweep(safety, fake_hass, al):
     fake_hass.states.set("lock.front", "unlocked")
-    fake_hass.states.set("cover.garage", "open")
+    fake_hass.states.set("cover.garage", "open", device_class="garage")
     await safety._nighttime_lockdown(0)
     pages = al.page_requests()["requests"]
     assert len(pages) == 1
@@ -273,7 +295,7 @@ async def test_nothing_to_secure_writes_no_audit_rows(safety, fake_hass, al):
 
 async def test_a_sweep_started_under_an_old_setting_does_nothing(safety, fake_hass):
     fake_hass.states.set("lock.front", "unlocked")
-    fake_hass.states.set("cover.garage", "open")
+    fake_hass.states.set("cover.garage", "open", device_class="garage")
     old = safety._automatic_generation
     safety.set_automatic_lockdown(True)                             # any change bumps the generation
     assert await safety._nighttime_lockdown(old) == []

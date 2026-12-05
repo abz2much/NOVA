@@ -70,6 +70,19 @@ def test_open_doors_windows_and_garages(br, fake_hass):
         "Back Door is open", "binary_sensor.b is open", "Shed is open"]
 
 
+def test_open_door_garage_gate_and_window_covers_count_once(br, fake_hass):
+    """A garage that exists only as a cover is still named; blinds are not
+    ways in; one opening seen by a sensor and a cover is named once."""
+    for eid, dc, name in (("cover.g", "garage", "Garage"), ("cover.gate", "gate", "Gate"),
+                          ("cover.w", "window", "Skylight"), ("cover.b", "blind", "Blind"),
+                          ("cover.d", "door", "Back Door")):
+        fake_hass.states.set(eid, "open", device_class=dc, friendly_name=name)
+    fake_hass.states.set("cover.shut", "closed", device_class="garage", friendly_name="Shut")
+    fake_hass.states.set("binary_sensor.a", "on", device_class="door", friendly_name="Back Door")
+    assert br._gather_open_things(fake_hass) == [
+        "Back Door is open", "Garage is open", "Gate is open", "Skylight is open"]
+
+
 def test_unlocked_locks_skip_the_exempt_ones(br, load, fake_hass, monkeypatch, tmp_path):
     cc = load("cognitive_core")
     monkeypatch.setattr(cc, "LOCKDOWN_STATE_PATH", str(tmp_path / "lockdown.json"))
@@ -198,6 +211,15 @@ def test_plain_briefing_without_facts_or_honorific(br):
     ("The Gateway is fine.", "Weather: dry.", ""),
     ("", "", ""),
     (None, None, ""),
+    # "Secure" or "all clear" while the facts list something open or
+    # unlocked is false reassurance (both briefing paths write that line).
+    ("All doors are locked and the house is secure.",
+     "Open/unlocked: Front Door is unlocked.", "all clear"),
+    ("The estate remains secure.", "Currently open/unlocked: Garage is open.", "all clear"),
+    ("All clear tonight.", "Open/unlocked: Side is unlocked.", "all clear"),
+    ("Everything is locked up.", "Open/unlocked: Side is unlocked.", "all clear"),
+    ("The house is secure.", "Weather: dry.", ""),                  # nothing listed open
+    ("Your security camera saw nobody.", "Open/unlocked: Side is unlocked.", ""),
 ])
 def test_device_words_need_context(br, said, context, expected):
     assert br.ungrounded_briefing_fact(said, context) == expected

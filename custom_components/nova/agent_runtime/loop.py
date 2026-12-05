@@ -283,6 +283,48 @@ def _is_too_large(exc: Exception) -> bool:
     return any(marker in text for marker in _TOO_LARGE_MARKERS)
 
 
+# ── a device command answered with words alone ──────────────────────────────
+# A model (often a small local one) can answer "turn on the TV and the lamp"
+# with "Done, both are on" and call no tool, so nothing happened. English
+# only for now: the command words are the local engine's.
+
+_ACT_NOW = (
+    "You replied without calling any tool, so nothing was done. The person "
+    "asked you to control a device. Call control_device for it now (or "
+    "bulk_control for several); call search_entities first if you need an "
+    "entity_id. Do not say it is done until a tool has done it.")
+_NOT_DONE = ("I couldn't carry that out, so nothing was changed. "
+             "Please try again or name the device.")
+_QUESTION_START = ("is ", "are ", "was ", "were ", "what", "which", "who", "when",
+                   "where", "why", "how", "did ", "does ", "do ", "has ", "have ")
+_ADMITS = ("couldn't", "could not", "can't", "cannot", "unable", "not able",
+           "didn't", "did not", "don't see", "do not see", "not found", "no device",
+           "no matching", "wasn't able", "was not able", "not sure which")
+
+
+def _person_words(user_input, messages) -> str:
+    """What the person said this turn, or "" when nobody did (scheduled
+    work, follow ups)."""
+    if user_input is None:
+        return ""
+    text = getattr(user_input, "text", "") or ""
+    if not text:
+        last = next((m for m in reversed(messages or []) if m.get("role") == "user"), {})
+        text = str(last.get("content") or "")
+    return text
+
+
+def _unrun_command(said: str, reply: str) -> bool:
+    """True when the person gave a device command and the reply, with no
+    tool run, neither admits it did nothing nor asks back."""
+    from ..local_engine import _COMMAND_WORDS, _any_word
+    words = " ".join(said.lower().split())
+    if not words or words.startswith(_QUESTION_START) or not _any_word(words, _COMMAND_WORDS):
+        return False
+    answer = (reply or "").strip().lower().replace("’", "'")
+    return bool(answer) and not answer.endswith("?") and not any(m in answer for m in _ADMITS)
+
+
 async def run_agent(
     hass: HomeAssistant,
     *,
@@ -603,6 +645,8 @@ async def _run_agent_turn(
     if max_iterations is not None:
         rounds = min(MAX_TOOL_ITERATIONS, max(1, int(max_iterations)))
 
+    said = _person_words(user_input, messages) if depth == 0 else ""
+    asked_to_act = False
     for iteration in range(rounds):
         result, final = await exchange.respond(iteration)
         if final is not None:
@@ -610,6 +654,17 @@ async def _run_agent_turn(
         if result is None:
             continue
         tool_calls = list(result.tool_calls)
+        if not tool_calls and not exchange.tools_used and _unrun_command(said, result.text):
+            # A device command answered with words alone: nothing happened.
+            # Ask once more to act; never pass on a "done" that was not done.
+            if asked_to_act:
+                _LOGGER.warning("Agent: a device command got no tool call twice; "
+                                "not reporting it done")
+                return _NOT_DONE
+            asked_to_act = True
+            exchange.working.append(result.assistant_message())
+            exchange.working.append({"role": "user", "content": _ACT_NOW})
+            continue
         if not tool_calls:
             if depth == 0:
                 await presentation.present_turn(hass, exchange.tools_used)

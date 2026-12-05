@@ -476,6 +476,32 @@ def _log_install(alias: str, suggestion_id: int) -> None:
         pass
 
 
+_WAY_IN_SERVICES = frozenset({"lock.unlock", "lock.open", "alarm_control_panel.alarm_disarm"})
+_WAY_IN_COVERS = frozenset({"door", "garage", "gate"})
+_WAY_IN_REASON = ("unlocking, disarming or opening a way in is never automated from "
+                  "learning; set it up yourself if you want it")
+
+
+def _opens_a_way_in(hass, steps) -> bool:
+    """Whether any step, however nested, unlocks, disarms, or opens a door,
+    garage or gate cover."""
+    if isinstance(steps, list):
+        return any(_opens_a_way_in(hass, step) for step in steps)
+    if not isinstance(steps, dict):
+        return False
+    service = str(steps.get("action") or steps.get("service") or "").lower()
+    if service in _WAY_IN_SERVICES:
+        return True
+    if service == "cover.open_cover":
+        targets = steps.get("entity_id") or (steps.get("target") or {}).get("entity_id")
+        for eid in targets if isinstance(targets, list) else [targets]:
+            state = hass.states.get(eid) if isinstance(eid, str) else None
+            if state is not None and state.attributes.get("device_class") in _WAY_IN_COVERS:
+                return True
+    return any(_opens_a_way_in(hass, value) for value in steps.values()
+               if isinstance(value, (list, dict)))
+
+
 async def install_approved_suggestion(
     hass, suggestion_id: int, *,
     requested_by_user_id: Optional[str] = None,
@@ -536,6 +562,13 @@ async def install_approved_suggestion(
                 return {"ok": True, "installed": False,
                         "reason": norm.get("reason", "not installable"),
                         "suggestion_id": suggestion_id}
+            # Unlocking, disarming or opening a door, garage or gate is never
+            # automated from learning, even when approved: it is kept as
+            # advice. An older release could store such a suggestion.
+            if _opens_a_way_in(hass, norm["action"]):
+                await hass.async_add_executor_job(analyzer.approve_suggestion, suggestion_id)
+                return {"ok": True, "installed": False,
+                        "reason": _WAY_IN_REASON, "suggestion_id": suggestion_id}
             # A suggestion stored by an older release may carry entity_ids in
             # its alias; the installed automation is named for a person.
             norm["alias"] = _named_alias(hass, norm["alias"], sug.get("details"))
