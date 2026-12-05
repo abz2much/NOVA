@@ -16,6 +16,11 @@ from typing import Any, Optional
 _FENCE = re.compile(r"^```[a-zA-Z]*\s*(.*?)\s*```$", re.S)
 _TAGGED = re.compile(r"^<tool_call>\s*(.*?)\s*(?:</tool_call>)?$", re.S)
 _NAMED = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)\s*(\(.*\)|\{.*\})$", re.S)
+_IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+# What makes brackets after a word arguments rather than prose: a key and a
+# colon inside braces, or key=value (or **) inside parentheses.
+_KEYED_BRACES = re.compile(r"^\{\s*[\"']?[A-Za-z_][A-Za-z0-9_]*[\"']?\s*:")
+_KEYWORD_ARGS = re.compile(r"^(?:\*\*|[A-Za-z_][A-Za-z0-9_]*\s*=(?!=))")
 
 
 def _unwrap(text: str) -> str:
@@ -28,13 +33,20 @@ def _unwrap(text: str) -> str:
 
 
 def _as_object(value: Any) -> Optional[dict]:
-    """Arguments as a JSON object; a JSON string holding one counts."""
+    """Arguments as a JSON object; a JSON string holding one counts. Values
+    JSON cannot carry (a set, NaN, infinity) make them unreadable."""
     if isinstance(value, str):
         try:
             value = json.loads(value)
         except ValueError:
             return None
-    return value if isinstance(value, dict) else None
+    if not isinstance(value, dict):
+        return None
+    try:
+        json.dumps(value, allow_nan=False)
+    except (TypeError, ValueError):
+        return None
+    return value
 
 
 def _json(text: str) -> Any:
@@ -44,26 +56,27 @@ def _json(text: str) -> Any:
         return None
 
 
-def _bare_object(text: str) -> Optional[tuple[str, dict]]:
-    """{"name": ..., "arguments" or "parameters": {...}}."""
+def _bare_object(text: str) -> Optional[tuple[str, Optional[dict]]]:
+    """{"name": ..., "arguments" or "parameters": {...}}. The arguments are
+    None when they cannot be read."""
     body = _json(text)
-    if not isinstance(body, dict) or not isinstance(body.get("name"), str):
+    if not isinstance(body, dict) or not _IDENTIFIER.match(str(body.get("name", ""))):
         return None
-    args = _as_object(body.get("arguments", body.get("parameters", {})))
-    return (body["name"], args) if args is not None else None
+    key = "arguments" if "arguments" in body else "parameters" if "parameters" in body else None
+    if key is None:
+        return None
+    return body["name"], _as_object(body[key])
 
 
 def _keywords(name: str, inner: str) -> Optional[dict]:
     """name(key="value", n=2): keyword arguments with literal values only."""
     try:
         call = ast.parse(f"{name}({inner})", mode="eval").body
-    except SyntaxError:
-        return None
-    if not isinstance(call, ast.Call) or call.args:
-        return None
-    try:
-        return {kw.arg: ast.literal_eval(kw.value) for kw in call.keywords if kw.arg}
-    except ValueError:
+        if (not isinstance(call, ast.Call) or call.args
+                or any(kw.arg is None for kw in call.keywords)):
+            return None
+        return _as_object({kw.arg: ast.literal_eval(kw.value) for kw in call.keywords})
+    except Exception:  # noqa: BLE001 - any odd text is simply not readable
         return None
 
 
@@ -76,10 +89,18 @@ def _named(text: str) -> Optional[tuple[str, Optional[dict]]]:
     name, body = found.group(1), found.group(2)
     if body.startswith("("):
         inner = body[1:-1].strip()
+        if not inner:
+            return name, {}
         if inner.startswith("{"):
-            return name, _as_object(inner)
-        return name, _keywords(name, inner) if inner else {}
-    return name, _as_object(body)
+            body = inner
+        elif _KEYWORD_ARGS.match(inner):
+            return name, _keywords(name, inner)
+        else:
+            return None
+    args = _as_object(body)
+    if args is None and not _KEYED_BRACES.match(body):
+        return None
+    return name, args
 
 
 def written_call(text: str) -> Optional[tuple[str, dict]]:
