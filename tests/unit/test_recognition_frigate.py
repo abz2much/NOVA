@@ -16,10 +16,12 @@ import pytest
 @pytest.fixture
 def rec(load):
     mod = load("recognition")
-    for box in (mod._FACE_LOG, mod._PERSON_LOG, mod._RECOGNITION_CACHE, mod._RECENT_EVENTS):
+    boxes = (mod._FACE_LOG, mod._PERSON_LOG, mod._RECOGNITION_CACHE, mod._RECENT_EVENTS,
+             getattr(mod, "_FACE_NAMED", {}))
+    for box in boxes:
         box.clear()
     yield mod
-    for box in (mod._FACE_LOG, mod._PERSON_LOG, mod._RECOGNITION_CACHE, mod._RECENT_EVENTS):
+    for box in boxes:
         box.clear()
 
 
@@ -567,6 +569,39 @@ async def test_frigate_sub_label_identity(rec, mqtt, source):
     ]
     assert [e["source"] for e in rec._FACE_LOG] == ["frigate", "frigate"]
     assert len([e for e, _ in hass.fired if e == "nova_person_detected"]) == 3
+
+
+async def test_a_name_frigate_adds_while_tracking_is_heard_once(rec, mqtt, source):
+    """Frigate names a face during tracking, so the name arrives on "update"
+    and "end" events, repeated on each. It is announced once per tracked
+    person and name, again only if the name changes; the person was already
+    detected on "new"."""
+    source["value"] = "frigate"
+    hass = _Hass()
+    await rec.register_recognition_listener(hass)
+    h = _handler(mqtt, "frigate/events")
+    await h(_frigate())
+    for msg in (_frigate(type_="update", sub=["Unknown Person", 0.4]),
+                _frigate(type_="update", sub=["Sam", 0.9]),
+                _frigate(type_="update", sub=["Sam", 0.92]),
+                _frigate(type_="end", sub=["Sam", 0.92])):
+        await h(msg)
+    faces = [d["name"] for e, d in hass.fired if e == "nova_face_recognized"]
+    assert faces == ["Unknown Person", "Sam"]
+    assert [e for e, _ in hass.fired].count("nova_person_detected") == 1
+
+
+async def test_one_tracked_person_is_named_once_across_both_channels(rec, mqtt, source):
+    """Frigate 0.16 sends the name on the event and as a face update after
+    every recognition attempt, all with the same tracked object id."""
+    source["value"] = "frigate"
+    hass = _Hass()
+    await rec.register_recognition_listener(hass)
+    face = {"type": "face", "id": "abcdef123", "name": "Sam", "score": 0.93, "camera": "front"}
+    await _handler(mqtt, "frigate/tracked_object_update")(_Msg(json.dumps(face)))
+    await _handler(mqtt, "frigate/tracked_object_update")(_Msg(json.dumps(face)))
+    await _handler(mqtt, "frigate/events")(_frigate(type_="update", sub=["Sam", 0.93]))
+    assert [e for e, _ in hass.fired].count("nova_face_recognized") == 1
 
 
 async def test_tracked_object_face(rec, mqtt, source):
