@@ -313,7 +313,7 @@ def _person_words(user_input, messages) -> str:
         return ""
     text = getattr(user_input, "text", "") or ""
     if not text:
-        last = next((m for m in reversed(messages or []) if m.get("role") == "user"), {})
+        last: dict = next((m for m in reversed(messages or []) if m.get("role") == "user"), {})
         text = str(last.get("content") or "")
     return text
 
