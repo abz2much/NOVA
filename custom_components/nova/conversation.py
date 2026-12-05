@@ -1038,6 +1038,9 @@ class NovaAgent(conversation.ConversationEntity):
                             # for the situation block and for remembered facts.
                             speaker_hint=self._speaker_hint(turn_voice, voice_ident),
                             identification=voice_ident,
+                            # A held voice phrase says what to run; the
+                            # agent's act retry would name another tool.
+                            retry_unrun=not phrase.defer_hint,
                             provider_name=provider_name,
                             api_key=credential,
                             model=model_val,

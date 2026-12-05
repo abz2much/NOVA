@@ -51,7 +51,7 @@ def loop(load, monkeypatch):
 
 
 async def _run(loop, monkeypatch, script, *, fallback=None, config=None, user_input=True,
-               said="lock up"):
+               said="lock up", **more):
     client = _Client(script)
 
     async def primary(*a, **k):
@@ -72,7 +72,7 @@ async def _run(loop, monkeypatch, script, *, fallback=None, config=None, user_in
         hass, messages=[{"role": "user", "content": said}], persona="P",
         provider_name="fake", api_key="", model="m",
         user_input=FakeUserInput(said) if user_input else None,
-        config={} if config is None else config)
+        config={} if config is None else config, **more)
     hass.close_pending()
     return result, client, hass, tiers
 
@@ -167,6 +167,14 @@ async def test_a_command_still_answered_without_a_tool_is_never_reported_done(
     assert len(client.calls) == 2                                   # asked once more, no loop
 
 
+async def test_with_the_retry_off_a_reply_without_a_tool_is_kept(loop, monkeypatch):
+    """A held voice phrase tells the agent to run only that phrase; the
+    retry, which names control_device, is switched off for that turn."""
+    result, client, hass, _ = await _run(loop, monkeypatch, [_FALSE_DONE],
+                                         retry_unrun=False)
+    assert result == _FALSE_DONE["text"] and len(client.calls) == 1
+
+
 async def test_a_tool_that_failed_keeps_the_models_own_explanation(loop, monkeypatch):
     """A call was made and failed: the model's account of it stands; it is
     never told it called no tool."""
@@ -192,6 +200,12 @@ async def test_a_tool_that_failed_keeps_the_models_own_explanation(loop, monkeyp
     ("locks", "You have two locks."),
     ("lock the front door", "The front door is already locked."),        # nothing to do
     ("lock the front door", "I'm not allowed to do that."),              # refused
+    # The model holding back is never pushed to act.
+    ("unlock the front door", "I won't do that without your confirmation."),
+    ("open the garage", "I'd rather not open it at this hour."),
+    ("unlock the back door", "I shouldn't do that right now."),
+    ("open the garage", "Please confirm first and I will open it."),
+    ("unlock the front door", "For safety, that needs your phone."),
 ])
 async def test_a_reply_without_a_tool_is_kept_when_it_claims_no_action(
         loop, monkeypatch, said, reply):

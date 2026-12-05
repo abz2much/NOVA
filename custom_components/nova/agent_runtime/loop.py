@@ -303,7 +303,10 @@ _LEAD_IN = re.compile(
 _ADMITS = ("couldn't", "could not", "can't", "cannot", "unable", "not able",
            "didn't", "did not", "don't see", "do not see", "not found", "no device",
            "no matching", "wasn't able", "was not able", "not sure which", "already",
-           "not allowed", "not permitted", "isn't possible", "not possible", "refuse")
+           "not allowed", "not permitted", "isn't possible", "not possible", "refuse",
+           # Holding back: never push the model past its own caution.
+           "won't", "will not", "shouldn't", "should not", "rather not", "confirm",
+           "for safety", "needs your", "need your")
 
 
 def _person_words(user_input, messages) -> str:
@@ -350,6 +353,7 @@ async def run_agent(
     allowed_tools: Optional[set] = None, max_iterations: Optional[int] = None,
     depth: int = 0, profile_directive: Optional[str] = None,
     speaker_hint: str = "", identification: Optional[Any] = None,
+    retry_unrun: bool = True,
 ) -> str:
     """Run one agent turn (see _run_agent_turn). Every provider client the
     turn leases is returned when it ends, however it ends."""
@@ -362,6 +366,7 @@ async def run_agent(
             allowed_tools=allowed_tools, max_iterations=max_iterations, depth=depth,
             profile_directive=profile_directive, speaker_hint=speaker_hint,
             identification=identification,
+            retry_unrun=retry_unrun,
         )
 
 
@@ -619,6 +624,7 @@ async def _run_agent_turn(
     depth: int = 0, profile_directive: Optional[str] = None,
     speaker_hint: str = "", identification: Optional[Any] = None,
     providers: "_TurnProviders",
+    retry_unrun: bool = True,
 ) -> str:
     """One agent turn: Nova's tools plus Home Assistant's LLM API tools, the
     live home context in the prompt, and fallback to the reasoning tier."""
@@ -661,7 +667,9 @@ async def _run_agent_turn(
     if max_iterations is not None:
         rounds = min(MAX_TOOL_ITERATIONS, max(1, int(max_iterations)))
 
-    said = _person_words(user_input, messages) if depth == 0 else ""
+    # Off when the turn already carries its own instruction for what to run
+    # (a held voice phrase).
+    said = _person_words(user_input, messages) if depth == 0 and retry_unrun else ""
     asked_to_act = False
     for iteration in range(rounds):
         result, final = await exchange.respond(iteration)
