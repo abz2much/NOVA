@@ -6,7 +6,7 @@ blueprint:
     Frigate), Nova names a known person, or warns about someone it does not
     know and describes them. It listens for the `nova_face_recognized` event.
   homeassistant:
-    min_version: 2024.10.0
+    min_version: 2026.10.0
   input:
     target_camera:
       name: Camera (optional)

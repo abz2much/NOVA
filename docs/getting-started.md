@@ -7,13 +7,17 @@ of the panel. Each main feature has its own guide, listed at the end.
 
 ## What it needs
 
-- [ ] **Home Assistant 2024.10.0 or newer**, with [HACS](https://hacs.xyz).
+- [ ] **Home Assistant 2026.10.0 or newer.**
+- [ ] **A way to install community integrations.** From Home Assistant
+  2026.11 it is built in: the Marketplace, under Settings → Marketplace. It
+  asks you to connect GitHub before you add Nova. On 2026.10 you need
+  [HACS](https://hacs.xyz).
 - [ ] **At least one AI provider**: a key for Groq, Anthropic, OpenAI or
-  Gemini, or the address of an Ollama server on your network. You can use
-  more than one.
+  Gemini, the address of an Ollama server on your network, or any
+  OpenAI-compatible server. You can use more than one.
 - [ ] **For voice:** on Home Assistant OS or Supervised, turn on "Install
-  voice add-ons" (Settings → Anticipation & Memory) and Nova installs them at
-  the next restart. On Container or Core you add Piper, Whisper and
+  voice add-ons" (Settings → Anticipation & Memory) and Nova installs the
+  voice apps (called add-ons before) at the next restart. On Container or Core you add Piper, Whisper and
   openWakeWord yourself. See [Voice and speakers](voice-and-speakers.md).
 
 Cameras, faces, energy and the rest are optional. Add them later.
@@ -22,9 +26,11 @@ optional.
 
 ## Installing
 
-1. In HACS, add `https://github.com/abz2much/NOVA` as a custom repository with
-   the category **Integration**, install "Nova AI Assistant", and restart
-   Home Assistant.
+1. Add `abz2much/NOVA` and install "Nova AI Assistant", then restart Home
+   Assistant. In the Marketplace (2026.11 and newer): **Settings →
+   Marketplace → Add from link**. In HACS (2026.10): add
+   `https://github.com/abz2much/NOVA` as a custom repository with the
+   category **Integration**.
 2. Go to **Settings → Devices & Services → Add Integration → Nova**.
 3. **Set up Nova.** Enter a key for each cloud provider you use (Groq API key,
    Anthropic API key, OpenAI API key, Gemini API key), your Ollama address,
