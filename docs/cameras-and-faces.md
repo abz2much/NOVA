@@ -8,9 +8,11 @@ is optional.
 ## What it does
 
 - **Doorbell and person events.** When the doorbell rings, or a camera sees a
-  person, Nova looks at the picture and tells you who or what is there.
-- **Packages and mail.** Once you turn on Package Watch, Nova watches porch
-  cameras for a package or mail, and says when one arrives, is left out, or
+  person, Nova looks at the picture and tells you who or what is there in one
+  short sentence. If it can't get a look, it still tells you the doorbell
+  rang.
+- **Packages and mail.** Once you turn on Package Watch, Nova watches the
+  cameras you choose for a package or mail, and says when one arrives, is left out, or
   is taken.
 - **Scene memory.** If you turn it on, Nova keeps the words its cameras
   produced, so it can answer "where did I last see my keys?" or "what has
@@ -40,14 +42,18 @@ is optional.
 
 ## Packages and mail
 
-- Nova watches cameras whose name includes `doorbell`, `porch`, `front` or
-  `frontdoor`. Wide views are skipped, for example a name with `yard`,
-  `driveway`, `garden`, `street` or `garage`.
-- A porch motion sensor (named the same way) starts a check early. A sensor
+- Nova checks pictures only from the cameras you choose: turn on **Check for
+  parcels** for that camera in **Settings → Cameras** (since 8.89.0). None is
+  chosen at first, so no picture check runs until you pick one. Choose the
+  camera that sees where parcels are left.
+- A porch motion sensor starts a check early. It counts as a porch sensor when
+  its name includes `doorbell`, `porch`, `front` or `frontdoor`, and not a wide
+  view word such as `yard`, `driveway`, `garden`, `street` or `garage`. A sensor
   named `mailbox`, `letterbox` or `postbox` announces mail.
 - Each camera announces each kind (delivered, mail, removed, left out) at
   most once every 30 minutes.
-- A camera with Eufy's own package sensors uses those instead of a picture.
+- A camera with Eufy's own package sensors uses those with no vision call.
+  It doesn't need **Check for parcels**.
 - Each camera Nova checks by picture costs one vision call per check. Turn
   off **Package photo checks** to stop the picture checks entirely and rely
   only on cameras with their own package sensors (since 8.86.0).
@@ -111,7 +117,7 @@ a security control.
 | You see | What it means | What to do |
 |---|---|---|
 | A camera tile is blank or black | The camera gives no still picture | Press **DIAGNOSE** on that camera on the Command Center. For Nest, use a restream and `camera_overrides`. |
-| The porch camera is not watched for packages | Its name has no porch word, or has a wide view word | Rename it, or check its location in **Settings → Cameras**. |
+| The porch camera is not checked for packages | It is not chosen for picture checks | Turn on **Check for parcels** for it in **Settings → Cameras**. |
 | A new mailbox sensor is ignored | Sensors are found at start | Reload Nova. |
 | Faces tab says no recognition source | Nova sees no Frigate or Double Take names | Set one up, with MQTT in Home Assistant. |
 | No faces seen recently | Nobody has been recognised lately | Nothing to do. |
@@ -124,8 +130,9 @@ Panel, **Settings → Cameras**:
 |---|---|
 | Camera Watch | Looks at the picture on a doorbell press or person event. |
 | Also analyze motion events | Also looks at Frigate detection events that are not doorbell presses. Noisier. Off by default. |
-| Package Watch | Watches porch cameras for packages and mail. Off until you turn it on (since 8.41.0). |
+| Package Watch | Watches for packages and mail at the door. Off until you turn it on (since 8.41.0). |
 | Package photo checks | Lets Package Watch look at camera pictures (a vision call each). On by default. Off uses only cameras' own package sensors (since 8.86.0). |
+| Check for parcels (on each camera) | Picks the cameras the picture check uses. Off for every camera at first (since 8.89.0). |
 | Visitor Learning | Keeps a quiet log of visitors. Never spoken. |
 | Face recognition source | Off (the default), Both (Double Take + Frigate), Frigate only, or Double Take only. Nothing listens for faces while it is off. |
 | Recognition confidence | How sure a face match must be before Nova uses it. |

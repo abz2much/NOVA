@@ -1,3 +1,14 @@
+## [8.89.0] Short, whole spoken lines and a doorbell that is never silent
+
+### Fixed
+- **Nova no longer reads out a cut-off sentence.** Every AI service now reports when a reply stopped at its length limit. Briefings, the door-left-open alert and a camera look you asked for keep only the sentences they finished ("Welcome home, sir. It is Sunday, 25 October, 12" is now "Welcome home, sir."). If nothing finished, the door alert uses its plain line.
+- **Doorbell and camera alerts are one short sentence.** A notable scene is said in one sentence of at most 20 words. If the camera's reasoning step fails or gives a reply Nova can't read, Nova says a short fixed line such as "Someone is on the Front Door Bell camera." instead of the whole long description. The full description is still logged.
+- **A doorbell press is never silent.** When Nova can't get a look at the door (no picture, or the vision call fails), it now says "Someone rang the doorbell, but I couldn't get a look." Before, it said nothing.
+- **Claude models no longer spend short jobs on hidden thinking.** Sonnet 5.5, Haiku 5.5, Sonnet 5 and Opus 5 think by default, and that thinking counts against the reply's length limit, which is why camera and briefing replies were cut. Camera reasoning, vision, briefings, the classifier, the package check and suggestion review now turn thinking off. The conversation keeps it, and so does the camera check the intrusion and alarm alerts rely on.
+
+### Changed
+- **Package photo checks use only the cameras you choose.** Nova used to guess porch cameras from their names, so it could check a camera that doesn't see the parcels and skip the one that does. Each camera in **Settings → Cameras** now has a **Check for parcels** switch, off at first. Until you turn one on, no picture check runs. Cameras with their own package sensors (Eufy) keep using those.
+
 ## [8.88.0] Minimum Home Assistant is now 2026.10.0
 
 ### Changed

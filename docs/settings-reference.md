@@ -95,7 +95,7 @@ and the locks left out of lockdown, are described in
 | Setting | Where | What it does |
 | --- | --- | --- |
 | `visitor_learning` | Settings → Cameras | Quietly learns from people at the door. Never spoken. |
-| `package_detection` | Settings → Cameras | Watches porch cameras for packages and mail. Off until you turn it on (since 8.41.0). |
+| `package_detection` | Settings → Cameras | Watches for packages and mail at the door. Off until you turn it on (since 8.41.0). |
 | `vision_daily_limit` | `config.json` only | How many camera analyses Nova may start by itself in a day, over all cameras. 300 by default; 0 means no limit. A doorbell press, a request and the security alarm are never held back. |
 | `ai_prices` | `config.json` only | What you pay for each AI model, so Provider Activity can show an estimated cost. Per million tokens, in your own currency: `{"openai/gpt-4o": {"input": 2.5, "output": 10}}`. The key is `provider/model`, or just the model name. Nova ships no prices, because they change. A model with no price shows no cost. |
 | `ai_price_currency` | `config.json` only | The symbol shown before an estimated cost, up to 8 characters. `$` by default. |
