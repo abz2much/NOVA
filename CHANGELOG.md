@@ -1,6 +1,8 @@
-## [8.89.1] Excluded sensors stay quiet
+## [8.89.1] Excluded sensors stay quiet, arrivals are not break-ins
 
 ### Fixed
+- **Coming home no longer reads as a door opening in an empty house.** Your phone can mark you home several seconds after the front door opens (14 seconds in one real case), so Nova said "while no one is home" about you arriving. When a door or window opens with nobody home, Nova now waits up to 30 seconds for presence to catch up. If someone turns up home, it treats it as an arrival and stays quiet. A critical opening is never held back.
+- **Fridge, microwave and oven doors, and sensor groups, no longer count as ways into the house.** Nova's pattern check marked every door as an access point, so appliance doors and groups that repeat other sensors were sent on for an AI judgement (over 60 times in one day). It now uses the same rules as the intruder alerts: your **Appliance**, **Entry Point** and **Group** labels first, then the name.
 - **A sensor you excluded is no longer announced.** When Nova's pattern check found an event unusual, it let the event past the filter that holds your exclusions, so an excluded group such as "Ground Floor Doors" was still said ("Ground Floor Doors is open while no one is home"). Exclusions now always hold. A smoke, CO, gas or leak alarm turning on still gets through.
 
 ## [8.89.0] Short, whole spoken lines and a doorbell that is never silent

@@ -22,6 +22,7 @@ no limit), cognition_enabled, cognition_threshold, observer_group_debounce.
 """
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import logging
 import re
@@ -93,6 +94,11 @@ GROUP_DEBOUNCE_S = 90.0
 
 # A previous state held for less than this is flapping, not an event.
 MIN_PREVIOUS_STATE_HOLD_S = 10.0
+# A door opening with nobody home is often someone arriving before their
+# phone says so (4 Dec 2026: 14 s apart). Nova waits up to this long for
+# presence to catch up before judging the opening as one in an empty house.
+ARRIVAL_GRACE_S = 30.0
+ARRIVAL_POLL_S = 3.0
 
 GLOBAL_CLASSIFIER_RATE_LIMIT_PER_HOUR = 30
 
@@ -480,6 +486,15 @@ def _cognition_escalates(event: Event) -> tuple[bool, str]:
     try:
         from . import cognition
         verdict = cognition.process(event, _cognition_threshold())
+        if verdict.escalate and str(verdict.reason).startswith("access-point"):
+            # Only a real way in is an access point: never an appliance door
+            # or a group that repeats other sensors (labels first, then name).
+            after = event.data.get("new_state")
+            if (after is not None and _STATE.hass is not None
+                    and str(event.data.get("entity_id", "")).startswith("binary_sensor.")):
+                from .household import is_way_in
+                if not is_way_in(_STATE.hass, after):
+                    return False, ""
         return verdict.escalate, verdict.reason
     except Exception:
         return False, ""
@@ -637,6 +652,24 @@ def _save_activity(entity_id: str, category: str, urgency: str, message: str) ->
                       message=message, was_spoken=False, source="observer")
 
 
+async def _arrival_sleep(seconds: float) -> None:
+    await asyncio.sleep(seconds)
+
+
+async def _home_or_arriving(hass) -> bool:
+    """Whether the household is home now, or turns home within
+    ARRIVAL_GRACE_S (someone coming in before their phone caught up)."""
+    waited = 0.0
+    while True:
+        if _household_presence(hass) == cognitive_rules.PRESENCE_HOME:
+            return True
+        if waited >= ARRIVAL_GRACE_S:
+            return False
+        step = min(ARRIVAL_POLL_S, ARRIVAL_GRACE_S - waited)
+        await _arrival_sleep(step)
+        waited += step
+
+
 async def _process_event(event: Event) -> None:
     """Classify one event, reason about it, and hand anything worth saying
     to delivery."""
@@ -667,7 +700,7 @@ async def _process_event(event: Event) -> None:
 
         hint, category = verdict["urgency"], verdict["category"]
         if (category == "doors_windows" and hint != "critical"
-                and _household_presence(_STATE.hass) == cognitive_rules.PRESENCE_HOME):
+                and await _home_or_arriving(_STATE.hass)):
             _save_activity(entity_id, category, "low",
                            f"{change} — household present, not announced")
             return

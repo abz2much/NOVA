@@ -381,6 +381,24 @@ def _isolated_config(request, tmp_path_factory):
         mp.undo()
 
 
+async def _no_arrival_wait(seconds):
+    return None
+
+
+@pytest.fixture(autouse=True)
+def _arrival_wait_is_instant():
+    """The observer waits up to 30 s for a phone to catch up with someone
+    arriving. In a unit test that wait never really sleeps; presence is still
+    read on every poll. Set directly, not through monkeypatch, so it changes
+    no other fixture's order. Applies to the observer however it was
+    imported; a test can still patch it for itself."""
+    for key in ("jc.observer", "custom_components.nova.observer"):
+        mod = sys.modules.get(key)
+        if mod is not None and hasattr(mod, "_arrival_sleep"):
+            mod._arrival_sleep = _no_arrival_wait
+    yield
+
+
 @pytest.fixture(autouse=True)
 def _reset_package_monitor_holds():
     """package_monitor keeps its speech cooldown and trigger debounce stamps in

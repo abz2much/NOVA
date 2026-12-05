@@ -436,6 +436,20 @@ def test_a_cognition_anomaly_never_rescues_an_excluded_entity(flow, monkeypatch,
     assert len(seen["tasks"]) == sent
 
 
+@pytest.mark.parametrize("way_in, sent", [(False, 0), (True, 1)])
+def test_an_access_point_lift_needs_a_real_way_in(flow, load, monkeypatch, way_in, sent):
+    """A fridge, microwave or oven door, or a group repeating other sensors,
+    is not a way into the house: no "access-point" lift for it (Dec 2026:
+    over 60 such escalations in a day)."""
+    ob, knobs, seen = flow
+    knobs.update(drop=True, cognition=True, escalate=True)
+    monkeypatch.setattr(load("cognition"), "process", lambda e, t: types.SimpleNamespace(
+        escalate=True, reason="access-point, rare transition"))
+    monkeypatch.setattr(load("household"), "is_way_in", lambda hass, state: way_in)
+    ob._on_state_changed(DOOR)
+    assert len(seen["tasks"]) == sent
+
+
 def test_a_failing_cognition_never_escalates(flow, load, monkeypatch):
     ob, knobs, seen = flow
     knobs.update(drop=True, cognition=True)
@@ -613,6 +627,49 @@ async def test_an_opening_with_the_household_home_is_silent(ob, pipe, monkeypatc
     assert pipe["activity"][-1]["message"] == (
         "Door: off → on — household present, not announced")
     assert pipe["decide"] == []
+
+
+@pytest.mark.parametrize("readings, judged", [
+    (["away", "away", "home"], False),      # the phone caught up: an arrival
+    (["away"] * 40, True),                  # still nobody home: judged as away
+])
+async def test_an_opening_while_away_waits_for_presence_to_catch_up(ob, pipe, monkeypatch,
+                                                                    readings, judged):
+    """4 Dec 2026: the front door opened at 13:31:43 and the phone read home
+    at 13:31:57, so Nova said "while no one is home" about an arrival."""
+    pipe["classify"] = {"worth_considering": True, "urgency": "medium",
+                        "category": "doors_windows"}
+    home, away = ob.cognitive_rules.PRESENCE_HOME, "away"
+    seq = iter(home if r == "home" else away for r in readings)
+    last = {"v": away}
+
+    def presence(h):
+        last["v"] = next(seq, last["v"])
+        return last["v"]
+    waited = []
+
+    async def no_wait(s):
+        waited.append(s)
+    monkeypatch.setattr(ob, "_household_presence", presence)
+    monkeypatch.setattr(ob, "_arrival_sleep", no_wait)
+    await ob._process_event(_ev("binary_sensor.d", "off", "on", "door", name="Door"))
+    assert bool(pipe["decide"]) is judged
+    assert sum(waited) <= ob.ARRIVAL_GRACE_S
+    if not judged:
+        assert pipe["activity"][-1]["message"] == (
+            "Door: off → on — household present, not announced")
+
+
+async def test_a_critical_opening_while_away_does_not_wait(ob, pipe, monkeypatch):
+    pipe["classify"] = {"worth_considering": True, "urgency": "critical",
+                        "category": "doors_windows"}
+    monkeypatch.setattr(ob, "_household_presence", lambda h: "away")
+
+    async def must_not_wait(s):
+        raise AssertionError("waited")
+    monkeypatch.setattr(ob, "_arrival_sleep", must_not_wait, raising=False)
+    await ob._process_event(_ev("binary_sensor.d", "off", "on", "door", name="Door"))
+    assert pipe["decide"]
 
 
 async def test_a_silent_decision_is_audited(ob, pipe, load, monkeypatch, fake_hass):
