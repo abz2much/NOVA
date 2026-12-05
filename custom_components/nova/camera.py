@@ -31,7 +31,7 @@ from homeassistant.components.camera import async_get_image as camera_get_image
 from homeassistant.helpers import entity_registry as er, device_registry as dr
 
 from .safe_errors import safe_error_message
-from .speech_text import whole_sentences
+from .speech_text import first_sentence, whole_sentences
 from .camera_backends import find_backend
 from .const import DEFAULT_VISION_MODEL, DOMAIN
 from .database import save_message
@@ -278,17 +278,23 @@ _REASONING_RULES = (
 # The longest spoken camera line. A longer one, or a reply that could not be
 # read, is replaced so nothing long or broken is said.
 _MAX_SPOKEN_WORDS = 20
-_SENTENCE_SPLIT = re.compile(r"(?<=[.!?…])\s+")
+# Chinese and Japanese have no spaces between words: count characters.
+_MAX_SPOKEN_CJK_CHARS = 40
+_CJK = re.compile(r"[\u3040-\u30ff\u3400-\u9fff]")
+
+
+def _too_long(sentence: str) -> bool:
+    cjk = len(_CJK.findall(sentence))
+    if cjk:
+        return cjk > _MAX_SPOKEN_CJK_CHARS
+    return len(sentence.split()) > _MAX_SPOKEN_WORDS
 
 
 def _first_short_sentence(text: str) -> str:
-    """The first sentence of ``text`` if it is finished and at most
-    _MAX_SPOKEN_WORDS words, else ""."""
-    text = (text or "").strip()
-    first = _SENTENCE_SPLIT.split(text, maxsplit=1)[0] if text else ""
-    if not whole_sentences(first) or len(first.split()) > _MAX_SPOKEN_WORDS:
-        return ""
-    return first
+    """The first sentence of ``text`` if it is finished and short enough,
+    else ""."""
+    first = first_sentence((text or "").strip())
+    return "" if not first or _too_long(first) else first
 
 
 def _fallback_line(description: str, camera_name: str, doorbell: bool = False) -> str:
@@ -304,13 +310,21 @@ def _fallback_line(description: str, camera_name: str, doorbell: bool = False) -
     return f"The {one_line(camera_name)} camera picked something up, but I couldn't make it out."
 
 
+def _unclear_answer(camera_name: str) -> str:
+    """For a look someone asked for whose answer could not be read: it says
+    nothing about what the camera shows."""
+    from .prompt_fence import one_line
+    return f"I couldn't get a clear answer from the {one_line(camera_name)} camera."
+
+
 def _short_spoken_line(line: str, description: str, camera_name: str,
                        doorbell: bool = False) -> str:
     """The first sentence of the model's line when it is short enough, else
-    the fallback."""
+    the fallback. A line with no sentence end at all counts as one sentence:
+    it came whole inside the parsed reply."""
     text = (line or "").strip()
-    first = _SENTENCE_SPLIT.split(text, maxsplit=1)[0] if text else ""
-    if not first or len(first.split()) > _MAX_SPOKEN_WORDS:
+    first = first_sentence(text) or text
+    if not first or _too_long(first):
         return _fallback_line(description, camera_name, doorbell)
     return first
 
@@ -1068,7 +1082,7 @@ async def async_analyze_camera(hass: HomeAssistant, call: ServiceCall, groq_clie
         spoke = sent.spoken
     elif announce and not gate_announce:
         # Someone asked, so a quiet scene is still reported.
-        await async_announce(hass, spoken_analysis or _fallback_line("", camera_name),
+        await async_announce(hass, spoken_analysis or _unclear_answer(camera_name),
                              tts_entity, speakers, context="camera")
         spoke = True
 

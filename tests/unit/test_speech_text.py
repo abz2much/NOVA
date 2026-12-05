@@ -53,6 +53,10 @@ import pytest
     ("A man is standing at the", ""),
     ("A", ""),
     ("", ""),
+    ("Mr. Smith is at the door. He has a", "Mr. Smith is at the door."),
+    ("A U.P.S. van is outside. The driver is", "A U.P.S. van is outside."),
+    ("有人在门口。他拿着包", "有人在门口。"),
+    ("有人在门口！他拿着包裹。还有", "有人在门口！他拿着包裹。"),
 ])
 def test_whole_sentences_drops_the_unfinished_end(load, cut, kept):
     assert load("speech_text").whole_sentences(cut) == kept
@@ -67,3 +71,14 @@ def test_spoken_reply_trims_only_a_cut_reply(load, text, truncated, said):
     import types
     reply = types.SimpleNamespace(text=text, truncated=truncated)
     assert load("speech_text").spoken_reply(reply) == said
+
+
+
+@pytest.mark.parametrize("text, first", [
+    ("Mr. Smith is at the door. He waits.", "Mr. Smith is at the door."),
+    ("Approx. three people are at the gate. They wait.", "Approx. three people are at the gate."),
+    ("有人在门口。他拿着包裹。", "有人在门口。"),
+    ("A man is standing at the", ""),
+])
+def test_first_sentence_is_the_first_finished_one(load, text, first):
+    assert load("speech_text").first_sentence(text) == first

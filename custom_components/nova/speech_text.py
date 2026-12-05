@@ -45,8 +45,19 @@ def speech_text(text):
 
 
 # The end of a sentence: . ! ? or … with any closing quote or bracket, then
-# a space or the end of the text (so "20.5" is not an end).
-_SENTENCE_END = re.compile(r"[.!?…][\"'”’)\]]*(?=\s|$)")
+# a space or the end of the text (so "20.5" is not an end); or a Chinese or
+# Japanese full stop, which needs no space after it.
+_SENTENCE_END = re.compile(r"[.!?…][\"'”’)\]]*(?=\s|$)|[。！？][\"'”’」』)\]]*")
+# A dot that ends a short title or abbreviation ("Mr.", "Approx.") or a
+# letter in initials ("U.P.S.") is not the end of a sentence.
+_NOT_AN_END = re.compile(
+    r"(?:\b(?:Mr|Mrs|Ms|Dr|St|Sr|Jr|Prof|Rev|Mt|Approx|approx|vs|etc|No|no)|"
+    r"(?:^|[\s(])(?:[A-Za-z]\.)*[A-Za-z])\.$")
+
+
+def _ends(text):
+    return [m for m in _SENTENCE_END.finditer(text)
+            if not _NOT_AN_END.search(text[:m.end()].rstrip("\"'”’)]"))]
 
 
 def whole_sentences(text):
@@ -56,8 +67,16 @@ def whole_sentences(text):
     broken sentence is never spoken."""
     if not isinstance(text, str):
         return ""
-    ends = list(_SENTENCE_END.finditer(text))
+    ends = _ends(text)
     return text[:ends[-1].end()].strip() if ends else ""
+
+
+def first_sentence(text):
+    """The first finished sentence of ``text``, or "" if it has none."""
+    if not isinstance(text, str):
+        return ""
+    ends = _ends(text)
+    return text[:ends[0].end()].strip() if ends else ""
 
 
 def spoken_reply(reply):

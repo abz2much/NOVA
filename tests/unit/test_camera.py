@@ -766,6 +766,10 @@ def test_fallback_line_repeats_only_what_was_seen(cam, description, doorbell, li
      "red check trousers is standing on the front path facing the camera.",
      "A man is at the door."),
     ("", "A man is at the door."),
+    ("Mr. Smith is at the door. He has a parcel.", "Mr. Smith is at the door."),
+    ("有人在门口。他拿着一个很大的包裹，正在按门铃。", "有人在门口。"),
+    ("一位穿着灰色拉链夹克和深色裤子的男士站在门前小路上面对摄像头等待着并且手里拿着一个很大的棕色纸箱。",
+     "A man is at the door."),
 ])
 async def test_a_notable_scene_is_spoken_in_one_short_sentence(cam, chat, fake_hass, speak, said):
     chat.replies.append(json.dumps({"notable": True, "category": "person",
@@ -936,6 +940,15 @@ async def test_a_cut_description_is_spoken_in_whole_sentences(cam, env):
     res = await cam.async_analyze_camera(env.hass, env.call(prompt="Look"), None, "", None, [])
     assert env.announced == [("The drive is empty.", None, [], "camera")]
     assert res["analysis"] == "The drive is empty. A van is parked at the"
+    env.hass.close_pending()
+
+
+async def test_an_unreadable_asked_for_look_claims_no_sighting(cam, env):
+    cut = types.SimpleNamespace(text="The drive is", truncated=True)
+    env.chat.replies[:] = [cut, env.judge(notable=False, speak="")]
+    await cam.async_analyze_camera(env.hass, env.call(prompt="Look"), None, "", None, [])
+    assert env.announced == [("I couldn't get a clear answer from the Porch camera.",
+                              None, [], "camera")]
     env.hass.close_pending()
 
 
