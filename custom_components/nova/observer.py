@@ -533,7 +533,10 @@ def _on_state_changed(event: Event) -> None:
             cognition.mark_unobserved()
 
     if _should_pre_filter(event):
-        if not lifted:
+        # An anomaly can lift a filtered event, but never one the user
+        # excluded, unless it is a hazard turning on.
+        if not lifted or (_user_excluded(event.data.get("entity_id", ""))
+                          and not _critical_hazard(event)):
             return
         _log_escalation(event.data.get("entity_id", ""), why)
 

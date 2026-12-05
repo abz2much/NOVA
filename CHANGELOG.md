@@ -1,3 +1,8 @@
+## [8.89.1] Excluded sensors stay quiet
+
+### Fixed
+- **A sensor you excluded is no longer announced.** When Nova's pattern check found an event unusual, it let the event past the filter that holds your exclusions, so an excluded group such as "Ground Floor Doors" was still said ("Ground Floor Doors is open while no one is home"). Exclusions now always hold. A smoke, CO, gas or leak alarm turning on still gets through.
+
 ## [8.89.0] Short, whole spoken lines and a doorbell that is never silent
 
 ### Fixed

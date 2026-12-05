@@ -423,6 +423,19 @@ def test_a_cognition_anomaly_rescues_a_filtered_event(flow):
     assert "unobserved" not in seen
 
 
+@pytest.mark.parametrize("critical, sent", [(False, 0), (True, 1)])
+def test_a_cognition_anomaly_never_rescues_an_excluded_entity(flow, monkeypatch,
+                                                               critical, sent):
+    """An excluded group was still spoken (Dec 2026: "Ground Floor Doors is
+    open while no one is home") because cognition lifted it past the filter.
+    A hazard turning on is the one thing that still gets through."""
+    ob, knobs, seen = flow
+    knobs.update(drop=True, cognition=True, escalate=True, critical=critical)
+    monkeypatch.setattr(ob, "_user_excluded", lambda eid: True)
+    ob._on_state_changed(DOOR)
+    assert len(seen["tasks"]) == sent
+
+
 def test_a_failing_cognition_never_escalates(flow, load, monkeypatch):
     ob, knobs, seen = flow
     knobs.update(drop=True, cognition=True)
