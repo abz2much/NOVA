@@ -16,14 +16,14 @@ watch for nearby earthquakes and natural disasters.
   Announcements switch, Notifications only and sleep stop the spoken copy. A
   warning at or above the night level is still spoken in quiet hours.
 - The morning briefing lists the Orange and Red warnings in force.
-- The **Settings → Hazard Monitor** card lists the warnings in force for your
+- The **Setup → Hazard Monitor** card lists the warnings in force for your
   area, with their source.
 
 ## What it needs
 
 - [ ] **Home Assistant's home location and country**, in Home Assistant's own
   settings. Nova uses them to pick the source and the area.
-- [ ] **Turn it on**: **Settings → Hazard Monitor → Monitor**. It is off by
+- [ ] **Turn it on**: **Setup → Hazard Monitor → Monitor**. It is off by
   default.
 - [ ] **Outside Ireland and the US**: the https address of a CAP feed from
   your national warning service.
@@ -69,7 +69,7 @@ Nova checks for warnings every 10 minutes.
 
 ## Settings
 
-Panel, **Settings → Hazard Monitor**:
+Panel, **Setup → Hazard Monitor**:
 
 | Setting | What it does |
 |---|---|

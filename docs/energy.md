@@ -1,14 +1,14 @@
 # Nova Energy
 
-Nova's **Energy** tab shows what your solar, battery and grid are doing, and
+Nova's **Energy** page shows what your solar, battery and grid are doing, and
 looks 36 hours ahead to give a few pieces of advice. It reads Home Assistant's
 own Energy dashboard, so there is no Nova entity picker. This guide covers what
 it needs, what it learns, and what it will not do.
 
-## What the Energy tab shows
+## What the Energy page shows
 
 - **Live.** A power flow diagram with solar, the house, the battery and the
-  grid, and four tiles under it. It refreshes every 5 seconds while the tab is
+  grid, and four tiles under it. It refreshes every 5 seconds while the page is
   open and the page is visible.
 - **Outlook.** The next 36 hours: price bands, the expected sun and the planned
   battery level, then up to three pieces of advice and the best time for a big
@@ -22,10 +22,10 @@ it needs, what it learns, and what it will not do.
 - **Appliances.** The appliances Nova should know by name, so it can announce
   a finished cycle.
 
-The Command Center also shows an energy card (solar made today, live solar
+Home also shows an energy card (solar made today, live solar
 power, battery, sold to grid and home used) after you ask Nova about energy,
 and as one of the cards that come round by themselves. It uses the same
-readings as the Energy tab.
+readings as the Energy page.
 
 ## What Nova needs
 
@@ -125,7 +125,7 @@ cheapest time to run the dishwasher?"
 | "Your tariff has one price all day, so there is no cheaper time to move use to." | The price never changes. | Use a price entity that changes by time of day (see the example). |
 | "No solar forecast is set up, so advice that needs the sun is off." | No forecast integration was found. | Install Forecast.Solar, Open-Meteo Solar Forecast or Solcast, and link it in the Energy dashboard. |
 | "Battery size is not known, so battery advice is off." | The battery has no capacity in the Energy dashboard. | Fill in the battery's capacity (Home Assistant 2026.8 or newer). |
-| "Couldn't read energy data." | Reading the recorder failed. | Check the Recorder integration is running, then reopen the tab. |
+| "Couldn't read energy data." | Reading the recorder failed. | Check the Recorder integration is running, then reopen the page. |
 | Current draw reads 0 kW at night, or the wrong sensor is "In use". | The name guess picked the wrong sensor. Some systems (EcoFlow PowerOcean cloud, for one) have a "Home Consumption" sensor that only updates while the panels make power. | Pick the right sensor under Home load sensor. |
 | "Nova can't use this sensor as a cost, so it uses its own estimate." | The cost field holds a price per kWh, or a sensor that is gone. | Pick a sensor in a currency, or leave it on "Use Nova's estimate". |
 
@@ -134,7 +134,7 @@ price.
 
 ## Settings
 
-All on the Energy tab, in Energy Management, unless noted.
+All on the Energy page, in Energy Management, unless noted.
 
 | Setting | What it does |
 | --- | --- |

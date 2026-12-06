@@ -12,6 +12,16 @@
 const { JSDOM } = require("jsdom");
 const fs = require("fs");
 const path = require("path");
+// 9.0.0: the ten tabs became eight places. Checks written for a tab open
+// the place that now shows it; Diagnostics is Setup's Health section.
+const TAB_PLACE = { dashboard: "home", intrusion: "security", faces: "security", suggestions: "needs",
+  memory: "knowledge", logs: "activity", settings: "setup", diagnostics: "setup", energy: "energy", chat: "chat" };
+const toPlace = (el, tab) => {
+  if (tab === "intrusion_log") { el._logView = "intrusion"; return "activity"; }
+  if (tab === "diagnostics") el._settingsSection = "health";
+  else if (tab === "settings" && el._settingsSection === "health") el._settingsSection = "general";
+  return TAB_PLACE[tab] || tab;
+};
 
 const COMPONENT = path.resolve(__dirname, "..", "custom_components", "nova", "frontend", "nova-panel.js");
 const dom = new JSDOM("<!DOCTYPE html><body></body>", { url: "http://localhost/", pretendToBeVisual: true });
@@ -651,8 +661,8 @@ if (require.main === module) setTimeout(async () => {
     ["new look shows a live dot only on occupied areas",
       newRoot.querySelectorAll(".area-tile.active .live-dot").length === 2
       && newRoot.querySelectorAll(".area-tile:not(.active) .live-dot").length === 0],
-    ["new look's camera card is hidden with no cameras configured or shown with some",
-      !!newRoot.getElementById("cameraPanel")],
+    ["new look's camera card is hidden with no cameras configured or shown with some (on Security)",
+      (() => { elNew._goPlace("security"); const ok = !!newRoot.getElementById("cameraPanel"); elNew._goPlace("home"); return ok; })()],
   );
 
   // Regression: the Areas grid hard-capped at 6 tiles, so an installation
@@ -687,17 +697,22 @@ if (require.main === module) setTimeout(async () => {
 
   // Muted card: lists entity and category mutes; the blanket shush banner
   // sits above the head (8.72.0); each Unmute button calls nova.unshush.
+  // 9.0.0: the Muted card is in Setup; the banner stays above the head.
+  const bannerOk = !!newRoot.getElementById("shushMount")?.querySelector(".mute-banner")
+    && /after a restart/.test(newRoot.getElementById("shushMount").textContent);
+  elNew._settingsSection = "muted"; elNew._goPlace("setup");
+  elNew._renderData();
   const mutesPanel = newRoot.getElementById("mutesPanel");
-  const shushMount = newRoot.getElementById("shushMount");
   checks.push(
-    ["muted card shows entity and category mutes, and the blanket banner shows above the head",
-      !!mutesPanel && !mutesPanel.hidden
-      && /light\.hall/.test(mutesPanel.textContent) && /appliance/.test(mutesPanel.textContent)
-      && !!shushMount?.querySelector(".mute-banner") && /after a restart/.test(shushMount.textContent)],
+    ["muted card (Setup) shows entity and category mutes, and the blanket banner shows above the head",
+      !!mutesPanel && !mutesPanel.hidden && newRoot.querySelector(".mutes-empty")?.hidden === true
+      && /light\.hall/.test(mutesPanel.textContent) && /appliance/.test(mutesPanel.textContent) && bannerOk],
   );
   _serviceCalls.length = 0;
   mutesPanel.querySelector('[data-unmute="entity"]').click();
   mutesPanel.querySelector('[data-unmute="category"]').click();
+  elNew._settingsSection = "general"; elNew._goPlace("home");
+  const shushMount = newRoot.getElementById("shushMount");
   shushMount.querySelector('[data-unmute="all"]').click();
   await new Promise(r => setTimeout(r, 20));
   checks.push(["muted card: Unmute buttons call nova.unshush with the entity, category and no data",
@@ -707,11 +722,15 @@ if (require.main === module) setTimeout(async () => {
     && _serviceCalls[1].data.category === "appliance"
     && Object.keys(_serviceCalls[2].data).length === 0]);
 
+  elNew._settingsSection = "health"; elNew._goPlace("setup");
+  await new Promise(r => setTimeout(r, 30));
+  const cogText = newRoot.getElementById("cognitiveMetrics")?.textContent || "";
+  elNew._settingsSection = "general"; elNew._goPlace("knowledge");
+  elNew._renderData();
   checks.push(
-    ["command center restores Cognitive Core status",
-      /48/.test(newRoot.getElementById("cognitiveMetrics")?.textContent || "")
-      && /217802/.test(newRoot.getElementById("cognitiveMetrics")?.textContent || "")],
-    ["command center restores Goals with active and completed outcomes",
+    ["Setup's Health section restores Cognitive Core status",
+      /48/.test(cogText) && /217802/.test(cogText)],
+    ["Knowledge restores Goals with active and completed outcomes",
       newRoot.querySelectorAll(".goal-row").length === 2
       && /Guest prep/.test(newRoot.getElementById("goalList")?.textContent || "")],
     ["command center restores the guarded Lockdown control",
@@ -726,10 +745,12 @@ if (require.main === module) setTimeout(async () => {
   goalInput.value = "Keep the greenhouse above freezing";
   newRoot.getElementById("goalCreate").click();
   await new Promise(r => setTimeout(r, 20));
-  checks.push(["goals can be created from the command center",
+  checks.push(["goals can be created from Knowledge",
     _goalCalls.some(c => c.action === "create" && c.outcome === "Keep the greenhouse above freezing")
     && /greenhouse/.test(newRoot.getElementById("goalList")?.textContent || "")]);
 
+  elNew._goPlace("security");
+  elNew._renderData();
   newRoot.getElementById("camToggle").click();
   await new Promise(r => setTimeout(r, 30));
   checks.push(["Camera Watch loads authenticated snapshots through Nova",
@@ -746,6 +767,8 @@ if (require.main === module) setTimeout(async () => {
     _serviceCalls.some(c => c.domain === "nova" && c.service === "analyze_camera"
       && c.data?.entity_id === "camera.front" && c.data?.announce === false)]);
 
+  elNew._goPlace("home");
+  elNew._renderData();
   checks.push(["command center restores the first-run onboarding checklist",
     newRoot.querySelectorAll(".onboarding-step").length === 5
     && /1\/5 DONE/.test(newRoot.getElementById("onboardingCard")?.textContent || "")]);
@@ -832,10 +855,10 @@ if (require.main === module) setTimeout(async () => {
       !drawError && !!elNew._core && Object.values(perMood).every(n => n > 0) && calls.gradients > 0 && rafs.length >= 1]);
     const ripplesOff = perMood.idle, ripplesOn = perMood.speaking;
     checks.push(["avatar: speaking draws ripples round the core", ripplesOn > ripplesOff]);
-    elNew._currentTab = "settings";
+    elNew._currentTab = "setup";
     rafs.shift()?.(performance.now());
     checks.push(["avatar: it stops when the Command Center is not showing", elNew._core === null]);
-    elNew._currentTab = "dashboard";
+    elNew._currentTab = "home";
     // With less motion it draws once, and again for each new mood, never in a loop.
     elNew._coreStop();
     rafs.length = 0;
@@ -860,7 +883,7 @@ if (require.main === module) setTimeout(async () => {
     const tick = (ms = 20) => new Promise(r => setTimeout(r, ms));
     const root = () => elNew.shadowRoot;
     const openDashboard = async () => {
-      elNew._currentTab = "dashboard"; elNew._render();
+      elNew._currentTab = "home"; elNew._render();
       await tick();
       return _presSubs[_presSubs.length - 1];
     };
@@ -913,7 +936,7 @@ if (require.main === module) setTimeout(async () => {
     elNew._liveData.status.sleep = { state: "AWAKE" };
     elNew._renderData();
     sub.handler(mkCard("c6", {}));
-    elNew._currentTab = "settings"; elNew._render();
+    elNew._currentTab = "setup"; elNew._render();
     await tick();
     checks.push(["presenting: switching tab closes the subscription and drops the card",
       sub.closed === true && !elNew._presenting && !elNew._presentTimer]);
@@ -1263,7 +1286,7 @@ if (require.main === module) setTimeout(async () => {
         status: { configured: true, solar: { w: 100 }, battery: { pct: 50 } },
         today: { configured: true, solar_kwh: 1, grid_export_kwh: 0, home_kwh: 2 },
       };
-      elNew._currentTab = "settings"; elNew._render();
+      elNew._currentTab = "setup"; elNew._render();
       before = energyCalls;
       await tick(200);
       checks.push(["ambient: off the Command Center the cycle stops and reads nothing", energyCalls === before && !elNew._presentCycleTimer]);
@@ -1274,7 +1297,7 @@ if (require.main === module) setTimeout(async () => {
     }
     elNew._liveData.status.sleep = sleepWas;
     global.requestAnimationFrame = realRaf;
-    elNew._currentTab = "dashboard"; elNew._render();
+    elNew._currentTab = "home"; elNew._render();
   }
 
   // 8.0.1: Decisions rows have four parts (time, kind, decision, outcome), so
@@ -1284,20 +1307,18 @@ if (require.main === module) setTimeout(async () => {
     /\.new-decision-row\{grid-template-columns:150px minmax\(150px,230px\) minmax\(0,1fr\) auto/.test(elNew._css())
     && /\.new-decision-row \.new-log-cat\{white-space:normal/.test(elNew._css())]);
 
-  // ── 8.0.0: Operational Mode sits right under the hello, Activity is last ──
-  // 8.77.0: the boxes under the hero moved into the dock's panels, so the
-  // dock comes straight after the hello (and the welcome card), Operational
-  // Mode is in More, and the Activity list is now the Nova panel.
+  // ── 9.0.0: the dock is gone. Under the hello: the welcome card, then
+  // Ask Nova, Quick Actions (with Operational Mode) and Areas, in a grid.
   const modePanel = newRoot.getElementById("operationalModePanel");
   const heroEl = newRoot.querySelector(".hero");
   checks.push(
-    ["command center: the dock comes straight after the hello, and Operational Mode is in More",
+    ["command center: the welcome card, then the cards, come straight after the hello; Operational Mode is in Quick Actions",
       !!modePanel && !!heroEl && heroEl.nextElementSibling?.id === "onboardingMount"
-      && heroEl.nextElementSibling.nextElementSibling?.classList.contains("dock-wrap")
-      && !!modePanel.closest('[data-sheet="more"]')
-      && /Operational Mode/.test(modePanel.querySelector(".panel-title")?.textContent || "")],
-    ["command center: the old Activity list is gone; Nova's feed is in the Nova panel",
-      !newRoot.getElementById("feed") && !!newRoot.getElementById("novaFeed")?.closest('[data-sheet="nova"]')],
+      && heroEl.nextElementSibling.nextElementSibling?.classList.contains("grid")
+      && !!modePanel.closest(".panel")?.querySelector("#qaRunAnalysis")
+      && /Operational Mode/.test(modePanel.textContent || "")],
+    ["command center: the old Activity list is gone; Nova's feed is in Activity",
+      !newRoot.getElementById("feed") && !newRoot.getElementById("novaFeed")],
     ["command center: Operational Mode shows the modes, the active one and Auto",
       (() => {
         const body = newRoot.getElementById("operationalModeBody");
@@ -1340,13 +1361,15 @@ if (require.main === module) setTimeout(async () => {
   const _realCaf = global.cancelAnimationFrame.bind(global);
   global.cancelAnimationFrame = (h) => { _cafCalls++; return _realCaf(h); };
 
-  const settingsTabBtn = Array.from(newRoot.querySelectorAll(".nav-tab")).find(b => b.getAttribute("data-tab") === "settings");
+  const settingsTabBtn = Array.from(newRoot.querySelectorAll(".nav-tab")).find(b => b.getAttribute("data-tab") === "setup");
   settingsTabBtn.click();
   await new Promise(r => setTimeout(r, 20));
   let sRoot = elNew.shadowRoot;
   checks.push(
     ["settings tab renders the search box and group nav",
-      !!sRoot.getElementById("settingsSearch") && sRoot.querySelectorAll(".settings-nav-btn").length === 6],
+      !!sRoot.getElementById("settingsSearch") && sRoot.querySelectorAll(".settings-nav-btn").length === 8
+      && !!sRoot.querySelector('.settings-nav-btn[data-settings-section="health"]')
+      && !!sRoot.querySelector('.settings-nav-btn[data-settings-section="muted"]')],
     ["settings tab has every setting card, General real",
       sRoot.querySelectorAll(".settings-card").length === 27
       && /Sleep state/.test(sRoot.innerHTML) && /Announcements/.test(sRoot.innerHTML)],
@@ -1911,9 +1934,11 @@ if (require.main === module) setTimeout(async () => {
 
   // Diagnostics tab (8.0.0): fetched once on first entry (async), so give it
   // a beat to land and re-render before asserting on its content.
-  const diagTabBtn = Array.from(elNew.shadowRoot.querySelectorAll(".nav-tab")).find(b => b.getAttribute("data-tab") === "diagnostics");
-  checks.push(["Diagnostics has its own tab in the top nav", !!diagTabBtn]);
+  elNew._settingsSection = "health";
+  const diagTabBtn = Array.from(elNew.shadowRoot.querySelectorAll(".nav-tab")).find(b => b.getAttribute("data-tab") === "setup");
+  checks.push(["Diagnostics is reached through Setup", !!diagTabBtn]);
   diagTabBtn.click();
+  if (elNew._currentTab === "setup") elNew._render();
   await new Promise(r => setTimeout(r, 20));
   await new Promise(r => setTimeout(r, 20));
   sRoot = elNew.shadowRoot;
@@ -2015,7 +2040,7 @@ if (require.main === module) setTimeout(async () => {
       })()],
   );
   // Host Health is a Settings card: back to Settings for its checks.
-  Array.from(elNew.shadowRoot.querySelectorAll(".nav-tab")).find(b => b.getAttribute("data-tab") === "settings").click();
+  Array.from(elNew.shadowRoot.querySelectorAll(".nav-tab")).find(b => b.getAttribute("data-tab") === "setup").click();
   await new Promise(r => setTimeout(r, 20));
   sRoot = elNew.shadowRoot;
 
@@ -2155,7 +2180,9 @@ if (require.main === module) setTimeout(async () => {
       })()],
   );
   // Setup Doctor lives on the Diagnostics tab.
-  Array.from(elNew.shadowRoot.querySelectorAll(".nav-tab")).find(b => b.getAttribute("data-tab") === "diagnostics").click();
+  elNew._settingsSection = "health";
+  Array.from(elNew.shadowRoot.querySelectorAll(".nav-tab")).find(b => b.getAttribute("data-tab") === "setup").click();
+  elNew._render();
   await new Promise(r => setTimeout(r, 20));
   sRoot = elNew.shadowRoot;
   // Setup Doctor's own check rows only render once nova/get_setup_health
@@ -2226,7 +2253,7 @@ if (require.main === module) setTimeout(async () => {
   await elNew._fetchDiagnosticsData();
   sRoot = elNew.shadowRoot;
   // Back to Settings for the checks that follow.
-  Array.from(sRoot.querySelectorAll(".nav-tab")).find(b => b.getAttribute("data-tab") === "settings").click();
+  Array.from(sRoot.querySelectorAll(".nav-tab")).find(b => b.getAttribute("data-tab") === "setup").click();
   await new Promise(r => setTimeout(r, 20));
   sRoot = elNew.shadowRoot;
 
@@ -2787,10 +2814,9 @@ if (require.main === module) setTimeout(async () => {
     !Array.from(sRoot.querySelectorAll(".settings-card .panel-title")).some(t => /^(Energy Management|Appliances)$/.test(t.textContent.trim()))]);
   {
     const tabs = Array.from(sRoot.querySelectorAll(".nav-tab")).map(b => b.getAttribute("data-tab"));
-    checks.push(["nav: Energy tab button exists and sits after Memory, last in the bar",
-      tabs.includes("energy") && tabs.indexOf("energy") === tabs.indexOf("memory") + 1
-      && tabs.indexOf("energy") === tabs.length - 1
-      && sRoot.querySelector('.nav-tab[data-tab="energy"]')?.textContent === "Energy"]);
+    checks.push(["nav: Energy sits in the Home group, after Security",
+      tabs.indexOf("energy") === tabs.indexOf("security") + 1
+      && sRoot.querySelector('.nav-tab[data-tab="energy"] .nav-label')?.textContent === "Energy"]);
   }
   Array.from(sRoot.querySelectorAll(".nav-tab")).find(b => b.getAttribute("data-tab") === "energy").click();
   await new Promise(r => setTimeout(r, 20));
@@ -3265,7 +3291,7 @@ if (require.main === module) setTimeout(async () => {
       && tankFill.style.getPropertyValue("--tank-pct") === "82"]);
 
     // Today: fetched on entry, then not on every 5 second tick.
-    Array.from(sRoot.querySelectorAll(".nav-tab")).find(b => b.getAttribute("data-tab") === "settings").click();
+    Array.from(sRoot.querySelectorAll(".nav-tab")).find(b => b.getAttribute("data-tab") === "setup").click();
     await wait();
     const todayBefore = _todayCalls;
     Array.from(elNew.shadowRoot.querySelectorAll(".nav-tab")).find(b => b.getAttribute("data-tab") === "energy").click();
@@ -3314,10 +3340,13 @@ if (require.main === module) setTimeout(async () => {
 
       // Fetched on entry, not on every 5 s tick, again after 5 minutes,
       // with no timer of its own.
+      // jsdom 31 runs its own frame clock (every 1000/60 ms) for animation
+      // frames and focus moves; that is jsdom's, not a panel poll timer.
+      const JSDOM_FRAME_MS = 1000 / 60;
       const allMs = [];
       const wrapped = global.setInterval;
       global.setInterval = (fn, ms, ...rest) => { allMs.push(ms); return wrapped(fn, ms, ...rest); };
-      Array.from(sRoot.querySelectorAll(".nav-tab")).find(b => b.getAttribute("data-tab") === "settings").click();
+      Array.from(sRoot.querySelectorAll(".nav-tab")).find(b => b.getAttribute("data-tab") === "setup").click();
       await wait();
       const before = _outlookCalls;
       Array.from(elNew.shadowRoot.querySelectorAll(".nav-tab")).find(b => b.getAttribute("data-tab") === "energy").click();
@@ -3332,8 +3361,8 @@ if (require.main === module) setTimeout(async () => {
       global.setInterval = wrapped;
       checks.push(["energy tab: outlook fetched on entry, not on each 5 s tick, again after 5 minutes",
         afterEntry === before + 1 && afterTicks === afterEntry && _outlookCalls === afterEntry + 1]);
-      checks.push(["energy tab: no second poll timer: only the 5 s Live timer exists",
-        flowTimers.size === 1 && allMs.every(ms => ms === 5000) && !elNew._outlookTimer]);
+      checks.push([`energy tab: no second poll timer: only the 5 s Live timer exists (live ${flowTimers.size}, new ${allMs.join(",") || "none"}, outlook ${!!elNew._outlookTimer})`,
+        flowTimers.size === 1 && allMs.filter(ms => ms !== JSDOM_FRAME_MS).every(ms => ms === 5000) && !elNew._outlookTimer]);
 
       // The in place path: new advice text, same nodes, no _render().
       const realRender = elNew._render;
@@ -3450,7 +3479,7 @@ if (require.main === module) setTimeout(async () => {
     elNew._render = realRender;
 
     // Leaving the tab stops the timer; coming back starts exactly one.
-    Array.from(sRoot.querySelectorAll(".nav-tab")).find(b => b.getAttribute("data-tab") === "settings").click();
+    Array.from(sRoot.querySelectorAll(".nav-tab")).find(b => b.getAttribute("data-tab") === "setup").click();
     await wait();
     checks.push(["energy tab: leaving the tab stops the Live timer", flowTimers.size === 0 && !elNew._flowTimer]);
     const callsAway = _flowCalls;
@@ -3488,7 +3517,7 @@ if (require.main === module) setTimeout(async () => {
   }
 
   // Back to Settings for the cards that follow.
-  Array.from(sRoot.querySelectorAll(".nav-tab")).find(b => b.getAttribute("data-tab") === "settings").click();
+  Array.from(sRoot.querySelectorAll(".nav-tab")).find(b => b.getAttribute("data-tab") === "setup").click();
   await new Promise(r => setTimeout(r, 20));
   sRoot = elNew.shadowRoot;
 
@@ -3846,7 +3875,7 @@ if (require.main === module) setTimeout(async () => {
     _docDeleteCalls.includes("furnace_manual.pdf")]);
 
   // ── New look: Logs tab (ported from Classic's own System Log) ──
-  const logsTabBtn = Array.from(newRoot.querySelectorAll(".nav-tab")).find(b => b.getAttribute("data-tab") === "logs");
+  const logsTabBtn = Array.from(newRoot.querySelectorAll(".nav-tab")).find(b => b.getAttribute("data-tab") === "activity");
   logsTabBtn.click();
   await new Promise(r => setTimeout(r, 20));
   sRoot = elNew.shadowRoot;
@@ -3965,7 +3994,7 @@ if (require.main === module) setTimeout(async () => {
   // instance.
   {
     const findNavTab = (root, tab) =>
-      Array.from(root.querySelectorAll(".nav-tab")).find(b => b.getAttribute("data-tab") === tab);
+      Array.from(root.querySelectorAll(".nav-tab")).find(b => b.getAttribute("data-tab") === (TAB_PLACE[tab] || tab));
     const findLogView = (root, view) =>
       Array.from(root.querySelectorAll(".new-logview")).find(b => b.getAttribute("data-view") === view);
     const FIRST_ENTRIES = [
@@ -3977,7 +4006,7 @@ if (require.main === module) setTimeout(async () => {
     delete elNew._debugLogEntries;
     hass.callWS = async (m) => (m.type === "nova/get_debug_log" ? { entries: FIRST_ENTRIES } : originalCallWS(m));
     elNew._logView = "system";
-    elNew._currentTab = "dashboard";
+    elNew._currentTab = "home";
     elNew._render();
     let r = elNew.shadowRoot;
     findNavTab(r, "logs").click();
@@ -4118,7 +4147,7 @@ if (require.main === module) setTimeout(async () => {
   sRoot = elNew.shadowRoot;
   checks.push(
     ["spoken history: heading always renders",
-      /Spoken History/.test(sRoot.querySelector(".panel-title")?.textContent || "")],
+      Array.from(sRoot.querySelectorAll(".panel-title")).some(t => /Spoken History/.test(t.textContent))],
     ["spoken history: empty result shows a clear empty state",
       /No spoken messages recorded yet\./.test(sRoot.getElementById("spokenHistoryEntries")?.textContent || "")],
   );
@@ -4195,7 +4224,7 @@ if (require.main === module) setTimeout(async () => {
   sRoot = elNew.shadowRoot;
   checks.push(
     ["actions tab: heading always renders",
-      /Actions/.test(sRoot.querySelector(".panel-title")?.textContent || "")],
+      Array.from(sRoot.querySelectorAll(".panel-title")).some(t => /^Actions/.test(t.textContent.trim()))],
     ["actions tab: empty result shows a clear empty state",
       /No actions recorded yet\./.test(sRoot.getElementById("actionEntries")?.textContent || "")],
   );
@@ -4266,7 +4295,7 @@ if (require.main === module) setTimeout(async () => {
   // against the fixture's original seed fact, so this section's outcome
   // doesn't depend on what ran before it.
   _pendingFacts = [];
-  const memoryTabBtn = Array.from(newRoot.querySelectorAll(".nav-tab")).find(b => b.getAttribute("data-tab") === "memory");
+  const memoryTabBtn = Array.from(newRoot.querySelectorAll(".nav-tab")).find(b => b.getAttribute("data-tab") === "knowledge");
   memoryTabBtn.click();
   await new Promise(r => setTimeout(r, 20));
   sRoot = elNew.shadowRoot;
@@ -4281,9 +4310,9 @@ if (require.main === module) setTimeout(async () => {
       /Username/.test(sRoot.getElementById("newProutineList")?.textContent || "")
       && /office light turns on/.test(sRoot.getElementById("newProutineList")?.textContent || "")
       && /82%/.test(sRoot.getElementById("newProutineList")?.textContent || "")],
-    // _pendingFacts was forced empty above, so the panel should be hidden.
-    ["memory tab hides the pending-confirmation panel once nothing is waiting",
-      sRoot.getElementById("newPendingPanel")?.hidden === true],
+    // 9.0.0: facts waiting for a yes are in Needs you, not among the lists.
+    ["knowledge: the pending-confirmation panel is not among the lists",
+      !sRoot.getElementById("newPendingPanel")],
   );
 
   // Teach a new fact — exercises nova/add_knowledge and confirms the
@@ -4315,20 +4344,28 @@ if (require.main === module) setTimeout(async () => {
 
   // Relations: pending ones can be confirmed, edited or rejected, confirmed
   // ones can be removed. Nothing pending is presented as known.
+  // 9.0.0: confirmed links are listed in Knowledge; the ones waiting for a
+  // yes are in Needs you.
   sRoot = elNew.shadowRoot;
   const relPanel = sRoot.getElementById("newRelationsPanel");
-  checks.push(["memory tab: a Relations section lists pending and confirmed relations with their controls",
+  checks.push(["memory tab: a Relations section lists confirmed relations, with nothing pending among them",
     !!relPanel && /Relations/.test(relPanel.textContent)
-    && /Waiting for confirmation/.test(sRoot.getElementById("newRelationsPending")?.textContent || "")
-    && sRoot.querySelector('#newRelationsPending .rel-row[data-id="7"] .rel-predicate')?.value === "owns"
-    && !!sRoot.querySelector("#newRelationsPending .rel-confirm") && !!sRoot.querySelector("#newRelationsPending .rel-save")
-    && !!sRoot.querySelector("#newRelationsPending .rel-reject")
+    && !sRoot.getElementById("newRelationsPending")
     && /kitchen/.test(sRoot.getElementById("newRelationsList")?.textContent || "")
     && /adjacent_to/.test(sRoot.getElementById("newRelationsList")?.textContent || "")
     && !!sRoot.querySelector('#newRelationsList .new-rel-remove[data-id="3"]')
     && !/car\.jeep/.test(sRoot.getElementById("newRelationsList")?.textContent || "")
     && /1 confirmed · 1 waiting/.test(sRoot.getElementById("newRelationsCount")?.textContent || "")
     && /not used until you confirm/.test(relPanel.textContent)]);
+  elNew._goPlace("needs");
+  await new Promise(r => setTimeout(r, 30));
+  sRoot = elNew.shadowRoot;
+  checks.push(["needs: relations waiting for a yes have their controls",
+    sRoot.getElementById("newRelationsPendingPanel")?.hidden === false
+    && /Relations waiting for a yes/.test(sRoot.getElementById("newRelationsPendingPanel")?.textContent || "")
+    && sRoot.querySelector('#newRelationsPending .rel-row[data-id="7"] .rel-predicate')?.value === "owns"
+    && !!sRoot.querySelector("#newRelationsPending .rel-confirm") && !!sRoot.querySelector("#newRelationsPending .rel-save")
+    && !!sRoot.querySelector("#newRelationsPending .rel-reject")]);
   sRoot.querySelector('#newRelationsPending .rel-row[data-id="7"] .rel-predicate').value = "Owns It";
   sRoot.querySelector('#newRelationsPending .rel-save[data-id="7"]').click();
   await new Promise(r => setTimeout(r, 20));
@@ -4348,8 +4385,14 @@ if (require.main === module) setTimeout(async () => {
   sRoot = elNew.shadowRoot;
   checks.push(["memory tab: Confirm moves a relation into the confirmed list",
     _relationCalls.some(c => c.type === "nova/relation_action" && c.action === "confirm" && c.relation_id === 7)
-    && /belongs_to/.test(sRoot.getElementById("newRelationsList")?.textContent || "")
-    && (sRoot.getElementById("newRelationsPending")?.textContent || "").trim() === ""]);
+    && (elNew._relations?.confirmed || []).some(r => r.predicate === "belongs_to")
+    && (sRoot.getElementById("newRelationsPending")?.textContent || "").trim() === ""
+    && sRoot.getElementById("newRelationsPendingPanel")?.hidden === true]);
+  elNew._goPlace("knowledge");
+  await new Promise(r => setTimeout(r, 30));
+  sRoot = elNew.shadowRoot;
+  checks.push(["knowledge: a confirmed relation shows in the list",
+    /belongs_to/.test(sRoot.getElementById("newRelationsList")?.textContent || "")]);
   sRoot.querySelector('#newRelationsList .new-rel-remove[data-id="3"]').click();
   await new Promise(r => setTimeout(r, 20));
   sRoot = elNew.shadowRoot;
@@ -4360,6 +4403,7 @@ if (require.main === module) setTimeout(async () => {
   // Pending Confirmation: inject a fresh pending fact directly (independent
   // of the _pendingFacts fixture, which was forced empty above) to
   // exercise confirm/reject/edit for real.
+  elNew._goPlace("needs");
   const memoryCallWS = hass.callWS;
   hass.callWS = async (m) => (m.type === "nova/get_knowledge"
     ? { facts: _knownFacts, pending: [{ id: 99, key: "quiet hours", value: "10pm-7am", subject: "household" }], stats: {} }
@@ -4388,7 +4432,7 @@ if (require.main === module) setTimeout(async () => {
   // new behavior. A fresh callWS override is used here for a clean,
   // deterministic ARMED starting state rather than depending on any
   // earlier section's mock state.
-  const intrusionTabBtn = Array.from(newRoot.querySelectorAll(".nav-tab")).find(b => b.getAttribute("data-tab") === "intrusion");
+  const intrusionTabBtn = Array.from(newRoot.querySelectorAll(".nav-tab")).find(b => b.getAttribute("data-tab") === "security");
   intrusionTabBtn.click();
   await new Promise(r => setTimeout(r, 20));
   sRoot = elNew.shadowRoot;
@@ -4456,8 +4500,9 @@ if (require.main === module) setTimeout(async () => {
     }
     return facesCallWS(m);
   };
-  const facesTabBtn = Array.from(newRoot.querySelectorAll(".nav-tab")).find(b => b.getAttribute("data-tab") === "faces");
+  const facesTabBtn = Array.from(newRoot.querySelectorAll(".nav-tab")).find(b => b.getAttribute("data-tab") === "security");
   checks.push(["faces tab: a Faces nav tab exists", !!facesTabBtn]);
+  elNew._goPlace("home");
   facesTabBtn.click();
   await new Promise(r => setTimeout(r, 30));
   sRoot = elNew.shadowRoot;
@@ -4567,11 +4612,14 @@ if (require.main === module) setTimeout(async () => {
     /Ask about your home/.test(sRoot.getElementById("chatLog")?.textContent || "")
     && _chatCalls.some(c => c.type === "nova/chat_new")]);
   hass.callWS = chatCallWS;
-  Array.from(sRoot.querySelectorAll(".nav-tab")).find(b => b.getAttribute("data-tab") === "intrusion").click();
+  Array.from(sRoot.querySelectorAll(".nav-tab")).find(b => b.getAttribute("data-tab") === "security").click();
   await new Promise(r => setTimeout(r, 20));
   sRoot = elNew.shadowRoot;
   hass.callWS = intrusionCallWS;
 
+  // 9.0.0: the intrusion log is in Activity, under its own view.
+  elNew._logView = "intrusion";
+  elNew._goPlace("activity");
   await elNew._fetchIntrusionLog();
   sRoot = elNew.shadowRoot;
   checks.push(
@@ -4605,15 +4653,11 @@ if (require.main === module) setTimeout(async () => {
   // ── New look: Suggestions tab (ported from Classic's own Suggestions tab) ──
   // Data rides on the same nova/get_panel_data payload already polled for
   // the dashboard (d.suggestions) — no separate fetch to wire up.
-  const suggestionsTabBtn = Array.from(newRoot.querySelectorAll(".nav-tab")).find(b => b.getAttribute("data-tab") === "suggestions");
+  const suggestionsTabBtn = Array.from(newRoot.querySelectorAll(".nav-tab")).find(b => b.getAttribute("data-tab") === "needs");
   suggestionsTabBtn.click();
   await new Promise(r => setTimeout(r, 20));
   sRoot = elNew.shadowRoot;
   checks.push(
-    ["suggestions tab: existing HA automations are visible with bounded status metadata",
-      /Existing Home Assistant Automations/.test(sRoot.textContent)
-      && /Porch evening/.test(sRoot.textContent)
-      && /enabled · existing · fully understood/.test(sRoot.textContent)],
     ["suggestions tab: real card shows the pattern type, confidence, and evidence",
       (() => {
         const card = sRoot.querySelector(".new-sug");
@@ -4632,6 +4676,16 @@ if (require.main === module) setTimeout(async () => {
     _sugCalls.some(c => c.id === 11 && c.action === "approve")
     && sRoot.querySelector(".new-sug")?.style.opacity === "0.35"
     && Array.from(sRoot.querySelectorAll(".new-sug button")).every(b => b.disabled)]);
+
+  // 9.0.0: the automation lists are in Knowledge, folded. Open both.
+  elNew._goPlace("knowledge");
+  await new Promise(r => setTimeout(r, 30));
+  sRoot = elNew.shadowRoot;
+  sRoot.querySelectorAll(".fold-head").forEach(h => h.click());
+  checks.push(["suggestions tab: existing HA automations are visible with bounded status metadata",
+    /Existing Home Assistant Automations/.test(sRoot.textContent)
+    && /Porch evening/.test(sRoot.getElementById("fold-automations-existing")?.textContent || "")
+    && /enabled · existing · fully understood/.test(sRoot.textContent)]);
 
   // v7.126.0: suggestions the AI review rejected are listed with the reason,
   // escaped, and can be brought back.
@@ -4675,7 +4729,7 @@ if (require.main === module) setTimeout(async () => {
   // handle to exercise _render()'s cleanup guard directly instead of
   // relying on canvas support this environment doesn't have.
   elNew._core = { raf: 999999, stopped: false };
-  const dashTabBtn = Array.from(sRoot.querySelectorAll(".nav-tab")).find(b => b.getAttribute("data-tab") === "dashboard");
+  const dashTabBtn = Array.from(sRoot.querySelectorAll(".nav-tab")).find(b => b.getAttribute("data-tab") === "home");
   dashTabBtn.click();
   await new Promise(r => setTimeout(r, 20));
   checks.push(["switching tabs cancels the previous core animation loop instead of leaking it",
@@ -4704,7 +4758,7 @@ if (require.main === module) setTimeout(async () => {
 
   // Command Center localization was accidentally dropped when Classic was
   // removed even though all 18 dictionaries and ui_language persisted.
-  elNew._currentTab = "settings";
+  elNew._currentTab = "setup";
   elNew._render();
   let langSelect = elNew.shadowRoot.getElementById("uiLanguage");
   // Auto, English, then one option per shipped dictionary.
@@ -4719,7 +4773,7 @@ if (require.main === module) setTimeout(async () => {
   await new Promise(r => setTimeout(r, 60));
   checks.push(["panel language can switch at runtime and translates exact static labels",
     _updateConfigCalls.some(c => c.key === "ui_language" && c.value === "fr")
-    && Array.from(elNew.shadowRoot.querySelectorAll(".nav-tab")).some(b => b.textContent === "Paramètres")]);
+    && Array.from(elNew.shadowRoot.querySelectorAll(".nav-tab")).some(b => b.textContent === "Énergie")]);
 
   PANEL.config.ui_language = "fr-ca";
   elNew._uiLangLoaded = null;
@@ -4728,13 +4782,13 @@ if (require.main === module) setTimeout(async () => {
   checks.push(["regional language tags fall back to the shipped base dictionary",
     _translationFetches.some(u => /fr-ca\.json$/.test(u))
     && _translationFetches.some(u => /fr\.json$/.test(u))
-    && Array.from(elNew.shadowRoot.querySelectorAll(".nav-tab")).some(b => b.textContent === "Paramètres")]);
+    && Array.from(elNew.shadowRoot.querySelectorAll(".nav-tab")).some(b => b.textContent === "Énergie")]);
 
   PANEL.config.ui_language = "en";
   elNew._uiLangLoaded = null;
   await elNew._loadUiStrings(true);
   checks.push(["English fallback restores the source UI without a translation request",
-    Array.from(elNew.shadowRoot.querySelectorAll(".nav-tab")).some(b => b.textContent === "Settings")]);
+    Array.from(elNew.shadowRoot.querySelectorAll(".nav-tab")).some(b => b.textContent === "Energy")]);
 
   if (elNew._fetchInterval) clearInterval(elNew._fetchInterval);
   if (elNew._sparklineInterval) clearInterval(elNew._sparklineInterval);
@@ -4803,8 +4857,8 @@ if (require.main === module) setTimeout(async () => {
       geometry: "a836aa626ac3def0",
       floorHelpers: "923ab6caa41608ad",   // 8.74.0: an open lock pin takes the theme's red (8.85.2: structural fingerprint)
       editorMarkup: "bcc04281b3147567",   // 8.75.0: plan labels in the main font, sizes and corners on the scale (8.85.2: structural)
-      memoryMarkup: "6746c5995d276438",   // 8.75.1: button labels in normal case (8.85.2: structural; 8.89.4: routine forget button)
-      intrusionMarkup: "7943466881ea2de8",   // 8.90.0: only events waiting for a label, no Clear
+      memoryMarkup: "b884388460cae52e",   // 8.75.1: button labels in normal case (8.85.2: structural; 8.89.4: routine forget button; 9.0.0: split between Needs you and Knowledge, links confirmed in Needs you)
+      intrusionMarkup: "aaf40de222d722ea",   // 9.0.0: log moved to Activity, link inside the Intrusion card; pin covers both
       editorDrag: "eb48d5e0572a8041",   // 8.73.0: a press under 4px is a tap; zoom limits keep the plan's shape
     };
     // The screen reader pass numbers the ids it adds (a11y-1, a11y-2…) in
@@ -4996,12 +5050,17 @@ if (require.main === module) setTimeout(async () => {
     pin("editorMarkup", e);
 
     // Memory and intrusion markup, drawn into their own tabs.
-    const tabBtn = id => Array.from(elNew.shadowRoot.querySelectorAll(".nav-tab")).find(b => b.getAttribute("data-tab") === id);
+    const tabBtn = id => Array.from(elNew.shadowRoot.querySelectorAll(".nav-tab")).find(b => b.getAttribute("data-tab") === (TAB_PLACE[id] || id));
     hass.callWS = async () => ({});
     tabBtn("memory").click();
     await new Promise(r => setTimeout(r, 20));
     const mr = elNew.shadowRoot, m = {};
-    m.page = flat(elNew._htmlMemory());
+    // 9.0.0: the pending boxes moved to Needs you. Draw them beside the
+    // Knowledge lists so one root holds every box these pins read.
+    const needsBoxes = document.createElement("div");
+    needsBoxes.innerHTML = elNew._htmlPendingFacts() + elNew._htmlPendingRelations();
+    mr.getElementById("placeMain").appendChild(needsBoxes);
+    m.page = flat(elNew._htmlKnowledgeLists() + elNew._htmlPendingFacts() + elNew._htmlPendingRelations());
     elNew._knowledge = { facts: [
       { id: 1, subject: "household", key: "trash day", value: "Tuesday", source: "stated", confidence: 1 },
       { id: 2, subject: "primary", key: "coffee", value: "black <no sugar>", source: "inferred", confidence: 0.61 },
@@ -5045,7 +5104,7 @@ if (require.main === module) setTimeout(async () => {
     tabBtn("intrusion").click();
     await new Promise(r => setTimeout(r, 20));
     const ir = elNew.shadowRoot, n = {};
-    n.page = flat(elNew._htmlIntrusion());
+    n.page = flat(elNew._htmlIntrusion() + elNew._htmlIntrusionLog());
     const intrState = [
       { error: true },
       { called_off: true, suppressed_for: 42, last_snapshot: { image_b64: "QUJD", camera: "camera.front_porch", ts: 0 }, false_alarms_24h: 1, acknowledged: true },
@@ -5289,15 +5348,15 @@ if (require.main === module) setTimeout(async () => {
   {
     const fresh = async (tab, callWS) => {
       const el = document.createElement("nova-panel");
-      el._currentTab = tab;
+      el._currentTab = toPlace(el, tab);
       document.body.appendChild(el);
       el.hass = { ...hass, callWS: callWS || hass.callWS };
       return el;
     };
     const baseWS = hass.callWS;
 
-    // The Intrusion Log loads by itself when the tab opens.
-    const intr = await fresh("intrusion");
+    // The Intrusion Log loads by itself when its view opens (Activity, 9.0.0).
+    const intr = await fresh("intrusion_log");
     await new Promise(r => setTimeout(r, 60));
     checks.push(["review: the Intrusion Log loads when the tab opens, without pressing Refresh",
       intr.shadowRoot.querySelectorAll(".new-ilog-item").length === 2]);
@@ -5307,7 +5366,7 @@ if (require.main === module) setTimeout(async () => {
     // after its first draw, not once per status fetch.
     let renders = 0;
     const settingsEl = document.createElement("nova-panel");
-    settingsEl._currentTab = "settings";
+    settingsEl._currentTab = "setup";
     const origRender = settingsEl._render.bind(settingsEl);
     settingsEl._render = () => { renders++; origRender(); };
     document.body.appendChild(settingsEl);
@@ -5354,7 +5413,7 @@ if (require.main === module) setTimeout(async () => {
   {
     const saved = [];
     const el = document.createElement("nova-panel");
-    el._currentTab = "settings";
+    el._currentTab = "setup";
     document.body.appendChild(el);
     el.hass = { ...hass, callWS: async (msg) => {
       if (msg.type === "nova/update_config") saved.push([msg.key, msg.value]);
@@ -5375,7 +5434,7 @@ if (require.main === module) setTimeout(async () => {
   // 20 second poll all rebuild the DOM; the control that had focus keeps it.
   {
     const panel = document.createElement("nova-panel");
-    panel._currentTab = "settings";
+    panel._currentTab = "setup";
     document.body.appendChild(panel);
     panel.hass = { ...hass };
     await new Promise(r => setTimeout(r, 120));
@@ -5396,16 +5455,17 @@ if (require.main === module) setTimeout(async () => {
     await new Promise(r => setTimeout(r, 60));
     checks.push(["focus: a settings menu keeps focus after it saves", focusedKey() === "sleep_override"]);
 
-    // A tab switch redraws everything; focus stays on the tab you chose.
-    const tabBtn = R.querySelector('.nav-tab[data-tab="logs"]');
+    // A place switch redraws everything; focus goes to the new place's
+    // heading, so a screen reader says where you landed (9.0.0).
+    const tabBtn = R.querySelector('.nav-tab[data-tab="activity"]');
     tabBtn.focus();
     tabBtn.click();
     await new Promise(r => setTimeout(r, 60));
-    checks.push(["focus: switching tab keeps focus on the tab you chose",
-      R.activeElement?.getAttribute("data-tab") === "logs"]);
+    checks.push(["focus: switching place moves focus to the new place's heading",
+      R.activeElement?.matches("h1.place-title") && /Activity/.test(R.activeElement.textContent)]);
 
     // Typing in the search box when a redraw lands: same box, same caret.
-    panel._currentTab = "settings";
+    panel._currentTab = "setup";
     panel._render();
     const search = R.getElementById("settingsSearch");
     search.focus();
@@ -5430,9 +5490,6 @@ if (require.main === module) setTimeout(async () => {
     dashP.hass = { ...hass };
     await new Promise(r => setTimeout(r, 120));
     const D = dashP.shadowRoot;
-    // The room tiles are in the Areas panel; open it first, as a person
-    // does (a hidden panel can't take focus, jsdom 30+ follows browsers).
-    D.querySelector('.dock-btn[data-dock="areas"]')?.click();
     const lights = Array.from(D.querySelectorAll(".area-light-toggle[data-light-area]"));
     const target = lights[lights.length - 1];
     const area = target?.getAttribute("data-light-area");
@@ -5470,7 +5527,7 @@ if (require.main === module) setTimeout(async () => {
   {
     const open = async (tab, callWS) => {
       const el = document.createElement("nova-panel");
-      el._currentTab = tab;
+      el._currentTab = toPlace(el, tab);
       document.body.appendChild(el);
       el.hass = { ...hass, callWS: callWS || hass.callWS };
       await new Promise(r => setTimeout(r, 150));
@@ -5514,7 +5571,7 @@ if (require.main === module) setTimeout(async () => {
 
     const tabs = Array.from(SR.querySelectorAll(".nav-tab"));
     checks.push(["a11y: the current tab is marked, and only that one",
-      tabs.filter(t => t.getAttribute("aria-current") === "page").map(t => t.getAttribute("data-tab")).join() === "settings"]);
+      tabs.filter(t => t.getAttribute("aria-current") === "page").map(t => t.getAttribute("data-tab")).join() === "setup"]);
 
     const removers = Array.from(SR.querySelectorAll(".new-pl-chip button"));
     checks.push(["a11y: a chip's × button names the item it removes",
@@ -5545,16 +5602,23 @@ if (require.main === module) setTimeout(async () => {
       !!light && nameOf(DR, light).includes(room) && light.getAttribute("aria-pressed") === String(light.classList.contains("on"))]);
     checks.push(["a11y: the decorative head is hidden from screen readers",
       DR.getElementById("core")?.getAttribute("aria-hidden") === "true"]);
-    const goalBtn = DR.querySelector(".goal-action");
+    Dp.remove();
+    // Goals live in Knowledge and cameras in Security (9.0.0).
+    const Kp = await open("knowledge");
+    const KR = Kp.shadowRoot;
+    const goalBtn = KR.querySelector(".goal-action");
     const goalTitle = goalBtn?.closest(".goal-row")?.querySelector("b")?.textContent.trim();
     checks.push(["a11y: a goal's button names the goal",
-      !!goalBtn && nameOf(DR, goalBtn).includes(goalTitle)]);
-    Dp._camOpen = true; Dp._renderData();
-    const camBtn = DR.querySelector(".camera-refresh");
+      !!goalBtn && nameOf(KR, goalBtn).includes(goalTitle)]);
+    Kp.remove();
+    const Secp = await open("security");
+    const SecR = Secp.shadowRoot;
+    Secp._camOpen = true; Secp._renderData();
+    const camBtn = SecR.querySelector(".camera-refresh");
     const camName = camBtn?.closest(".camera-slot")?.querySelector(".camera-caption b")?.textContent.trim();
     checks.push(["a11y: each camera's buttons name the camera",
-      !!camBtn && nameOf(DR, camBtn).includes(camName)]);
-    Dp.remove();
+      !!camBtn && nameOf(SecR, camBtn).includes(camName)]);
+    Secp.remove();
 
     // Chat: replies are announced and the box has a name.
     const C = await open("chat");
@@ -5633,7 +5697,7 @@ if (require.main === module) setTimeout(async () => {
     const dimFaint = ratio(token("ink-dim"), token("ink-faint"));
     checks.push([`size: dim and faint text still look different (${dimFaint.toFixed(2)}:1)`, dimFaint >= 1.2]);
 
-    const pairs = [".mode-chip-on", ".nav-tab.active", ".settings-nav-btn.active"].map(sel => {
+    const pairs = [".mode-chip-on", '.nav-tab[aria-current="page"]', ".settings-nav-btn.active"].map(sel => {
       const d = rule(sel);
       const fg = val(d, "color"), bg = val(d, "background");
       return [sel, fg && bg ? ratio(fg, bg) : 0];
@@ -5657,7 +5721,7 @@ if (require.main === module) setTimeout(async () => {
     await new Promise(r => setTimeout(r, 100));
     const inline = [];
     for (const tab of ["dashboard", "settings", "logs", "suggestions", "energy", "memory", "intrusion", "faces", "chat", "diagnostics"]) {
-      P._currentTab = tab; P._render();
+      P._currentTab = toPlace(P, tab); P._render();
       await new Promise(r => setTimeout(r, 30));
       P.shadowRoot.querySelectorAll("[style*='font-size']").forEach(el => {
         const v = parseFloat((el.getAttribute("style").match(/font-size:\s*([\d.]+)px/) || [])[1]);
@@ -5685,7 +5749,7 @@ if (require.main === module) setTimeout(async () => {
   {
     const open = async (tab, overrides) => {
       const el = document.createElement("nova-panel");
-      el._currentTab = tab;
+      el._currentTab = toPlace(el, tab);
       document.body.appendChild(el);
       el.hass = { ...hass, ...(overrides || {}) };
       await new Promise(r => setTimeout(r, 150));
@@ -5758,13 +5822,16 @@ if (require.main === module) setTimeout(async () => {
         || (m.type === "nova/relation_action" && m.action === "remove"))]);
 
     // Destructive buttons look it.
-    M._knowledge = { ...(M._knowledge || {}), pending: [{ id: 99, key: "bin day", value: "Monday" }] };
-    M._renderPendingFacts();
     const dangerIn = (root, sels) => sels.filter(s => { const b = root.querySelector(s); return !b || !b.classList.contains("danger"); });
     const missing = [
       ...dangerIn(I.shadowRoot, [".new-intr-dismiss"]),
-      ...dangerIn(M.shadowRoot, [".new-mem-forget", ".new-rel-remove", ".new-pending-reject"]),
+      ...dangerIn(M.shadowRoot, [".new-mem-forget", ".new-rel-remove"]),
     ];
+    // Facts waiting for a yes are in Needs you (9.0.0).
+    M._goPlace("needs");
+    M._knowledge = { ...(M._knowledge || {}), pending: [{ id: 99, key: "bin day", value: "Monday" }] };
+    M._renderPendingFacts();
+    missing.push(...dangerIn(M.shadowRoot, [".new-pending-reject"]));
     I.remove(); M.remove();
     const S2 = await open("settings");
     missing.push(...dangerIn(S2.shadowRoot, ["#sceneMemoryClear", ".cred-clear", "#newCamDisableAll", "#fpnReset"]));
@@ -5803,9 +5870,6 @@ if (require.main === module) setTimeout(async () => {
       return { body: "", at: -1 };
     };
     const mediaRule = (media, sel) => mediaRuleAt(media, sel).body;
-    const nav = mediaRule("(max-width:640px)", ".top-nav");
-    checks.push(["phone: the tabs are one row that scrolls sideways, not three rows",
-      /flex-wrap:nowrap/.test(nav) && /overflow-x:auto/.test(nav)]);
 
     const P = document.createElement("nova-panel");
     document.body.appendChild(P);
@@ -5813,9 +5877,9 @@ if (require.main === module) setTimeout(async () => {
     await new Promise(r => setTimeout(r, 120));
     const R = P.shadowRoot;
     const bar = Array.from(R.querySelector(".topbar").children).map(c => c.classList.contains("brand") ? "brand"
-      : c.id === "lockdownControl" ? "lockdown" : c.classList.contains("top-nav") ? "nav" : c.className);
-    checks.push([`layout: Lockdown sits in the top bar beside the name, before the tabs (${bar.join(", ")})`,
-      bar.join(",") === "brand,lockdown,nav" && /flex-basis:100%/.test((css.match(/\.top-nav\{([^}]*)\}/) || [])[1] || "")]);
+      : c.id === "lockdownControl" ? "lockdown" : c.className);
+    checks.push([`layout: Lockdown sits in the top bar beside the name (${bar.join(", ")})`,
+      bar.join(",") === "brand,lockdown"]);
     const hero = R.querySelector(".hero"), welcome = R.getElementById("onboardingMount");
     checks.push(["layout: the head comes before the welcome card, so a phone shows it first",
       !!hero && !!welcome && !!(hero.compareDocumentPosition(welcome) & window.Node.DOCUMENT_POSITION_FOLLOWING)]);
@@ -5829,7 +5893,7 @@ if (require.main === module) setTimeout(async () => {
     const exempt = new Set(["settingsSearch", "chatInput", "newLogSearch", "newDoclibSearch"]);
     const hintOnly = [];
     for (const tab of ["dashboard", "settings", "memory", "energy", "faces", "logs"]) {
-      P._currentTab = tab; P._render();
+      P._currentTab = toPlace(P, tab); P._render();
       await new Promise(r => setTimeout(r, 40));
       R.querySelectorAll("input:not([type=hidden]):not([type=file]), textarea").forEach(el => {
         if (exempt.has(el.id) || el.hidden || el.style.display === "none") return;
@@ -5861,7 +5925,7 @@ if (require.main === module) setTimeout(async () => {
     Ep.setPointerCapture = function (id) { held.push(id); };
     const sent = [];
     const P = document.createElement("nova-panel");
-    P._currentTab = "settings";
+    P._currentTab = "setup";
     // The editor's own Settings group is open, as after a person picks it:
     // a hidden section can't take focus (jsdom 30+ follows browsers).
     P._settingsSection = window.customElements.get("nova-panel").SETTINGS_CARDS
@@ -6199,6 +6263,17 @@ if (require.main === module) setTimeout(async () => {
         ? lum(tok(k).ink) < 0.05 && tok(k).glass === "#ffffff" && lum(tok(k).surface) > 0.3
         : lum(tok(k).ink) > 0.7)]);
 
+    // The Needs you badge number is read on its red in every theme (9.0.0 review).
+    {
+      const cssB = document.createElement("nova-panel")._css();
+      const rule = (cssB.match(/\.nav-badge\{[^}]*\}/) || [""])[0];
+      const fg = (rule.match(/[;{]color:var\(--([a-z0-9-]+)\)/) || [])[1];
+      const bg = (rule.match(/background:var\(--([a-z0-9-]+)\)/) || [])[1];
+      const poor = keys.filter(k => !fg || !bg || !tok(k)[fg] || !tok(k)[bg] || ratio(tok(k)[fg], tok(k)[bg]) < 4.5)
+        .map(k => `${k} ${fg && bg && tok(k)[fg] && tok(k)[bg] ? ratio(tok(k)[fg], tok(k)[bg]).toFixed(2) : "?"}`);
+      checks.push([`badge: the count reaches 4.5:1 on its red in every theme (${fg} on ${bg}; ${poor.join(", ") || "all"})`,
+        keys.length === 12 && poor.length === 0]);
+    }
     // Glass over a lit page, with shadows; the greeting is not painted in the accent.
     {
       const P0 = document.createElement("nova-panel");
@@ -6226,7 +6301,7 @@ if (require.main === module) setTimeout(async () => {
     // Picking a theme in Settings saves it and recolours the panel and the head.
     const sent = [];
     const T = document.createElement("nova-panel");
-    T._currentTab = "settings";
+    T._currentTab = "setup";
     document.body.appendChild(T);
     T.hass = { ...hass, callWS: async (m) => { sent.push(m); if (m.type === "nova/update_config" && m.key === "ui_theme") T._liveData.config.ui_theme = m.value; return hass.callWS(m); } };
     await new Promise(r => setTimeout(r, 150));
@@ -6295,7 +6370,7 @@ if (require.main === module) setTimeout(async () => {
     await new Promise(r => setTimeout(r, 150));
     const shouting = new Set();
     for (const tab of ["dashboard", "intrusion", "chat", "faces", "suggestions", "settings", "logs", "diagnostics", "memory", "energy"]) {
-      B._currentTab = tab; B._render();
+      B._currentTab = toPlace(B, tab); B._render();
       await new Promise(r => setTimeout(r, 60));
       if (tab === "logs") for (const v of ["decisions", "actions", "spoken_history", "shadow"]) {
         B.shadowRoot.querySelector(`.new-logview[data-view="${v}"]`)?.click();
@@ -6338,7 +6413,7 @@ if (require.main === module) setTimeout(async () => {
       "weather.home": { state: "rainy", attributes: { temperature: 9, temperature_unit: "°C" } },
     };
     const O = document.createElement("nova-panel");
-    O._currentTab = "dashboard";
+    O._currentTab = "home";
     O._presentFirstMs = 60000;   // no rotation card while this block runs
     document.body.appendChild(O);
     O.hass = { ...hass, states, callWS: async (m) => {
@@ -6400,14 +6475,11 @@ if (require.main === module) setTimeout(async () => {
   }
 
 
-  // The dock (8.77.0): five buttons at the bottom of the Command Center. Each
-  // opens a panel that slides up over the lower part of the hero; the boxes
-  // that were stacked under the hero live in them. Nova's panel says what
-  // Nova did in plain sentences, written here from each row's kind.
+  // 9.0.0: the dock is gone; its cards live in the places. Nova's feed is
+  // at the top of Activity, still in plain sentences.
   {
     const chatSent = [];
     const D = document.createElement("nova-panel");
-    D._currentTab = "dashboard";
     D._presentFirstMs = 60000;
     document.body.appendChild(D);
     D.hass = { ...hass, callWS: async (m) => {
@@ -6417,40 +6489,31 @@ if (require.main === module) setTimeout(async () => {
     await new Promise(r => setTimeout(r, 200));
     const R = D.shadowRoot;
     try {
-    const dockBtn = k => R.querySelector(`.dock-btn[data-dock="${k}"]`);
-    const sheet = k => R.querySelector(`.dock-sheet[data-sheet="${k}"]`);
-    const btns = Array.from(R.querySelectorAll(".dock .dock-btn"));
-    checks.push([`dock: five buttons with an icon and a label (${btns.map(b => b.textContent.trim()).join(", ")})`,
-      R.querySelector(".dock")?.tagName === "NAV" && !!R.querySelector(".dock").getAttribute("aria-label")
-      && btns.map(b => b.dataset.dock).join() === "home,nova,areas,goals,more"
-      && btns.map(b => b.textContent.trim()).join() === "Home,Nova,Areas,Goals,More"
-      && btns.every(b => b.querySelector("svg")?.getAttribute("aria-hidden") === "true")
-      && btns.slice(1).every(b => b.getAttribute("aria-expanded") === "false" && b.getAttribute("aria-controls"))]);
+    const at = (place, ids) => { D._goPlace(place); return ids.filter(id => !R.getElementById(id)); };
+    checks.push(["dock: gone from Home", !R.querySelector(".dock, .dock-sheet, .more-item, .dock-wrap")]);
+    const missing = [
+      ...at("home", ["askNovaInput", "areasGrid", "operationalModeBody", "qaRunAnalysis"]),
+      ...at("security", ["cameraPanel"]),
+      ...at("activity", ["novaFeed"]),
+      ...at("knowledge", ["goalList", "goalCreate"]),
+    ];
+    D._settingsSection = "health"; D._goPlace("setup", { force: true });
+    if (!R.getElementById("cognitiveMetrics")) missing.push("cognitiveMetrics");
+    D._settingsSection = "muted"; D._render();
+    if (!R.getElementById("mutesBody")) missing.push("mutesBody");
+    D._settingsSection = "general";
+    checks.push([`cards moved: each dock card is in its place (${missing.join(",") || "all"})`, missing.length === 0]);
 
-    checks.push(["dock: Areas, Goals and the rest live in the panels, all closed at first",
-      !!R.getElementById("areasGrid")?.closest('[data-sheet="areas"]')
-      && !!R.getElementById("goalList")?.closest('[data-sheet="goals"]')
-      && ["operationalModePanel", "qaRunAnalysis", "cognitiveMetrics", "cameraPanel", "mutesPanel"]
-        .every(id => !!R.getElementById(id)?.closest('[data-sheet="more"]'))
-      && Array.from(R.querySelectorAll(".dock-sheet")).every(s => s.hidden)
-      && !R.querySelector(".dashboard-pair")]);
+    D._goPlace("home");
+    await new Promise(r => setTimeout(r, 30));
+    checks.push(["cards still fill: Areas has its room tiles on Home",
+      R.getElementById("areasGrid")?.children.length > 0]);
+    D._goPlace("knowledge");
+    D._renderData();
+    checks.push(["cards still fill: Goals lists the goals on Knowledge",
+      (R.getElementById("goalList")?.textContent || "").trim().length > 0]);
 
-    dockBtn("nova").click();
-    checks.push(["dock: tapping Nova opens its panel and moves focus into it",
-      !sheet("nova").hidden && sheet("nova").classList.contains("dock-open")
-      && dockBtn("nova").getAttribute("aria-expanded") === "true"
-      && sheet("nova").contains(R.activeElement)]);
-    sheet("nova").dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-    await new Promise(r => setTimeout(r, 400));
-    checks.push(["dock: Esc closes the panel and focus goes back to its button",
-      sheet("nova").hidden && dockBtn("nova").getAttribute("aria-expanded") === "false"
-      && R.activeElement === dockBtn("nova")]);
-    dockBtn("areas").click(); dockBtn("goals").click();
-    checks.push(["dock: one panel at a time", sheet("areas").hidden && !sheet("goals").hidden]);
-    dockBtn("home").click();
-    await new Promise(r => setTimeout(r, 400));
-    checks.push(["dock: Home closes the open panel", Array.from(R.querySelectorAll(".dock-sheet")).every(s => s.hidden)]);
-
+    D._goPlace("activity");
     D._activityData = [
       { ts: "22:10", kind: "spoken", msg: "The back door is open." },
       { ts: "22:05", kind: "pushed", msg: "The garage has been open for 20 minutes." },
@@ -6478,67 +6541,501 @@ if (require.main === module) setTimeout(async () => {
       && rows[7] === "I noticed 3 small changes and let them pass."
       && rows[8] === "Something else happened."
       && !!R.querySelectorAll("#novaFeed .nova-row")[7].classList.contains("nova-quiet")]);
+    D._goPlace("home");
+    D._renderData();
     checks.push([`nova feed: the line under the greeting is the newest sentence (${R.getElementById("heroLatest")?.textContent.trim()})`,
       /22:10/.test(R.getElementById("heroLatest")?.textContent || "")
       && /I told you: The back door is open\./.test(R.getElementById("heroLatest")?.textContent || "")]);
-
-    checks.push([`dock: Nova's badge counts what Nova did since the panel was opened (${dockBtn("nova").querySelector(".dock-badge")?.textContent})`,
-      dockBtn("nova").querySelector(".dock-badge")?.textContent === "6"]);
-    dockBtn("nova").click(); dockBtn("nova").click();
-    D._activityData = [{ ts: "22:30", kind: "spoken", msg: "Goodnight." }, { ts: "22:20", kind: "passed", msg: "x: a → b — not worth considering" }, ...D._activityData];
-    D._renderData();
-    checks.push([`dock: Nova's badge counts what is new since the panel was last opened (${dockBtn("nova").querySelector(".dock-badge")?.textContent})`,
-      dockBtn("nova").querySelector(".dock-badge")?.textContent === "1" && !dockBtn("nova").querySelector(".dock-badge").hidden]);
-    dockBtn("nova").click();
-    checks.push(["dock: opening Nova clears the badge", dockBtn("nova").querySelector(".dock-badge").hidden]);
 
     const ask = R.getElementById("askNovaInput");
     ask.value = "Is the garage shut?";
     R.getElementById("askNovaSend").click();
     await new Promise(r => setTimeout(r, 30));
-    checks.push([`nova panel: Ask Nova sends through the chat and shows the reply in the panel (${R.getElementById("askNovaReply")?.textContent.trim()})`,
+    checks.push([`ask nova: sends through the chat and shows the reply on Home (${R.getElementById("askNovaReply")?.textContent.trim()})`,
       chatSent.join() === "Is the garage shut?" && /the garage is shut/.test(R.getElementById("askNovaReply")?.textContent || "")
       && D._chatState().turns.map(t => t.role).join() === "user,nova"
       && !!ask.getAttribute("aria-label") && ask.value === ""]);
 
-    D._render();
-    checks.push(["dock: the open panel stays open through a redraw",
-      !R.querySelector('.dock-sheet[data-sheet="nova"]').hidden
-      && R.querySelector('.dock-btn[data-dock="nova"]').getAttribute("aria-expanded") === "true"]);
-
-    R.querySelector('.dock-btn[data-dock="more"]').click();
-    const more = R.querySelector('.dock-sheet[data-sheet="more"]');
-    const items = Array.from(more.querySelectorAll(".more-item")).filter(b => !b.hidden).map(b => b.textContent.trim());
-    checks.push([`dock: More lists its sections (${items.join(", ")})`,
-      items.slice(0, 3).join() === "Operational Mode,Quick Actions,Cognitive Core"
-      && Array.from(more.querySelectorAll(".more-sec")).every(s => s.hidden)]);
-    more.querySelector('.more-item[data-more="actions"]').click();
-    checks.push(["dock: a More section opens on its own, with Back",
-      !more.querySelector('.more-sec[data-more-sec="actions"]').hidden
-      && more.querySelector('.more-sec[data-more-sec="mode"]').hidden
-      && more.querySelector(".more-list").hidden && !!more.querySelector(".more-back")]);
-    more.querySelector(".more-back").click();
-    checks.push(["dock: Back returns to the list", !more.querySelector(".more-list").hidden
-      && Array.from(more.querySelectorAll(".more-sec")).every(s => s.hidden)]);
-
-    R.querySelector('.dock-btn[data-dock="nova"]').click();
-    R.getElementById("novaSeeAll").click();
-    checks.push(["nova panel: See everything opens the Logs tab", D._currentTab === "logs"]);
-
-    const css = D._css();
-    checks.push(["dock: it stays at the bottom, its buttons are big enough to tap, and panels slide only with motion allowed",
-      /\.dock-wrap\{position:sticky;bottom:0/.test(css)
-      && /\.dock-btn\{[^}]*min-height:48px/.test(css)
-      && /\.dock-sheet\{[^}]*transform:translateY\(/.test(css)
-      && /@media \(prefers-reduced-motion: ?reduce\)\{[^@]*\.dock-sheet\{transition:none/.test(css)]);
-    // 8.77.1: the panels scroll with a dark scrollbar, not the browser's
-    // bright default (seen in Chrome on the Nova panel).
-    checks.push(["dock: a panel's scrollbar is drawn in the theme's colours",
-      /\.dock-sheet\{[^}]*scrollbar-color:var\(--line-soft\) transparent/.test(css)
-      && /\.dock-sheet::-webkit-scrollbar-thumb\{background:var\(--line-soft\)/.test(css)
-      && !/\.feed\{/.test(css)]);
-    } catch (err) { checks.push([`dock: the dock checks ran to the end (${err.message})`, false]); }
+    window.history.replaceState(null, "", "/nova/activity?view=intrusion");
+    D.route = { prefix: "/nova", path: "/activity" };
+    checks.push(["intrusion log: Activity shows it under its own view", D._currentTab === "activity" && !!R.getElementById("newIlogBody")]);
+    window.history.replaceState(null, "", "/");
+    D._goPlace("security");
+    const link = R.querySelector("a.intrusion-log-link");
+    checks.push([`intrusion log: Security links to it (${link?.getAttribute("href")})`,
+      !!link && /\/activity\?view=intrusion$/.test(link.getAttribute("href") || "") && !R.getElementById("newIlogBody")]);
+    checks.push(["intrusion log: the link sits inside the Intrusion card, not stretched across the page",
+      !!link?.closest(".panel") && link.closest(".panel").contains(R.getElementById("newIntrBody"))]);
+    const css = Array.from(R.querySelectorAll("style")).map(x => x.textContent).join("");
+    checks.push(["intrusion log: the link looks like the chips beside it (no underline)",
+      /a\.mode-chip\{[^}]*text-decoration:none/.test(css)]);
+    } catch (err) { checks.push([`dock: the checks ran to the end (${err.message})`, false]); }
     D.remove();
+  }
+
+  // Nova 9 (9.0.0): eight places in a grouped side rail replace the ten
+  // tabs. Each place shows today's page parts with their ids unchanged.
+  {
+    const P = document.createElement("nova-panel");
+    P._presentFirstMs = 60000;
+    document.body.appendChild(P);
+    P.hass = hass;
+    await new Promise(r => setTimeout(r, 200));
+    const R = P.shadowRoot;
+    try {
+      const items = () => Array.from(R.querySelectorAll(".place-nav .nav-tab:not(.nav-tab-menu)"));
+      checks.push([`places: the rail lists eight places in order (${items().map(a => a.dataset.tab).join(",")})`,
+        items().map(a => a.dataset.tab).join() === "home,security,energy,needs,chat,activity,knowledge,setup"
+        && R.querySelector(".place-nav")?.tagName === "NAV" && !!R.querySelector(".place-nav").getAttribute("aria-label")]);
+      checks.push([`places: two group labels, Setup apart (${Array.from(R.querySelectorAll(".place-group")).map(g => g.textContent.trim()).join(",")})`,
+        Array.from(R.querySelectorAll(".place-group")).map(g => g.textContent.trim()).join() === "Home,Nova"
+        && R.querySelector('.nav-tab[data-tab="setup"]')?.classList.contains("nav-tab-apart")]);
+      checks.push(["places: each item has an icon and a label",
+        items().every(a => a.querySelector('svg[aria-hidden="true"]') && (a.querySelector(".nav-label")?.textContent || "").trim())]);
+      P._goPlace("energy");
+      const cur = Array.from(R.querySelectorAll('.nav-tab[aria-current="page"]'));
+      checks.push(["places: the current place is marked", cur.length === 1 && cur[0].dataset.tab === "energy"]);
+      const want = {
+        home: ["heroStage"], security: ["newIntrBody", "facesBody"], energy: ["energyLivePanel"],
+        needs: ["sugRunAnalysis|.new-sug"], chat: ["chatInput"], activity: ["newLogEntries"],
+        knowledge: ["newMemList"], setup: ["settingsGrid"],
+      };
+      for (const [id, need] of Object.entries(want)) {
+        P._goPlace(id);
+        const has = need.every(n => n.split("|").some(x => x.startsWith(".") ? R.querySelector(x) : R.getElementById(x)));
+        checks.push([`places: ${id} draws its parts`, has && !!R.getElementById("lockdownControl") && !!R.getElementById("novaNotice")]);
+      }
+      P._goPlace("setup");
+      R.querySelector('.settings-nav-btn[data-settings-section="health"]')?.click();
+      await new Promise(r => setTimeout(r, 50));
+      const diag = R.querySelector(".diag-panel");
+      checks.push(["places: Setup's Health & Diagnostics section shows Diagnostics",
+        !!diag && !diag.closest("[hidden]")]);
+    } catch (err) { checks.push([`places: the checks ran to the end (${err.message})`, false]); }
+    P.remove();
+  }
+
+  // Nova 9 (9.0.0): Needs you holds the three queues waiting for a yes;
+  // Knowledge holds the lists. The automation lists start folded.
+  {
+    const N = document.createElement("nova-panel");
+    N._presentFirstMs = 60000;
+    N._currentTab = "needs";
+    document.body.appendChild(N);
+    N.hass = { ...hass, callWS: async (m) => {
+      if (m.type === "nova/list_relations") return { pending: [
+        { id: 1, subject: "Alex", predicate: "owns", object: "bike" },
+        { id: 2, subject: "Den", predicate: "adjacent_to", object: "Hall" }], confirmed: [], cap: 500 };
+      return hass.callWS(m);
+    } };
+    await new Promise(r => setTimeout(r, 200));
+    const R = N.shadowRoot;
+    try {
+      checks.push([`needs: holds the three queues (${[".new-sug", "#newPendingPanel", "#newRelationsPending", "#newMemList", "#newRelationsList", "#facesBody"].map(q => R.querySelectorAll(q).length).join(",")})`,
+        R.querySelectorAll(".new-sug").length === 1 && !!R.getElementById("newPendingPanel") && !!R.getElementById("newRelationsPending")
+        && !R.getElementById("newMemList") && !R.getElementById("newRelationsList") && !R.getElementById("facesBody")]);
+      checks.push(["relations: pending draws without the list",
+        R.getElementById("newRelationsPending")?.querySelectorAll(".rel-row").length === 2]);
+      N._goPlace("knowledge");
+      await new Promise(r => setTimeout(r, 100));
+      checks.push(["knowledge: Relations says links wait in Needs you, not here",
+        /waits in Needs you/.test(R.getElementById("newRelationsPanel")?.textContent || "")
+        && !/waits here|confirm it here/.test(R.getElementById("newRelationsPanel")?.textContent || "")]);
+      checks.push(["knowledge: holds the lists",
+        ["newMemList", "newRelationsList", "newProutineList", "goalList"].every(id => R.getElementById(id))
+        && Array.from(R.querySelectorAll(".panel-title")).some(t => t.textContent.trim() === "Created by Nova")
+        && !R.querySelector(".new-sug")]);
+      const heads = ["automations-existing", "automations-filtered"].map(id => R.querySelector(`.fold-head[data-fold="${id}"]`));
+      checks.push([`fold: closed by default (${heads.map(h => h ? h.textContent.trim().replace(/\s+/g, " ") : "none").join(" | ")})`,
+        heads.every(h => h && h.getAttribute("aria-expanded") === "false"
+          && R.getElementById(h.getAttribute("aria-controls"))?.hidden === true)
+        && /\(2\)/.test(heads[0].textContent) && /\(1\)/.test(heads[1].textContent)]);
+      heads[0]?.click();
+      N._render();
+      await new Promise(r => setTimeout(r, 30));
+      const again = R.querySelector('.fold-head[data-fold="automations-existing"]');
+      checks.push(["fold: opens and survives a redraw",
+        again?.getAttribute("aria-expanded") === "true" && R.getElementById("fold-automations-existing")?.hidden === false]);
+    } catch (err) { checks.push([`needs: the checks ran to the end (${err.message})`, false]); }
+    N.remove();
+  }
+
+  // Nova 9 (9.0.0): badges. Needs you shows how many things wait for a
+  // yes; Security and Setup show a dot when they need a look.
+  {
+    const B = document.createElement("nova-panel");
+    B._presentFirstMs = 60000;
+    document.body.appendChild(B);
+    const asked = [];
+    B.hass = { ...hass, callWS: async (m) => { asked.push(m.type); return hass.callWS(m); } };
+    await new Promise(r => setTimeout(r, 200));
+    const R = B.shadowRoot;
+    try {
+      const base = B._liveData;
+      const feed = (extra) => { B._liveData = { ...base, ...extra }; B._renderData(); };
+      const link = id => R.querySelector(`.place-nav .nav-tab[data-tab="${id}"]`);
+      const badge = () => link("needs")?.querySelector(".nav-badge");
+      const dot = id => link(id)?.querySelector(".nav-dot");
+      const sug = n => Array.from({ length: n }, (_, i) => ({ id: 500 + i, description: "x" }));
+      feed({ suggestions: sug(2), knowledge: { pending: 1, relations: { pending: 1 } } });
+      checks.push([`badge: needs count (${badge()?.textContent} / ${link("needs")?.getAttribute("aria-label")})`,
+        badge()?.hidden === false && badge().textContent.trim() === "4"
+        && link("needs").getAttribute("aria-label") === "Needs you, 4 waiting"]);
+      feed({ suggestions: [], knowledge: { pending: 0, relations: { pending: 0 } } });
+      checks.push(["badge: hidden at zero", !!badge() && badge().hidden === true]);
+      const noData = { ...base }; delete noData.knowledge; delete noData.suggestions;
+      B._liveData = noData; B._renderData();
+      checks.push(["badge: missing data",
+        !!badge() && badge().hidden === true && !/NaN|undefined/.test(R.querySelector(".place-nav")?.textContent || "")]);
+      feed({ suggestions: sug(12), knowledge: { pending: 0 } });
+      checks.push(["badge: 9+", badge()?.textContent.trim() === "9+"]);
+      feed({ intrusion: { active: true } });
+      const secOn = dot("security")?.hidden === false && link("security").getAttribute("aria-label") === "Security, needs a look";
+      feed({ intrusion: { active: false } });
+      checks.push(["dot: security", secOn && dot("security")?.hidden === true]);
+      B._setupHealth = undefined; feed({});
+      const unsetOk = dot("setup")?.hidden === true && !B._placeDots(B._liveData).menu;
+      B._setupHealth = { checks: [{ key: "llm", status: "ok" }, { key: "tts", status: "warn" }] }; feed({});
+      const warnOk = dot("setup")?.hidden === false && B._placeDots(B._liveData).menu === true;
+      B._setupHealth = { checks: [{ key: "llm", status: "ok" }] }; feed({});
+      const okOk = dot("setup")?.hidden === true && B._placeDots(B._liveData).menu === false;
+      checks.push([`dot: setup and menu (unset ${unsetOk}, warn ${warnOk}, ok ${okOk})`,
+        unsetOk && warnOk && okOk && !asked.includes("nova/get_setup_health")]);
+      feed({ suggestions: sug(2), knowledge: { pending: 0 } });
+      const said = [];
+      const realNotice = B._notice.bind(B);
+      B._notice = (t, k) => { said.push(t); return realNotice(t, k); };
+      feed({ suggestions: sug(3), knowledge: { pending: 0 } });
+      feed({ suggestions: sug(3), knowledge: { pending: 0 } });
+      checks.push([`badge: announced once (${said.join(" | ")})`, said.length === 1 && /3/.test(said[0])]);
+    } catch (err) { checks.push([`badge: the checks ran to the end (${err.message})`, false]); }
+    B.remove();
+  }
+
+  // Nova 9 (9.0.0): on a phone a bottom bar holds Home, Needs you, Chat,
+  // Security and Menu; Menu is a page listing the other four places.
+  {
+    const Ph = document.createElement("nova-panel");
+    Ph._presentFirstMs = 60000;
+    Ph.route = { prefix: "/nova", path: "/menu" };
+    document.body.appendChild(Ph);
+    Ph.hass = hass;
+    await new Promise(r => setTimeout(r, 200));
+    const R = Ph.shadowRoot;
+    try {
+      const barIds = Array.from(R.querySelectorAll('.nav-tab[data-bar="1"]')).map(a => a.dataset.tab);
+      checks.push([`phone: bar items (${barIds.join(",")})`,
+        barIds.join() === "home,needs,chat,security,menu"
+        && R.querySelector(".place-bar")?.tagName === "NAV" && !!R.querySelector(".place-bar").getAttribute("aria-label")
+        && !!R.querySelector('.place-bar .nav-tab[data-tab="menu"].nav-tab-menu')]);
+      // The bar comes in below 820px of screen, or when Home Assistant says
+      // narrow; its rules come after the rail's, so they win.
+      const css = Ph._css().replace(/\/\*[\s\S]*?\*\//g, "");
+      const rail = css.indexOf(".place-nav{position:sticky");
+      const narrowAt = css.indexOf("@media (max-width:819px){", rail);
+      const narrowBlock = narrowAt >= 0 ? css.slice(narrowAt, css.indexOf("\n      }", narrowAt)) : "";
+      checks.push(["phone: narrow css",
+        rail >= 0 && narrowAt > rail
+        && /\.place-nav\{display:none/.test(narrowBlock) && /\.place-bar\{[^}]*display:grid/.test(narrowBlock)
+        && /env\(safe-area-inset-bottom\)/.test(narrowBlock)
+        && css.indexOf(".wrap.narrow .place-nav{display:none") > rail
+        && /\.place-bar\{display:none/.test(css.slice(rail, narrowAt))]);
+      Ph.narrow = true;
+      const set1 = R.querySelector(".wrap")?.classList.contains("narrow");
+      Ph._render();
+      checks.push(["phone: narrow property", set1 && R.querySelector(".wrap")?.classList.contains("narrow")]);
+      Ph.narrow = false;
+      checks.push(["phone: narrow property clears", !R.querySelector(".wrap")?.classList.contains("narrow")]);
+      const menuIds = Array.from(R.querySelectorAll(".menu-list .nav-tab")).map(a => a.dataset.tab);
+      const groups = Array.from(R.querySelectorAll(".menu-list .place-group")).map(g => g.textContent.trim());
+      checks.push([`menu: lists the rest (${menuIds.join(",")} / ${groups.join(",")})`,
+        menuIds.join() === "energy,activity,knowledge,setup" && groups.join() === "Home,Nova"
+        && R.querySelector('.menu-list .nav-tab[data-tab="setup"]')?.classList.contains("nav-tab-apart")]);
+      checks.push(["menu: address", Ph._currentTab === "menu" && !!R.querySelector(".menu-list")
+        && !!R.querySelector(".place-nav") && !!R.getElementById("placeMain")]);
+      R.querySelector('.menu-list .nav-tab[data-tab="energy"]')?.click();
+      checks.push(["menu: an item opens its place", Ph._currentTab === "energy"]);
+    } catch (err) { checks.push([`phone: the checks ran to the end (${err.message})`, false]); }
+    Ph.remove();
+  }
+
+  // Nova 9 (9.0.0): every place's cards sit in one .grid, so the spacing is
+  // the same everywhere; a place with nothing in it says what to do next.
+  {
+    const E = document.createElement("nova-panel");
+    E._presentFirstMs = 60000;
+    document.body.appendChild(E);
+    E.hass = hass;
+    await new Promise(r => setTimeout(r, 200));
+    const R = E.shadowRoot;
+    try {
+      const notGrid = [];
+      for (const p of ["security", "energy", "needs", "chat", "activity", "knowledge", "setup", "menu"]) {
+        E._goPlace(p);
+        const first = Array.from(R.getElementById("placeMain").children).find(c => !c.classList.contains("place-title"));
+        if (!first || !first.classList.contains("grid")) notGrid.push(p);
+      }
+      checks.push([`layout: every place in a grid (${notGrid.join(",") || "all"})`, notGrid.length === 0]);
+
+      const base = E._liveData;
+      E._liveData = { ...base, config: { ...(base.config || {}), alarm_panels: [], cameras: [] } };
+      E._goPlace("security");
+      const sec = R.getElementById("securityEmpty");
+      const jumps = Array.from(sec?.querySelectorAll("[data-settings-title]") || []).map(b => b.textContent.trim());
+      checks.push([`empty: security (${jumps.join(",")})`,
+        !!sec && sec.hidden === false && /No alarm or cameras set up yet\./.test(sec.textContent)
+        && jumps.join() === "Set up an alarm,Add cameras"]);
+      sec?.querySelector('[data-settings-title="Cameras"]')?.click();
+      await new Promise(r => setTimeout(r, 30));
+      const camCard = Array.from(R.querySelectorAll(".settings-card")).find(c => /cameras/.test(c.getAttribute("data-search") || ""));
+      checks.push(["empty: security, Add cameras opens Setup at Cameras",
+        E._currentTab === "setup" && !!camCard && !camCard.hidden && E._settingsSection === "cameras"]);
+      E._liveData = base;
+      E._goPlace("security");
+      checks.push(["empty: security hidden with an alarm or a camera", R.getElementById("securityEmpty")?.hidden === true]);
+
+      E._liveData = { ...base, suggestions: [], knowledge: { pending: 0, relations: { pending: 0 } } };
+      E._goPlace("needs");
+      await new Promise(r => setTimeout(r, 30));
+      E._knowledge = { facts: [], pending: [], stats: {} }; E._knowledgeLoaded = true;
+      E._relations = { pending: [], confirmed: [], cap: 500 }; E._relationsLoaded = true;
+      E._renderPendingFacts(); E._renderRelations(); E._renderData();
+      const shown = Array.from(R.querySelectorAll("#placeMain .panel")).filter(p => !p.hidden && !p.closest("[hidden]"));
+      checks.push([`empty: needs (${shown.length} cards)`,
+        shown.length === 1 && shown[0].textContent.trim() === "Nothing needs you right now."]);
+
+      E._liveData = { ...base, goals: [] };
+      E._knowledge = { facts: [], pending: [], stats: {} }; E._knowledgeLoaded = true;
+      E._goPlace("knowledge");
+      E._renderKnowledgeList(); E._renderData();
+      const kh = R.getElementById("knowledgeEmpty");
+      checks.push(["empty: knowledge",
+        !!kh && !kh.hidden && kh.textContent.trim() === "Nova learns from what you tell it and from how your home runs. Teach it a fact below, or add a goal."
+        && !!R.getElementById("newMemAdd") && !!R.getElementById("goalCreate")]);
+      E._knowledge = { facts: [{ id: 1, subject: "household", key: "a", value: "b" }], pending: [], stats: {} };
+      E._renderKnowledgeList();
+      checks.push(["empty: knowledge hint leaves once there is a fact", R.getElementById("knowledgeEmpty")?.hidden === true]);
+      E._liveData = base;
+    } catch (err) { checks.push([`empty: the checks ran to the end (${err.message})`, false]); }
+    E.remove();
+  }
+
+  // Nova 9 (9.0.0) review fixes: Needs you keeps up while it is open, typed
+  // edits survive a new suggestion, and Back never meets a duplicate entry.
+  {
+    const N = document.createElement("nova-panel");
+    N._presentFirstMs = 60000;
+    const pd = JSON.parse(JSON.stringify(PANEL));
+    pd.suggestions = []; pd.knowledge = { ...(pd.knowledge || {}), pending: 0, relations: { pending: 1 } };
+    let kPending = [];
+    const asked = [];
+    const rel = { id: 7, subject: "garage", predicate: "next_to", object: "kitchen" };
+    N.hass = { ...hass, callWS: async (m) => {
+      asked.push(m.type);
+      if (m.type === "nova/get_panel_data") return JSON.parse(JSON.stringify(pd));
+      if (m.type === "nova/get_knowledge") return { facts: [], pending: kPending, stats: {} };
+      if (m.type === "nova/list_relations") return { pending: [rel], confirmed: [], cap: 500 };
+      if (m.type === "nova/suggestion_action") return { ok: true };
+      return hass.callWS(m);
+    } };
+    document.body.appendChild(N);
+    await new Promise(r => setTimeout(r, 200));
+    const R = N.shadowRoot;
+    try {
+      N._goPlace("needs");
+      await new Promise(r => setTimeout(r, 50));
+      // A fact arrives (said by voice) while the page is open.
+      kPending = [{ id: 41, key: "bin_day", value: "tuesday" }];
+      pd.knowledge.pending = 1;
+      await N._fetchLiveData();
+      await new Promise(r => setTimeout(r, 50));
+      checks.push([`needs: a fact that arrives while the page is open shows up (empty ${R.getElementById("needsEmpty")?.hidden})`,
+        R.getElementById("needsEmpty")?.hidden === true && !!R.querySelector('#newPendingList [data-id="41"]')]);
+      const fetchesBefore = asked.filter(t => t === "nova/get_knowledge").length;
+      await N._fetchLiveData();
+      await new Promise(r => setTimeout(r, 50));
+      checks.push(["needs: an unchanged poll fetches nothing again",
+        asked.filter(t => t === "nova/get_knowledge").length === fetchesBefore]);
+
+      // Half-typed edit to a waiting relation, then a new suggestion.
+      const subj = R.querySelector(".rel-row .rel-subject");
+      if (subj) subj.value = "garage door";
+      pd.suggestions = [{ id: 900, description: "Lights off at 23:00", confidence: 0.9 }];
+      await N._fetchLiveData();
+      await new Promise(r => setTimeout(r, 50));
+      const card = R.querySelector('.new-sug[data-sug-id="900"]');
+      checks.push([`needs: a new suggestion keeps a half-typed edit (${R.querySelector(".rel-row .rel-subject")?.value})`,
+        !!card && R.querySelector(".rel-row .rel-subject")?.value === "garage door"]);
+      card?.querySelector(".new-sug-approve")?.click();
+      await new Promise(r => setTimeout(r, 30));
+      checks.push(["needs: the new suggestion's buttons work", asked.filter(t => t === "nova/suggestion_action").length === 1]);
+
+      // Back: tapping the place you are on, or a settings jump while on
+      // Setup, adds no history entry.
+      const pushes = [];
+      const realPush = window.history.pushState.bind(window.history);
+      window.history.replaceState(null, "", N._placeHref("needs"));
+      window.history.pushState = (a, b, u) => { pushes.push(u); return realPush(a, b, u); };
+      R.querySelector('.place-nav .nav-tab[data-tab="needs"]')?.click();
+      const sameTap = pushes.length;
+      N._goPlace("setup", { push: true });
+      const toSetup = pushes.length;
+      N._openSettingsCard("Cameras");
+      const jump = pushes.length;
+      window.history.pushState = realPush;
+      window.history.replaceState(null, "", "/");
+      checks.push([`history: no duplicate entries (same place ${sameTap}, to setup ${toSetup}, jump on setup ${jump})`,
+        sameTap === 0 && toSetup === 1 && jump === 1]);
+    } catch (err) { checks.push([`review fixes: the checks ran to the end (${err.message})`, false]); }
+    N.remove();
+  }
+
+  // Nova 9 (9.0.0) deferred minors from the final review.
+  {
+    const M = document.createElement("nova-panel");
+    M._presentFirstMs = 60000;
+    const asked = [];
+    M.hass = { ...hass, callWS: async (m) => { asked.push(m.type); return hass.callWS(m); } };
+    document.body.appendChild(M);
+    await new Promise(r => setTimeout(r, 200));
+    const R = M.shadowRoot;
+    const css = M._css();
+    try {
+      // The setting names Home, not the retired Command Center.
+      M._goPlace("setup", { force: true });
+      const setupText = R.getElementById("placeMain")?.textContent || "";
+      checks.push(["minor: the live-cards setting says Cards on Home",
+        /Cards on Home/.test(setupText) && !/Command Center/.test(setupText)]);
+
+      // Residents point at Setup, not Settings.
+      M._goPlace("security");
+      const sec = R.getElementById("placeMain")?.textContent || "";
+      checks.push(["minor: residents text points to Setup → Security alarm",
+        /Setup → Security alarm/.test(sec) && !/Settings → Security alarm/.test(sec)]);
+
+      // Needs you buttons are a finger's size.
+      checks.push(["minor: Needs you card buttons are at least 44px",
+        /#needsSuggestions \.mode-chip,#newPendingList \.mode-chip,#newRelationsPending \.mode-chip\{[^}]*min-height:44px/.test(css)]);
+
+      // Ctrl, Cmd, Shift and middle-click leave a rail link to the browser.
+      M._goPlace("home");
+      const link = R.querySelector('.place-nav .nav-tab[data-tab="energy"]');
+      const ev = new window.MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true });
+      link.dispatchEvent(ev);
+      const ev2 = new window.MouseEvent("click", { bubbles: true, cancelable: true, metaKey: true });
+      link.dispatchEvent(ev2);
+      checks.push(["minor: ctrl/cmd-click on a rail link opens a new tab (left to the browser)",
+        !ev.defaultPrevented && !ev2.defaultPrevented && M._currentTab === "home"]);
+
+      // The address follows the log view; an address without one is System.
+      window.history.replaceState(null, "", M._placeHref("activity"));
+      M._goPlace("activity");
+      R.querySelector('.new-logview[data-view="decisions"]')?.click();
+      const withView = window.location.search;
+      R.querySelector('.new-logview[data-view="system"]')?.click();
+      const noView = window.location.search;
+      M._logView = "intrusion";
+      M.route = { prefix: "/nova", path: "/activity" };
+      checks.push([`minor: the address follows the log view (${withView} / ${noView || "none"} / ${M._logView})`,
+        withView === "?view=decisions" && noView === "" && M._logView === "system"]);
+      window.history.replaceState(null, "", "/");
+
+      // A settings jump from Health goes straight to the card's section.
+      M._goPlace("setup", { force: true });
+      M._settingsSection = "health";
+      M._diagFetchedOnce = false;
+      asked.length = 0;
+      M._openSettingsCard("Cameras");
+      await new Promise(r => setTimeout(r, 30));
+      checks.push([`minor: a settings jump from Health does not load Health (${asked.join(",") || "none"})`,
+        !asked.includes("nova/diagnostics") && M._settingsSection !== "health"]);
+
+      // One thing, not "1 things".
+      const said = [];
+      const realNotice = M._notice.bind(M);
+      M._notice = (t, k) => { said.push(t); return realNotice(t, k); };
+      const base = M._liveData;
+      M._liveData = { ...base, suggestions: [], knowledge: { pending: 0, relations: { pending: 0 } } }; M._renderData();
+      M._liveData = { ...base, suggestions: [{ id: 1, description: "x" }], knowledge: { pending: 0, relations: { pending: 0 } } }; M._renderData();
+      M._liveData = base;
+      checks.push([`minor: the notice says "1 thing needs you" (${said.join(" | ")})`, said.includes("1 thing needs you")]);
+
+      // The dot shows on the lit (current) item too.
+      checks.push(["minor: the dot has a ring on the current place",
+        /\.nav-tab\[aria-current="page"\] \.nav-dot\{[^}]*box-shadow:0 0 0 2px var\(--on-accent\)/.test(css)]);
+
+      // On a phone the footnote clears the bar.
+      checks.push(["minor: on a phone the footnote sits above the bar",
+        /\.footnote\{[^}]*padding-bottom:calc\(/.test(M._phoneBarCss(""))]);
+    } catch (err) { checks.push([`minor: the checks ran to the end (${err.message})`, false]); }
+    M.remove();
+  }
+
+  // Nova 9: every place has an address. Home Assistant's route picks the
+  // place; a click pushes the new address; Back and refresh follow it.
+  {
+    const pushed = [], events = [];
+    const realPush = window.history.pushState.bind(window.history);
+    window.history.pushState = (s, t, url) => { pushed.push(String(url)); };
+    const onLoc = () => events.push("location-changed");
+    window.addEventListener("location-changed", onLoc);
+    const realScrollTo = window.scrollTo;
+    let scrollY = 0;
+    window.scrollTo = (x, y) => { scrollY = typeof x === "object" ? x.top : y; };
+    const P = document.createElement("nova-panel");
+    P._presentFirstMs = 60000;
+    P.route = { prefix: "/nova", path: "/foo" };
+    document.body.appendChild(P);
+    P.hass = hass;
+    await new Promise(r => setTimeout(r, 200));
+    const R = P.shadowRoot;
+    try {
+      checks.push(["route: an unknown address opens Home", P._currentTab === "home"]);
+      P.route = { prefix: "/nova", path: "/needs-you" };
+      const a = P._currentTab;
+      P.route = { prefix: "/nova", path: "/setup" };
+      checks.push([`route: the address picks the place (${a}, ${P._currentTab})`, a === "needs" && P._currentTab === "setup"]);
+      P.route = { prefix: "/assistant", path: "/energy" };
+      checks.push([`route: a panel served elsewhere still works (${R.querySelector('.nav-tab[data-tab="security"]')?.getAttribute("href")})`,
+        P._currentTab === "energy" && R.querySelector('.nav-tab[data-tab="security"]')?.getAttribute("href") === "/assistant/security"
+        && R.querySelector('.nav-tab[data-tab="home"]')?.getAttribute("href") === "/assistant"]);
+      P.route = { prefix: "/nova", path: "/knowledge" };
+      pushed.length = 0; events.length = 0;
+      P._render(); P._render(); P._render();
+      checks.push(["route: a background redraw keeps the place and pushes nothing", P._currentTab === "knowledge" && pushed.length === 0]);
+      R.querySelector('.nav-tab[data-tab="activity"]').click();
+      checks.push([`route: a click pushes the address (${pushed.join(",")})`,
+        pushed.join() === "/nova/activity" && events.length === 1 && P._currentTab === "activity"]);
+      const h = R.querySelector("h1.place-title");
+      checks.push(["route: focus moves to the new place's heading after a click",
+        !!h && h.getAttribute("tabindex") === "-1" && R.activeElement === h && /Activity/.test(h.textContent)]);
+      window.history.replaceState(null, "", "/nova/activity?view=decisions");
+      P._currentTab = "home"; P._render();
+      P.route = { prefix: "/nova", path: "/activity" };
+      checks.push([`route: ?view= opens that log view (${P._logView})`, P._logView === "decisions"]);
+      window.history.replaceState(null, "", "/");
+      const first = R.querySelector("a, button, input, select, textarea, [tabindex]:not([tabindex='-1'])");
+      checks.push(["route: a skip link comes first and goes to the page", first?.classList.contains("skip-link")
+        && first.getAttribute("href") === "#placeMain" && !!R.getElementById("placeMain")]);
+      P.route = { prefix: "/nova", path: "/knowledge" };
+      scrollY = 0;
+      window.scrollY = 400; window.pageYOffset = 400;
+      R.querySelector('.nav-tab[data-tab="chat"]').click();
+      window.scrollY = 0; window.pageYOffset = 0;
+      R.querySelector('.nav-tab[data-tab="knowledge"]').click();
+      await new Promise(r => setTimeout(r, 20));
+      checks.push([`route: each place keeps its scroll position (${scrollY})`, scrollY === 400]);
+      P.route = { prefix: "/nova", path: "" };
+      pushed.length = 0;
+      P._openSettingsCard("Cameras");
+      const cam = Array.from(R.querySelectorAll(".settings-card")).find(c => (c.getAttribute("data-search") || "").includes("cameras"));
+      checks.push(["route: a jump to a settings card opens Setup at its address",
+        P._currentTab === "setup" && pushed.join() === "/nova/setup" && !!cam && !cam.hidden]);
+    } catch (err) { checks.push([`route: the checks ran to the end (${err.message})`, false]); }
+    P.remove();
+    window.history.pushState = realPush;
+    window.removeEventListener("location-changed", onLoc);
+    window.scrollTo = realScrollTo;
   }
 
   let ok = true;

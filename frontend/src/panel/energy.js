@@ -368,7 +368,7 @@
         await this._rawSaveConfig("appliance_profile", JSON.stringify(out));
         try { await this._hass.callWS({ type: "nova/reload_appliances" }); } catch (err) { this._fail(err, "appliance reload"); }
         await this._fetchLiveData();
-        if (this._currentTab === "energy") this._render();
+        if (this._shows("energy")) this._render();
       });
     }
   }
@@ -521,11 +521,11 @@
     if (!this._flowVisListener) {
       this._flowVisListener = () => {
         if (document.visibilityState === "hidden") this._stopEnergyFlowPoll();
-        else if (this._currentTab === "energy") this._startEnergyFlowPoll();
+        else if (this._shows("energy")) this._startEnergyFlowPoll();
       };
       document.addEventListener("visibilitychange", this._flowVisListener);
     }
-    if (this._currentTab !== "energy" || document.visibilityState === "hidden") return;
+    if (!this._shows("energy") || document.visibilityState === "hidden") return;
     this._energyFlowTick();
     this._flowTimer = setInterval(() => this._energyFlowTick(), 5000);
   }

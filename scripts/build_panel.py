@@ -26,6 +26,7 @@ OUT = ROOT / "custom_components" / "nova" / "frontend" / "nova-panel.js"
 SOURCES = (
     "panel/core.js",                 # class opening, lifecycle, HA contract, data
     "panel/render.js",               # tab shell and dashboard
+    "panel/nav.js",                  # places: the rail, the phone bar and addresses
     "panel/a11y.js",                 # screen reader names and states, after each redraw
     "panel/notice.js",               # the Done / That didn't work message at the bottom
     "panel/logs.js",                 # system log, spoken history, actions, decisions
@@ -47,7 +48,7 @@ SOURCES = (
     "panel/core-rings.js",           # Nova's avatar: a core and rings (canvas 2D)
     "panel/presenting.js",           # Presenting: the energy card beside the head
     "panel/orbit.js",                # Command Center orbit: live cards, arcs, latest line
-    "panel/dock.js",                 # Command Center dock, its panels and the Nova feed
+    "panel/dock.js",                 # the cards the dock held, the Nova feed, Ask Nova
     "panel/floor-plan.js",
     "panel/floor-plan-geometry.js",  # coverage and line-of-sight maths
     "panel/floor-plan-editor.js",

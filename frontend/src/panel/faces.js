@@ -21,7 +21,7 @@
             <div class="panel-title">Residents</div>
             <div class="panel-meta" id="facesResidentsMeta">—</div>
           </div>
-          <div class="stub-body">Use the name exactly as Frigate or Double Take reports it. Case and spacing do not matter. Intrusion stand down is <b>${on ? "ON" : "OFF"}</b>${on ? "; change it under Settings → Security alarm." : " (the default); change it under Settings → Security alarm."}</div>
+          <div class="stub-body">Use the name exactly as Frigate or Double Take reports it. Case and spacing do not matter. Intrusion stand down is <b>${on ? "ON" : "OFF"}</b>${on ? "; change it under Setup → Security alarm." : " (the default); change it under Setup → Security alarm."}</div>
           <div class="cfg-row">
             <label class="field" for="facesAddName"><span>Resident name</span>
               <input class="cfg-field" id="facesAddName" maxlength="60"></label>

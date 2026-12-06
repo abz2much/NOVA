@@ -23,7 +23,7 @@ needs, what it does by itself, and what it never does without you.
   Door and window reminders stay quiet when it is above 10°C outside.
 - **Garage or no garage.** Nova shows garage settings and wording only when
   your home has a garage: a garage door cover or sensor, or an area named
-  Garage. Set **Settings → Home & Extras → Home layout → Garage** to Yes or
+  Garage. Set **Setup → Home & Extras → Home layout → Garage** to Yes or
   No to choose yourself. This only changes what you see. Lockdown, the night
   sweep and intrusion check every door the same way whatever it says. The
   basement works the same way: its floor and door rows show only when there
@@ -67,9 +67,9 @@ needs, what it does by itself, and what it never does without you.
 - [ ] **For hazards**: smoke, gas, carbon monoxide or moisture sensors. For
   freeze alerts, a weather entity, or a sensor named outdoor or outside.
 - [ ] **A phone notify service** in Configure, Rooms and speakers, "Phone notify service",
-  and the devices to alert in the panel's **Settings → Notifications** card.
+  and the devices to alert in the panel's **Setup → Notifications** card.
 - [ ] **Optional: an alarm panel.** One Alarmo panel is found automatically.
-  With anything else, pick it in **Settings → Security Alarm**.
+  With anything else, pick it in **Setup → Security Alarm**.
 - [ ] **Optional: ground floor areas** in Configure, Rooms and speakers,
   "Ground floor areas (for night time intrusion alerts)".
 
@@ -218,14 +218,14 @@ after the alarm goes off is still spoken.
   not the speakers. The alarm going off while you're out, everyone away and
   a confirmed intrusion still use the speakers.
 
-On the **Intrusion** tab you can press **I'M LOOKING (HOLD)** to stop the
+In **Security** you can press **I'M LOOKING (HOLD)** to stop the
 automatic escalation, or **CALL OFF (FALSE ALARM)**. Calling off an intrusion
-is always confirmed, and when you ask by voice or from the Chat tab it needs a
+is always confirmed, and when you ask by voice or from Chat it needs a
 tap on your phone.
 
 ## Chat
 
-Any Home Assistant user can use the Chat tab, as with Assist. Everything Nova
+Any Home Assistant user can use Chat, as with Assist. Everything Nova
 does from there passes the same authority check as every other request, with
 one extra rule. When a Chat message leads to unlocking a door, opening a
 cover, garage door or door, disarming the alarm or calling off an intrusion,
@@ -305,7 +305,7 @@ someone is home, get none and stay in the activity feed.
 
 Nova only learns from things you confirmed: a Helpful or Not helpful tap on
 an alert, saying "it's a false alarm", a real or false label on the
-**Intrusion** tab, and accepting or dismissing a suggestion. Nothing it
+**Intrusion log**, and accepting or dismissing a suggestion. Nothing it
 guesses for itself changes how it behaves.
 
 Saying "it's a false alarm" also teaches it. After three false alarms at the
@@ -319,7 +319,7 @@ always alerts. One "real" label stops it learning to ignore that pattern.
 - Which sensors are outdoors, so they never start an indoor intrusion.
 - Which locks guard a door. A thermostat's keypad lock is not one, for the
   left unlocked reminder. Lockdown, the night sweep and the "unlocked" lists
-  in briefings skip only the locks you list under **Settings → Security
+  in briefings skip only the locks you list under **Setup → Security
   Alarm → Locks left out of lockdown**. The list is empty unless you set it
   (an install from before 8.28.0 keeps the two locks it used to skip), and a
   change applies at once.
@@ -327,7 +327,7 @@ always alerts. One "real" label stops it learning to ignore that pattern.
 ## What it will never do on its own
 
 - Unlock a door, open a garage door or disarm the alarm because of a voice
-  command alone, or because of a message in the Chat tab alone. That always
+  command alone, or because of a message in Chat alone. That always
   needs a tap on your phone. Toggling a cover, or setting its position, counts
   as opening it (since 8.49.41). Toggling a switch that looks security related
   is treated like turning it off.
@@ -343,7 +343,7 @@ always alerts. One "real" label stops it learning to ignore that pattern.
   sensor, or a door, window or garage door left open, because it came up
   three days running. Other repeats go quiet after three days; these never do.
 - Keep camera pictures. The one exception is up to 40 pictures from confirmed
-  intrusions, stored privately for the Intrusion tab.
+  intrusions, stored privately for the Intrusion log.
 
 ## Limits
 
@@ -351,7 +351,7 @@ always alerts. One "real" label stops it learning to ignore that pattern.
   linked to them, or an armed away alarm. Without them, intrusion stays quiet.
 - A scene or script that unlocks a door is not checked by the voice rule or
   the Chat rule, because Nova cannot see inside it.
-- The Chat rule applies to the Chat tab only. Text typed into Assist, the
+- The Chat rule applies to Chat only. Text typed into Assist, the
   Home Assistant companion app and automations follow the settings they
   always did.
 - Freeze alerts need an outdoor temperature.
@@ -363,13 +363,13 @@ always alerts. One "real" label stops it learning to ignore that pattern.
 | No intrusion alert while away | Nova did not see the house as empty, or had no open door or armed alarm to back up the motion | Check everyone's person entity reads away, not unknown. |
 | Intrusion alerts while someone is home | That person has no person entity, or their phone is not linked to it | Add one for each resident and link their phone. |
 | A thermostat lock is ignored | It is not a door lock | Nothing to do. |
-| Lockdown never engages | **Automatic lockdown** is off, or the alarm entity is not the one you arm | Check **Settings → Security Alarm**. |
+| Lockdown never engages | **Automatic lockdown** is off, or the alarm entity is not the one you arm | Check **Setup → Security Alarm**. |
 | A door reminder does not come in summer | It is above 10°C outside | Nothing to do. |
 | Chat says no phone is registered | Your Home Assistant account has no person entity, or that person has no phone with the companion app linked to it | Add a person for your account and link your phone to it. Chat refuses the action until you do. |
 
 ## Settings
 
-Panel, **Settings → Security Alarm**:
+Panel, **Setup → Security Alarm**:
 
 | Setting | What it does |
 |---|---|
@@ -378,17 +378,17 @@ Panel, **Settings → Security Alarm**:
 | Require confinement for intrusion monitoring | Only watch for intruders while lockdown is on or the alarm is armed. |
 | Residents can stand down a new intrusion alert | See [Cameras and faces](cameras-and-faces.md). Off by default. |
 
-Panel, **Intrusion** tab:
+Panel, **Security**:
 
 | Setting | What it does |
 |---|---|
 | Auto-escalate if no response after | How long an unanswered alert waits before the softer "please check" notice: 1, 2, 3, 5 or 10 minutes. 2 minutes by default. |
 | Confirm Frigate person with Nova vision before alarming | Nova checks the picture itself before raising the alarm. On by default. |
 
-Panel, **Settings → Sentinel Rules**: each left open rule can be turned on or
-off. Panel, **Settings → General**: **Sentinel** turns all of them on or off.
+Panel, **Setup → Sentinel Rules**: each left open rule can be turned on or
+off. Panel, **Setup → General**: **Sentinel** turns all of them on or off.
 
-Panel, **Settings → Voice Confirmation**: **Voice confirmation** asks out loud
+Panel, **Setup → Voice Confirmation**: **Voice confirmation** asks out loud
 before sensitive actions such as unlock, garage and disarm, and listens for a
 spoken yes or no. Off by default. When you asked on a voice satellite, Nova
 asks in its own reply on that satellite's speaker and keeps listening there;

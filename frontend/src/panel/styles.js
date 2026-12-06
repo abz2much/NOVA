@@ -25,7 +25,7 @@
       }
       .wrap{background:var(--page);background-color:var(--bg);color:var(--ink);font-family:var(--font-body);
         padding:20px 16px 40px;min-height:100vh}
-      .topbar{display:flex;align-items:center;justify-content:space-between;gap:12px 24px;margin-bottom:22px;flex-wrap:wrap;max-width:1100px;margin-inline:auto}
+      .topbar{display:flex;align-items:center;justify-content:space-between;gap:12px 24px;margin-bottom:22px;flex-wrap:wrap;max-width:1340px;margin-inline:auto}
       .brand{display:flex;align-items:center;gap:11px}
       .brand-mark{width:26px;height:26px;border-radius:50%;flex:none;
         background:radial-gradient(circle at 34% 30%, color-mix(in srgb,var(--ember) 45%,var(--on-dark)), var(--ember) 48%, var(--orb-deep) 100%);
@@ -98,33 +98,7 @@
         .orbit-tile,.orbit-tile[data-orbit]{position:relative;left:auto;right:auto;top:auto;width:auto;animation:none}
       }
       @media (prefers-reduced-motion: reduce){.hero-caret,.orbit-tile,.hero-latest-in,.hero-stage.presenting .present-card{animation:none}}
-      /* The dock (8.77.0): five buttons at the bottom, panels slide up over the hero */
-      .dock-wrap{position:sticky;bottom:0;z-index:6;max-width:1100px;margin:16px auto 0;padding-bottom:8px}
-      .dock{display:flex;gap:4px;padding:6px;background:var(--surface);
-        border:1px solid var(--line-soft);border-radius:var(--r-card);box-shadow:0 -8px 32px color-mix(in srgb,var(--bg) 70%,transparent)}
-      .dock-btn{flex:1;min-width:0;min-height:48px;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
-        padding:6px 2px;background:none;border:0;border-radius:var(--r-tile);color:var(--ink-dim);font:inherit;font-size:var(--t-cap);font-weight:600;cursor:pointer;
-        transition:color .15s,background .15s}
-      .dock-btn svg{width:24px;height:24px;flex:none}
-      .dock-btn:hover{color:var(--ink)}
-      .dock-btn:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
-      .dock-btn[aria-expanded="true"]{color:var(--gold);background:color-mix(in srgb,var(--gold) 12%,transparent)}
-      .dock-label{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-      .dock-badge{position:absolute;top:2px;left:calc(50% + 6px);min-width:18px;padding:0 5px;border-radius:999px;background:var(--bad);
-        color:var(--on-accent);font-size:var(--t-cap);font-weight:700;line-height:18px;text-align:center}
-      .dock-sheet{position:absolute;left:0;right:0;bottom:calc(100% + 8px);max-height:min(55vh,560px);overflow-y:auto;overscroll-behavior:contain;
-        padding:12px 16px 16px;background:var(--surface);border:1px solid var(--line-soft);border-radius:var(--r-card);
-        box-shadow:0 -12px 40px color-mix(in srgb,var(--bg) 80%,transparent);
-        opacity:0;transform:translateY(24px);transition:transform .3s cubic-bezier(.2,.8,.2,1),opacity .2s ease}
-      .dock-sheet{scrollbar-width:thin;scrollbar-color:var(--line-soft) transparent}
-      .dock-sheet::-webkit-scrollbar{width:6px}
-      .dock-sheet::-webkit-scrollbar-track{background:transparent}
-      .dock-sheet::-webkit-scrollbar-thumb{background:var(--line-soft);border-radius:var(--r-ctl)}
-      .dock-sheet.dock-open{opacity:1;transform:none}
-      .dock-sheet:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
-      .dock-sheet-head{display:flex;align-items:center;gap:12px;margin-bottom:12px}
-      .dock-sheet-head .panel-title{margin-right:auto}
-      .dock-sheet .panel{margin:12px 0 0;padding:0;border:0;background:none}
+      /* Nova's feed (Activity) and Ask Nova (Home) */
       .nova-row{display:flex;align-items:flex-start;gap:10px;padding:9px 0;border-bottom:1px solid var(--line-soft);font-size:var(--t-sm)}
       .nova-time{flex:none;min-width:44px;color:var(--ink-faint);font-size:var(--t-cap);padding-top:2px}
       .nova-dot{flex:none;width:8px;height:8px;border-radius:50%;margin-top:6px;background:var(--ink-faint)}
@@ -138,12 +112,6 @@
       .ask-reply:not(:empty){margin-top:8px;padding:10px 12px;background:var(--surface-2);border-radius:var(--r-tile);font-size:var(--t-sm)}
       .ask-q{color:var(--ink-dim);margin-bottom:4px}
       .ask-reply .mode-chip{margin-top:8px}
-      .nova-foot{margin-top:12px}
-      .more-item{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:48px;padding:12px 4px;background:none;border:0;
-        border-bottom:1px solid var(--line-soft);color:var(--ink);font:inherit;font-size:var(--t-body);text-align:left;cursor:pointer}
-      .more-item::after{content:"›";color:var(--ink-faint);font-size:var(--t-title)}
-      .more-item:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
-      @media (prefers-reduced-motion: reduce){.dock-sheet{transition:none}.dock-btn{transition:none}}
       .chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:16px 20px 20px;border-top:1px solid var(--line-soft);width:100%}
       .chip{display:flex;align-items:center;gap:6px;padding:6px 12px;border-radius:var(--r-card);background:var(--surface-2);
         font-family:var(--font-body);font-size:var(--t-cap);color:var(--ink-dim);border:1px solid var(--line-soft)}
@@ -157,6 +125,11 @@
       .panel-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px}
       .panel-title{font-family:var(--font-display);font-size:var(--t-body);font-weight:600}
       .panel-meta{font-family:var(--font-body);font-size:var(--t-cap);color:var(--ink-faint)}
+      .fold-head{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0;border:0;background:none;color:var(--ink);cursor:pointer;text-align:left;font:inherit}
+      .fold-chev{margin-left:auto;flex:none;color:var(--ink-faint);transition:transform .18s ease}
+      .fold-head[aria-expanded="true"] .fold-chev{transform:rotate(180deg)}
+      .fold-body{margin-top:12px}
+      @media (prefers-reduced-motion: reduce){.fold-chev{transition:none}}
       .lockdown-control{margin-left:auto;order:2;font-family:var(--font-body);font-size:var(--t-sm);font-weight:600;
         padding:8px 12px;border-radius:var(--r-ctl);border:1px solid var(--line-soft);background:var(--surface);color:var(--ink-faint);cursor:pointer}
       .lockdown-control.active{color:var(--alarm-ink);background:var(--alarm-bg);border-color:var(--alarm-line);box-shadow:0 0 16px color-mix(in srgb,var(--alarm-line) 20%,transparent)}
@@ -350,19 +323,35 @@
         .new-decision-row .new-log-msg{grid-column:1 / -1;grid-row:3}
       }
 
-      /* Top nav (v7.94.0) */
-      .top-nav{display:flex;flex-wrap:wrap;gap:4px;background:color-mix(in srgb,var(--glass) 14%,transparent);border:1px solid color-mix(in srgb,var(--glass) 22%,transparent);border-radius:var(--r-tile);padding:4px;flex-basis:100%;order:3}
-      .nav-tab{font-family:var(--font-body);font-size:var(--t-sm);font-weight:600;padding:7px 14px;border-radius:var(--r-ctl);
-        border:none;background:transparent;color:var(--ink-dim);cursor:pointer}
-      .nav-tab.active{background:var(--ember);background-image:linear-gradient(180deg,color-mix(in srgb,var(--ember) 78%,var(--gold-pale)),var(--ember));color:var(--on-accent);box-shadow:0 4px 14px color-mix(in srgb,var(--ember) 30%,transparent)}
-      .nav-tab:not(.active):hover{color:var(--ink)}
-      /* A phone shows the tabs as one row that scrolls sideways; the open tab
-         is scrolled into view on every draw. */
-      @media (max-width:640px){
-        .top-nav{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-        .top-nav::-webkit-scrollbar{display:none}
-        .nav-tab{flex:none;white-space:nowrap}
+      /* Places (9.0.0): the side rail beside the page from 820px up. */
+      .skip-link{position:absolute;left:12px;top:-60px;z-index:10;background:var(--surface);color:var(--ink);border:1px solid var(--gold);border-radius:var(--r-ctl);padding:10px 14px;font-size:var(--t-sm);font-weight:600;text-decoration:none}
+      .skip-link:focus{top:12px}
+      .place-shell{display:grid;grid-template-columns:208px minmax(0,1fr);gap:20px;max-width:1340px;margin-inline:auto;align-items:start}
+      .place-main{min-width:0}
+      .place-nav{position:sticky;top:12px;display:flex;flex-direction:column;gap:2px;background:color-mix(in srgb,var(--glass) 14%,transparent);border:1px solid color-mix(in srgb,var(--glass) 22%,transparent);border-radius:var(--r-card);padding:10px 8px}
+      .place-group{font-size:var(--t-cap);font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-faint);padding:10px 10px 4px}
+      .nav-tab{display:flex;align-items:center;gap:10px;font-family:var(--font-body);font-size:var(--t-sm);font-weight:600;padding:8px 10px;border-radius:var(--r-ctl);
+        border:none;background:transparent;color:var(--ink-dim);cursor:pointer;text-decoration:none;position:relative;min-height:44px}
+      .nav-tab svg{flex:none}
+      .nav-tab[aria-current="page"]{background:var(--ember);background-image:linear-gradient(180deg,color-mix(in srgb,var(--ember) 78%,var(--gold-pale)),var(--ember));color:var(--on-accent);box-shadow:0 4px 14px color-mix(in srgb,var(--ember) 30%,transparent)}
+      .nav-tab:not([aria-current="page"]):hover{color:var(--ink);background:color-mix(in srgb,var(--glass) 16%,transparent)}
+      .nav-tab:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+      .nav-badge{margin-left:auto;min-width:20px;padding:0 6px;border-radius:999px;background:var(--bad);color:var(--surface);
+        font-size:var(--t-cap);font-weight:700;line-height:20px;text-align:center}
+      .nav-dot{margin-left:auto;width:8px;height:8px;border-radius:50%;background:var(--bad);flex:none}
+      .nav-badge[hidden],.nav-dot[hidden]{display:none}
+      .nav-tab[aria-current="page"] .nav-dot{box-shadow:0 0 0 2px var(--on-accent)}
+      #needsSuggestions .mode-chip,#newPendingList .mode-chip,#newRelationsPending .mode-chip{min-height:44px}
+      .nav-tab-apart{margin-top:14px;border-top:1px solid color-mix(in srgb,var(--glass) 22%,transparent);padding-top:12px}
+      .place-bar{display:none}
+      .menu-list .nav-tab{min-height:48px}
+      /* Below 820px of screen, or when Home Assistant says narrow, a bottom
+         bar replaces the rail. It is fixed to the screen, so these use the
+         screen width: a container query would contain the bar instead. */
+      @media (max-width:819px){
+${this._phoneBarCss("")}
       }
+${this._phoneBarCss(".wrap.narrow ")}
 
       /* Settings (v7.94.0) */
       .settings-toolbar{max-width:1100px;margin:0 auto 16px;display:flex;flex-direction:column;gap:10px}
@@ -417,6 +406,7 @@
         padding:6px 12px;border-radius:var(--r-ctl);border:1px solid var(--line-soft);background:var(--surface-2);color:var(--ink-dim);cursor:pointer}
       .mode-chip[data-mode], .mode-chip[data-agency]{text-transform:capitalize}
       .mode-chip:hover{border-color:var(--gold)}
+      a.mode-chip{text-decoration:none;display:inline-block}
       .mode-chip-on{background:var(--ember);border-color:var(--ember);color:var(--on-accent)}
       .mode-bindings>summary{cursor:pointer;list-style:none}
       .mode-bindings>summary::-webkit-details-marker{display:none}

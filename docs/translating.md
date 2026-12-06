@@ -7,7 +7,7 @@ write code: translations are plain JSON files.
 ## Which language Nova uses
 
 Nova follows your Home Assistant language. You can choose a different
-language for the panel under **Settings → General → Language**, or leave it
+language for the panel under **Setup → General → Language**, or leave it
 on Auto.
 
 The language Nova speaks and writes in is a separate setting, **Settings →

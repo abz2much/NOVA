@@ -331,7 +331,7 @@
 
   async _presentAmbient() {
     const cfg = this._liveData?.config || {};
-    if (cfg.hero_card_cycle === false || this._currentTab !== "dashboard") return;
+    if (cfg.hero_card_cycle === false || !this._shows("dashboard")) return;
     if (this._presenting || this._coreState() !== "idle" || document.hidden) return;
     const token = this._presentToken;
     const steps = this._presentSteps();

@@ -6,10 +6,10 @@ lists its own settings.
 
 Settings live in three places:
 
-- **The Nova panel.** Most settings are on the Settings tab, in cards grouped
+- **The Nova panel.** Most settings are in Setup, in cards grouped
   as General, Voice & Speakers, Awareness & Safety, Learning & Memory,
   Cameras, and Home & Extras. The search box finds a card by name. A few
-  live on other tabs, such as the Energy tab.
+  live in other places, such as Energy.
 - **Configure.** **Settings → Devices & Services → Nova → Configure** holds
   routing, quiet hours, observer mode, credentials, identity and email.
 - **`/config/nova/config.json`.** A few advanced settings have no control
@@ -23,26 +23,26 @@ need them if you edit that file by hand.
 
 | Setting | Where | What it does |
 | --- | --- | --- |
-| `llm_provider` and the model for each role | Settings → AI Models | Choose Groq, Gemini, OpenAI, Anthropic, Ollama or a custom endpoint, separately for the Main Agent, Classifier, Reasoning, Vision, Camera Reasoning and Suggestion Review roles. A saved model that is missing from a provider's live list is kept, never quietly replaced. |
-| `ollama_base_url` | Settings → AI Models | The Ollama server used by Ollama roles, for example `http://ollama-host.local:11434`. Nova uses Ollama's own chat interface and can list the server's models and what they can do. |
-| `custom_base_url` | Settings → AI Models | A separate OpenAI compatible endpoint, used only by roles set to the custom provider. It never takes the Ollama address or another provider's key. |
-| Provider credentials | Settings → AI Models, or Configure → Credentials | One key per provider, stored only in `secrets.yaml`. Each role uses only its own provider's key, never another's. |
-| `rich_reasoning` | Settings → General → Rich Reasoning | Uses the cloud reasoning model first for medium and high urgency events. It costs a bit more and reasons better. |
+| `llm_provider` and the model for each role | Setup → AI Models | Choose Groq, Gemini, OpenAI, Anthropic, Ollama or a custom endpoint, separately for the Main Agent, Classifier, Reasoning, Vision, Camera Reasoning and Suggestion Review roles. A saved model that is missing from a provider's live list is kept, never quietly replaced. |
+| `ollama_base_url` | Setup → AI Models | The Ollama server used by Ollama roles, for example `http://ollama-host.local:11434`. Nova uses Ollama's own chat interface and can list the server's models and what they can do. |
+| `custom_base_url` | Setup → AI Models | A separate OpenAI compatible endpoint, used only by roles set to the custom provider. It never takes the Ollama address or another provider's key. |
+| Provider credentials | Setup → AI Models, or Configure → Credentials | One key per provider, stored only in `secrets.yaml`. Each role uses only its own provider's key, never another's. |
+| `rich_reasoning` | Setup → General → Rich Reasoning | Uses the cloud reasoning model first for medium and high urgency events. It costs a bit more and reasons better. |
 | `cognition_threshold` | `config.json` only | How noteworthy an event must be before Nova escalates it. |
 
 ## Speaking and alerts
 
 | Setting | Where | What it does |
 | --- | --- | --- |
-| `observer_enabled` | Settings → General → Observer, or Configure → Observer | Off by default. Lets Nova watch the stream of events in your home and decide what is worth telling you. |
-| `output_language` | Settings → General → Nova speaks | Auto (the default) follows Home Assistant's language. Pick a language to make Nova speak and write in it, while Home Assistant and the panel stay as they are. Brazilian Portuguese and Traditional Chinese have their own options. Canadian French (`fr-CA`), Latin American Spanish (`es-419`) and Swiss German (`de-CH`) work on Auto, or when saved another way; the picker then shows the code and keeps it. Safety notifications are translated for English, French, German, Spanish, Italian, Dutch, Portuguese, Polish, Russian and Ukrainian. In any other language they stay in English, while text Nova writes itself follows this setting. Fixed messages, such as package announcements, and the panel itself are not changed by this setting. |
-| `ui_theme` | Settings → General → Theme | The panel's colours, the same themes as Oriel. Dark: Deep Teal (the default), Midnight Signal, Plum Dusk, Cocoa Bark, Forest Mint or Slate Harbour. Light: Classic (warm stone and sage), Violet Mist, Berry Sky, Quantum Ice, Pine Mist or Ember. Each is built from a base and an accent colour: cards are glass over a softly lit page, text stays neutral, and the accent marks only what matters (the open tab, "on" states, links, the head). Solar and home keep their own colours in every theme. Every text and status colour stays readable (4.5:1 or better). The change shows at once, on this panel only; Nova itself is not affected. A theme from before 8.78.0 that no longer exists shows as Deep Teal; the old orange Classic was replaced by Oriel's light Classic in 8.80.0. |
-| `announcements_enabled` | Settings → General → Announcements | On by default. Master switch for proactive speech. Reminders and briefings you set yourself ignore it, and high alerts still go to your phone. |
-| `announce_notify_only` | Settings → General → Notifications only | Off by default. When on, every proactive message below critical goes to your phone instead of being spoken, reminders, package and camera announcements, briefings, the infrastructure audit and hazard alerts included. Critical safety alerts still speak. With no phone that can take a message, Nova speaks it after all. Replies to you are never affected. |
-| `hero_card_cycle` | Settings → General → Cards on the Command Center | On by default. Shows a card of live figures beside Nova's core every 9 seconds while the house is awake. |
-| `voice_phrases` | Settings → Voice Phrases | Things you say, linked to a script, automation, scene, shell command or another allowed service. Holds the on/off switch (`enabled`, on by default) and up to 100 phrases. Saved only through the card, which checks every phrase; the general settings save can't write it. See [Voice phrases](voice-and-speakers.md#voice-phrases). |
+| `observer_enabled` | Setup → General → Observer, or Configure → Observer | Off by default. Lets Nova watch the stream of events in your home and decide what is worth telling you. |
+| `output_language` | Setup → General → Nova speaks | Auto (the default) follows Home Assistant's language. Pick a language to make Nova speak and write in it, while Home Assistant and the panel stay as they are. Brazilian Portuguese and Traditional Chinese have their own options. Canadian French (`fr-CA`), Latin American Spanish (`es-419`) and Swiss German (`de-CH`) work on Auto, or when saved another way; the picker then shows the code and keeps it. Safety notifications are translated for English, French, German, Spanish, Italian, Dutch, Portuguese, Polish, Russian and Ukrainian. In any other language they stay in English, while text Nova writes itself follows this setting. Fixed messages, such as package announcements, and the panel itself are not changed by this setting. |
+| `ui_theme` | Setup → General → Theme | The panel's colours, the same themes as Oriel. Dark: Deep Teal (the default), Midnight Signal, Plum Dusk, Cocoa Bark, Forest Mint or Slate Harbour. Light: Classic (warm stone and sage), Violet Mist, Berry Sky, Quantum Ice, Pine Mist or Ember. Each is built from a base and an accent colour: cards are glass over a softly lit page, text stays neutral, and the accent marks only what matters (the open tab, "on" states, links, the head). Solar and home keep their own colours in every theme. Every text and status colour stays readable (4.5:1 or better). The change shows at once, on this panel only; Nova itself is not affected. A theme from before 8.78.0 that no longer exists shows as Deep Teal; the old orange Classic was replaced by Oriel's light Classic in 8.80.0. |
+| `announcements_enabled` | Setup → General → Announcements | On by default. Master switch for proactive speech. Reminders and briefings you set yourself ignore it, and high alerts still go to your phone. |
+| `announce_notify_only` | Setup → General → Notifications only | Off by default. When on, every proactive message below critical goes to your phone instead of being spoken, reminders, package and camera announcements, briefings, the infrastructure audit and hazard alerts included. Critical safety alerts still speak. With no phone that can take a message, Nova speaks it after all. Replies to you are never affected. |
+| `hero_card_cycle` | Setup → General → Cards on Home | On by default. Shows a card of live figures beside Nova's core every 9 seconds while the house is awake. |
+| `voice_phrases` | Setup → Voice Phrases | Things you say, linked to a script, automation, scene, shell command or another allowed service. Holds the on/off switch (`enabled`, on by default) and up to 100 phrases. Saved only through the card, which checks every phrase; the general settings save can't write it. See [Voice phrases](voice-and-speakers.md#voice-phrases). |
 | `voice_confirm_entities` | `config.json` only | Entity ids that must ask first while Voice Confirmation is on, or, written with a leading `!`, never ask. Use it to make a voice phrase's shell command ask first, such as `shell_command.heat_boost`. Reload Nova after editing. |
-| Mutes (`nova.shush` and `nova.unshush`) | The Muted card on the Command Center, or the services | Entity, category and blanket mutes are saved in `nova/output_mutes.json` and survive a restart. The Muted card lists them with an Unmute button. While the blanket mute is on, a banner at the top of the Command Center says so. Critical safety alerts are never muted. |
+| Mutes (`nova.shush` and `nova.unshush`) | Setup › Muted, or the services | Entity, category and blanket mutes are saved in `nova/output_mutes.json` and survive a restart. The Muted card lists them with an Unmute button. While the blanket mute is on, a banner at the top of the Command Center says so. Critical safety alerts are never muted. |
 
 ## Off until you set them up
 
@@ -51,10 +51,10 @@ keeps the value it already had. See [What Nova includes](product-scope.md).
 
 | Setting | Where | What it does |
 | --- | --- | --- |
-| `recognition_source` | Settings → Cameras → Face recognition source | Off, Both, Frigate only or Double Take only. Nothing listens for faces while it is off. |
-| `search_backend` | Settings → Nova Character & Research → Web research backend | Off, DuckDuckGo or SearXNG. The AI has no web research tool while it is off. |
-| `departure_alerts_enabled` | Settings → Anticipation & Memory → Departure alerts | Leave alerts for calendar events. See [Routines and suggestions](routines-and-suggestions.md). |
-| `auto_bootstrap` | Settings → Anticipation & Memory → Install voice add-ons | Installs Piper, Whisper and openWakeWord at the next restart, and builds the Assist pipeline. Home Assistant OS or Supervised only. |
+| `recognition_source` | Setup → Cameras → Face recognition source | Off, Both, Frigate only or Double Take only. Nothing listens for faces while it is off. |
+| `search_backend` | Setup → Nova Character & Research → Web research backend | Off, DuckDuckGo or SearXNG. The AI has no web research tool while it is off. |
+| `departure_alerts_enabled` | Setup → Anticipation & Memory → Departure alerts | Leave alerts for calendar events. See [Routines and suggestions](routines-and-suggestions.md). |
+| `auto_bootstrap` | Setup → Anticipation & Memory → Install voice add-ons | Installs Piper, Whisper and openWakeWord at the next restart, and builds the Assist pipeline. Home Assistant OS or Supervised only. |
 
 ## Removed services
 
@@ -66,7 +66,7 @@ to say something and `conversation.process` to run a phrase.
 
 ## Voice ID
 
-All on **Settings → Voice & Speakers → Voice ID**. They need the
+All on **Setup → Voice & Speakers → Voice ID**. They need the
 [Nova Voice ID app](https://github.com/abz2much/nova-voice-id). See
 [Voice ID](voice-and-speakers.md#voice-id).
 
@@ -83,8 +83,8 @@ All on **Settings → Voice & Speakers → Voice ID**. They need the
 
 | Setting | Where | What it does |
 | --- | --- | --- |
-| `face_stand_down` | Settings → Security Alarm | Off by default. When on, a resident on the Faces list, recognised by Frigate or Double Take at or above the confidence threshold on a camera in the last 3 minutes, stops Nova opening a new intrusion investigation, as long as no unknown face or unexplained person was also seen. It never closes an investigation that is already open, never affects critical alerts, lockdown, freeze warnings or mutes, and every stand down is recorded in the Actions log. A face can be a photo or a lookalike, so treat this as a convenience, not a security control. |
-| `hazard_source`, `hazard_counties`, `hazard_push_level`, `hazard_speak_level`, `hazard_night_speak_level` | Settings → Hazard Monitor | Choose Met Éireann, the US National Weather Service or a custom CAP feed. Ireland and the US get their own source by default, and other countries default to Custom. The nearest county is found for you, while an older saved `hazard_counties` list is still honoured, without panel controls. Yellow and above goes to your phone; Orange and above is also spoken outside quiet hours. At night a separate level applies, Red by default, and Off makes every warning phone only. Location overrides are saved only when they differ from Home Assistant's home position. |
+| `face_stand_down` | Setup → Security Alarm | Off by default. When on, a resident on the Faces list, recognised by Frigate or Double Take at or above the confidence threshold on a camera in the last 3 minutes, stops Nova opening a new intrusion investigation, as long as no unknown face or unexplained person was also seen. It never closes an investigation that is already open, never affects critical alerts, lockdown, freeze warnings or mutes, and every stand down is recorded in the Actions log. A face can be a photo or a lookalike, so treat this as a convenience, not a security control. |
+| `hazard_source`, `hazard_counties`, `hazard_push_level`, `hazard_speak_level`, `hazard_night_speak_level` | Setup → Hazard Monitor | Choose Met Éireann, the US National Weather Service or a custom CAP feed. Ireland and the US get their own source by default, and other countries default to Custom. The nearest county is found for you, while an older saved `hazard_counties` list is still honoured, without panel controls. Yellow and above goes to your phone; Orange and above is also spoken outside quiet hours. At night a separate level applies, Red by default, and Off makes every warning phone only. Location overrides are saved only when they differ from Home Assistant's home position. |
 
 The other safety settings, such as the security alarm, automatic lockdown
 and the locks left out of lockdown, are described in
@@ -94,32 +94,32 @@ and the locks left out of lockdown, are described in
 
 | Setting | Where | What it does |
 | --- | --- | --- |
-| `visitor_learning` | Settings → Cameras | Quietly logs strangers and known faces the camera reports. Never spoken, and no AI call. |
-| `doorbell_waiting_alert` | Settings → Cameras | Visitor still waiting: speaks only when a person is still seen one to three minutes after a ring, the front door (`arrival_front_door_entity`) has stayed shut and someone is known to be home (unknown counts as nobody). Off by default (since 8.91.0). |
-| `doorbell_waiting_speakers` | Settings → Cameras | The speakers for Visitor still waiting. Empty uses the announcement speakers. |
-| `package_detection` | Settings → Cameras | Watches for packages and mail at the door. Off until you turn it on (since 8.41.0). |
+| `visitor_learning` | Setup → Cameras | Quietly logs strangers and known faces the camera reports. Never spoken, and no AI call. |
+| `doorbell_waiting_alert` | Setup → Cameras | Visitor still waiting: speaks only when a person is still seen one to three minutes after a ring, the front door (`arrival_front_door_entity`) has stayed shut and someone is known to be home (unknown counts as nobody). Off by default (since 8.91.0). |
+| `doorbell_waiting_speakers` | Setup → Cameras | The speakers for Visitor still waiting. Empty uses the announcement speakers. |
+| `package_detection` | Setup → Cameras | Watches for packages and mail at the door. Off until you turn it on (since 8.41.0). |
 | `vision_daily_limit` | `config.json` only | How many camera analyses Nova may start by itself in a day, over all cameras. 300 by default; 0 means no limit. A request and the security alarm are never held back. A doorbell press makes no analysis. |
 | `ai_prices` | `config.json` only | What you pay for each AI model, so Provider Activity can show an estimated cost. Per million tokens, in your own currency: `{"openai/gpt-4o": {"input": 2.5, "output": 10}}`. The key is `provider/model`, or just the model name. Nova ships no prices, because they change. A model with no price shows no cost. |
 | `ai_price_currency` | `config.json` only | The symbol shown before an estimated cost, up to 8 characters. `$` by default. |
 | `proactive_question_listen` | `config.json` only | Off by default. When on, a spoken alert that ends in a question mark opens the microphone of the satellite in that room for your answer. Never for high or critical alerts. |
 | `data_retention_days` | `config.json` only | How many days of learned history Nova keeps in `patterns.db`, from 7 to 90. 90 by default. Once a day Nova deletes what is older and then shrinks the file to match. Chats and the activity log are kept for 30 days, or for this many days if you set less. |
-| `camera_event_learning` | Settings → Learning & Memory → Routine Learning | Feeds detections from Eufy, Frigate, Nest and Nova's own vision into routine learning. On by default, and off whenever Nova's learning itself is off. |
+| `camera_event_learning` | Setup → Learning & Memory → Routine Learning | Feeds detections from Eufy, Frigate, Nest and Nova's own vision into routine learning. On by default, and off whenever Nova's learning itself is off. |
 | `camera_event_confidence_floor`, `camera_event_dedup_window` | `config.json` only | The lowest confidence a source may report for a detection to count (0 to 100; 0 turns the filter off) and how many seconds apart two sources must be to count as different detections (300 by default). |
-| `camera_historical_awareness`, `camera_awareness_min_observations` | Settings → Learning & Memory → Routine Learning | Adds repeated camera patterns from the past to conversations. It has its own off switch and needs at least 3 to 12 sightings (3 by default) across more than one day. It does nothing while learning or camera event learning is off. |
+| `camera_historical_awareness`, `camera_awareness_min_observations` | Setup → Learning & Memory → Routine Learning | Adds repeated camera patterns from the past to conversations. It has its own off switch and needs at least 3 to 12 sightings (3 by default) across more than one day. It does nothing while learning or camera event learning is off. |
 
 ## Energy
 
 | Setting | Where | What it does |
 | --- | --- | --- |
-| `energy_agency`, `energy_peak_watts`, `energy_home_meter_entity`, `energy_cost_today_entity`, `energy_cost_net_entity` | Energy tab → Energy Management | How much say Nova has over high power devices (advice only by default), the whole home peak in watts, the home load sensor (picked, or guessed by name when empty), and your own sensors in a currency for today's cost and net cost. A price per kWh is not accepted as a cost. Without those sensors, the daily report estimates the cost from the Energy dashboard's price. |
+| `energy_agency`, `energy_peak_watts`, `energy_home_meter_entity`, `energy_cost_today_entity`, `energy_cost_net_entity` | Energy → Energy Management | How much say Nova has over high power devices (advice only by default), the whole home peak in watts, the home load sensor (picked, or guessed by name when empty), and your own sensors in a currency for today's cost and net cost. A price per kWh is not accepted as a cost. Without those sensors, the daily report estimates the cost from the Energy dashboard's price. |
 
 ## Host health
 
 | Setting | Where | What it does |
 | --- | --- | --- |
-| `host_health_enabled`, `host_health_alerts_enabled` | Settings → Host Health | Reads Home Assistant's own System Monitor entities for the machine Nova runs on. Awareness and alerts are two separate switches, both off by default. |
-| `host_health_mappings`, `host_health_thresholds`, `host_health_persistence_minutes`, `host_health_cooldown_minutes` | Settings → Host Health | Which System Monitor entity to use for a reading (only needed when there is more than one candidate), the alert level for each reading, how long a problem must last before the first alert (2 to 120 minutes), and the shortest gap between repeat alerts (5 to 720 minutes). |
-| `infrastructure_audit_sensors`, `infrastructure_audit_area` | Settings → Host Health → Infrastructure audit | The sensors the 15 minute audit checks, and the room it speaks in. Empty by default, which turns the audit off. See [Host health](host-health.md#infrastructure-audit). |
+| `host_health_enabled`, `host_health_alerts_enabled` | Setup → Host Health | Reads Home Assistant's own System Monitor entities for the machine Nova runs on. Awareness and alerts are two separate switches, both off by default. |
+| `host_health_mappings`, `host_health_thresholds`, `host_health_persistence_minutes`, `host_health_cooldown_minutes` | Setup → Host Health | Which System Monitor entity to use for a reading (only needed when there is more than one candidate), the alert level for each reading, how long a problem must last before the first alert (2 to 120 minutes), and the shortest gap between repeat alerts (5 to 720 minutes). |
+| `infrastructure_audit_sensors`, `infrastructure_audit_area` | Setup → Host Health → Infrastructure audit | The sensors the 15 minute audit checks, and the room it speaks in. Empty by default, which turns the audit off. See [Host health](host-health.md#infrastructure-audit). |
 
 ## See also
 

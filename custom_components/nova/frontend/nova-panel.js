@@ -2,7 +2,7 @@
  * frontend/src/. Edit the sources there, then run the build. */
 /*
  * Nova Command Center Panel.
- * v8.91.1
+ * v9.0.0
  *
  * Started life as "Command Center" — a genuinely separate implementation
  * from the original Classic UI, built with full creative freedom over
@@ -49,7 +49,7 @@ class NovaPanel extends HTMLElement {
     this._cameraInterval = null;
     this._cognitive = null;
     this._modeBindingsOpen = false;
-    this._currentTab = "dashboard"; // "dashboard" | "settings" | "logs" | "diagnostics" | "memory" | "intrusion" | "faces" | "suggestions" | "energy" | "chat"
+    this._currentTab = "home"; // a place id from NovaPanel.PLACES (nav.js)
     this._logFilter = "all";
     this._logSearch = "";
     this._settingsSection = "general";
@@ -72,13 +72,18 @@ class NovaPanel extends HTMLElement {
   }
   get hass() { return this._hass; }
   set panel(panel) { this._config = panel?.config || {}; }
-  set narrow(narrow) { this._narrow = narrow; }
-  set route(route) { this._route = route; }
+  // Home Assistant says when its layout is narrow; the phone bar then
+  // shows whatever the screen width (9.0.0).
+  set narrow(narrow) {
+    this._narrow = !!narrow;
+    this.shadowRoot?.querySelector(".wrap")?.classList.toggle("narrow", this._narrow);
+  }
+  set route(route) { this._route = route; this._routeChanged(); }
 
   connectedCallback() {
     if (!window.__novaBannerLogged) {
       window.__novaBannerLogged = true;
-      console.log("%c Nova Panel %c v8.91.1 ",
+      console.log("%c Nova Panel %c v9.0.0 ",
         "color: #f4b860; background: #1e0d06; padding: 2px 6px;",   // colour-ok: the browser console banner, not the panel
         "color: #e2542f; background: #050403; padding: 2px 6px;");   // colour-ok: the browser console banner, not the panel
     }
@@ -92,9 +97,9 @@ class NovaPanel extends HTMLElement {
     if (this._hass && !this._renderedOnce) {
       this._render();
       this._startIntervals();
-    } else if (this._renderedOnce && this._currentTab === "energy") {
+    } else if (this._renderedOnce && this._shows("energy")) {
       this._startEnergyFlowPoll();
-    } else if (this._renderedOnce && this._currentTab === "dashboard"
+    } else if (this._renderedOnce && this._shows("dashboard")
                && (this._coreResume || !this._core || !this._arcsRaf)) {
       // Leaving the page stopped the avatar and the arcs, or Home Assistant
       // gave the panel its data before attaching it, so the first draw ran
@@ -104,7 +109,7 @@ class NovaPanel extends HTMLElement {
       this._initCore(); this._arcsStop(); this._arcsStart();
     }
     // Leaving the page closed the card subscription; start it again.
-    if (this._renderedOnce && this._currentTab === "dashboard") this._presentStart();
+    if (this._renderedOnce && this._shows("dashboard")) this._presentStart();
   }
 
   disconnectedCallback() {
@@ -169,12 +174,23 @@ class NovaPanel extends HTMLElement {
     try {
       this._mode = await this._hass.callWS({ type: "nova/mode", action: "status" });
     } catch (_) { this._mode = null; }
-    if (this._currentTab === "dashboard") {
+    if (this._setupHealthOpen()) {
       try {
         this._cognitive = await this._hass.callWS({ type: "nova/get_cognitive_status" });
       } catch (_) { this._cognitive = null; }
     }
-    if (this._currentTab === "logs") this._fetchDebugLog();
+    if (this._shows("logs")) this._fetchDebugLog();
+    // Suggestion cards are drawn with the page, not by _renderData, so when
+    // the set of suggestions changes (or arrives after the page opened on
+    // Needs you), only their box is drawn again: a half-typed edit to a
+    // waiting fact or relation stays. Unchanged polls leave it alone.
+    const sugSig = (this._liveData?.suggestions || []).map(x => x.id).join();
+    if (sugSig !== this._sugSig) {
+      const had = this._sugSig !== undefined;
+      this._sugSig = sugSig;
+      if (this._shows("suggestions") && (had || sugSig)) this._redrawSuggestions();
+    }
+    this._needsListsRefresh();
     this._loadUiStrings();
     this._applyTheme();
     this._detectFlare();
@@ -236,15 +252,9 @@ class NovaPanel extends HTMLElement {
     this._wire();
     this._initCore();
     this._renderData();
-    if (this._currentTab === "dashboard") { this._presentStart(); this._orbitWire(); this._dockWire(); this._arcsStop(); this._arcsStart(); }
+    if (this._shows("dashboard")) { this._presentStart(); this._orbitWire(); this._askNovaWire(); this._arcsStop(); this._arcsStart(); }
     this._a11y(root);
     this._drawNotice();
-    // On a phone the tabs scroll sideways: centre the open one. The row's own
-    // scroll is set, so the page itself never moves.
-    const nav = root.querySelector(".top-nav"), open = root.querySelector(".nav-tab.active");
-    if (nav && open && nav.scrollWidth > nav.clientWidth) {
-      nav.scrollLeft = Math.max(0, open.offsetLeft - nav.offsetLeft - (nav.clientWidth - open.offsetWidth) / 2);
-    }
     this._focusRestore(root, focus);
   }
 
@@ -404,34 +414,26 @@ class NovaPanel extends HTMLElement {
   }
 
   _html() {
-    const tab = this._currentTab;
     return `
       <style>${this._css()}</style>
-      <div class="wrap">
+      <div class="wrap${this._narrow ? " narrow" : ""}">
+        <a class="skip-link" href="#placeMain">Skip to content</a>
         <div class="topbar">
           <div class="brand">
             <div class="brand-mark"></div>
             <div>
               <div class="brand-name">Nova</div>
-              <div class="brand-tag">${tab === "settings" ? "Settings" : tab === "logs" ? "Logs" : tab === "memory" ? "Memory" : tab === "diagnostics" ? "Diagnostics" : tab === "intrusion" ? "Intrusion" : tab === "faces" ? "Faces" : tab === "suggestions" ? "Suggestions" : tab === "energy" ? "Energy" : tab === "chat" ? "Chat" : "Command Center"}</div>
+              <div class="brand-tag">${this._esc(this._place().label)}</div>
             </div>
           </div>
           <button class="lockdown-control" id="lockdownControl" hidden></button>
-          <nav class="top-nav">
-            <button class="nav-tab${tab === "dashboard" ? " active" : ""}" data-tab="dashboard">Command Center</button>
-            <button class="nav-tab${tab === "intrusion" ? " active" : ""}" data-tab="intrusion">Intrusion</button>
-            <button class="nav-tab${tab === "chat" ? " active" : ""}" data-tab="chat">Chat</button>
-            <button class="nav-tab${tab === "faces" ? " active" : ""}" data-tab="faces">Faces</button>
-            <button class="nav-tab${tab === "suggestions" ? " active" : ""}" data-tab="suggestions">Suggestions</button>
-            <button class="nav-tab${tab === "settings" ? " active" : ""}" data-tab="settings">Settings</button>
-            <button class="nav-tab${tab === "logs" ? " active" : ""}" data-tab="logs">Logs</button>
-            <button class="nav-tab${tab === "diagnostics" ? " active" : ""}" data-tab="diagnostics">Diagnostics</button>
-            <button class="nav-tab${tab === "memory" ? " active" : ""}" data-tab="memory">Memory</button>
-            <button class="nav-tab${tab === "energy" ? " active" : ""}" data-tab="energy">Energy</button>
-          </nav>
         </div>
-
-        ${tab === "settings" ? this._htmlSettings() : tab === "logs" ? this._htmlLogs() : tab === "memory" ? this._htmlMemory() : tab === "diagnostics" ? this._htmlDiagnostics() : tab === "intrusion" ? this._htmlIntrusion() : tab === "faces" ? this._htmlFaces() : tab === "suggestions" ? this._htmlSuggestions() : tab === "energy" ? this._htmlEnergy() : tab === "chat" ? this._htmlChat() : this._htmlDashboard()}
+        <div class="place-shell">${this._navHtml()}
+          <main class="place-main" id="placeMain" tabindex="-1">
+            <h1 class="place-title sr-only" tabindex="-1">${this._esc(this._place().label)}</h1>
+        ${this._placeBodyHtml()}
+          </main>
+        </div>
 
         <div class="footnote">NOVA COMMAND CENTER</div>
         <div class="nova-notice" id="novaNotice" role="status" aria-live="polite" hidden></div>
@@ -458,8 +460,8 @@ class NovaPanel extends HTMLElement {
           <div class="chips" id="chips"></div>
         </div>
         <div id="onboardingMount"></div>
-
-${this._dockHtml()}`;
+        <div class="grid">${this._askNovaHtml()}${this._quickActionsHtml()}${this._areasHtml()}
+        </div>`;
   }
 
   // Setup Doctor problems (warn/down) for the welcome card, or null while
@@ -513,6 +515,322 @@ ${this._dockHtml()}`;
   }
 
 
+
+  // ─── Places (9.0.0) ─────────────────────────────────────────────────────
+  // Eight places replace the ten tabs. Each place shows some of the page
+  // parts the tabs used to show; `_currentTab` holds the place id, and code
+  // that used to ask "is this tab open?" asks `_shows(part)` instead.
+  // One <nav> serves as the side rail on wide screens and the bottom bar on
+  // phones; the CSS decides which.
+  static PLACES = [
+    { id: "home", label: "Home", group: "home", path: "", parts: ["dashboard"] },
+    { id: "security", label: "Security", group: "home", path: "security", parts: ["intrusion", "faces", "camera_watch"] },
+    { id: "energy", label: "Energy", group: "home", path: "energy", parts: ["energy"] },
+    { id: "needs", label: "Needs you", group: "nova", path: "needs-you", parts: ["suggestions", "memory"] },
+    { id: "chat", label: "Chat", group: "nova", path: "chat", parts: ["chat"] },
+    { id: "activity", label: "Activity", group: "nova", path: "activity", parts: ["logs", "feed"] },
+    { id: "knowledge", label: "Knowledge", group: "nova", path: "knowledge", parts: ["memory", "automations", "goals"] },
+    { id: "setup", label: "Setup", group: "setup", path: "setup", parts: ["settings", "diagnostics"] },
+    { id: "menu", label: "Menu", group: "menu", path: "menu", parts: [] },
+  ];
+  static PLACE_GROUPS = [["home", "Home"], ["nova", "Nova"]];
+  static PLACE_ICONS = {
+    home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
+    security: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',
+    energy: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
+    needs: '<path d="M4 4h16v12H8l-4 4z"/><path d="M12 7v4M12 13.5v.5"/>',
+    chat: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
+    activity: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    knowledge: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/>',
+    setup: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',
+    menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+  };
+
+  _place(id) {
+    return NovaPanel.PLACES.find(p => p.id === (id || this._currentTab)) || NovaPanel.PLACES[0];
+  }
+
+  // True when the current place shows this page part.
+  _shows(part) {
+    return this._place().parts.includes(part);
+  }
+
+  // The place an address names: the first part of the path after the
+  // panel's own address. Unknown or empty opens Home. `view` comes from
+  // ?view= and picks Activity's log view.
+  _placeFromRoute(route) {
+    const seg = String(route?.path || "").replace(/^\/+/, "").split(/[/?#]/)[0];
+    const place = NovaPanel.PLACES.find(p => p.path === seg && seg) || NovaPanel.PLACES[0];
+    let view = null;
+    try { view = new URLSearchParams(window.location.search).get("view"); } catch (_) { view = null; }
+    return { id: place.id, view };
+  }
+
+  _placeHref(id, view) {
+    const prefix = String(this._route?.prefix || "/nova").replace(/\/+$/, "");
+    const path = (NovaPanel.PLACES.find(p => p.id === id) || NovaPanel.PLACES[0]).path;
+    return (path ? `${prefix}/${path}` : prefix) + (view ? `?view=${encodeURIComponent(view)}` : "");
+  }
+
+  // Home Assistant tells the panel its address on every navigation,
+  // including Back, Forward and a refresh.
+  _routeChanged() {
+    const { id, view } = this._placeFromRoute(this._route);
+    // Activity's log view lives in the address; none means System.
+    const viewChanged = id === "activity" && (view || "system") !== (this._logView || "system");
+    if (id === "activity") this._logView = view || "system";
+    if (!this._renderedOnce) { this._currentTab = id; return; }
+    if (id !== this._currentTab) this._goPlace(id);
+    else if (viewChanged) this._render();
+  }
+
+  // The one way to change place. `push` is for a user's tap: the new
+  // address goes into the browser history and focus moves to the new
+  // place's heading.
+  _goPlace(id, opts = {}) {
+    const place = NovaPanel.PLACES.find(p => p.id === id) || NovaPanel.PLACES[0];
+    const href = this._placeHref(place.id, opts.view);
+    let here = "";
+    try { here = window.location.pathname + window.location.search; } catch (_) { here = ""; }
+    if (opts.push && href !== here) {
+      try {
+        window.history.pushState(null, "", href);
+        window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
+      } catch (err) { this._fail(err, "change address"); }
+    }
+    if (place.id === this._currentTab && !opts.force) return;
+    if (this._currentTab) {
+      this._placeScroll = this._placeScroll || {};
+      this._placeScroll[this._currentTab] = window.scrollY || window.pageYOffset || 0;
+    }
+    if (this._cameraInterval) { clearInterval(this._cameraInterval); this._cameraInterval = null; }
+    this._stopEnergyFlowPoll();
+    this._flowPrevStates = null;
+    this._todayAt = 0;
+    this._outlookAt = 0;
+    this._camOpen = false;
+    this._currentTab = place.id;
+    this._render();
+    const y = (this._placeScroll || {})[place.id] || 0;
+    try { window.scrollTo(0, y); } catch (_) { /* no scrolling here (tests) */ }
+    if (opts.push) this.shadowRoot?.querySelector("h1.place-title")?.focus();
+  }
+
+  _placeIcon(id) {
+    return `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NovaPanel.PLACE_ICONS[id] || ""}</svg>`;
+  }
+
+  _placeLinkHtml(p, extra = "", bar = false) {
+    const on = p.id === this._currentTab;
+    const mark = p.id === "needs" ? '<span class="nav-badge" aria-hidden="true" hidden></span>'
+      : NovaPanel.DOT_PLACES.includes(p.id) ? '<span class="nav-dot" aria-hidden="true" hidden></span>' : "";
+    return `<a class="nav-tab${extra}" data-tab="${p.id}"${bar ? ' data-bar="1"' : ""} href="${this._esc(this._placeHref(p.id))}"${on ? ' aria-current="page"' : ""}>${this._placeIcon(p.id)}<span class="nav-label">${this._esc(p.label)}</span>${mark}</a>`;
+  }
+
+  // ─── Badges (9.0.0) ───────────────────────────────────────────────────
+  // Needs you shows how many things wait for a yes. Security, Setup and the
+  // phone's Menu show a dot when they need a look. All from the panel data
+  // the page already polls; Setup's dot only from a Setup Doctor result
+  // already fetched, since that check makes a real LLM/TTS probe.
+  static DOT_PLACES = ["security", "setup", "menu"];
+  static MENU_PLACES = ["energy", "activity", "knowledge", "setup"];
+
+  _needsCount(d) {
+    const n = v => Number(v) || 0;
+    return n(d?.suggestions?.length) + n(d?.knowledge?.pending) + n(d?.knowledge?.relations?.pending);
+  }
+
+  _placeDots(d) {
+    const states = this._hass?.states || {};
+    const alarm = (d?.config?.alarm_panels || []).some(p => states[p?.entity_id]?.state === "triggered");
+    const dots = {
+      security: d?.intrusion?.active === true || alarm,
+      setup: (this._setupHealth?.checks || []).some(c => c?.status === "warn" || c?.status === "down"),
+    };
+    dots.menu = NovaPanel.MENU_PLACES.some(id => dots[id] === true);
+    return dots;
+  }
+
+  _badgeUpdate() {
+    const root = this.shadowRoot;
+    const d = this._liveData || {};
+    const count = this._needsCount(d);
+    const dots = this._placeDots(d);
+    root?.querySelectorAll(".nav-tab[data-tab]").forEach(a => {
+      const id = a.getAttribute("data-tab");
+      const place = this._tx(this._place(id).label);
+      const badge = a.querySelector(".nav-badge");
+      const dot = a.querySelector(".nav-dot");
+      let label = null;
+      if (badge) {
+        badge.hidden = count < 1;
+        badge.textContent = count > 9 ? "9+" : String(count);   // i18n-ok: a number
+        if (count > 0) label = this._t("{place}, {count} waiting", { place, count });
+      }
+      if (dot) {
+        dot.hidden = !dots[id];
+        if (dots[id]) label = this._t("{place}, needs a look", { place });
+      }
+      if (label) a.setAttribute("aria-label", label); else a.removeAttribute("aria-label");   // i18n-ok: built with _t above
+    });
+    // Say so once each time the count goes up, not on every poll, and not
+    // for what was already waiting when the page opened.
+    if (this._needsSeen !== undefined && count > this._needsSeen) {
+      this._notice(this._t(count === 1 ? "{count} thing needs you" : "{count} things need you", { count }));
+    }
+    this._needsSeen = count;
+  }
+
+  // The phone's bottom bar, in its own order (9.0.0). It is a second
+  // <nav> rather than the rail restyled, so the order a screen reader or a
+  // keyboard follows is the order on screen. CSS shows one of the two.
+  static BAR = ["home", "needs", "chat", "security", "menu"];
+
+  _navHtml() {
+    const places = NovaPanel.PLACES;
+    const groups = NovaPanel.PLACE_GROUPS.map(([g, label]) => `
+          <div class="place-group">${this._esc(label)}</div>${places.filter(p => p.group === g).map(p => this._placeLinkHtml(p)).join("")}`).join("");
+    const setup = places.find(p => p.id === "setup");
+    const bar = NovaPanel.BAR.map(id => this._placeLinkHtml(this._place(id), id === "menu" ? " nav-tab-menu" : "", true)).join("");
+    return `
+        <nav class="place-nav" aria-label="Nova">${groups}
+          ${this._placeLinkHtml(setup, " nav-tab-apart")}
+        </nav>
+        <nav class="place-bar" aria-label="Nova">${bar}</nav>`;
+  }
+
+  // The phone bar's rules, once inside the narrow-screen media query and
+  // once under .wrap.narrow (Home Assistant's own narrow flag). `s` scopes
+  // every selector.
+  _phoneBarCss(s) {
+    return `
+        ${s}.place-shell{grid-template-columns:minmax(0,1fr)}
+        ${s}.place-nav{display:none}
+        ${s}.place-bar{position:fixed;left:0;right:0;bottom:0;z-index:15;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;
+          padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--bg) 94%,transparent);
+          border-top:1px solid color-mix(in srgb,var(--glass) 22%,transparent);box-shadow:0 -8px 24px color-mix(in srgb,var(--shadow) 30%,transparent)}
+        ${s}.place-bar .nav-tab{flex-direction:column;justify-content:center;gap:2px;min-height:52px;padding:6px 2px;font-size:var(--t-cap);text-align:center}
+        ${s}.place-bar .nav-badge{position:absolute;top:2px;left:calc(50% + 4px);margin:0}
+        ${s}.place-bar .nav-dot{position:absolute;top:6px;left:calc(50% + 8px);margin:0}
+        ${s}.place-main{padding-bottom:12px}
+        ${s}.footnote{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+        ${s}.nova-notice{bottom:calc(80px + env(safe-area-inset-bottom))}`;
+  }
+
+  // Menu: on a phone, the places that are not in the bar, grouped as in
+  // the rail. A full page, so it also works from its address on a wide
+  // screen.
+  _htmlMenu() {
+    const inMenu = NovaPanel.MENU_PLACES;
+    const groups = NovaPanel.PLACE_GROUPS.map(([g, label]) => {
+      const items = NovaPanel.PLACES.filter(p => p.group === g && inMenu.includes(p.id));
+      return items.length ? `
+          <div class="place-group">${this._esc(label)}</div>${items.map(p => this._placeLinkHtml(p)).join("")}` : "";
+    }).join("");
+    return `
+        <div class="panel menu-list">
+          <div class="panel-head"><div class="panel-title">Menu</div></div>${groups}
+          ${this._placeLinkHtml(this._place("setup"), " nav-tab-apart")}
+        </div>`;
+  }
+
+  // Every place but Home sits in one .grid, so the spacing between cards is
+  // the same everywhere (9.0.0). Home keeps its hero, its cards below it.
+  _placeBodyHtml() {
+    return this._currentTab === "home" || !NovaPanel.PLACES.some(p => p.id === this._currentTab)
+      ? this._htmlDashboard() : `<div class="grid">${this._placeInnerHtml()}</div>`;
+  }
+
+  _placeInnerHtml() {
+    switch (this._currentTab) {
+      case "security": return this._htmlSecurity();
+      case "energy": return this._htmlEnergy();
+      case "needs": return this._htmlNeeds();
+      case "chat": return this._htmlChat();
+      case "activity": return this._htmlActivity();
+      case "knowledge": return this._htmlKnowledge();
+      case "setup": return this._htmlSetup();
+      case "menu": return this._htmlMenu();
+      default: return this._htmlDashboard();
+    }
+  }
+
+  _htmlSecurity() { return this._securityEmptyHtml() + this._htmlIntrusion() + this._cameraWatchHtml() + this._htmlFaces(); }
+
+  _securityEmptyHtml() {
+    return `
+        <div class="panel" id="securityEmpty" hidden>
+          <div class="stub-body">No alarm or cameras set up yet.</div>
+          <div class="mode-grid">
+            <button class="mode-chip settings-jump" data-settings-title="Security Alarm">Set up an alarm</button>
+            <button class="mode-chip settings-jump" data-settings-title="Cameras">Add cameras</button>
+          </div>
+        </div>`;
+  }
+
+  // The empty-state cards (9.0.0) show only once there is data to say a
+  // place is empty, and leave as soon as something arrives. Called after
+  // each poll and after each list Nova fetches on its own.
+  _emptyStatesUpdate() {
+    const root = this.shadowRoot;
+    const live = this._liveData;
+    if (!root || !live) return;
+    const show = (id, on) => { const el = root.getElementById(id); if (el) el.hidden = !on; };
+    const cfg = live.config || {};
+    show("securityEmpty", !(cfg.alarm_panels || []).length && !(cfg.cameras || []).length);
+    const n = v => Number(v) || 0;
+    const facts = this._knowledgeLoaded ? n(this._knowledge?.pending?.length) : n(live.knowledge?.pending);
+    const links = this._relationsLoaded ? n(this._relations?.pending?.length) : n(live.knowledge?.relations?.pending);
+    show("needsEmpty", !n(live.suggestions?.length) && !facts && !links);
+    show("knowledgeEmpty", this._knowledgeLoaded && !n(this._knowledge?.facts?.length) && !n(live.goals?.length));
+  }
+  _htmlNeeds() {
+    return `<div class="panel" id="needsEmpty" hidden><div class="stub-body">Nothing needs you right now.</div></div>`
+      + `<div id="needsSuggestions" style="display:contents">${this._htmlLearnedOpportunities()}</div>`
+      + this._htmlPendingFacts() + this._htmlPendingRelations();
+  }
+  // Only the suggestions box: the rest of Needs you keeps what is typed in it.
+  _redrawSuggestions() {
+    const box = this.shadowRoot?.getElementById("needsSuggestions");
+    if (!box) { this._render(); return; }
+    this._setHtml(box, this._htmlLearnedOpportunities());
+    this._wireSuggestions(box);
+    this._emptyStatesUpdate();
+  }
+  // Facts and relations waiting for a yes are fetched when the page opens.
+  // When the poll's count of them changes while the page is open, fetch the
+  // lists again, so the page and the badge agree.
+  _needsListsRefresh() {
+    const k = this._liveData?.knowledge || {};
+    const n = v => Number(v) || 0;
+    const sig = `${n(k.pending)}/${n(k.relations?.pending)}`;
+    const was = this._needsCountSig;
+    this._needsCountSig = sig;
+    if (was === undefined || was === sig || !this._shows("memory")) return;
+    if (this._knowledgeLoaded) this._fetchKnowledge();
+    if (this._relationsLoaded) this._fetchRelations();
+  }
+  _htmlActivity() {
+    return this._novaFeedHtml() + this._htmlLogs() + ((this._logView || "system") === "intrusion" ? this._htmlIntrusionLog() : "");
+  }
+  _htmlKnowledge() {
+    return `<div class="panel" id="knowledgeEmpty" hidden><div class="stub-body">Nova learns from what you tell it and from how your home runs. Teach it a fact below, or add a goal.</div></div>`
+      + this._htmlKnowledgeLists() + this._goalsHtml() + this._htmlAutomationsSection();
+  }
+
+  // True while Setup shows its Health & Diagnostics section.
+  _setupHealthOpen() {
+    return this._currentTab === "setup" && this._settingsSection === "health" && !this._settingsSearch;
+  }
+
+  // Setup: the settings, plus sections that are not settings cards (Health
+  // & Diagnostics), shown when their entry in the settings list is chosen.
+  _htmlSetup() {
+    const on = k => !this._settingsSearch && this._settingsSection === k;
+    return `${this._htmlSettings()}
+        <div class="setup-extra" data-setup-section="health"${on("health") ? "" : " hidden"}>${on("health") ? `<div class="grid">${this._cognitiveCoreHtml()}</div>${this._htmlDiagnostics()}` : ""}</div>
+        <div class="setup-extra" data-setup-section="muted"${on("muted") ? "" : " hidden"}>${on("muted") ? `<div class="grid">${this._mutedHtml()}</div>` : ""}</div>`;
+  }
   // ─── Screen reader names and states ───────────────────────────────────
   // Runs after every redraw (_render, _setHtml) over what was just drawn.
   // Most cards share a few row shapes, so names and states are read from
@@ -594,11 +912,6 @@ ${this._dockHtml()}`;
       for (const [sel, onClass] of NovaPanel.A11Y_PRESSED) {
         scope.querySelectorAll(sel).forEach(b => b.setAttribute("aria-pressed", String(b.classList.contains(onClass))));
       }
-
-      scope.querySelectorAll(".nav-tab").forEach(t => {
-        if (t.classList.contains("active")) t.setAttribute("aria-current", "page");
-        else t.removeAttribute("aria-current");
-      });
 
       // A chip's × names the item it takes off the list.
       scope.querySelectorAll(".new-pl-chip > button").forEach(b => {
@@ -687,7 +1000,7 @@ ${this._dockHtml()}`;
       `<button class="mode-chip new-log-filter${(this._logFilter || "all") === f ? " mode-chip-on" : ""}" data-filter="${f}">${f.toUpperCase()}</button>`).join("");
     const view = this._logView || "system";
     const title = view === "decisions" ? "Decisions" : view === "spoken_history" ? "Spoken History"
-      : view === "actions" ? "Actions" : view === "shadow" ? "New path (shadow)" : "System Log";
+      : view === "actions" ? "Actions" : view === "intrusion" ? "Intrusion log" : view === "shadow" ? "New path (shadow)" : "System Log";
     return `
         <div class="panel">
           <div class="panel-head">
@@ -700,9 +1013,10 @@ ${this._dockHtml()}`;
             <button class="mode-chip new-logview${view === "spoken_history" ? " mode-chip-on" : ""}" data-view="spoken_history">Spoken history</button>
             <button class="mode-chip new-logview${view === "actions" ? " mode-chip-on" : ""}" data-view="actions">Actions</button>
             <button class="mode-chip new-logview${view === "shadow" ? " mode-chip-on" : ""}" data-view="shadow">Shadow</button>
+            <button class="mode-chip new-logview${view === "intrusion" ? " mode-chip-on" : ""}" data-view="intrusion">Intrusion log</button>
           </div>
           ${view === "decisions" ? this._htmlDecisionsView() : view === "spoken_history" ? this._htmlSpokenHistoryView()
-            : view === "actions" ? this._htmlActionsView() : view === "shadow" ? this._htmlShadowView() : `
+            : view === "actions" ? this._htmlActionsView() : view === "shadow" ? this._htmlShadowView() : view === "intrusion" ? "" : `
           <div class="cfg-row">
             <input id="newLogSearch" class="cfg-field" style="flex:1" type="text" placeholder="search…" autocomplete="off" value="${this._esc(this._logSearch || "")}">
           </div>
@@ -1257,6 +1571,12 @@ ${this._dockHtml()}`;
     root.querySelectorAll(".new-logview").forEach(btn => {
       btn.addEventListener("click", () => {
         this._logView = btn.getAttribute("data-view");
+        // The address keeps the view, so a refresh or a shared link opens it.
+        try {
+          const href = this._placeHref("activity", this._logView === "system" ? null : this._logView);
+          window.history.replaceState(null, "", href);
+          window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: true } }));
+        } catch (err) { this._fail(err, "change address"); }
         this._render();
       });
     });
@@ -1304,7 +1624,8 @@ ${this._dockHtml()}`;
   // a yes, relations between things, and habits tied to one person. Each
   // section redraws only its own box after a fetch or an action, so text
   // half typed into TEACH is never wiped by a full render.
-  _htmlMemory() {
+  // Knowledge (9.0.0): what Nova knows, confirmed relations, person routines.
+  _htmlKnowledgeLists() {
     return `
         <div class="panel">
           <div class="panel-head">
@@ -1326,24 +1647,12 @@ ${this._dockHtml()}`;
           <div id="newMemList" class="mem-body"><div class="stub-body">Loading…</div></div>
         </div>
 
-        <div class="panel" id="newPendingPanel" hidden>
-          <div class="panel-head">
-            <div class="panel-title">Pending Confirmation</div>
-            <div class="panel-meta" id="newPendingCount">—</div>
-          </div>
-          <div class="stub-body">Nova proposed these while talking with you — from "remember that…" — but nobody confirmed them yet, so they aren't trusted or used in conversation until you approve, edit, or reject them here.</div>
-          <div id="newPendingList" class="mem-body"></div>
-        </div>
-
         <div class="panel" id="newRelationsPanel">
           <div class="panel-head">
             <div class="panel-title">Relations</div>
             <div class="panel-meta" id="newRelationsCount">—</div>
           </div>
-          <div class="stub-body">Links between things, such as "house member owns bike" or "child's room adjacent_to hallway". Nova proposes them when you tell it how things relate. A new link waits here and is not used until you confirm it. Only confirmed links are shown to Nova. Removing one is permanent: Nova will not add it back on its own.</div>
-          <div class="toggle-desc" id="newRelationsMsg"></div>
-          <div id="newRelationsPending" class="mem-body"></div>
-          <div class="mode-bind-head">Confirmed</div>
+          <div class="stub-body">Links between things, such as "house member owns bike" or "child's room adjacent_to hallway". Nova proposes them when you tell it how things relate. A new link waits in Needs you and is not used until you confirm it. Only confirmed links are shown to Nova. Removing one is permanent: Nova will not add it back on its own.</div>
           <div id="newRelationsList" class="mem-body"><div class="stub-body">Loading…</div></div>
         </div>
 
@@ -1356,6 +1665,31 @@ ${this._dockHtml()}`;
           <div id="newProutineList" class="mem-body"><div class="stub-body">Loading…</div></div>
         </div>
     `;
+  }
+
+  // Needs you (9.0.0): facts Nova was told but nobody confirmed yet.
+  _htmlPendingFacts() {
+    return `
+        <div class="panel" id="newPendingPanel" hidden>
+          <div class="panel-head">
+            <div class="panel-title">Pending Confirmation</div>
+            <div class="panel-meta" id="newPendingCount">—</div>
+          </div>
+          <div class="stub-body">Nova proposed these while talking with you — from "remember that…" — but nobody confirmed them yet, so they aren't trusted or used in conversation until you approve, edit, or reject them here.</div>
+          <div id="newPendingList" class="mem-body"></div>
+        </div>`;
+  }
+
+  // Needs you (9.0.0): links between things waiting for a yes.
+  _htmlPendingRelations() {
+    return `
+        <div class="panel" id="newRelationsPendingPanel" hidden>
+          <div class="panel-head">
+            <div class="panel-title">Relations waiting for a yes</div>
+          </div>
+          <div class="toggle-desc" id="newRelationsMsg"></div>
+          <div id="newRelationsPending" class="mem-body"></div>
+        </div>`;
   }
 
   // One call to Nova: { reply } on success, { failed } with the error text.
@@ -1391,6 +1725,7 @@ ${this._dockHtml()}`;
     this._knowledgeLoaded = true;
     this._renderKnowledgeList();
     this._renderPendingFacts();
+    this._emptyStatesUpdate();
   }
 
   async _fetchPersonRoutines() {
@@ -1451,6 +1786,7 @@ ${this._dockHtml()}`;
     const root = this.shadowRoot;
     const box = root?.getElementById("newMemList");
     if (!box) return;
+    this._emptyStatesUpdate();
     const known = this._knowledge || {}, facts = known.facts || [];
     const count = root.getElementById("newMemCount");
     if (count) this._setText(count, this._t(facts.length === 1 ? "{count} fact" : "{count} facts", { count: facts.length }));
@@ -1574,6 +1910,7 @@ ${this._dockHtml()}`;
       : { pending: reply?.pending || [], confirmed: reply?.confirmed || [], cap: reply?.cap || 500 };
     this._relationsLoaded = true;
     this._renderRelations();
+    this._emptyStatesUpdate();
   }
 
   _relationErrorText(code) {
@@ -1589,19 +1926,23 @@ ${this._dockHtml()}`;
 
   _renderRelations() {
     const root = this.shadowRoot;
+    // 9.0.0: the pending box sits in Needs you and the confirmed list in
+    // Knowledge, so each is drawn when it is on the page.
     const pendingBox = root?.getElementById("newRelationsPending");
     const list = root?.getElementById("newRelationsList");
-    if (!pendingBox || !list) return;
+    if (!pendingBox && !list) return;
     const rel = this._relations || { pending: [], confirmed: [], cap: 500 };
     const countEl = root.getElementById("newRelationsCount");
     if (countEl) this._setText(countEl, this._t("{confirmed} confirmed · {waiting} waiting", { confirmed: rel.confirmed.length, waiting: rel.pending.length }));
+    const pendingPanel = root.getElementById("newRelationsPendingPanel");
+    if (pendingPanel) pendingPanel.hidden = !rel.pending.length && !rel.error;
     if (rel.error) {
-      this._setHtml(pendingBox, "");
-      this._setHtml(list, `<div class="stub-body">${this._tHtml("Couldn't load relations — {error}", { error: this._esc(rel.error) })}</div>`);
+      const failed = `<div class="stub-body">${this._tHtml("Couldn't load relations — {error}", { error: this._esc(rel.error) })}</div>`;
+      if (pendingBox) this._setHtml(pendingBox, list ? "" : failed);
+      if (list) this._setHtml(list, failed);
       return;
     }
-    this._setHtml(pendingBox, rel.pending.length ? `
-      <div class="mode-bind-head">Waiting for confirmation</div>` + rel.pending.map(r => `
+    if (pendingBox) this._setHtml(pendingBox, rel.pending.map(r => `
       <div class="cfg-row cfg-row-wrap rel-row" data-id="${r.id}">
         <input class="cfg-field rel-subject" style="flex:1" maxlength="80" value="${this._esc(r.subject)}" aria-label="First thing">
         <input class="cfg-field rel-predicate" style="flex:1" maxlength="40" value="${this._esc(r.predicate)}" aria-label="Link">
@@ -1611,28 +1952,30 @@ ${this._dockHtml()}`;
         <button class="mode-chip rel-confirm" data-id="${r.id}">✓ Confirm</button>
         <button class="mode-chip rel-save" data-id="${r.id}">💾 Save edit</button>
         <button class="mode-chip rel-reject" data-id="${r.id}">✕ Reject</button>
-      </div>`).join("") : "");
-    this._setHtml(list, rel.confirmed.length ? rel.confirmed.map(r => `
+      </div>`).join(""));
+    if (list) this._setHtml(list, rel.confirmed.length ? rel.confirmed.map(r => `
       <div class="cfg-row" data-id="${r.id}">
         <label>${this._esc(r.subject)} <b>${this._esc(r.predicate)}</b> ${this._esc(r.object)}</label>
         <button class="new-rel-remove danger" data-id="${r.id}" title="Remove this relation" aria-label="Remove">✕ Remove</button>
       </div>`).join("")
       : (this._relationsLoaded
-        ? `<div class="stub-body">None yet. Tell Nova how things relate, for example "House member owns the bike", then confirm it here. Only you can confirm a link, Nova cannot.</div>`
+        ? `<div class="stub-body">None yet. Tell Nova how things relate, for example "House member owns the bike", then confirm it in Needs you. Only you can confirm a link, Nova cannot.</div>`
         : `<div class="stub-body">Loading…</div>`));
     const idOf = (el) => parseInt(el.getAttribute("data-id"), 10);
-    pendingBox.querySelectorAll(".rel-confirm").forEach(b => b.addEventListener("click", e => this._relationAction(idOf(e.currentTarget), "confirm")));
-    pendingBox.querySelectorAll(".rel-reject").forEach(b => b.addEventListener("click", e => this._relationAction(idOf(e.currentTarget), "reject")));
-    pendingBox.querySelectorAll(".rel-save").forEach(b => b.addEventListener("click", e => {
-      const id = idOf(e.currentTarget);
-      const row = pendingBox.querySelector(`.rel-row[data-id="${id}"]`);
-      if (!isNaN(id) && row) this._editRelation(id, {
-        subject: row.querySelector(".rel-subject").value,
-        predicate: row.querySelector(".rel-predicate").value,
-        object: row.querySelector(".rel-object").value,
-      });
-    }));
-    list.querySelectorAll(".new-rel-remove").forEach(b => b.addEventListener("click", e => {
+    if (pendingBox) {
+      pendingBox.querySelectorAll(".rel-confirm").forEach(b => b.addEventListener("click", e => this._relationAction(idOf(e.currentTarget), "confirm")));
+      pendingBox.querySelectorAll(".rel-reject").forEach(b => b.addEventListener("click", e => this._relationAction(idOf(e.currentTarget), "reject")));
+      pendingBox.querySelectorAll(".rel-save").forEach(b => b.addEventListener("click", e => {
+        const id = idOf(e.currentTarget);
+        const row = pendingBox.querySelector(`.rel-row[data-id="${id}"]`);
+        if (!isNaN(id) && row) this._editRelation(id, {
+          subject: row.querySelector(".rel-subject").value,
+          predicate: row.querySelector(".rel-predicate").value,
+          object: row.querySelector(".rel-object").value,
+        });
+      }));
+    }
+    if (list) list.querySelectorAll(".new-rel-remove").forEach(b => b.addEventListener("click", e => {
       const id = idOf(e.currentTarget);
       if (window.confirm(this._tx("Remove this link? Nova will not add it back on its own."))) this._relationAction(id, "remove");
     }));
@@ -1705,8 +2048,16 @@ ${this._dockHtml()}`;
           </div>
           <div class="stub-body">Last intrusion snapshot and false-alarm call-off. When Nova confirms an intruder on camera it grabs a still; if it's not real, call it off here or say "it's a false alarm".</div>
           <div id="newIntrBody"><div class="stub-body">Loading…</div></div>
+          <div class="mode-grid" style="margin-top:10px">
+            <a class="mode-chip intrusion-log-link" href="${this._esc(this._placeHref("activity", "intrusion"))}">Open intrusion log</a>
+          </div>
         </div>
+    `;
+  }
 
+  // The intrusion log lives in Activity (9.0.0), under its own view.
+  _htmlIntrusionLog() {
+    return `
         <div class="panel">
           <div class="panel-head">
             <div class="panel-title">Intrusion Log</div>
@@ -2026,7 +2377,7 @@ ${this._dockHtml()}`;
             <div class="panel-title">Residents</div>
             <div class="panel-meta" id="facesResidentsMeta">—</div>
           </div>
-          <div class="stub-body">Use the name exactly as Frigate or Double Take reports it. Case and spacing do not matter. Intrusion stand down is <b>${on ? "ON" : "OFF"}</b>${on ? "; change it under Settings → Security alarm." : " (the default); change it under Settings → Security alarm."}</div>
+          <div class="stub-body">Use the name exactly as Frigate or Double Take reports it. Case and spacing do not matter. Intrusion stand down is <b>${on ? "ON" : "OFF"}</b>${on ? "; change it under Setup → Security alarm." : " (the default); change it under Setup → Security alarm."}</div>
           <div class="cfg-row">
             <label class="field" for="facesAddName"><span>Resident name</span>
               <input class="cfg-field" id="facesAddName" maxlength="60"></label>
@@ -2519,7 +2870,7 @@ ${this._dockHtml()}`;
         await this._rawSaveConfig("appliance_profile", JSON.stringify(out));
         try { await this._hass.callWS({ type: "nova/reload_appliances" }); } catch (err) { this._fail(err, "appliance reload"); }
         await this._fetchLiveData();
-        if (this._currentTab === "energy") this._render();
+        if (this._shows("energy")) this._render();
       });
     }
   }
@@ -2672,11 +3023,11 @@ ${this._dockHtml()}`;
     if (!this._flowVisListener) {
       this._flowVisListener = () => {
         if (document.visibilityState === "hidden") this._stopEnergyFlowPoll();
-        else if (this._currentTab === "energy") this._startEnergyFlowPoll();
+        else if (this._shows("energy")) this._startEnergyFlowPoll();
       };
       document.addEventListener("visibilitychange", this._flowVisListener);
     }
-    if (this._currentTab !== "energy" || document.visibilityState === "hidden") return;
+    if (!this._shows("energy") || document.visibilityState === "hidden") return;
     this._energyFlowTick();
     this._flowTimer = setInterval(() => this._energyFlowTick(), 5000);
   }
@@ -3144,20 +3495,12 @@ ${this._dockHtml()}`;
     presence: "Presence", numeric_trigger: "Sensor threshold",
   };
 
-  _htmlSuggestions() {
+  // Needs you (9.0.0): today's suggestions. The automation lists live in
+  // Knowledge; Analyze Now is on Home's Quick Actions.
+  _htmlLearnedOpportunities() {
     const sugs = this._data()?.suggestions || [];
-    if (!sugs.length) {
-      return `
-        <div class="panel">
-          <div class="panel-head"><div class="panel-title">Learned Opportunities</div></div>
-          <div class="stub-body">No suggestions right now. Nova proposes automations as it notices routines repeat — a light you turn on each evening, a scene after a button press, the heat when it's cold. As patterns build up, they'll appear here for you to review and approve. Nothing is ever created without your say-so.</div>
-          <div class="mode-grid"><button class="mode-chip" id="sugRunAnalysis">Analyze Now</button></div>
-          <div class="toggle-desc" id="sugAnalysisResult" style="margin-top:8px">See why nothing has qualified yet, or force a fresh pass over your history.</div>
-        </div>
-        ${this._htmlFilteredSuggestions()}
-        ${this._htmlAutomationTrials()}
-        ${this._htmlAutomationInventory()}`;
-    }
+    // Nothing to review: Needs you shows its one empty card instead (9.0.0).
+    if (!sugs.length) return "";
     const rows = sugs.map(s => {
       const pct = Math.round((s.confidence || 0) * 100);
       const confColor = pct >= 80 ? "var(--good)" : pct >= 55 ? "var(--warn)" : "var(--ink-faint)";
@@ -3207,10 +3550,39 @@ ${this._dockHtml()}`;
         </div>
         <div class="stub-body">Automations Nova has learned from watching your routines. Review each — approve to create it in Home Assistant, or dismiss it. Nothing runs until you approve, and you can see the exact automation before deciding.</div>
       </div>
-      ${rows}
+      ${rows}`;
+  }
+
+  // Knowledge (9.0.0): what Nova created, then the two long lists, folded.
+  _htmlAutomationsSection() {
+    return `${this._htmlAutomationTrials()}
       ${this._htmlFilteredSuggestions()}
-      ${this._htmlAutomationTrials()}
       ${this._htmlAutomationInventory()}`;
+  }
+
+  // A list that starts closed: a button with the title and the item count,
+  // and a body. Open state lasts for the page's life, so redraws keep it.
+  _foldHtml(id, title, count, body) {
+    const open = !!(this._folds && this._folds[id]);
+    return `
+      <div class="panel fold">
+        <button type="button" class="fold-head" data-fold="${id}" aria-expanded="${open}" aria-controls="fold-${id}">
+          <span class="panel-title">${this._esc(title)}</span> <span class="panel-meta">(${count})</span>
+          <svg class="fold-chev" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+        <div class="fold-body" id="fold-${id}"${open ? "" : " hidden"}>${body}</div>
+      </div>`;
+  }
+
+  _wireFolds() {
+    this.shadowRoot.querySelectorAll(".fold-head[data-fold]").forEach(head => head.addEventListener("click", () => {
+      const id = head.getAttribute("data-fold");
+      this._folds = this._folds || {};
+      this._folds[id] = !this._folds[id];
+      head.setAttribute("aria-expanded", String(this._folds[id]));
+      const body = this.shadowRoot.getElementById(`fold-${id}`);
+      if (body) body.hidden = !this._folds[id];
+    }));
   }
 
   // Suggestions the AI review turned down (v7.126.0). They are never
@@ -3226,15 +3598,9 @@ ${this._dockHtml()}`;
         </div>
         <button class="mode-chip new-sug-restore">Suggest anyway</button>
       </div>`).join("");
-    return `
-      <details class="panel">
-        <summary class="panel-head" style="cursor:pointer">
-          <div class="panel-title">Filtered by AI review</div>
-          <div class="panel-meta">${this._tHtml("{count} not suggested", { count: items.length })}</div>
-        </summary>
+    return this._foldHtml("automations-filtered", "Filtered by AI review", items.length, `
         <div class="stub-body">These learned patterns were checked by the Suggestion Review model and turned down, so Nova won't suggest them again. Bring one back if you think the review got it wrong.</div>
-        ${rows}
-      </details>`;
+        ${rows}`);
   }
 
   _htmlAutomationInventory() {
@@ -3282,15 +3648,9 @@ ${this._dockHtml()}`;
           <span class="toggle-desc">${this._tHtml("{status} · {origin} · {scope} · last triggered {when}", { status: this._esc(status), origin: this._esc(origin), scope: this._esc(scope), when: this._esc(triggered) })}</span>
         </div>`;
     }).join("");
-    return `
-      <div class="panel">
-        <div class="panel-head">
-          <div class="panel-title">Existing Home Assistant Automations</div>
-          <div class="panel-meta">${this._tHtml("{count} loaded", { count: automations.length })}</div>
-        </div>
+    return this._foldHtml("automations-existing", "Existing Home Assistant Automations", automations.length, `
         <div class="stub-body">Nova uses this read-only inventory to avoid relearning routines Home Assistant already handles. It refreshes at startup and whenever automations are reloaded.</div>
-        ${rows}
-      </div>`;
+        ${rows}`);
   }
 
   // ─── Automation probation (Phase 3) ──────────────────────────────────────
@@ -3352,7 +3712,7 @@ ${this._dockHtml()}`;
       const result = await this._hass.callWS({ type: "nova/list_automation_trials" });
       this._automationTrials = result.trials || [];
     } catch (_) { this._automationTrials = null; }
-    if (this._currentTab === "suggestions") this._render();
+    if (this._shows("automations")) this._render();
   }
 
   async _fetchAutomationInventory() {
@@ -3362,7 +3722,7 @@ ${this._dockHtml()}`;
         type: "nova/list_automation_inventory",
       });
     } catch (_) { this._automationInventory = null; }
-    if (this._currentTab === "suggestions") this._render();
+    if (this._shows("automations")) this._render();
   }
 
   async _submitAutomationTrialFeedback(trialId, verdict) {
@@ -3375,8 +3735,8 @@ ${this._dockHtml()}`;
     }
   }
 
-  _wireSuggestions() {
-    const root = this.shadowRoot;
+  _wireSuggestions(scope) {
+    const root = scope || this.shadowRoot;
     root.querySelectorAll(".new-sug").forEach(card => {
       const sid = parseInt(card.getAttribute("data-sug-id"), 10);
       const act = async (action) => {
@@ -3464,6 +3824,9 @@ ${this._dockHtml()}`;
     { id: "learning", label: "Learning & Memory" },
     { id: "cameras", label: "Cameras" },
     { id: "home", label: "Home & Extras" },
+    // Not settings cards: Setup draws these itself (9.0.0).
+    { id: "health", label: "Health & Diagnostics", extra: true },
+    { id: "muted", label: "Muted", extra: true },
   ];
 
   static SETTINGS_CARDS = [
@@ -4496,7 +4859,7 @@ ${this._dockHtml()}`;
       </div>
       <div class="toggle-desc cfg-help">The language Nova speaks and writes in. The panel's own language is set above and is not affected. Safety notifications are translated for English, French, German, Spanish, Italian, Dutch, Portuguese, Polish, Russian and Ukrainian only; in any other language they stay in English, while text Nova generates follows this setting.</div>
       <div class="toggle-list">
-        ${onOff("hero_card_cycle", "Cards on the Command Center", "Now and then, show a card of live figures beside Nova while the house is awake")}
+        ${onOff("hero_card_cycle", "Cards on Home", "Now and then, show a card of live figures beside Nova while the house is awake")}
         ${onOff("announcements_enabled", "Announcements", "Master switch — all proactive speech")}
         ${onOff("announce_notify_only", "Notifications only", "Send proactive alerts to your phone instead of speaking them. Critical safety alerts still speak")}
         ${onOff("sentinel_enabled", "Sentinel", "Doors, windows and locks left open")}
@@ -4630,7 +4993,7 @@ ${this._dockHtml()}`;
       this._providerActivity = activity.days || [];
       this._providerCurrency = activity.currency || "$";
     } catch (_) { this._providerActivity = null; }
-    if (this._currentTab === "diagnostics") this._render();
+    if (this._shows("diagnostics")) this._render();
   }
 
   _diagStatusCls(st) {
@@ -5518,7 +5881,7 @@ ${this._dockHtml()}`;
     try {
       this._hazard = await this._hass.callWS({ type: "nova/hazard", action: "status" });
     } catch (_) { this._hazard = null; }
-    if (render && this._currentTab === "settings") this._render();
+    if (render && this._shows("settings")) this._render();
   }
 
   _hazardMonitorCardBody() {
@@ -6258,7 +6621,7 @@ ${this._dockHtml()}`;
     try {
       this._bio = await this._hass.callWS({ type: "nova/biometrics", action: "status" });
     } catch (_) { this._bio = { error: true }; }
-    if (render && this._currentTab === "settings") this._render();
+    if (render && this._shows("settings")) this._render();
   }
 
   _wellbeingContextCardBody() {
@@ -6320,7 +6683,7 @@ ${this._dockHtml()}`;
     try {
       this._docLib = await this._hass.callWS({ type: "nova/documents", action: "status" });
     } catch (_) { this._docLib = { error: true }; }
-    if (render && this._currentTab === "settings") this._render();
+    if (render && this._shows("settings")) this._render();
   }
 
   async _fetchVectorBackend({ render = true } = {}) {
@@ -6328,7 +6691,7 @@ ${this._dockHtml()}`;
     try {
       this._vecbk = await this._hass.callWS({ type: "nova/semantic_search", action: "status" });
     } catch (_) { this._vecbk = { error: true }; }
-    if (render && this._currentTab === "settings") this._render();
+    if (render && this._shows("settings")) this._render();
   }
 
   _renderDocLibraryList() {
@@ -6637,7 +7000,7 @@ ${this._dockHtml()}`;
       lockdownBtn.title = this._tx(lockdown.reason || "Nova formal lockdown");
     }
 
-    // Nova's feed, in the dock (dock.js)
+    // Nova's feed, at the top of Activity (dock.js)
     this._novaRender();
 
     // areas
@@ -6729,6 +7092,8 @@ ${this._dockHtml()}`;
       this._wireCameraActions();
     }
     this._localizeDOM(root);
+    this._badgeUpdate();
+    this._emptyStatesUpdate();
   }
 
   async _refreshCameraSnapshot(entityId) {
@@ -6901,7 +7266,6 @@ ${this._dockHtml()}`;
     const root = this.shadowRoot;
     const panel = root.getElementById("mutesPanel");
     const body = root.getElementById("mutesBody");
-    if (!panel || !body) return;
     const m = this._liveData?.config?.output_mutes || {};
     const entities = Array.isArray(m.entities) ? m.entities : [];
     const categories = Array.isArray(m.categories) ? m.categories : [];
@@ -6920,8 +7284,12 @@ ${this._dockHtml()}`;
         <b>Blanket shush is on.</b> Nova is not announcing anything except critical safety alerts, and this stays on after a restart until you turn it off.
         <div style="margin-top:8px"><button class="mode-chip" data-unmute="all">Unshush</button> <span class="toggle-desc">clears every mute below as well</span></div>
       </div>` : "");
-    if (!all && !entities.length && !categories.length) { panel.hidden = true; draw(body, ""); return; }
+    // The Muted card is in Setup (9.0.0); the banner above shows on Home.
+    if (!panel || !body) return;
+    const empty = root.querySelector(".mutes-empty");
+    if (!all && !entities.length && !categories.length) { panel.hidden = true; if (empty) empty.hidden = false; draw(body, ""); return; }
     panel.hidden = false;
+    if (empty) empty.hidden = true;
     const row = (label, kind, value) => `
       <div class="feed-row">
         <span class="feed-text">${label}${value ? ` <b>${this._esc(value)}</b>` : ""}</span>
@@ -7077,30 +7445,37 @@ ${this._dockHtml()}`;
       lockdownBtn.disabled = false;
       this._renderData();
     });
-    // Top nav: Command Center / Settings
-    root.querySelectorAll(".nav-tab").forEach(btn => {
-      btn.addEventListener("click", () => {
-        const tab = btn.getAttribute("data-tab");
-        if (tab === this._currentTab) return;
-        if (this._cameraInterval) { clearInterval(this._cameraInterval); this._cameraInterval = null; }
-        this._stopEnergyFlowPoll();
-        this._flowPrevStates = null;
-        this._todayAt = 0;
-        this._outlookAt = 0;
-        this._camOpen = false;
-        this._currentTab = tab;
-        this._render();
+    // The places: the rail, and on a phone the bottom bar.
+    root.querySelectorAll(".settings-jump[data-settings-title]").forEach(btn => btn.addEventListener("click", () =>
+      this._openSettingsCard(btn.getAttribute("data-settings-title"))));
+    root.querySelectorAll(".nav-tab[data-tab]").forEach(link => {
+      link.addEventListener("click", e => {
+        // Ctrl, Cmd, Shift or a middle click: the browser opens a new tab.
+        if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        this._goPlace(link.getAttribute("data-tab"), { push: true });
       });
     });
+    root.querySelector(".intrusion-log-link")?.addEventListener("click", e => {
+      if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      this._logView = "intrusion";
+      this._goPlace("activity", { push: true, view: "intrusion" });
+    });
+    root.querySelector(".skip-link")?.addEventListener("click", e => {
+      e.preventDefault();
+      root.getElementById("placeMain")?.focus();
+    });
 
-    if (this._currentTab === "settings") this._wireSettings();
-    if (this._currentTab === "logs") {
+    if (this._shows("settings")) this._wireSettings();
+    if (this._shows("logs")) {
       this._wireLogs();
       const logView = this._logView || "system";
       if (logView === "decisions") this._fetchDecisions();
       else if (logView === "spoken_history") this._fetchSpokenHistory();
       else if (logView === "actions") this._fetchActions();
       else if (logView === "shadow") this._fetchShadow();
+      else if (logView === "intrusion") this._wireIntrusion();
       else {
         // The shell always starts each render on "Loading…" (torn down and
         // rebuilt fresh on every tab/view switch), but the entries fetched
@@ -7112,20 +7487,26 @@ ${this._dockHtml()}`;
         this._fetchDebugLog();
       }
     }
-    if (this._currentTab === "diagnostics") this._wireDiagnostics();
-    if (this._currentTab === "memory") { this._wireMemory(); this._fetchKnowledge(); this._fetchPersonRoutines(); }
-    if (this._currentTab === "intrusion") this._wireIntrusion();
-    if (this._currentTab === "faces") this._wireFaces();
-    if (this._currentTab === "chat") this._wireChat();
-    if (this._currentTab === "energy") this._wireEnergy();
-    if (this._currentTab === "suggestions") {
-      this._wireSuggestions();
-      this._wireAnalyzeButton("sugRunAnalysis", "sugAnalysisResult");
+    if (this._setupHealthOpen()) {
+      this._wireDiagnostics();
+      if (this._hass && !this._cognitive) {
+        this._hass.callWS({ type: "nova/get_cognitive_status" })
+          .then(res => { this._cognitive = res; this._renderData(); }, () => { this._cognitive = null; });
+      }
+    }
+    if (this._shows("memory")) { this._wireMemory(); this._fetchKnowledge(); this._fetchPersonRoutines(); }
+    if (this._shows("intrusion")) this._wireIntrusion();
+    if (this._shows("faces")) this._wireFaces();
+    if (this._shows("chat")) this._wireChat();
+    if (this._shows("energy")) this._wireEnergy();
+    if (this._shows("suggestions") || this._shows("automations")) this._wireSuggestions();
+    if (this._shows("suggestions")) this._wireAnalyzeButton("sugRunAnalysis", "sugAnalysisResult");
+    if (this._shows("automations")) {
+      this._wireFolds();
       if (this._automationInventory === undefined) this._fetchAutomationInventory();
       if (this._automationTrials === undefined) this._fetchAutomationTrials();
     }
-    if (this._currentTab === "dashboard") {
-      this._wireAnalyzeButton("qaRunAnalysis", "qaAnalysisResult");
+    if (this._shows("goals")) {
       const createGoal = root.getElementById("goalCreate");
       const goalOutcome = root.getElementById("goalOutcome");
       if (createGoal && goalOutcome) createGoal.addEventListener("click", async () => {
@@ -7136,6 +7517,9 @@ ${this._dockHtml()}`;
         goalOutcome.value = "";
         createGoal.disabled = false;
       });
+    }
+    if (this._shows("dashboard")) {
+      this._wireAnalyzeButton("qaRunAnalysis", "qaAnalysisResult");
       root.querySelectorAll(".panel [data-svc]").forEach(btn => {
         if (btn._wired) return;
         btn._wired = true;
@@ -7185,17 +7569,15 @@ ${this._dockHtml()}`;
       }
       this._renderData();
     });
-    root.querySelector(".onboarding-settings")?.addEventListener("click", () => {
-      this._currentTab = "settings";
-      this._render();
-    });
+    root.querySelector(".onboarding-settings")?.addEventListener("click", () => this._goPlace("setup", { push: true }));
     root.querySelectorAll(".onboarding-jump").forEach(btn => btn.addEventListener("click", () =>
       this._openSettingsCard(btn.getAttribute("data-settings-title"))));
   }
 
   _openSettingsCard(title) {
-    this._currentTab = "settings";
-    this._render();
+    // Not via Health: drawing it would fetch the diagnostics for nothing.
+    if (this._settingsSection === "health") this._settingsSection = "general";
+    this._goPlace("setup", { force: true, push: true });
     const cards = Array.from(this.shadowRoot.querySelectorAll(".settings-card"));
     const needle = String(title || "").toLowerCase();
     const card = cards.find(c => (c.getAttribute("data-search") || "").includes(needle));
@@ -7215,8 +7597,12 @@ ${this._dockHtml()}`;
 
     root.querySelectorAll(".settings-nav-btn").forEach(btn => {
       btn.addEventListener("click", () => {
+        const was = this._settingsSection;
         this._settingsSection = btn.getAttribute("data-settings-section");
         this._settingsSearch = "";
+        // Health & Diagnostics is not a settings card: draw it (or take it
+        // away) with a full redraw.
+        if ([was, this._settingsSection].some(k => NovaPanel.SETTINGS_GROUPS.find(g => g.id === k)?.extra)) { this._render(); return; }
         this._applySettingsFilter();
         root.querySelectorAll(".settings-nav-btn").forEach(b =>
           b.classList.toggle("active", b === btn));
@@ -7499,7 +7885,7 @@ ${this._dockHtml()}`;
         rateLimitInput.value = v;
         await this._rawSaveConfig("classifier_rate_limit", v);
         await this._fetchLiveData();
-        if (this._currentTab === "settings") this._render();
+        if (this._shows("settings")) this._render();
       });
     }
 
@@ -7568,7 +7954,7 @@ ${this._dockHtml()}`;
       firstReads.push(this._fetchDocLibrary({ render: false }), this._fetchVectorBackend({ render: false }));
     }
     if (firstReads.length) {
-      Promise.all(firstReads).then(() => { if (this._currentTab === "settings") this._render(); });
+      Promise.all(firstReads).then(() => { if (this._shows("settings")) this._render(); });
     }
     this._wireDocLibrary();
     const bioToggle = root.getElementById("newBioToggle");
@@ -7759,7 +8145,7 @@ ${this._dockHtml()}`;
     // reason, since the dashboard never calls this helper anyway. Broadened
     // from "settings" only so Intrusion's own cfg-field/toggle-btn fields
     // (which reuse this same generic autosave) actually refresh.
-    if (this._currentTab !== "dashboard") this._render();
+    if (!this._shows("dashboard")) this._render();
   }
 
   _applySettingsFilter() {
@@ -7770,6 +8156,9 @@ ${this._dockHtml()}`;
       const matchesGroup = !q && card.getAttribute("data-settings-group") === this._settingsSection;
       const matchesSearch = q && (card.getAttribute("data-search") || "").includes(q);
       card.hidden = !(matchesGroup || matchesSearch);
+    });
+    root.querySelectorAll(".setup-extra").forEach(box => {
+      box.hidden = !!q || box.getAttribute("data-setup-section") !== this._settingsSection;
     });
   }
   // ─── Nova's avatar: a core and rings (8.79.0) ─────────────────────────
@@ -7818,7 +8207,7 @@ ${this._dockHtml()}`;
     this._core = c;
     const frame = now => {
       c.raf = null;
-      if (c.stopped || !canvas.isConnected || this._currentTab !== "dashboard") { this._coreStop(); return; }
+      if (c.stopped || !canvas.isConnected || !this._shows("dashboard")) { this._coreStop(); return; }
       if (!document.hidden) this._coreFrame(now);
       if (this._reduceMotion) return;
       c.raf = requestAnimationFrame(frame);
@@ -8275,7 +8664,7 @@ ${this._dockHtml()}`;
 
   async _presentAmbient() {
     const cfg = this._liveData?.config || {};
-    if (cfg.hero_card_cycle === false || this._currentTab !== "dashboard") return;
+    if (cfg.hero_card_cycle === false || !this._shows("dashboard")) return;
     if (this._presenting || this._coreState() !== "idle" || document.hidden) return;
     const token = this._presentToken;
     const steps = this._presentSteps();
@@ -8538,7 +8927,7 @@ ${this._dockHtml()}`;
     this._arcsCtx = ctx;
     const frame = now => {
       this._arcsRaf = null;
-      if (!canvas.isConnected || this._currentTab !== "dashboard") return;
+      if (!canvas.isConnected || !this._shows("dashboard")) return;
       if (!document.hidden) this._arcsFrame(canvas, ctx, now);
       if (this._reduceMotion) return;
       const next = window.requestAnimationFrame || (f => setTimeout(() => f(performance.now()), 33));
@@ -8600,186 +8989,120 @@ ${this._dockHtml()}`;
       ctx.restore();
     }
   }
-  // ─── Command Center dock (8.77.0) ──────────────────────────────────────
-  // Five buttons at the bottom of the Command Center. Each one but Home
-  // opens a panel that slides up over the lower part of the hero, so the
-  // head stays in view; Home, Esc or Close shut it. The boxes that used to
-  // be stacked under the hero live in these panels with their ids
-  // unchanged, so _renderData fills them as before. Nova's panel is the
-  // activity feed in plain sentences, written here from each row's kind
-  // (nova/get_activity_log), so it costs no tokens.
-  static DOCK = [["home", "Home"], ["nova", "Nova"], ["areas", "Areas"], ["goals", "Goals"], ["more", "More"]];
-  static DOCK_ICONS = {
-    home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
-    nova: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',
-    areas: '<rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/>',
-    goals: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
-    more: '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',
-  };
-  // More's sections: [key, title, id of the panel that says whether it shows].
-  static MORE_SECTIONS = [["mode", "Operational Mode", ""], ["actions", "Quick Actions", ""], ["core", "Cognitive Core", ""],
-    ["cameras", "Camera Watch", "cameraPanel"], ["muted", "Muted", "mutesPanel"]];
-  // What counts towards Nova's badge: things Nova did or said, not changes
-  // it only noted.
-  static NOVA_NEWS = ["spoken", "pushed", "verify", "held", "goal", "followup"];
 
-  _dockHtml() {
-    const head = (title, metaId) => `
-          <div class="dock-sheet-head"><div class="panel-title">${title}</div>${metaId ? `<div class="panel-meta" id="${metaId}">—</div>` : ""}
-            <button class="mode-chip dock-close">Close</button></div>`;
-    const sheet = (key, title, body, metaId) => `
-        <section class="dock-sheet" data-sheet="${key}" id="dockSheet-${key}" role="region" aria-label="${title}" tabindex="-1" hidden>${head(title, metaId)}${body}
-        </section>`;
-    const moreSec = {
-      mode: `
-            <div class="panel" id="operationalModePanel">
-              <div class="panel-head"><div class="panel-title">Operational Mode</div></div>
-              <div id="operationalModeBody"></div>
-            </div>`,
-      actions: `
-            <div class="panel">
-              <div class="panel-head"><div class="panel-title">Quick Actions</div></div>
-              <div class="mode-grid">
-                <button class="mode-chip" data-svc="nova.briefing">Briefing</button>
-                <button class="mode-chip" data-svc="nova.nap" data-svc-data='{"duration_minutes":30}'>Nap 30m</button>
-                <button class="mode-chip" data-svc="nova.nap" data-svc-data='{"duration_minutes":60}'>Nap 60m</button>
-                <button class="mode-chip" data-svc="nova.unshush">Unshush All</button>
-                <button class="mode-chip" data-svc="nova.observer_status">Status Dump</button>
-                <button class="mode-chip" id="qaRunAnalysis">Analyze Now</button>
-              </div>
-              <div class="toggle-desc" id="qaAnalysisResult" style="margin-top:8px"></div>
-            </div>`,
-      core: `
-            <div class="panel">
-              <div class="panel-head">
-                <div class="panel-title">Cognitive Core</div>
-                <div class="panel-meta" id="cognitiveState">—</div>
-              </div>
-              <div class="metric-grid" id="cognitiveMetrics"></div>
-              <div class="toggle-desc" id="cognitiveAnalysis"></div>
-            </div>`,
-      cameras: `
-            <div class="panel camera-panel" id="cameraPanel" hidden>
-              <div class="camera-head-row">
-                <div>
-                  <div class="panel-title" style="margin-bottom:5px">Camera Watch</div>
-                  <div class="camera-note">Authenticated snapshots from cameras available to Home Assistant.</div>
-                </div>
-                <button class="camera-toggle" id="camToggle">Show cameras ▾</button>
-              </div>
-              <div class="camera-strip" id="camStrip"></div>
-            </div>`,
-      muted: `
-            <div class="panel" id="mutesPanel" hidden>
-              <div class="panel-head">
-                <div class="panel-title">Muted</div>
-                <div class="panel-meta" id="mutesMeta">SAVED</div>
-              </div>
-              <div id="mutesBody"></div>
-            </div>`,
-    };
-    const more = `
-          <div class="more-list">${NovaPanel.MORE_SECTIONS.map(([k, t]) => `
-            <button class="more-item" data-more="${k}">${t}</button>`).join("")}
-          </div>${NovaPanel.MORE_SECTIONS.map(([k]) => `
-          <div class="more-sec" data-more-sec="${k}" hidden>
-            <button class="mode-chip more-back">Back to the list</button>${moreSec[k]}
-          </div>`).join("")}`;
-    const nova = `
-          <div class="nova-feed" id="novaFeed" role="log"></div>
-          <div class="ask-nova">
-            <input class="cfg-field" id="askNovaInput" maxlength="1000" placeholder="Ask Nova something" aria-label="Ask Nova">
-            <button class="mode-chip" id="askNovaSend">Send</button>
-          </div>
-          <div class="ask-reply" id="askNovaReply" aria-live="polite"></div>
-          <div class="nova-foot"><button class="mode-chip" id="novaSeeAll">See everything</button></div>`;
-    const areas = `
-          <div class="areas-grid" id="areasGrid"></div>`;
-    const goals = `
-          <div class="goal-list" id="goalList"></div>
-          <div class="goal-create">
-            <label class="field" for="goalOutcome"><span>Outcome Nova should work toward</span>
-              <input class="cfg-field" id="goalOutcome" maxlength="500"></label>
-            <button class="mode-chip" id="goalCreate">Add goal</button>
-          </div>
-          <div class="toggle-desc" id="goalResult"></div>`;
-    const icon = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NovaPanel.DOCK_ICONS[k]}</svg>`;
+  // ─── The cards the dock used to hold (9.0.0) ───────────────────────────
+  // The Command Center dock (8.77.0) is gone: each of its cards now sits in
+  // a place, with its ids unchanged so _renderData fills it as before.
+  // Home: Ask Nova, Quick Actions (with Operational Mode) and Areas.
+  // Security: Camera Watch. Activity: Nova's feed. Knowledge: Goals.
+  // Setup: Cognitive Core (Health & Diagnostics) and Muted.
+
+  _askNovaHtml() {
     return `
-        <div class="dock-wrap">${sheet("nova", "Nova", nova)}${sheet("areas", "Areas", areas, "areasMeta")}${sheet("goals", "Goals", goals, "goalsMeta")}${sheet("more", "More", more)}
-          <nav class="dock" aria-label="Command Center">${NovaPanel.DOCK.map(([k, label]) => `
-            <button class="dock-btn" data-dock="${k}"${k === "home" ? "" : ` aria-expanded="false" aria-controls="dockSheet-${k}"`}>${icon(k)}<span class="dock-label">${label}</span>${k === "nova" ? '<span class="dock-badge" hidden></span>' : ""}</button>`).join("")}
-          </nav>
-        </div>`;
+          <div class="panel">
+            <div class="panel-head"><div class="panel-title">Ask Nova</div></div>
+            <div class="ask-nova">
+              <input class="cfg-field" id="askNovaInput" maxlength="1000" placeholder="Ask Nova something" aria-label="Ask Nova">
+              <button class="mode-chip" id="askNovaSend">Send</button>
+            </div>
+            <div class="ask-reply" id="askNovaReply" aria-live="polite"></div>
+          </div>`;
   }
 
-  // After each render: wire the dock and put back the panel that was open.
-  _dockWire() {
+  _quickActionsHtml() {
+    return `
+          <div class="panel">
+            <div class="panel-head"><div class="panel-title">Quick Actions</div></div>
+            <div id="operationalModePanel">
+              <div class="mode-bind-head">Operational Mode</div>
+              <div id="operationalModeBody"></div>
+            </div>
+            <div class="mode-grid">
+              <button class="mode-chip" data-svc="nova.briefing">Briefing</button>
+              <button class="mode-chip" data-svc="nova.nap" data-svc-data='{"duration_minutes":30}'>Nap 30m</button>
+              <button class="mode-chip" data-svc="nova.nap" data-svc-data='{"duration_minutes":60}'>Nap 60m</button>
+              <button class="mode-chip" data-svc="nova.unshush">Unshush All</button>
+              <button class="mode-chip" data-svc="nova.observer_status">Status Dump</button>
+              <button class="mode-chip" id="qaRunAnalysis">Analyze Now</button>
+            </div>
+            <div class="toggle-desc" id="qaAnalysisResult" style="margin-top:8px"></div>
+          </div>`;
+  }
+
+  _areasHtml() {
+    return `
+          <div class="panel">
+            <div class="panel-head"><div class="panel-title">Areas</div><div class="panel-meta" id="areasMeta">—</div></div>
+            <div class="areas-grid" id="areasGrid"></div>
+          </div>`;
+  }
+
+  _cognitiveCoreHtml() {
+    return `
+          <div class="panel">
+            <div class="panel-head">
+              <div class="panel-title">Cognitive Core</div>
+              <div class="panel-meta" id="cognitiveState">—</div>
+            </div>
+            <div class="metric-grid" id="cognitiveMetrics"></div>
+            <div class="toggle-desc" id="cognitiveAnalysis"></div>
+          </div>`;
+  }
+
+  _cameraWatchHtml() {
+    return `
+          <div class="panel camera-panel" id="cameraPanel" hidden>
+            <div class="camera-head-row">
+              <div>
+                <div class="panel-title" style="margin-bottom:5px">Camera Watch</div>
+                <div class="camera-note">Authenticated snapshots from cameras available to Home Assistant.</div>
+              </div>
+              <button class="camera-toggle" id="camToggle">Show cameras ▾</button>
+            </div>
+            <div class="camera-strip" id="camStrip"></div>
+          </div>`;
+  }
+
+  _mutedHtml() {
+    return `
+          <div class="panel" id="mutesPanel" hidden>
+            <div class="panel-head">
+              <div class="panel-title">Muted</div>
+              <div class="panel-meta" id="mutesMeta">SAVED</div>
+            </div>
+            <div id="mutesBody"></div>
+          </div>
+          <div class="panel mutes-empty"><div class="stub-body">Nothing is muted right now. When you ask Nova to stop announcing something, it is listed here so you can turn it back on.</div></div>`;
+  }
+
+  _novaFeedHtml() {
+    return `
+          <div class="panel">
+            <div class="panel-head"><div class="panel-title">Nova feed</div></div>
+            <div class="nova-feed" id="novaFeed" role="log"></div>
+          </div>`;
+  }
+
+  _goalsHtml() {
+    return `
+          <div class="panel">
+            <div class="panel-head"><div class="panel-title">Goals</div><div class="panel-meta" id="goalsMeta">—</div></div>
+            <div class="goal-list" id="goalList"></div>
+            <div class="goal-create">
+              <label class="field" for="goalOutcome"><span>Outcome Nova should work toward</span>
+                <input class="cfg-field" id="goalOutcome" maxlength="500"></label>
+              <button class="mode-chip" id="goalCreate">Add goal</button>
+            </div>
+            <div class="toggle-desc" id="goalResult"></div>
+          </div>`;
+  }
+
+  // Ask Nova's buttons, wired after each render of Home.
+  _askNovaWire() {
     const root = this.shadowRoot;
-    if (!root?.querySelector(".dock")) return;
-    root.querySelectorAll(".dock-btn").forEach(b => b.addEventListener("click", () => {
-      const k = b.getAttribute("data-dock");
-      this._dockOpenSheet(k === "home" || k === this._dockOpen ? null : k, true);
-    }));
-    root.querySelectorAll(".dock-sheet").forEach(s => s.addEventListener("keydown", e => {
-      if (e.key === "Escape") { e.stopPropagation(); this._dockOpenSheet(null, true); }
-    }));
-    root.querySelectorAll(".dock-close").forEach(b => b.addEventListener("click", () => this._dockOpenSheet(null, true)));
-    root.querySelectorAll(".more-item").forEach(b => b.addEventListener("click", () => this._dockMore(b.getAttribute("data-more"))));
-    root.querySelectorAll(".more-back").forEach(b => b.addEventListener("click", () => this._dockMore(null)));
     root.getElementById("askNovaSend")?.addEventListener("click", () => this._askNova());
     root.getElementById("askNovaInput")?.addEventListener("keydown", e => { if (e.key === "Enter") this._askNova(); });
-    root.getElementById("novaSeeAll")?.addEventListener("click", () => root.querySelector('.nav-tab[data-tab="logs"]')?.click());
     this._askNovaDraw();
-    if (this._dockOpen) this._dockOpenSheet(this._dockOpen, false);
-    this._dockMore(this._dockMoreSec || null);
-  }
-
-  // Open one panel (or none). `user` is true for a tap or a key: focus
-  // moves into the panel, or back to its button when it closes.
-  _dockOpenSheet(key, user) {
-    const root = this.shadowRoot;
-    const was = this._dockOpen;
-    this._dockOpen = key || null;
-    if (key === "nova") this._novaMarkSeen();
-    root.querySelectorAll(".dock-btn[aria-expanded]").forEach(b =>
-      b.setAttribute("aria-expanded", String(b.getAttribute("data-dock") === key)));
-    root.querySelectorAll(".dock-sheet").forEach(s => {
-      const open = s.getAttribute("data-sheet") === key;
-      clearTimeout(s._dockTimer);
-      if (open) {
-        s.hidden = false;
-        void s.offsetWidth;   // start the slide from below
-        s.classList.add("dock-open");
-      } else if (!s.hidden) {
-        s.classList.remove("dock-open");
-        // Slide out only when no other panel takes its place.
-        if (this._reduceMotion || !user || key) s.hidden = true;
-        else s._dockTimer = setTimeout(() => { s.hidden = true; }, 300);
-      }
-    });
-    if (!user) return;
-    if (key) root.querySelector(`.dock-sheet[data-sheet="${key}"]`)?.focus();
-    else if (was) root.querySelector(`.dock-btn[data-dock="${was}"]`)?.focus();
-  }
-
-  // Show one of More's sections, or the list when key is null. Cameras and
-  // Muted are listed only while their panels have something to show.
-  _dockMore(key) {
-    const root = this.shadowRoot;
-    const sheet = root?.querySelector('.dock-sheet[data-sheet="more"]');
-    if (!sheet) return;
-    this._dockMoreSec = key || null;
-    sheet.querySelector(".more-list").hidden = !!key;
-    sheet.querySelectorAll(".more-sec").forEach(s => { s.hidden = s.getAttribute("data-more-sec") !== key; });
-    this._dockSync();
-  }
-
-  _dockSync() {
-    const root = this.shadowRoot;
-    NovaPanel.MORE_SECTIONS.forEach(([k, , panelId]) => {
-      const item = root?.querySelector(`.more-item[data-more="${k}"]`);
-      if (item && panelId) item.hidden = !!root.getElementById(panelId)?.hidden;
-    });
   }
 
   // ── Nova's feed in plain sentences ──
@@ -8829,29 +9152,6 @@ ${this._dockHtml()}`;
               <span class="nova-text">${this._esc(l.text)}</span>
             </div>`).join("") : `<div class="stub-body">${this._esc(this._t("No activity yet."))}</div>`);
     }
-    this._dockSync();
-    // The badge: things Nova did since the panel was last opened. It waits
-    // for the first activity fetch, so what is already there is not "new".
-    if (!Array.isArray(this._activityData)) return;
-    const news = lines.filter(l => NovaPanel.NOVA_NEWS.includes(l.kind));
-    if (this._novaSeen === undefined || (this._novaSeen && !news.some(l => l.key === this._novaSeen))) {
-      this._novaSeen = news[0]?.key || null;
-    }
-    if (this._dockOpen === "nova") this._novaSeen = news[0]?.key || null;
-    let count = 0;
-    for (const l of news) { if (l.key === this._novaSeen) break; count++; }
-    const badge = root?.querySelector('.dock-btn[data-dock="nova"] .dock-badge');
-    if (badge) {
-      badge.hidden = count === 0;
-      this._setText(badge, count === 0 ? "" : count > 9 ? "9+" : String(count));
-    }
-  }
-
-  _novaMarkSeen() {
-    const news = this._novaLines().filter(l => NovaPanel.NOVA_NEWS.includes(l.kind));
-    this._novaSeen = news[0]?.key || null;
-    const badge = this.shadowRoot?.querySelector('.dock-btn[data-dock="nova"] .dock-badge');
-    if (badge) badge.hidden = true;
   }
 
   // ── Ask Nova: the same thread as the Chat tab ──
@@ -8876,8 +9176,7 @@ ${this._dockHtml()}`;
             <div class="ask-q">${this._esc(last.q)}</div>
             <div class="ask-a${last.a?.error ? " chat-error" : ""}">${last.a ? this._esc(last.a.text) : this._esc(this._t("Nova is thinking…"))}</div>
             ${last.a ? `<button class="mode-chip" id="askNovaChat">Open chat</button>` : ""}`);
-    el.querySelector("#askNovaChat")?.addEventListener("click", () =>
-      this.shadowRoot.querySelector('.nav-tab[data-tab="chat"]')?.click());
+    el.querySelector("#askNovaChat")?.addEventListener("click", () => this._goPlace("chat", { push: true }));
   }
   // ─── Floor plan: stored layout, working copies and shared helpers ──────
   // The plan is kept in config as floor_plan_rooms (rooms and outdoor zones
@@ -10622,7 +10921,7 @@ ${this._dockHtml()}`;
       }
       .wrap{background:var(--page);background-color:var(--bg);color:var(--ink);font-family:var(--font-body);
         padding:20px 16px 40px;min-height:100vh}
-      .topbar{display:flex;align-items:center;justify-content:space-between;gap:12px 24px;margin-bottom:22px;flex-wrap:wrap;max-width:1100px;margin-inline:auto}
+      .topbar{display:flex;align-items:center;justify-content:space-between;gap:12px 24px;margin-bottom:22px;flex-wrap:wrap;max-width:1340px;margin-inline:auto}
       .brand{display:flex;align-items:center;gap:11px}
       .brand-mark{width:26px;height:26px;border-radius:50%;flex:none;
         background:radial-gradient(circle at 34% 30%, color-mix(in srgb,var(--ember) 45%,var(--on-dark)), var(--ember) 48%, var(--orb-deep) 100%);
@@ -10695,33 +10994,7 @@ ${this._dockHtml()}`;
         .orbit-tile,.orbit-tile[data-orbit]{position:relative;left:auto;right:auto;top:auto;width:auto;animation:none}
       }
       @media (prefers-reduced-motion: reduce){.hero-caret,.orbit-tile,.hero-latest-in,.hero-stage.presenting .present-card{animation:none}}
-      /* The dock (8.77.0): five buttons at the bottom, panels slide up over the hero */
-      .dock-wrap{position:sticky;bottom:0;z-index:6;max-width:1100px;margin:16px auto 0;padding-bottom:8px}
-      .dock{display:flex;gap:4px;padding:6px;background:var(--surface);
-        border:1px solid var(--line-soft);border-radius:var(--r-card);box-shadow:0 -8px 32px color-mix(in srgb,var(--bg) 70%,transparent)}
-      .dock-btn{flex:1;min-width:0;min-height:48px;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
-        padding:6px 2px;background:none;border:0;border-radius:var(--r-tile);color:var(--ink-dim);font:inherit;font-size:var(--t-cap);font-weight:600;cursor:pointer;
-        transition:color .15s,background .15s}
-      .dock-btn svg{width:24px;height:24px;flex:none}
-      .dock-btn:hover{color:var(--ink)}
-      .dock-btn:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
-      .dock-btn[aria-expanded="true"]{color:var(--gold);background:color-mix(in srgb,var(--gold) 12%,transparent)}
-      .dock-label{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-      .dock-badge{position:absolute;top:2px;left:calc(50% + 6px);min-width:18px;padding:0 5px;border-radius:999px;background:var(--bad);
-        color:var(--on-accent);font-size:var(--t-cap);font-weight:700;line-height:18px;text-align:center}
-      .dock-sheet{position:absolute;left:0;right:0;bottom:calc(100% + 8px);max-height:min(55vh,560px);overflow-y:auto;overscroll-behavior:contain;
-        padding:12px 16px 16px;background:var(--surface);border:1px solid var(--line-soft);border-radius:var(--r-card);
-        box-shadow:0 -12px 40px color-mix(in srgb,var(--bg) 80%,transparent);
-        opacity:0;transform:translateY(24px);transition:transform .3s cubic-bezier(.2,.8,.2,1),opacity .2s ease}
-      .dock-sheet{scrollbar-width:thin;scrollbar-color:var(--line-soft) transparent}
-      .dock-sheet::-webkit-scrollbar{width:6px}
-      .dock-sheet::-webkit-scrollbar-track{background:transparent}
-      .dock-sheet::-webkit-scrollbar-thumb{background:var(--line-soft);border-radius:var(--r-ctl)}
-      .dock-sheet.dock-open{opacity:1;transform:none}
-      .dock-sheet:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
-      .dock-sheet-head{display:flex;align-items:center;gap:12px;margin-bottom:12px}
-      .dock-sheet-head .panel-title{margin-right:auto}
-      .dock-sheet .panel{margin:12px 0 0;padding:0;border:0;background:none}
+      /* Nova's feed (Activity) and Ask Nova (Home) */
       .nova-row{display:flex;align-items:flex-start;gap:10px;padding:9px 0;border-bottom:1px solid var(--line-soft);font-size:var(--t-sm)}
       .nova-time{flex:none;min-width:44px;color:var(--ink-faint);font-size:var(--t-cap);padding-top:2px}
       .nova-dot{flex:none;width:8px;height:8px;border-radius:50%;margin-top:6px;background:var(--ink-faint)}
@@ -10735,12 +11008,6 @@ ${this._dockHtml()}`;
       .ask-reply:not(:empty){margin-top:8px;padding:10px 12px;background:var(--surface-2);border-radius:var(--r-tile);font-size:var(--t-sm)}
       .ask-q{color:var(--ink-dim);margin-bottom:4px}
       .ask-reply .mode-chip{margin-top:8px}
-      .nova-foot{margin-top:12px}
-      .more-item{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:48px;padding:12px 4px;background:none;border:0;
-        border-bottom:1px solid var(--line-soft);color:var(--ink);font:inherit;font-size:var(--t-body);text-align:left;cursor:pointer}
-      .more-item::after{content:"›";color:var(--ink-faint);font-size:var(--t-title)}
-      .more-item:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
-      @media (prefers-reduced-motion: reduce){.dock-sheet{transition:none}.dock-btn{transition:none}}
       .chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:16px 20px 20px;border-top:1px solid var(--line-soft);width:100%}
       .chip{display:flex;align-items:center;gap:6px;padding:6px 12px;border-radius:var(--r-card);background:var(--surface-2);
         font-family:var(--font-body);font-size:var(--t-cap);color:var(--ink-dim);border:1px solid var(--line-soft)}
@@ -10754,6 +11021,11 @@ ${this._dockHtml()}`;
       .panel-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px}
       .panel-title{font-family:var(--font-display);font-size:var(--t-body);font-weight:600}
       .panel-meta{font-family:var(--font-body);font-size:var(--t-cap);color:var(--ink-faint)}
+      .fold-head{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0;border:0;background:none;color:var(--ink);cursor:pointer;text-align:left;font:inherit}
+      .fold-chev{margin-left:auto;flex:none;color:var(--ink-faint);transition:transform .18s ease}
+      .fold-head[aria-expanded="true"] .fold-chev{transform:rotate(180deg)}
+      .fold-body{margin-top:12px}
+      @media (prefers-reduced-motion: reduce){.fold-chev{transition:none}}
       .lockdown-control{margin-left:auto;order:2;font-family:var(--font-body);font-size:var(--t-sm);font-weight:600;
         padding:8px 12px;border-radius:var(--r-ctl);border:1px solid var(--line-soft);background:var(--surface);color:var(--ink-faint);cursor:pointer}
       .lockdown-control.active{color:var(--alarm-ink);background:var(--alarm-bg);border-color:var(--alarm-line);box-shadow:0 0 16px color-mix(in srgb,var(--alarm-line) 20%,transparent)}
@@ -10947,19 +11219,35 @@ ${this._dockHtml()}`;
         .new-decision-row .new-log-msg{grid-column:1 / -1;grid-row:3}
       }
 
-      /* Top nav (v7.94.0) */
-      .top-nav{display:flex;flex-wrap:wrap;gap:4px;background:color-mix(in srgb,var(--glass) 14%,transparent);border:1px solid color-mix(in srgb,var(--glass) 22%,transparent);border-radius:var(--r-tile);padding:4px;flex-basis:100%;order:3}
-      .nav-tab{font-family:var(--font-body);font-size:var(--t-sm);font-weight:600;padding:7px 14px;border-radius:var(--r-ctl);
-        border:none;background:transparent;color:var(--ink-dim);cursor:pointer}
-      .nav-tab.active{background:var(--ember);background-image:linear-gradient(180deg,color-mix(in srgb,var(--ember) 78%,var(--gold-pale)),var(--ember));color:var(--on-accent);box-shadow:0 4px 14px color-mix(in srgb,var(--ember) 30%,transparent)}
-      .nav-tab:not(.active):hover{color:var(--ink)}
-      /* A phone shows the tabs as one row that scrolls sideways; the open tab
-         is scrolled into view on every draw. */
-      @media (max-width:640px){
-        .top-nav{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-        .top-nav::-webkit-scrollbar{display:none}
-        .nav-tab{flex:none;white-space:nowrap}
+      /* Places (9.0.0): the side rail beside the page from 820px up. */
+      .skip-link{position:absolute;left:12px;top:-60px;z-index:10;background:var(--surface);color:var(--ink);border:1px solid var(--gold);border-radius:var(--r-ctl);padding:10px 14px;font-size:var(--t-sm);font-weight:600;text-decoration:none}
+      .skip-link:focus{top:12px}
+      .place-shell{display:grid;grid-template-columns:208px minmax(0,1fr);gap:20px;max-width:1340px;margin-inline:auto;align-items:start}
+      .place-main{min-width:0}
+      .place-nav{position:sticky;top:12px;display:flex;flex-direction:column;gap:2px;background:color-mix(in srgb,var(--glass) 14%,transparent);border:1px solid color-mix(in srgb,var(--glass) 22%,transparent);border-radius:var(--r-card);padding:10px 8px}
+      .place-group{font-size:var(--t-cap);font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-faint);padding:10px 10px 4px}
+      .nav-tab{display:flex;align-items:center;gap:10px;font-family:var(--font-body);font-size:var(--t-sm);font-weight:600;padding:8px 10px;border-radius:var(--r-ctl);
+        border:none;background:transparent;color:var(--ink-dim);cursor:pointer;text-decoration:none;position:relative;min-height:44px}
+      .nav-tab svg{flex:none}
+      .nav-tab[aria-current="page"]{background:var(--ember);background-image:linear-gradient(180deg,color-mix(in srgb,var(--ember) 78%,var(--gold-pale)),var(--ember));color:var(--on-accent);box-shadow:0 4px 14px color-mix(in srgb,var(--ember) 30%,transparent)}
+      .nav-tab:not([aria-current="page"]):hover{color:var(--ink);background:color-mix(in srgb,var(--glass) 16%,transparent)}
+      .nav-tab:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+      .nav-badge{margin-left:auto;min-width:20px;padding:0 6px;border-radius:999px;background:var(--bad);color:var(--surface);
+        font-size:var(--t-cap);font-weight:700;line-height:20px;text-align:center}
+      .nav-dot{margin-left:auto;width:8px;height:8px;border-radius:50%;background:var(--bad);flex:none}
+      .nav-badge[hidden],.nav-dot[hidden]{display:none}
+      .nav-tab[aria-current="page"] .nav-dot{box-shadow:0 0 0 2px var(--on-accent)}
+      #needsSuggestions .mode-chip,#newPendingList .mode-chip,#newRelationsPending .mode-chip{min-height:44px}
+      .nav-tab-apart{margin-top:14px;border-top:1px solid color-mix(in srgb,var(--glass) 22%,transparent);padding-top:12px}
+      .place-bar{display:none}
+      .menu-list .nav-tab{min-height:48px}
+      /* Below 820px of screen, or when Home Assistant says narrow, a bottom
+         bar replaces the rail. It is fixed to the screen, so these use the
+         screen width: a container query would contain the bar instead. */
+      @media (max-width:819px){
+${this._phoneBarCss("")}
       }
+${this._phoneBarCss(".wrap.narrow ")}
 
       /* Settings (v7.94.0) */
       .settings-toolbar{max-width:1100px;margin:0 auto 16px;display:flex;flex-direction:column;gap:10px}
@@ -11014,6 +11302,7 @@ ${this._dockHtml()}`;
         padding:6px 12px;border-radius:var(--r-ctl);border:1px solid var(--line-soft);background:var(--surface-2);color:var(--ink-dim);cursor:pointer}
       .mode-chip[data-mode], .mode-chip[data-agency]{text-transform:capitalize}
       .mode-chip:hover{border-color:var(--gold)}
+      a.mode-chip{text-decoration:none;display:inline-block}
       .mode-chip-on{background:var(--ember);border-color:var(--ember);color:var(--on-accent)}
       .mode-bindings>summary{cursor:pointer;list-style:none}
       .mode-bindings>summary::-webkit-details-marker{display:none}

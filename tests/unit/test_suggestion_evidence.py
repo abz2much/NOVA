@@ -188,7 +188,7 @@ def test_panel_renders_evidence_and_keeps_actions(needle):
 def test_panel_keeps_a_failed_suggestion_actionable():
     import contract_extract as ce
     js = (ce.COMP / "frontend" / "nova-panel.js").read_text(encoding="utf-8")
-    wire = js[js.index("_wireSuggestions() {"):js.index("// ─── Settings")]
+    wire = js[js.index("_wireSuggestions(scope) {"):js.index("// ─── Settings")]
     assert "if (res && res.ok)" in wire
     assert "buttons.forEach(b => b.disabled = false)" in wire
     assert "res.reason" in wire

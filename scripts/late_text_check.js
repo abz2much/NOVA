@@ -10,9 +10,9 @@
 const { window, hass } = require("./smoke_panel.js");
 
 const FAKE = {
-  "Memory": "XX Memory",   // control: drawn at the first render, so it works already
+  "Chat": "XX Chat",   // control: a place name drawn at the first render, so it works already
   "No spoken messages recorded yet.": "XX no spoken messages",
-  "Waiting for confirmation": "XX waiting",
+  "✓ Confirm": "XX confirm",   // late drawn in the waiting facts and links (9.0.0)
   "No residents yet. Add the people who live here.": "XX no residents",
   "✕ Call off (false alarm)": "✕ XX call off",
   "Could not add that name.": "XX could not add",
@@ -37,8 +37,11 @@ const text = root => root.textContent || "";
   await wait(250);
   const root = el.shadowRoot;
   checks.push(["control: the fake language loaded (a first render label is translated)",
-    [...root.querySelectorAll(".nav-tab")].some(t => t.textContent.trim() === "XX Memory")]);
-  const tab = async name => { root.querySelector(`.nav-tab[data-tab="${name}"]`).click(); await wait(400); };
+    [...root.querySelectorAll(".nav-tab")].some(t => t.textContent.trim() === "XX Chat")]);
+  // 9.0.0: old tab names open the place that now shows them.
+  const PLACE = { logs: "activity", memory: "knowledge", faces: "security", intrusion: "security",
+    suggestions: "needs", settings: "setup", dashboard: "home" };
+  const tab = async name => { root.querySelector(`.nav-tab[data-tab="${PLACE[name] || name}"]`).click(); await wait(400); };
 
   // Logs: the spoken history list is drawn after its data arrives.
   await tab("logs");
@@ -49,8 +52,9 @@ const text = root => root.textContent || "";
   checks.push(["logs: late drawn list text is translated",
     text(root.getElementById("spokenHistoryEntries")).includes("XX no spoken messages")]);
 
-  await tab("memory");
-  checks.push(["memory: late drawn pending facts are translated", text(root).includes("XX waiting")]);
+  // Facts waiting for a yes are in Needs you (9.0.0).
+  await tab("needs");
+  checks.push(["memory: late drawn pending facts are translated", text(root).includes("XX confirm")]);
 
   await tab("faces");
   checks.push(["faces: late drawn resident list is translated", text(root).includes("XX no residents")]);

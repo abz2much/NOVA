@@ -80,11 +80,6 @@
         scope.querySelectorAll(sel).forEach(b => b.setAttribute("aria-pressed", String(b.classList.contains(onClass))));
       }
 
-      scope.querySelectorAll(".nav-tab").forEach(t => {
-        if (t.classList.contains("active")) t.setAttribute("aria-current", "page");
-        else t.removeAttribute("aria-current");
-      });
-
       // A chip's × names the item it takes off the list.
       scope.querySelectorAll(".new-pl-chip > button").forEach(b => {
         const item = Array.from(b.parentElement.childNodes)

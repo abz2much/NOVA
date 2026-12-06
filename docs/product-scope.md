@@ -15,8 +15,8 @@ need nothing else.
 | Feature | Notes |
 | --- | --- |
 | Conversation, voice and text | Needs an AI provider. |
-| Chat tab | Typed conversation from the panel, one thread per user. Unlock, open and disarm need a tap on your phone. |
-| Command Center | Nova's core and rings, and rotating cards. Turn the cards off under Settings, General. |
+| Chat | Typed conversation from the panel, one thread per user. Unlock, open and disarm need a tap on your phone. |
+| Home | Nova's core and rings, and rotating cards. Turn the cards off under Settings, General. |
 | Local commands and status answers | These work offline through the Local Mind. |
 | Confirmations and "repeat that" | |
 | Voice phrases | These do nothing until you save a phrase. |
@@ -41,16 +41,16 @@ and Wellbeing Context cards say "Not set up" until their feature is.
 | --- | --- |
 | Email | Turn on email and give an IMAP server and login (Configure → Email). |
 | Wellbeing | Turn on wellbeing and add wearable sensors. It needs a local Ollama provider. |
-| Faces | Choose a face recognition source (Settings → Cameras). It needs MQTT with Frigate or Double Take. |
-| Cameras | Add camera entities to Home Assistant. Package Watch is a separate switch (Settings → Cameras). |
+| Faces | Choose a face recognition source (Setup → Cameras). It needs MQTT with Frigate or Double Take. |
+| Cameras | Add camera entities to Home Assistant. Package Watch is a separate switch (Setup → Cameras). |
 | Energy | Add power or energy sensors to Home Assistant. |
-| Host health | Turn it on in Settings → Host Health. It needs the System Monitor integration. |
+| Host health | Turn it on in Setup → Host Health. It needs the System Monitor integration. |
 | Web research | Choose DuckDuckGo or your own SearXNG as the web research backend. |
-| Voice add-on install | Turn on "Install voice add-ons" in Settings → Anticipation & Memory (Home Assistant OS or Supervised). Nova installs Piper, Whisper and openWakeWord at the next restart. |
+| Voice add-on install | Turn on "Install voice add-ons" in Setup → Anticipation & Memory (Home Assistant OS or Supervised). Nova installs Piper, Whisper and openWakeWord at the next restart. |
 | Departure reminders | Turn on departure alerts. Travel times come from Google Maps Travel Time when it is installed, otherwise from public OpenStreetMap routing. |
 | Documents and semantic search | Put files in the library folder. Semantic search also needs Ollama embeddings. |
-| Weather warnings and hazard feeds | Turn on the Hazard Monitor (Settings → Hazard Monitor). It is off by default. Pick Met Éireann, the US National Weather Service or a custom CAP feed, and optionally earthquakes and NASA disasters. |
-| Observer | Off by default. Turn it on under Settings → General, or in Configure → Observer, to let Nova decide which ordinary home events are worth telling you about. Safety alarms do not need it. |
+| Weather warnings and hazard feeds | Turn on the Hazard Monitor (Setup → Hazard Monitor). It is off by default. Pick Met Éireann, the US National Weather Service or a custom CAP feed, and optionally earthquakes and NASA disasters. |
+| Observer | Off by default. Turn it on under Setup → General, or in Configure → Observer, to let Nova decide which ordinary home events are worth telling you about. Safety alarms do not need it. |
 | n8n specialists | Set a webhook URL and key. |
 | Voice fingerprint and the Voice ID app | Set a speaker recognition entity or the Voice ID app address. |
 

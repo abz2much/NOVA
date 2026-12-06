@@ -17,8 +17,8 @@ change how chatty it is.
   lights on?" A light has been on for 90 minutes in an empty room: "Shall I
   turn it off?" The heating or cooling is running while nobody is home:
   "Would you like me to set it back to save energy?"
-- **Suggested automations.** Patterns Nova sees become suggestions on the
-  **Suggestions** tab, for you to approve or dismiss.
+- **Suggested automations.** Patterns Nova sees become suggestions in
+  **Needs you**, for you to approve or dismiss.
 - **Briefings.** A morning and an evening summary, and a welcome briefing
   when someone gets home.
 - **Modes.** Party, movie, guest, away and focus change how much Nova speaks
@@ -28,7 +28,7 @@ change how chatty it is.
 ## What it needs
 
 - [ ] **Calendars in Home Assistant**, for leave alerts, and **Departure
-  alerts** turned on in Settings → Anticipation & Memory. Each event needs a
+  alerts** turned on in Setup → Anticipation & Memory. Each event needs a
   location that is a real place.
 - [ ] **Optional: the Google Maps Travel Time integration**, for walking and
   public transport times. Driving falls back to a travel sensor, then an open
@@ -74,8 +74,8 @@ change how chatty it is.
 - Nova compares each suggestion with the automations Home Assistant already
   has. Exact duplicates are hidden, and likely overlaps are flagged.
 - When you approve one, Nova checks it with Home Assistant's own validator,
-  writes it safely, and confirms it loaded. The Suggestions tab then shows
-  whether it actually runs.
+  writes it safely, and confirms it loaded. Knowledge's Created by Nova
+  card then shows whether it actually runs.
 
 ## What it will never do on its own
 
@@ -107,11 +107,11 @@ change how chatty it is.
 | No leave alert for an event | It has no real place, is all day, starts more than three hours ahead, or its calendar is excluded | Add an address as the event's location. |
 | A leave alert for a calendar you do not care about | That calendar is included | Add it under "Calendars that never trigger a leave alert". |
 | "I couldn't work out the travel time" | A route lookup failed | Nova used the departure lead instead. Check the Google integration. |
-| No suggestions yet | Not enough history | Wait a few days, or opt in more signals in **Settings → Routine Learning**. |
+| No suggestions yet | Not enough history | Wait a few days, or opt in more signals in **Setup → Routine Learning**. |
 
 ## Settings
 
-Panel, **Settings → Anticipation & Memory**:
+Panel, **Setup → Anticipation & Memory**:
 
 | Setting | What it does |
 |---|---|
@@ -127,15 +127,15 @@ Panel, **Settings → Anticipation & Memory**:
 | Review suggestions with AI | Checks each new suggestion with the Suggestion Review model first. It can only reject. Off by default. |
 | Adaptive suggestions | Adjust the suggestion bar from past feedback. Off by default. |
 
-Panel, **Settings → Routine Learning**: "Learn doors & windows", "Learn
+Panel, **Setup → Routine Learning**: "Learn doors & windows", "Learn
 presence & arrivals" and "Learn button & remote presses" opt those signals
 in. "Learn motion/presence triggers" is in Anticipation & Memory.
 
-Panel, **Settings → Briefings**: **Morning** and **Evening** times (07:30 and
+Panel, **Setup → Briefings**: **Morning** and **Evening** times (07:30 and
 19:30 by default), each on or off (both off until you turn them on), **Only when someone's home**, and the
 **Front door** whose opening starts a welcome briefing.
 
-Panel, **Command Center → Operational Mode**: the active mode, and **Auto
+Panel, **Home → Quick Actions → Operational Mode**: the active mode, and **Auto
 (follow occupancy)**, which switches between normal and away as people come
 and go. Party, movie and focus only allow critical announcements. Away keeps
 security watching but switches convenience offers off.

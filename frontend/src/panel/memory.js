@@ -3,7 +3,8 @@
   // a yes, relations between things, and habits tied to one person. Each
   // section redraws only its own box after a fetch or an action, so text
   // half typed into TEACH is never wiped by a full render.
-  _htmlMemory() {
+  // Knowledge (9.0.0): what Nova knows, confirmed relations, person routines.
+  _htmlKnowledgeLists() {
     return `
         <div class="panel">
           <div class="panel-head">
@@ -25,24 +26,12 @@
           <div id="newMemList" class="mem-body"><div class="stub-body">Loading…</div></div>
         </div>
 
-        <div class="panel" id="newPendingPanel" hidden>
-          <div class="panel-head">
-            <div class="panel-title">Pending Confirmation</div>
-            <div class="panel-meta" id="newPendingCount">—</div>
-          </div>
-          <div class="stub-body">Nova proposed these while talking with you — from "remember that…" — but nobody confirmed them yet, so they aren't trusted or used in conversation until you approve, edit, or reject them here.</div>
-          <div id="newPendingList" class="mem-body"></div>
-        </div>
-
         <div class="panel" id="newRelationsPanel">
           <div class="panel-head">
             <div class="panel-title">Relations</div>
             <div class="panel-meta" id="newRelationsCount">—</div>
           </div>
-          <div class="stub-body">Links between things, such as "house member owns bike" or "child's room adjacent_to hallway". Nova proposes them when you tell it how things relate. A new link waits here and is not used until you confirm it. Only confirmed links are shown to Nova. Removing one is permanent: Nova will not add it back on its own.</div>
-          <div class="toggle-desc" id="newRelationsMsg"></div>
-          <div id="newRelationsPending" class="mem-body"></div>
-          <div class="mode-bind-head">Confirmed</div>
+          <div class="stub-body">Links between things, such as "house member owns bike" or "child's room adjacent_to hallway". Nova proposes them when you tell it how things relate. A new link waits in Needs you and is not used until you confirm it. Only confirmed links are shown to Nova. Removing one is permanent: Nova will not add it back on its own.</div>
           <div id="newRelationsList" class="mem-body"><div class="stub-body">Loading…</div></div>
         </div>
 
@@ -55,6 +44,31 @@
           <div id="newProutineList" class="mem-body"><div class="stub-body">Loading…</div></div>
         </div>
     `;
+  }
+
+  // Needs you (9.0.0): facts Nova was told but nobody confirmed yet.
+  _htmlPendingFacts() {
+    return `
+        <div class="panel" id="newPendingPanel" hidden>
+          <div class="panel-head">
+            <div class="panel-title">Pending Confirmation</div>
+            <div class="panel-meta" id="newPendingCount">—</div>
+          </div>
+          <div class="stub-body">Nova proposed these while talking with you — from "remember that…" — but nobody confirmed them yet, so they aren't trusted or used in conversation until you approve, edit, or reject them here.</div>
+          <div id="newPendingList" class="mem-body"></div>
+        </div>`;
+  }
+
+  // Needs you (9.0.0): links between things waiting for a yes.
+  _htmlPendingRelations() {
+    return `
+        <div class="panel" id="newRelationsPendingPanel" hidden>
+          <div class="panel-head">
+            <div class="panel-title">Relations waiting for a yes</div>
+          </div>
+          <div class="toggle-desc" id="newRelationsMsg"></div>
+          <div id="newRelationsPending" class="mem-body"></div>
+        </div>`;
   }
 
   // One call to Nova: { reply } on success, { failed } with the error text.
@@ -90,6 +104,7 @@
     this._knowledgeLoaded = true;
     this._renderKnowledgeList();
     this._renderPendingFacts();
+    this._emptyStatesUpdate();
   }
 
   async _fetchPersonRoutines() {
@@ -150,6 +165,7 @@
     const root = this.shadowRoot;
     const box = root?.getElementById("newMemList");
     if (!box) return;
+    this._emptyStatesUpdate();
     const known = this._knowledge || {}, facts = known.facts || [];
     const count = root.getElementById("newMemCount");
     if (count) this._setText(count, this._t(facts.length === 1 ? "{count} fact" : "{count} facts", { count: facts.length }));
@@ -273,6 +289,7 @@
       : { pending: reply?.pending || [], confirmed: reply?.confirmed || [], cap: reply?.cap || 500 };
     this._relationsLoaded = true;
     this._renderRelations();
+    this._emptyStatesUpdate();
   }
 
   _relationErrorText(code) {
@@ -288,19 +305,23 @@
 
   _renderRelations() {
     const root = this.shadowRoot;
+    // 9.0.0: the pending box sits in Needs you and the confirmed list in
+    // Knowledge, so each is drawn when it is on the page.
     const pendingBox = root?.getElementById("newRelationsPending");
     const list = root?.getElementById("newRelationsList");
-    if (!pendingBox || !list) return;
+    if (!pendingBox && !list) return;
     const rel = this._relations || { pending: [], confirmed: [], cap: 500 };
     const countEl = root.getElementById("newRelationsCount");
     if (countEl) this._setText(countEl, this._t("{confirmed} confirmed · {waiting} waiting", { confirmed: rel.confirmed.length, waiting: rel.pending.length }));
+    const pendingPanel = root.getElementById("newRelationsPendingPanel");
+    if (pendingPanel) pendingPanel.hidden = !rel.pending.length && !rel.error;
     if (rel.error) {
-      this._setHtml(pendingBox, "");
-      this._setHtml(list, `<div class="stub-body">${this._tHtml("Couldn't load relations — {error}", { error: this._esc(rel.error) })}</div>`);
+      const failed = `<div class="stub-body">${this._tHtml("Couldn't load relations — {error}", { error: this._esc(rel.error) })}</div>`;
+      if (pendingBox) this._setHtml(pendingBox, list ? "" : failed);
+      if (list) this._setHtml(list, failed);
       return;
     }
-    this._setHtml(pendingBox, rel.pending.length ? `
-      <div class="mode-bind-head">Waiting for confirmation</div>` + rel.pending.map(r => `
+    if (pendingBox) this._setHtml(pendingBox, rel.pending.map(r => `
       <div class="cfg-row cfg-row-wrap rel-row" data-id="${r.id}">
         <input class="cfg-field rel-subject" style="flex:1" maxlength="80" value="${this._esc(r.subject)}" aria-label="First thing">
         <input class="cfg-field rel-predicate" style="flex:1" maxlength="40" value="${this._esc(r.predicate)}" aria-label="Link">
@@ -310,28 +331,30 @@
         <button class="mode-chip rel-confirm" data-id="${r.id}">✓ Confirm</button>
         <button class="mode-chip rel-save" data-id="${r.id}">💾 Save edit</button>
         <button class="mode-chip rel-reject" data-id="${r.id}">✕ Reject</button>
-      </div>`).join("") : "");
-    this._setHtml(list, rel.confirmed.length ? rel.confirmed.map(r => `
+      </div>`).join(""));
+    if (list) this._setHtml(list, rel.confirmed.length ? rel.confirmed.map(r => `
       <div class="cfg-row" data-id="${r.id}">
         <label>${this._esc(r.subject)} <b>${this._esc(r.predicate)}</b> ${this._esc(r.object)}</label>
         <button class="new-rel-remove danger" data-id="${r.id}" title="Remove this relation" aria-label="Remove">✕ Remove</button>
       </div>`).join("")
       : (this._relationsLoaded
-        ? `<div class="stub-body">None yet. Tell Nova how things relate, for example "House member owns the bike", then confirm it here. Only you can confirm a link, Nova cannot.</div>`
+        ? `<div class="stub-body">None yet. Tell Nova how things relate, for example "House member owns the bike", then confirm it in Needs you. Only you can confirm a link, Nova cannot.</div>`
         : `<div class="stub-body">Loading…</div>`));
     const idOf = (el) => parseInt(el.getAttribute("data-id"), 10);
-    pendingBox.querySelectorAll(".rel-confirm").forEach(b => b.addEventListener("click", e => this._relationAction(idOf(e.currentTarget), "confirm")));
-    pendingBox.querySelectorAll(".rel-reject").forEach(b => b.addEventListener("click", e => this._relationAction(idOf(e.currentTarget), "reject")));
-    pendingBox.querySelectorAll(".rel-save").forEach(b => b.addEventListener("click", e => {
-      const id = idOf(e.currentTarget);
-      const row = pendingBox.querySelector(`.rel-row[data-id="${id}"]`);
-      if (!isNaN(id) && row) this._editRelation(id, {
-        subject: row.querySelector(".rel-subject").value,
-        predicate: row.querySelector(".rel-predicate").value,
-        object: row.querySelector(".rel-object").value,
-      });
-    }));
-    list.querySelectorAll(".new-rel-remove").forEach(b => b.addEventListener("click", e => {
+    if (pendingBox) {
+      pendingBox.querySelectorAll(".rel-confirm").forEach(b => b.addEventListener("click", e => this._relationAction(idOf(e.currentTarget), "confirm")));
+      pendingBox.querySelectorAll(".rel-reject").forEach(b => b.addEventListener("click", e => this._relationAction(idOf(e.currentTarget), "reject")));
+      pendingBox.querySelectorAll(".rel-save").forEach(b => b.addEventListener("click", e => {
+        const id = idOf(e.currentTarget);
+        const row = pendingBox.querySelector(`.rel-row[data-id="${id}"]`);
+        if (!isNaN(id) && row) this._editRelation(id, {
+          subject: row.querySelector(".rel-subject").value,
+          predicate: row.querySelector(".rel-predicate").value,
+          object: row.querySelector(".rel-object").value,
+        });
+      }));
+    }
+    if (list) list.querySelectorAll(".new-rel-remove").forEach(b => b.addEventListener("click", e => {
       const id = idOf(e.currentTarget);
       if (window.confirm(this._tx("Remove this link? Nova will not add it back on its own."))) this._relationAction(id, "remove");
     }));

@@ -23,7 +23,7 @@ inbox, check your calendar and look things up on the web.
 
 - [ ] Nothing for facts, relations and conversation memory.
 - [ ] **For documents:** files in the `nova/documents` folder inside your
-  Home Assistant config folder, or uploaded on the **Settings → Document
+  Home Assistant config folder, or uploaded on the **Setup → Document
   Library** card. PDF, `.txt` and `.md` files.
 - [ ] **For email:** **Configure → Email**, and the password saved in
   `secrets.yaml` under the key you name there.
@@ -36,12 +36,12 @@ inbox, check your calendar and look things up on the web.
 ## Facts and relations
 
 - A new fact starts **pending**. Nova asks you to confirm it in the same
-  conversation. If you do not, it waits on the Memory tab under **Pending
+  conversation. If you do not, it waits in Needs you under **Pending
   Confirmation**, where you can approve, edit or reject it.
 - Only confirmed facts reach the model. They are kept for the right person,
   so one resident's private facts are not shared with another.
-- A relation also starts pending. Only a person can confirm it, on the Memory
-  tab under **Relations**. Nova can propose a relation, drop a pending one,
+- A relation also starts pending. Only a person can confirm it, in **Needs you**
+  under **Relations waiting for a yes**. Nova can propose a relation, drop a pending one,
   and look up confirmed ones, but never confirm one itself.
 - Nova keeps at most 500 relations. At the cap, new proposals are refused and
   nothing is removed. A relation you remove stays removed unless you state it
@@ -59,7 +59,7 @@ inbox, check your calendar and look things up on the web.
 
 - Facts and relations to propose, from what you say. They stay pending until
   you confirm them.
-- Each person's routines, shown on the Memory tab under **Person Routines**.
+- Each person's routines, shown in Knowledge under **Person Routines**.
 
 ## What it will never do on its own
 
@@ -85,25 +85,26 @@ inbox, check your calendar and look things up on the web.
 
 | You see | What it means | What to do |
 |---|---|---|
-| A fact is not used | It is still pending | Approve it on the Memory tab. |
+| A fact is not used | It is still pending | Approve it in Needs you. |
 | A new document is not found | It has not been read yet | Press **INGEST FOLDER**, or wait up to 10 minutes. |
 | "Couldn't reach the library" | The Document Library could not load | Restart Home Assistant after updating, then reopen. |
 | Email questions fail | Email reading is off, or the password key is wrong | Check **Configure → Email** and `secrets.yaml`. |
 
 ## Settings
 
-The **Memory** tab: **What Nova Knows**, **Pending Confirmation**,
-**Relations** and **Person Routines**, to review, edit and forget. A
+**Knowledge**: **What Nova Knows**, **Relations** and **Person Routines**,
+to review, edit and forget. Facts and relations waiting for a yes are in
+**Needs you**. A
 forgotten routine is not learned back for 90 days; after that it can
 return if it is still happening.
 
-Panel, **Settings → Memory**: the memory backend and the number of stored
-memories. Full review lives on the Memory tab.
+Panel, **Setup → Memory**: the memory backend and the number of stored
+memories. Full review lives in Knowledge.
 
-Panel, **Settings → Document Library**: the search backend, **UPLOAD FILE**,
+Panel, **Setup → Document Library**: the search backend, **UPLOAD FILE**,
 **INGEST FOLDER**, a test search, and **Watch folders** with **SCAN WATCH**.
 
-Panel, **Settings → Nova Character & Research**:
+Panel, **Setup → Nova Character & Research**:
 
 | Setting | What it does |
 |---|---|
@@ -111,7 +112,7 @@ Panel, **Settings → Nova Character & Research**:
 | SearXNG URL | Your SearXNG server. |
 | Calendar tight gap | Minutes between events treated as back to back. |
 
-Panel, **Settings → Anticipation & Memory**:
+Panel, **Setup → Anticipation & Memory**:
 
 | Setting | What it does |
 |---|---|

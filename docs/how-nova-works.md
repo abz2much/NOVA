@@ -103,9 +103,9 @@ key: no safety or confirmation path reads it, so unlocking, opening,
 disarming and calling off an intrusion still need a tap on your phone. See
 [Voice ID](voice-and-speakers.md#voice-id).
 
-### Chat tab
+### Chat
 
-The Chat tab sends your message to the same agent over the `nova/chat`
+Chat sends your message to the same agent over the `nova/chat`
 command, open to any Home Assistant user. The server builds the conversation
 id from your user (`nova_chat_` plus your user id), so each person has their
 own thread and the panel never sends one. A Chat turn skips the relevance gate
@@ -114,9 +114,9 @@ and is never routed to a speaker. Unlock, open, disarm and standing down an
 intrusion need a tap on your phone, as for voice. A message is limited to
 1000 characters, and you can send 20 a minute, one at a time. See [Safety and security](safety-and-security.md#chat).
 
-### Command Center cards
+### Home cards
 
-Nova's core and rings on the Command Center are drawn with plain canvas 2D,
+Nova's core and rings on Home are drawn with plain canvas 2D,
 so they need no graphics card features. Cards of live figures come round beside it: about 15 seconds after
 the page opens, then a new one every 9 seconds, each shown for 8. The
 kinds are energy, security, clock, who is home, next event, reminders,
@@ -272,7 +272,7 @@ themselves.
   wrapped against prompt injection rather than trusted as it is.
 - A new preference or routine from "remember that" isn't trusted straight
   away. Nova asks you to confirm it in the same conversation. If you don't,
-  it waits in the Memory tab for you to approve, edit or reject, so
+  it waits in Needs you for you to approve, edit or reject, so
   something Nova merely read, such as an email or a calendar invite, never
   quietly becomes a fact.
 - Confirmed intrusion snapshots are stored privately and fetched only
@@ -326,7 +326,7 @@ each message goes to the activity log. A few of the rules:
   nobody or several people home, it drops the address rather than guessing.
 - An appliance finishing is only announced from real evidence: the
   appliance's own job state sensor, or one you set up yourself on the Energy
-  tab. Guesses from power use help Nova learn but never speak. A status
+  page. Guesses from power use help Nova learn but never speak. A status
   sensor already sitting at "done" when Nova starts is ignored; only a
   change Nova saw happen is announced.
 - "Around this time, X is usually Y" never nags you back towards a less
@@ -381,23 +381,23 @@ each message goes to the activity log. A few of the rules:
 
 ## Seeing what Nova did
 
-- **Decisions** (Logs tab): every proactive decision, with its evidence,
+- **Decisions** (Activity): every proactive decision, with its evidence,
   confidence and the model that decided, and Helpful, Unnecessary or Wrong
   feedback. Observer alert decisions have one compact entry each: alerted,
   suppressed or ignored, with the reading and the facts used.
-- **Shadow** (Logs tab): how the new path for anticipation alerts would have
+- **Shadow** (Activity): how the new path for anticipation alerts would have
   judged each alert, beside what the current path did. See
   [Presence and alerts](presence-and-alerts.md#the-new-path-in-shadow).
-- **Setup Doctor** (Diagnostics tab): a read only health check with a plain
+- **Setup Doctor** (Setup › Health & Diagnostics): a read only health check with a plain
   fix for each problem, never applied for you.
-- **Provider Activity** (Diagnostics tab): daily totals of AI calls by
+- **Provider Activity** (Setup › Health & Diagnostics): daily totals of AI calls by
   provider, model and role, with token counts and timings, and an estimated
   cost for models you have priced. Never the questions, answers, tool
   details, images or keys.
-- **Spoken History** (Logs tab): the last 100 announcements Nova actually
+- **Spoken History** (Activity): the last 100 announcements Nova actually
   delivered. Press REPEAT on one in the panel, or ask "what did you just
   say?".
-- **Actions** (Logs tab): every command Nova sent and whether it was
+- **Actions** (Activity): every command Nova sent and whether it was
   confirmed.
 - Conversation memory belongs to the person speaking, with the shared
   conversation still there as context. Background chatter and TV dialogue

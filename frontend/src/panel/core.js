@@ -1,6 +1,6 @@
 /*
  * Nova Command Center Panel.
- * v8.91.1
+ * v9.0.0
  *
  * Started life as "Command Center" — a genuinely separate implementation
  * from the original Classic UI, built with full creative freedom over
@@ -47,7 +47,7 @@ class NovaPanel extends HTMLElement {
     this._cameraInterval = null;
     this._cognitive = null;
     this._modeBindingsOpen = false;
-    this._currentTab = "dashboard"; // "dashboard" | "settings" | "logs" | "diagnostics" | "memory" | "intrusion" | "faces" | "suggestions" | "energy" | "chat"
+    this._currentTab = "home"; // a place id from NovaPanel.PLACES (nav.js)
     this._logFilter = "all";
     this._logSearch = "";
     this._settingsSection = "general";
@@ -70,13 +70,18 @@ class NovaPanel extends HTMLElement {
   }
   get hass() { return this._hass; }
   set panel(panel) { this._config = panel?.config || {}; }
-  set narrow(narrow) { this._narrow = narrow; }
-  set route(route) { this._route = route; }
+  // Home Assistant says when its layout is narrow; the phone bar then
+  // shows whatever the screen width (9.0.0).
+  set narrow(narrow) {
+    this._narrow = !!narrow;
+    this.shadowRoot?.querySelector(".wrap")?.classList.toggle("narrow", this._narrow);
+  }
+  set route(route) { this._route = route; this._routeChanged(); }
 
   connectedCallback() {
     if (!window.__novaBannerLogged) {
       window.__novaBannerLogged = true;
-      console.log("%c Nova Panel %c v8.91.1 ",
+      console.log("%c Nova Panel %c v9.0.0 ",
         "color: #f4b860; background: #1e0d06; padding: 2px 6px;",   // colour-ok: the browser console banner, not the panel
         "color: #e2542f; background: #050403; padding: 2px 6px;");   // colour-ok: the browser console banner, not the panel
     }
@@ -90,9 +95,9 @@ class NovaPanel extends HTMLElement {
     if (this._hass && !this._renderedOnce) {
       this._render();
       this._startIntervals();
-    } else if (this._renderedOnce && this._currentTab === "energy") {
+    } else if (this._renderedOnce && this._shows("energy")) {
       this._startEnergyFlowPoll();
-    } else if (this._renderedOnce && this._currentTab === "dashboard"
+    } else if (this._renderedOnce && this._shows("dashboard")
                && (this._coreResume || !this._core || !this._arcsRaf)) {
       // Leaving the page stopped the avatar and the arcs, or Home Assistant
       // gave the panel its data before attaching it, so the first draw ran
@@ -102,7 +107,7 @@ class NovaPanel extends HTMLElement {
       this._initCore(); this._arcsStop(); this._arcsStart();
     }
     // Leaving the page closed the card subscription; start it again.
-    if (this._renderedOnce && this._currentTab === "dashboard") this._presentStart();
+    if (this._renderedOnce && this._shows("dashboard")) this._presentStart();
   }
 
   disconnectedCallback() {
@@ -167,12 +172,23 @@ class NovaPanel extends HTMLElement {
     try {
       this._mode = await this._hass.callWS({ type: "nova/mode", action: "status" });
     } catch (_) { this._mode = null; }
-    if (this._currentTab === "dashboard") {
+    if (this._setupHealthOpen()) {
       try {
         this._cognitive = await this._hass.callWS({ type: "nova/get_cognitive_status" });
       } catch (_) { this._cognitive = null; }
     }
-    if (this._currentTab === "logs") this._fetchDebugLog();
+    if (this._shows("logs")) this._fetchDebugLog();
+    // Suggestion cards are drawn with the page, not by _renderData, so when
+    // the set of suggestions changes (or arrives after the page opened on
+    // Needs you), only their box is drawn again: a half-typed edit to a
+    // waiting fact or relation stays. Unchanged polls leave it alone.
+    const sugSig = (this._liveData?.suggestions || []).map(x => x.id).join();
+    if (sugSig !== this._sugSig) {
+      const had = this._sugSig !== undefined;
+      this._sugSig = sugSig;
+      if (this._shows("suggestions") && (had || sugSig)) this._redrawSuggestions();
+    }
+    this._needsListsRefresh();
     this._loadUiStrings();
     this._applyTheme();
     this._detectFlare();

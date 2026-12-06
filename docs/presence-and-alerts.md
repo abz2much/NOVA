@@ -32,7 +32,7 @@ covers how to quieten Nova.
 - [ ] **Bedrooms and quiet hours** in **Configure**: Rooms and speakers,
   "Bedrooms", and Observer, "Quiet hours start" and "Quiet hours end".
 - [ ] **Your phone**: "Phone notify service" in Configure, Rooms and speakers, and the
-  devices in the panel's **Settings → Notifications** card.
+  devices in the panel's **Setup → Notifications** card.
 
 ## What counts as someone being here
 
@@ -41,7 +41,7 @@ covers how to quieten Nova.
 - A camera's car, animal or package sensor never counts as a person. For
   example `binary_sensor.garage_car_occupancy` says a car is in view, not that
   someone is there. Those detections still work as their own events.
-- An entity you exclude in **Settings → Excluded Entities** is ignored here
+- An entity you exclude in **Setup → Excluded Entities** is ignored here
   too.
 
 ## How alerts reach you
@@ -74,7 +74,7 @@ list is in [Safety and security](safety-and-security.md#how-alerts-reach-you).
 - **Adaptive awareness**, if you turn it on. Routine alerts get Helpful and
   Not helpful buttons on your phone. Nova changes its timing only from your
   taps, and only after 5 alerts are rated. Muting or silence never counts.
-- Each person's routines, shown on the Memory tab under Person Routines.
+- Each person's routines, shown in Knowledge under Person Routines.
 
 ## What it will never do on its own
 
@@ -92,9 +92,9 @@ list is in [Safety and security](safety-and-security.md#how-alerts-reach-you).
   core alerts as well. High ones still reach your phone.
 - **Unshush** (`nova.unshush`) undoes it. With no arguments it clears all
   mutes.
-- Mutes survive a restart. The Command Center's **Muted** card lists them with
-  an Unmute button. When the blanket shush is on, a banner with an Unshush
-  button is the first thing on the Command Center, above Nova.
+- Mutes survive a restart. **Setup › Muted** lists them with an Unmute
+  button. When the blanket shush is on, a banner with an Unshush button is
+  the first thing on every page.
 
 ## Limits
 
@@ -107,45 +107,45 @@ list is in [Safety and security](safety-and-security.md#how-alerts-reach-you).
 | You see | What it means | What to do |
 |---|---|---|
 | Nova speaks in an empty house | Something reads as present: a motion sensor stuck on, or a tracker reading home | Check the sensor, or exclude it. |
-| An alert came to the phone, not the speaker | Quiet hours, sleep, or Notifications only | Check the times in Configure, Observer, and **Settings → General**. |
+| An alert came to the phone, not the speaker | Quiet hours, sleep, or Notifications only | Check the times in Configure, Observer, and **Setup → General**. |
 | Nova went quiet about something | It came up three days running, or it is muted | Check the **Muted** card. Unshush it if needed. |
 | "LOCAL-ONLY" on the Observer Tuning card | The cloud models are unreachable | Nova keeps working with its offline Local Mind until they return. |
 
 ## Settings
 
-Panel, **Settings → General**:
+Panel, **Setup → General**:
 
 | Setting | What it does |
 |---|---|
 | Announcements | Master switch for proactive speech. On by default. Your own reminders and briefings ignore it, and high alerts still go to your phone. |
 | Notifications only | Send proactive alerts to your phone instead of speaking them. Critical safety alerts still speak. |
-| Cards on the Command Center | The rotating cards beside Nova's core. On by default. See [Getting started](getting-started.md#a-tour-of-the-panel). |
-| Sentinel | Doors, windows and locks left open. Garage settings and wording show only when your home has a garage; see Settings → Home & Extras → Home layout → Garage (Auto, Yes or No). |
+| Cards on Home | The rotating cards beside Nova's core. On by default. See [Getting started](getting-started.md#a-tour-of-the-panel). |
+| Sentinel | Doors, windows and locks left open. Garage settings and wording show only when your home has a garage; see Setup → Home & Extras → Home layout → Garage (Auto, Yes or No). |
 | Observer | AI event awareness. Off by default. |
 | Cognition | Local first look at events, deciding what deserves deeper reasoning. |
 | Rich Reasoning | Use the reasoning model first for medium and high priority events. |
 | Sleep state | Auto (occupancy + quiet hours), Awake or Asleep. |
 
-Panel, **Settings → Notifications**: the phones or services that get Nova's
+Panel, **Setup → Notifications**: the phones or services that get Nova's
 alerts. Normal alerts go to every selected device.
 
-Panel, **Settings → Excluded Entities**: entities, domains or labels Nova
+Panel, **Setup → Excluded Entities**: entities, domains or labels Nova
 should ignore. Presence detection, room routing, the observer and routine
 learning all skip them. Nova can still control one if you ask by name. A
 label counts whether it is on the entity itself or on its device.
 
-Panel, **Settings → Observer Tuning**: live counts, the cloud link status,
+Panel, **Setup → Observer Tuning**: live counts, the cloud link status,
 and **Hourly Cap**, the most observer calls per hour (30 by default, 0 for
 unlimited).
 
-Panel, **Settings → Anticipation & Memory**:
+Panel, **Setup → Anticipation & Memory**:
 
 | Setting | What it does |
 |---|---|
 | Adaptive awareness | Helpful and Not helpful buttons on routine alerts. Off by default. |
 | Adaptive interruptions | Speak less after alerts are repeatedly marked unhelpful. Off by default. |
 
-Panel, **Settings → Wellbeing Context**: lets Nova read a connected wearable
+Panel, **Setup → Wellbeing Context**: lets Nova read a connected wearable
 (heart rate, sleep, steps) so it can be quieter when you are resting. Context
 only, not medical. Off by default. It only reaches the model when your main
 model runs on a local Ollama server.

@@ -4,7 +4,7 @@
 
 A home butler for Home Assistant. You talk to it, it watches over your home, and it learns how you live.
 
-<img src="docs/media/command-center.webp" alt="The Nova Command Center: Nova's glowing core inside turning rings in the middle, five live cards round it for security, who is home, energy, indoor and weather, and a bar of five buttons at the bottom" width="100%">
+<img src="docs/media/command-center.webp" alt="Nova's Home: a side rail of places on the left (Home, Security and Energy, then Needs you, Chat, Activity and Knowledge, with Setup at the bottom), and Nova's glowing core inside turning rings with five live cards round it for security, who is home, energy, indoor and weather" width="100%">
 
 [![HACS Integration](https://img.shields.io/badge/HACS-Integration-41BDF5?logo=home-assistant&logoColor=white)](https://github.com/abz2much/NOVA)
 [![Release](https://img.shields.io/github/v/release/abz2much/NOVA?color=00d9ff)](https://github.com/abz2much/NOVA/releases)
@@ -38,7 +38,7 @@ Nova can control your home when you ask. What it won't do on its own is take big
 - A way to install community integrations. From Home Assistant 2026.11 this is built in: the Marketplace, under Settings → Marketplace. Adding Nova there needs your GitHub account connected, and the Marketplace asks for it. On Home Assistant 2026.10 you need [HACS](https://hacs.xyz) instead.
 - An AI for Nova to use. Pick one: a key from [Groq](https://console.groq.com), Anthropic, OpenAI or Gemini, the address of a local Ollama server, or any OpenAI-compatible server.
 
-Everything else is optional. Cameras are covered in [Camera setup](docs/camera-setup.md). On Home Assistant OS or Supervised, Nova can set up the voice apps (Piper, Whisper and openWakeWord, which Home Assistant used to call add-ons) for you: turn on "Install voice add-ons" in Settings → Anticipation & Memory. On Container or Core installs you add them yourself. [What Nova includes](docs/product-scope.md) lists every core and optional feature.
+Everything else is optional. Cameras are covered in [Camera setup](docs/camera-setup.md). On Home Assistant OS or Supervised, Nova can set up the voice apps (Piper, Whisper and openWakeWord, which Home Assistant used to call add-ons) for you: turn on "Install voice add-ons" in Setup → Anticipation & Memory. On Container or Core installs you add them yourself. [What Nova includes](docs/product-scope.md) lists every core and optional feature.
 
 ## Install
 
@@ -72,8 +72,9 @@ Nova's settings live in two places. Day to day settings (AI models, cameras, saf
 | You want to | What Nova does | Guide |
 |---|---|---|
 | Talk to your home | Voice and text conversation, with a calm, dry personality you can turn up or down | [Voice and speakers](docs/voice-and-speakers.md) |
-| Type to Nova from the panel | The Chat tab gives each person their own thread. Unlocking, opening and disarming from there need a tap on your phone | [Safety and security](docs/safety-and-security.md#chat) |
-| See the house at a glance | The Command Center shows Nova's core inside turning rings that change with its mood, live cards round it (security, who is home, energy, indoor, weather), Nova's latest line, and pop-up cards that settle into place | [Getting started](docs/getting-started.md#a-tour-of-the-panel) |
+| Type to Nova from the panel | Chat gives each person their own thread. Unlocking, opening and disarming from there need a tap on your phone | [Safety and security](docs/safety-and-security.md#chat) |
+| Find anything in two taps | Eight places in a rail on a computer, or a bottom bar on a phone: Home, Security, Energy, Needs you, Chat, Activity, Knowledge and Setup. Needs you counts what waits for your yes. Each place has its own address, so Back and bookmarks work | [Getting started](docs/getting-started.md#a-tour-of-the-panel) |
+| See the house at a glance | Home shows Nova's core inside turning rings that change with its mood, live cards round it (security, who is home, energy, indoor, weather), Nova's latest line, and pop-up cards that settle into place | [Getting started](docs/getting-started.md#a-tour-of-the-panel) |
 | Run things with your own words | "Nova, the house is cold" runs the script, automation or scene you link to it. Works offline, with the usual safety checks | [Voice phrases](docs/voice-and-speakers.md#voice-phrases) |
 | Keep the home safe | Watches for intrusion, smoke, carbon monoxide, leaks, freezing pipes, and doors or windows left open. Can lock up at night. While your alarm is armed away it trusts the alarm, so a sensor still on from you leaving never reads as an intruder. Reads your own labels (Appliance, Entry Point, Group) instead of guessing from names. The night lock-up only closes doors, garages and gates, never windows or blinds someone may need to get out through, and skips anything you excluded. For an English device command, it checks a tool actually ran before saying it is done, and an English briefing never calls the house secure while something is open. When the alarm goes off it tells you which sensor tripped and what the camera there sees | [Safety and security](docs/safety-and-security.md) |
 | Check the house is secure | Ask "is the house secure?" and Nova lists what is open, unlocked, disarmed or offline, most serious first. It only looks, it never changes anything | [Safety and security](docs/safety-and-security.md#asking-for-a-security-check) |
@@ -87,21 +88,21 @@ Nova's settings live in two places. Day to day settings (AI models, cameras, saf
 | Find out why something broke | Checks your setup for problems and explains what it found, with fixes you apply yourself | [Getting started](docs/getting-started.md#when-something-is-not-working) |
 | Use the panel with a keyboard or screen reader | Every button and field says what it is and whether it is on, panel titles are headings, focus stays where you were after a save, and a visible ring shows where you are | [Getting started](docs/getting-started.md#a-tour-of-the-panel) |
 | Draw the house on a phone, a tablet or by keyboard | The floor plan editor works with a finger or a pen: drag with one finger, pinch to zoom, move two fingers to pan. Or pick an item and move, resize or delete it with buttons or the arrow keys, no dragging needed | [Getting started](docs/getting-started.md#a-tour-of-the-panel) |
-| See what Nova did, in plain words | A bar at the bottom of the Command Center opens Nova, Areas, Goals and More in panels that slide up. Nova's panel lists what it told you, sent to your phone or kept quiet about in plain sentences written without AI calls, with a box to ask Nova a question | [Getting started](docs/getting-started.md#a-tour-of-the-panel) |
+| See what Nova did, in plain words | Activity opens with the Nova feed: what Nova told you, sent to your phone or kept quiet about, in plain sentences written without AI calls. Ask Nova on Home answers a question without leaving the page | [Getting started](docs/getting-started.md#a-tour-of-the-panel) |
 | Keep only what still matters | Nothing Nova learns, logs or caches is kept past 90 days, and what you have dealt with leaves the panel: a labelled intrusion event, a finished goal. What you chose yourself (facts you told it, confirmed links, your documents, faces and mutes) stays until you remove it | [Privacy](docs/privacy.md) |
-| Choose the panel's colours | Pick one of Oriel's twelve themes in Settings: six dark (Deep Teal, Midnight Signal, Plum Dusk, Cocoa Bark, Forest Mint, Slate Harbour) and six light (Classic, Violet Mist, Berry Sky, Quantum Ice, Pine Mist, Ember). Cards are frosted glass with neutral text, and the theme colour marks only what matters. Every theme keeps text easy to read | [Settings reference](docs/settings-reference.md) |
+| Choose the panel's colours | Pick one of Oriel's twelve themes in Setup: six dark (Deep Teal, Midnight Signal, Plum Dusk, Cocoa Bark, Forest Mint, Slate Harbour) and six light (Classic, Violet Mist, Berry Sky, Quantum Ice, Pine Mist, Ember). Cards are frosted glass with neutral text, and the theme colour marks only what matters. Every theme keeps text easy to read | [Settings reference](docs/settings-reference.md) |
 
-Nova also shows its reasoning. The Logs tab lists every decision it made, why, and how confident it was. You can tell it when a decision was helpful or unnecessary.
+Nova also shows its reasoning. Activity lists every decision it made, why, and how confident it was. You can tell it when a decision was helpful or unnecessary.
 
 <div align="center">
 <table border="0">
 <tr>
-<td width="50%"><img src="docs/media/nova-panel.webp" alt="The Nova panel open over the Command Center, listing what Nova did in plain sentences, with a box to ask Nova a question and its answer" width="100%"></td>
-<td width="50%"><img src="docs/media/themes.webp" alt="The Command Center in the twelve colour themes: six dark (Deep Teal, Midnight Signal, Plum Dusk, Cocoa Bark, Forest Mint, Slate Harbour) and six light (Classic, Violet Mist, Berry Sky, Quantum Ice, Pine Mist, Ember)" width="100%"></td>
+<td width="50%"><img src="docs/media/nova-panel.webp" alt="The Activity place: the Nova feed, listing what Nova did in plain sentences, above the system log with its views and filters" width="100%"></td>
+<td width="50%"><img src="docs/media/themes.webp" alt="Nova's Home in the twelve colour themes: six dark (Deep Teal, Midnight Signal, Plum Dusk, Cocoa Bark, Forest Mint, Slate Harbour) and six light (Classic, Violet Mist, Berry Sky, Quantum Ice, Pine Mist, Ember)" width="100%"></td>
 </tr>
 <tr>
-<td align="center"><em>What Nova did, in plain words, and a box to ask it.</em></td>
-<td align="center"><em>Twelve colour themes, dark and light, picked in Settings.</em></td>
+<td align="center"><em>What Nova did, in plain words, in Activity.</em></td>
+<td align="center"><em>Twelve colour themes, dark and light, picked in Setup.</em></td>
 </tr>
 </table>
 </div>
@@ -161,7 +162,7 @@ Nova follows Home Assistant's language, and you can choose another under Setting
 
 **Nova says nothing about something I expected.** Open Logs, then Decisions. It shows what Nova saw and why it stayed quiet.
 
-**Something isn't working.** Open the Diagnostics tab and run Setup Doctor. It lists problems with a plain fix for each.
+**Something isn't working.** Open Setup › Health & Diagnostics and run Setup Doctor. It lists problems with a plain fix for each.
 
 **How do I update?** Update through the Marketplace (or HACS), restart Home Assistant, then hard refresh the panel.
 
@@ -182,7 +183,7 @@ Nova follows Home Assistant's language, and you can choose another under Setting
 - [Routines and suggestions](docs/routines-and-suggestions.md): leave alerts, offers, suggested automations, briefings, modes
 - [Memory and knowledge](docs/memory-and-knowledge.md): facts, relations, documents, email, web research
 - [Voice recognition with your own service](docs/voice-recognition.md): using a speaker recognition service you already run
-- [Energy](docs/energy.md): the Energy tab and the outlook
+- [Energy](docs/energy.md): the Energy page and the outlook
 - [Host health](docs/host-health.md): watching the machine Nova runs on
 - [Settings reference](docs/settings-reference.md): every setting
 - [Privacy and your data](docs/privacy.md): what is stored and what leaves
