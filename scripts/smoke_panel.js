@@ -965,6 +965,10 @@ if (require.main === module) setTimeout(async () => {
       // Only the kinds a test is about take part in the rotation.
       const allKinds = elNew._presentKinds.bind(elNew);
       const only = (...names) => () => { const k = allKinds(); return Object.fromEntries(names.map(n => [n, k[n]])); };
+      // These checks use the Energy and Security cards to test the rotation
+      // itself. Since 9.1.0 Home skips them because they orbit Nova; that
+      // rule has its own checks.
+      elNew._presentRepeats = () => false;
       elNew._presentKinds = only("energy");
       elNew._presentGreetEvery = 0;   // the greeting step has its own checks below
       let energyCalls = 0, fixture = {
@@ -1293,6 +1297,7 @@ if (require.main === module) setTimeout(async () => {
       elNew._presentCycleMs = 0; elNew._presentFirstMs = 0;
       delete elNew._presentKinds;
       delete elNew._presentGreetEvery;
+      delete elNew._presentRepeats;
       elNew._hass.callWS = realWS;
     }
     elNew._liveData.status.sleep = sleepWas;
@@ -1308,14 +1313,14 @@ if (require.main === module) setTimeout(async () => {
     && /\.new-decision-row \.new-log-cat\{white-space:normal/.test(elNew._css())]);
 
   // ── 9.0.0: the dock is gone. Under the hello: the welcome card, then
-  // Ask Nova, Quick Actions (with Operational Mode) and Areas, in a grid.
+  // Ask Nova, Operational Mode beside Quick Actions (9.1.0) and Areas, in a grid.
   const modePanel = newRoot.getElementById("operationalModePanel");
   const heroEl = newRoot.querySelector(".hero");
   checks.push(
-    ["command center: the welcome card, then the cards, come straight after the hello; Operational Mode is in Quick Actions",
+    ["command center: the welcome card, then the cards, come straight after the hello; Operational Mode has its own card",
       !!modePanel && !!heroEl && heroEl.nextElementSibling?.id === "onboardingMount"
       && heroEl.nextElementSibling.nextElementSibling?.classList.contains("grid")
-      && !!modePanel.closest(".panel")?.querySelector("#qaRunAnalysis")
+      && !modePanel.querySelector("#qaRunAnalysis")
       && /Operational Mode/.test(modePanel.textContent || "")],
     ["command center: the old Activity list is gone; Nova's feed is in Activity",
       !newRoot.getElementById("feed") && !newRoot.getElementById("novaFeed")],
@@ -7041,6 +7046,9 @@ if (require.main === module) setTimeout(async () => {
         E._presentGreetEvery = 0;
         E._presentTurn = 0;
         E._presenting = false;
+        E._liveData.config = Object.assign({}, E._liveData.config, { hero_card_cycle: true });
+        E._liveData.status = Object.assign({}, E._liveData.status, { sleep: { state: "AWAKE" } });
+        E._renderData();
         for (let i = 0; i < 3; i++) { await E._presentAmbient(); }
         checks.push([`9.1 home: the rotation skips cards already orbiting Nova (${shown.join(",")})`,
           shown.length === 3 && shown.every(k => k === "datetime")]);

@@ -108,7 +108,12 @@
       .nova-dot-goal,.nova-dot-followup{background:var(--good)}
       .nova-dot-passed{background:var(--line-soft)}
       .nova-quiet .nova-text{color:var(--ink-faint)}
-      .ask-nova{display:flex;gap:8px;margin-top:12px}
+      .ask-nova{display:flex;gap:8px}
+      .place-pair{display:flex;flex-wrap:wrap;gap:16px;align-items:stretch}
+      .place-pair > *{flex:1 1 380px;min-width:0}
+      .place-pair-wide > :first-child{flex:1 1 320px}
+      .place-pair-wide > :last-child{flex:2 1 460px}
+      .place-pair:not(:has(> :not([hidden]))){display:none}
       .ask-nova .cfg-field{flex:1;min-width:0}
       .ask-reply:not(:empty){margin-top:8px;padding:10px 12px;background:var(--surface-2);border-radius:var(--r-tile);font-size:var(--t-sm)}
       .ask-q{color:var(--ink-dim);margin-bottom:4px}

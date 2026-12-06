@@ -2,14 +2,13 @@
   // ─── The cards the dock used to hold (9.0.0) ───────────────────────────
   // The Command Center dock (8.77.0) is gone: each of its cards now sits in
   // a place, with its ids unchanged so _renderData fills it as before.
-  // Home: Ask Nova, Quick Actions (with Operational Mode) and Areas.
+  // Home: Ask Nova, Operational Mode beside Quick Actions, and Areas.
   // Security: Camera Watch. Activity: Nova's feed. Knowledge: Goals.
   // Setup: Cognitive Core (Health & Diagnostics) and Muted.
 
   _askNovaHtml() {
     return `
-          <div class="panel">
-            <div class="panel-head"><div class="panel-title">Ask Nova</div></div>
+          <div class="ask-row">
             <div class="ask-nova">
               <input class="cfg-field" id="askNovaInput" maxlength="1000" placeholder="Ask Nova something" aria-label="Ask Nova">
               <button class="mode-chip" id="askNovaSend">Send</button>
@@ -18,14 +17,16 @@
           </div>`;
   }
 
+  // Operational Mode beside Quick Actions (9.1.0), Quick Actions the wider.
   _quickActionsHtml() {
     return `
+          <div class="place-pair place-pair-wide">
+          <div class="panel" id="operationalModePanel">
+            <div class="panel-head"><div class="panel-title">Operational Mode</div></div>
+            <div id="operationalModeBody"></div>
+          </div>
           <div class="panel">
             <div class="panel-head"><div class="panel-title">Quick Actions</div></div>
-            <div id="operationalModePanel">
-              <div class="mode-bind-head">Operational Mode</div>
-              <div id="operationalModeBody"></div>
-            </div>
             <div class="mode-grid">
               <button class="mode-chip" data-svc="nova.briefing">Briefing</button>
               <button class="mode-chip" data-svc="nova.nap" data-svc-data='{"duration_minutes":30}'>Nap 30m</button>
@@ -35,6 +36,7 @@
               <button class="mode-chip" id="qaRunAnalysis">Analyze Now</button>
             </div>
             <div class="toggle-desc" id="qaAnalysisResult" style="margin-top:8px"></div>
+          </div>
           </div>`;
   }
 

@@ -339,6 +339,7 @@
     for (let i = 0; i < steps.length; i++) {
       const at = ((this._presentTurn || 0) + i) % steps.length;
       const [kind, def] = steps[at];
+      if (kind !== "greeting" && this._presentRepeats(kind)) continue;
       if (kind === "greeting") {
         this._presentTurn = at + 1;
         this._heroGreeting = this._pickGreeting();
@@ -357,6 +358,12 @@
       this._onPresentCard({ v: 1, kind, id: `ambient-${kind}-${Date.now()}`, created: now, expires: now + 8, data });
       return;
     }
+  }
+
+  // True when a card would repeat a figure already orbiting Nova (9.1.0):
+  // the rotation skips it. A tap on the orbit still shows it.
+  _presentRepeats(kind) {
+    return NovaPanel.ORBIT_KINDS.includes(kind) && !!this.shadowRoot?.getElementById("orbit");
   }
 
   _presentStop() {

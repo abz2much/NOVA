@@ -8679,6 +8679,7 @@ class NovaPanel extends HTMLElement {
     for (let i = 0; i < steps.length; i++) {
       const at = ((this._presentTurn || 0) + i) % steps.length;
       const [kind, def] = steps[at];
+      if (kind !== "greeting" && this._presentRepeats(kind)) continue;
       if (kind === "greeting") {
         this._presentTurn = at + 1;
         this._heroGreeting = this._pickGreeting();
@@ -8697,6 +8698,12 @@ class NovaPanel extends HTMLElement {
       this._onPresentCard({ v: 1, kind, id: `ambient-${kind}-${Date.now()}`, created: now, expires: now + 8, data });
       return;
     }
+  }
+
+  // True when a card would repeat a figure already orbiting Nova (9.1.0):
+  // the rotation skips it. A tap on the orbit still shows it.
+  _presentRepeats(kind) {
+    return NovaPanel.ORBIT_KINDS.includes(kind) && !!this.shadowRoot?.getElementById("orbit");
   }
 
   _presentStop() {
@@ -9000,14 +9007,13 @@ class NovaPanel extends HTMLElement {
   // ─── The cards the dock used to hold (9.0.0) ───────────────────────────
   // The Command Center dock (8.77.0) is gone: each of its cards now sits in
   // a place, with its ids unchanged so _renderData fills it as before.
-  // Home: Ask Nova, Quick Actions (with Operational Mode) and Areas.
+  // Home: Ask Nova, Operational Mode beside Quick Actions, and Areas.
   // Security: Camera Watch. Activity: Nova's feed. Knowledge: Goals.
   // Setup: Cognitive Core (Health & Diagnostics) and Muted.
 
   _askNovaHtml() {
     return `
-          <div class="panel">
-            <div class="panel-head"><div class="panel-title">Ask Nova</div></div>
+          <div class="ask-row">
             <div class="ask-nova">
               <input class="cfg-field" id="askNovaInput" maxlength="1000" placeholder="Ask Nova something" aria-label="Ask Nova">
               <button class="mode-chip" id="askNovaSend">Send</button>
@@ -9016,14 +9022,16 @@ class NovaPanel extends HTMLElement {
           </div>`;
   }
 
+  // Operational Mode beside Quick Actions (9.1.0), Quick Actions the wider.
   _quickActionsHtml() {
     return `
+          <div class="place-pair place-pair-wide">
+          <div class="panel" id="operationalModePanel">
+            <div class="panel-head"><div class="panel-title">Operational Mode</div></div>
+            <div id="operationalModeBody"></div>
+          </div>
           <div class="panel">
             <div class="panel-head"><div class="panel-title">Quick Actions</div></div>
-            <div id="operationalModePanel">
-              <div class="mode-bind-head">Operational Mode</div>
-              <div id="operationalModeBody"></div>
-            </div>
             <div class="mode-grid">
               <button class="mode-chip" data-svc="nova.briefing">Briefing</button>
               <button class="mode-chip" data-svc="nova.nap" data-svc-data='{"duration_minutes":30}'>Nap 30m</button>
@@ -9033,6 +9041,7 @@ class NovaPanel extends HTMLElement {
               <button class="mode-chip" id="qaRunAnalysis">Analyze Now</button>
             </div>
             <div class="toggle-desc" id="qaAnalysisResult" style="margin-top:8px"></div>
+          </div>
           </div>`;
   }
 
@@ -11011,7 +11020,12 @@ class NovaPanel extends HTMLElement {
       .nova-dot-goal,.nova-dot-followup{background:var(--good)}
       .nova-dot-passed{background:var(--line-soft)}
       .nova-quiet .nova-text{color:var(--ink-faint)}
-      .ask-nova{display:flex;gap:8px;margin-top:12px}
+      .ask-nova{display:flex;gap:8px}
+      .place-pair{display:flex;flex-wrap:wrap;gap:16px;align-items:stretch}
+      .place-pair > *{flex:1 1 380px;min-width:0}
+      .place-pair-wide > :first-child{flex:1 1 320px}
+      .place-pair-wide > :last-child{flex:2 1 460px}
+      .place-pair:not(:has(> :not([hidden]))){display:none}
       .ask-nova .cfg-field{flex:1;min-width:0}
       .ask-reply:not(:empty){margin-top:8px;padding:10px 12px;background:var(--surface-2);border-radius:var(--r-tile);font-size:var(--t-sm)}
       .ask-q{color:var(--ink-dim);margin-bottom:4px}
