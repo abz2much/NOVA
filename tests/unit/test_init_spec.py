@@ -1467,6 +1467,35 @@ async def test_a_ring_name_reaches_recognition(env, monkeypatch, alert):
         (("camera.porch", "Alex", 1.0), {"source": "eufy"})]
 
 
+@pytest.mark.parametrize("name, attribute", [("", False), ("Alex", True)])
+async def test_a_ring_is_recorded_for_routine_learning(env, monkeypatch, name, attribute):
+    ring = await _ring_env(env, monkeypatch, alert=False)
+    ring.press(0, name=name)
+    ring.press(5, name=name)           # a double press counts once
+    await env.hass.drain()
+    assert [k for _a, k in env.world.calls("record_event")] == [
+        {"label": "person", "camera_entity": "camera.porch", "source": "eufy",
+         "attribute": attribute, "detail": "doorbell_press"}]
+
+
+async def test_a_nest_ring_is_recorded_as_nest(env, monkeypatch):
+    env.world.nest_map = {"d1": "camera.door"}
+    await _setup(env)
+    with _at(monkeypatch, 100.0):
+        env.hass.listeners["nest_event"](_event({"device_id": "d1", "type": "doorbell_chime"}))
+    await env.hass.drain()
+    (_a, kw), = env.world.calls("record_event")
+    assert (kw["source"], kw["detail"]) == ("nest", "doorbell_press")
+
+
+async def test_a_ring_is_not_recorded_with_camera_watch_off(env, monkeypatch):
+    ring = await _ring_env(env, monkeypatch)
+    env.entry.runtime_data.runtime_config["camera_auto_analyze"] = False
+    ring.press(0)
+    await env.hass.drain()
+    assert not env.world.calls("record_event")
+
+
 # ── Package early-check sensors ─────────────────────────────────────────────
 
 async def test_package_sensors_only_react_to_a_real_off_to_on(env, caplog):

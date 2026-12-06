@@ -95,7 +95,7 @@ and the locks left out of lockdown, are described in
 | Setting | Where | What it does |
 | --- | --- | --- |
 | `visitor_learning` | Settings → Cameras | Quietly logs strangers and known faces the camera reports. Never spoken, and no AI call. |
-| `doorbell_waiting_alert` | Settings → Cameras | Visitor still waiting: speaks only when a person is still seen one to three minutes after a ring, the front door (`arrival_front_door_entity`) has stayed shut and someone is home. Off by default (since 8.91.0). |
+| `doorbell_waiting_alert` | Settings → Cameras | Visitor still waiting: speaks only when a person is still seen one to three minutes after a ring, the front door (`arrival_front_door_entity`) has stayed shut and someone is known to be home (unknown counts as nobody). Off by default (since 8.91.0). |
 | `doorbell_waiting_speakers` | Settings → Cameras | The speakers for Visitor still waiting. Empty uses the announcement speakers. |
 | `package_detection` | Settings → Cameras | Watches for packages and mail at the door. Off until you turn it on (since 8.41.0). |
 | `vision_daily_limit` | `config.json` only | How many camera analyses Nova may start by itself in a day, over all cameras. 300 by default; 0 means no limit. A request and the security alarm are never held back. A doorbell press makes no analysis. |

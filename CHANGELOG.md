@@ -1,9 +1,10 @@
 ## [8.91.0] A ring is quiet; Nova speaks only if a visitor is still waiting
 
 ### Changed
-- **Nova no longer speaks or calls an AI when the doorbell rings.** Before, every press ran up to two vision calls and Nova described the visitor, which doubled any ring announcement your own automations already make. This applies to every camera. The ring's training log and parcel check, which ran inside that analysis, are gone too.
-- **New: Visitor still waiting** (Settings → Cameras, off by default). After a ring, Nova speaks only when the camera still sees a person between one and three minutes later, the front door has stayed shut and someone is home: "Alex is still at Front Door", or "Someone is still at Front Door" without a name. A second ring restarts the minute; opening the door cancels it. A camera that can't detect people never triggers it. It has its own speaker list; with none picked it uses the announcement speakers.
+- **Nova no longer speaks or calls an AI when the doorbell rings.** Before, every press ran up to two vision calls and Nova described the visitor, which doubled any ring announcement your own automations already make. This applies to every camera. The ring's training log and parcel check, which ran inside that analysis, are gone too. A ring is still recorded for routine learning, as a person at the door, with no AI call.
+- **New: Visitor still waiting** (Settings → Cameras, off by default). After a ring, Nova speaks only when the camera still sees a person between one and three minutes later, the front door has stayed shut and someone is home: "Alex is still at Front Door", or "Someone is still at Front Door" without a name. A second ring restarts the minute; opening the door cancels it. A camera that can't detect people never triggers it, and neither does a home where Nova can't tell whether anyone is in. It has its own speaker list; with none picked it uses the announcement speakers.
 - **Visitor Learning makes no AI call.** A stranger (Eufy) or a person (Nest) is logged from the camera's own report.
+- **Every camera that sees people counts for Visitor still waiting:** Eufy (either integration), Nest and Frigate. A name the doorbell gives on a ring also reaches recognition.
 
 ### Added
 - **The Anker eufy Integration's detection event is used.** Its kind (person, known face, stranger) feeds stand-down, Visitor Learning and Visitor still waiting, and the name it gives a known face reaches recognition, with no AI call.

@@ -230,11 +230,11 @@ class _CameraWatch:
         hass.async_create_task(async_auto_analyze_on_event(
             hass, self.client, honorific, tts, speakers, camera, reason))
 
-    def _remember(self, camera: str, **fields: Any) -> None:
+    def _remember(self, camera: str, source: str = "eufy", **fields: Any) -> None:
         """Add a sighting to the semantic pattern store (additive only)."""
         from . import camera_semantic
         self.hass.async_create_task(camera_semantic.record_event(
-            self.hass, camera_entity=camera, source="eufy", **fields))
+            self.hass, camera_entity=camera, source=source, **fields))
 
     def listen_bus(self, unsubs: list) -> None:
         unsubs.append(self.hass.bus.async_listen("nest_event", self.on_nest))
@@ -272,8 +272,9 @@ class _CameraWatch:
         except Exception:
             return default
 
-    def _press(self, camera: str, name: str = "") -> None:
-        """A doorbell press: silent, no AI; it starts or restarts the wait."""
+    def _press(self, camera: str, name: str = "", source: str = "eufy") -> None:
+        """A doorbell press: silent, no AI; it starts or restarts the wait,
+        and is recorded for routine learning."""
         if not self._due(self._pressed, camera, _PRESS_GAP):
             return
         if name:
@@ -284,6 +285,11 @@ class _CameraWatch:
                 remember_recognition(camera, name, 1.0, source="eufy")
             except Exception as exc:
                 _LOGGER.debug("Nova: could not note %s on %s: %s", name, camera, exc)
+        if self._flag("camera_auto_analyze", True):
+            # Someone at the door. Attributed only when the camera named them,
+            # so a stale recognition match never names a stranger.
+            self._remember(camera, source=source, label="person",
+                           attribute=bool(name), detail="doorbell_press")
         if self._flag("doorbell_waiting_alert", False):
             self._wait.press(camera, _utcnow(), name)
 
@@ -383,7 +389,7 @@ class _CameraWatch:
         camera = self._nest_camera(self.hass, device)
         if not camera:
             return
-        self._press(camera)
+        self._press(camera, source="nest")
 
     # Frigate ---------------------------------------------------------------
 

@@ -12,8 +12,8 @@ is optional.
   between one and three minutes after the ring, the front door has stayed shut
   and someone is home: "Alex is still at Front Door", or "Someone is still at
   Front Door" when the camera gave no name. A new ring starts the minute again.
-  A camera that can't detect people never triggers it. Off by default (since
-  8.91.0).
+  A camera that can't detect people never triggers it, and if Nova can't tell
+  whether anyone is home, it stays silent. Off by default (since 8.91.0).
 - **Names from the camera.** When a camera names the person it saw (the Anker
   eufy Integration does), Nova uses that name for recognition, with no AI call.
 - **Packages and mail.** Once you turn on Package Watch, Nova watches the
