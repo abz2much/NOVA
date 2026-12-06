@@ -100,8 +100,8 @@ place. Old links to the panel still open Home.
 
 Home group:
 
-- **Home.** Nova's core and rings with live cards round it, then Ask Nova,
-  Quick Actions (with Operational Mode) and Areas.
+- **Home.** Nova's core and rings with live cards round it, then a line to
+  ask Nova something, Operational Mode beside Quick Actions, and Areas.
 - **Security.** The intrusion status, Camera Watch and Faces (the faces
   recently named and your list of residents). **Open intrusion log** opens
   the Intrusion log in Activity, which lists only events still waiting for
@@ -113,7 +113,9 @@ Nova group:
 
 - **Needs you.** Everything waiting for your yes: Learned Opportunities (new
   automation suggestions), facts Pending Confirmation, and relations waiting
-  for a yes. A number on the item counts them. See
+  for a yes. A summary card at the top counts them and has a filter for each
+  kind. When Setup Doctor finds a problem it shows here too, with **Open in
+  Setup**. A number on the item counts what waits. See
   [Routines and suggestions](routines-and-suggestions.md).
 - **Chat.** Type to Nova from the panel. Any Home Assistant user can use it,
   and each person has their own thread. A message can be up to 1000
@@ -122,14 +124,15 @@ Nova group:
   intrusion from here, Nova sends a request to your phone and waits for your
   tap, so link your phone to your person entity. NEW CHAT clears your
   thread. See [Safety and security](safety-and-security.md#chat).
-- **Activity.** The Nova feed (what Nova did, in plain sentences), then
-  System Log, Decisions, Spoken History, Actions, Shadow (the new path for
+- **Activity.** One card of views at the top: the Nova feed (what Nova did,
+  in plain sentences, and the view that opens first), Decisions, Spoken
+  History, Actions, the Intrusion log, System Log and Shadow (the new path for
   anticipation alerts, see
-  [Presence and alerts](presence-and-alerts.md#the-new-path-in-shadow)) and
-  the Intrusion log.
-- **Knowledge.** What Nova Knows, Relations, Person Routines, Goals, and the
-  automations: Created by Nova, then Filtered by AI review and your Existing
-  Home Assistant Automations, folded until you open them.
+  [Presence and alerts](presence-and-alerts.md#the-new-path-in-shadow)).
+- **Knowledge.** A card at the top with a button for each part, then What
+  Nova Knows, Relations, Person Routines, and Goals beside the automations:
+  Created by Nova, then Filtered by AI review and your Existing Home Assistant
+  Automations, folded until you open them.
 
 Apart:
 
@@ -159,19 +162,20 @@ the five cards sit under Nova in two columns, without the arcs. With
 While the house is awake, a card of live figures also comes round beside the
 head. The first appears about 15 seconds after the page opens. Each card stays
 for 8 seconds and a new one comes every 9; when it ends it shrinks into its
-live card, which glows. The cards are energy, security
-(locks, alarm and doors, counts only), the date and time, who is home, the
-next calendar event, reminders due in the next 24 hours, the weather outside
-and the indoor temperature. A card with nothing to show is skipped. Cards
+live card, which glows. The cards are the date and time, the next calendar
+event and reminders due in the next 24 hours. Energy, security, who is home,
+the weather and the indoor temperature already orbit Nova, so they are not
+repeated; tap one of those to see its card. A card with nothing to show is
+skipped. Cards
 stay quiet while the house is asleep, while something is happening on the
 head, when the page is hidden and on every other place. Tap a card to dismiss
 it. When you ask Nova about energy, a card of the real figures shows at once
 for 30 seconds. Turn the rotation off under **Setup → General → Cards on
-the Command Center**.
+Home**.
 
 Under the hero, **Ask Nova** sends a question through the same conversation as
 Chat and shows the answer there, with a link to open Chat. What Nova did is
-listed at the top of **Activity**, in plain sentences: what it told you, what
+listed in **Activity**'s Nova feed, in plain sentences: what it told you, what
 it sent to your phone, what it kept quiet about, devices that needed a second
 try, and work on your goals and follow-ups. Changes it noticed and let pass
 are grouped into one line. These sentences are written by the panel, so they

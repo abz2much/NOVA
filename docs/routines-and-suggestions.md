@@ -135,7 +135,7 @@ Panel, **Setup → Briefings**: **Morning** and **Evening** times (07:30 and
 19:30 by default), each on or off (both off until you turn them on), **Only when someone's home**, and the
 **Front door** whose opening starts a welcome briefing.
 
-Panel, **Home → Quick Actions → Operational Mode**: the active mode, and **Auto
+Panel, **Home → Operational Mode**: the active mode, and **Auto
 (follow occupancy)**, which switches between normal and away as people come
 and go. Party, movie and focus only allow critical announcements. Away keeps
 security watching but switches convenience offers off.
