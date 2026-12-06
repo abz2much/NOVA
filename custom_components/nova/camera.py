@@ -1407,33 +1407,6 @@ async def _log_training(hass: HomeAssistant, entity_id: str, kind: str, result: 
         _LOGGER.debug("Nova: doorbell training log failed: %s", exc)
 
 
-async def async_visitor_observation(hass: HomeAssistant, groq_client, honorific: str,
-                                    entity_id: str) -> None:
-    """Quietly learn from a person at the door (no press): analyse the event
-    media, or a live frame, and log it for training. Never spoken or pushed.
-    Keep it for events worth a vision call, such as a stranger."""
-    await asyncio.sleep(2)
-    frame = await _fetch_event_media_image(hass, entity_id)
-    if not frame:
-        frame = await _get_best_image(hass, entity_id)
-    if not frame:
-        return
-    request = _FakeCall({
-        "entity_id": entity_id,
-        "prompt": ("A person was detected at the door (no doorbell press). Briefly note "
-                   "who: appearance, apparent purpose (delivery, passer-by, approaching, "
-                   "leaving), any package or vehicle. One or two sentences."),
-        "announce": False,
-    })
-    result = await async_analyze_camera(
-        hass, request, groq_client, honorific, None, [],
-        gate_announce=True, force_images=[_downscale_jpeg(frame)], background=True)
-    if not result.get("success"):
-        return
-    await _log_training(hass, entity_id, "visitor", result)
-    _LOGGER.info("Nova: visitor on %s logged quietly", entity_id)
-
-
 async def async_auto_analyze_on_event(hass: HomeAssistant, groq_client, honorific: str,
                                       tts_entity: str | None, speakers: list[str],
                                       entity_id: str, reason: str = "Motion detected",

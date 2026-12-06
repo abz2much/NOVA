@@ -167,8 +167,9 @@ _FRIGATE_LABELS = frozenset({
     "person", "car", "truck", "package", "dog", "cat", "bicycle", "motorcycle",
 })
 # Eufy sibling sensors Nova listens to. "pet" only feeds semantic learning.
+# "detection" is the newer integration's detection event (eufy.detection_kind).
 _EUFY_ROLES = (
-    "ringing", "stranger", "person", "vehicle", "pet",
+    "ringing", "detection", "stranger", "person", "vehicle", "pet",
     "package_delivered", "package_stranded", "package_taken",
 )
 
@@ -220,13 +221,6 @@ class _CameraWatch:
             hass, self.client, honorific, tts, speakers, camera, reason,
             doorbell=doorbell))
 
-    def _observe_visitor(self, camera: str) -> None:
-        """Silent visitor learning: training data only, never spoken."""
-        from .camera import async_visitor_observation
-        honorific = _live_honorific(self.hass)
-        self.hass.async_create_task(
-            async_visitor_observation(self.hass, self.client, honorific, camera))
-
     def _remember(self, camera: str, **fields: Any) -> None:
         """Add a sighting to the semantic pattern store (additive only)."""
         from . import camera_semantic
@@ -241,14 +235,26 @@ class _CameraWatch:
 
     # Nest ------------------------------------------------------------------
 
-    def _note_person(self, camera: str) -> None:
-        """Tell stand-down a person was seen on this camera. Safety context,
-        so it does not depend on the Camera Watch switches."""
+    def _note_person(self, camera: str, name: str = "") -> None:
+        """Tell stand-down a person was seen on this camera, and recognition
+        who, when the camera named them. Safety context, so it does not
+        depend on the Camera Watch switches."""
         try:
-            from .recognition import note_person_detected
+            from .recognition import note_person_detected, remember_recognition
             note_person_detected(camera)
+            if name:
+                # The camera gives no score; its own match counts as certain.
+                remember_recognition(camera, name, 1.0, source="eufy")
         except Exception as exc:
             _LOGGER.debug("Nova: could not note a person on %s: %s", camera, exc)
+
+    @staticmethod
+    def _eufy_name(state: Any) -> str:
+        """The name the camera put on an event, or ""."""
+        try:
+            return str(state.attributes.get("person_name") or "").strip()
+        except Exception:
+            return ""
 
     @callback
     def on_nest(self, event: Any) -> None:
@@ -275,20 +281,15 @@ class _CameraWatch:
         if not device:
             return
         pressed = "chime" in kind or "doorbell" in kind
-        # Apart from a press, only a person sighting matters, and only for
-        # visitor learning; motion and sound are ignored.
-        if not pressed and ("person" not in kind
-                            or not self._flag("visitor_learning", True)):
+        # Only a press matters here; a person sighting was noted in on_nest.
+        if not pressed:
             return
         camera = self._nest_camera(self.hass, device)
         if not camera:
             return
-        if pressed:
-            if self._due(self._pressed, camera, _PRESS_GAP):
-                self._analyse(camera, "Someone is at the front door", "doorbell",
-                              doorbell=True)
-        elif self._due(self._recent, f"{camera}:nest", _VISITOR_GAP):
-            self._observe_visitor(camera)
+        if self._due(self._pressed, camera, _PRESS_GAP):
+            self._analyse(camera, "Someone is at the front door", "doorbell",
+                          doorbell=True)
 
     # Frigate ---------------------------------------------------------------
 
@@ -360,6 +361,9 @@ class _CameraWatch:
         elif new_state is None or new_state.state != "on":
             return
         camera, role = hit
+        if role == "detection":
+            self._eufy_detection(camera, new_state)
+            return
         if role == "stranger":
             self._note_person(camera)
         if role.startswith("package_"):
@@ -386,13 +390,30 @@ class _CameraWatch:
             self._analyse(camera, "Someone is ringing the doorbell", "doorbell",
                           doorbell=True)
 
+    def _eufy_detection(self, camera: str, state: Any) -> None:
+        """The detection event: a person is noted whatever the switches say;
+        a known face or a stranger then follows its own path."""
+        from . import eufy
+        try:
+            kind = eufy.detection_kind(state.attributes.get("event_type"))
+        except Exception:
+            kind = None
+        if kind is None:
+            return
+        self._note_person(camera, self._eufy_name(state))
+        if not self._flag("camera_auto_analyze", True):
+            return
+        if kind == "known":
+            self._eufy_person(camera)
+        elif kind == "stranger":
+            self._eufy_stranger(camera)
+
     def _eufy_stranger(self, camera: str) -> None:
-        # The one person signal worth a vision call.
+        # Recorded only, with no AI call.
         if not self._flag("visitor_learning", True):
             return
         if not self._due(self._recent, f"{camera}:stranger", _VISITOR_GAP):
             return
-        self._observe_visitor(camera)
         # Eufy already judged the face a stranger: the record stays
         # unattributed even if Nova's recognition cache has a stale match.
         self._remember(camera, label="person", attribute=False, detail="stranger")

@@ -262,13 +262,14 @@ def _install(monkeypatch, load, world: World):
             register_event_listeners=sync("register_event_listeners",
                                           lambda hass: [sync("unsub.camera")]),
             async_auto_analyze_on_event=asyn("auto_analyze"),
-            async_visitor_observation=asyn("visitor_observation"),
             _nest_device_to_camera=lambda hass, dev: world.nest_map.get(dev),
             _camera_friendly_name=lambda hass, eid: "Porch"),
         "briefing": _mod("briefing", async_briefing=asyn("async_briefing")),
         "reminders": _mod("reminders", ReminderWatcher=Reminders),
         "recognition": _mod("recognition", register_recognition_listener=asyn(
-            "register_recognition_listener", lambda hass: [sync("unsub.recognition")])),
+            "register_recognition_listener", lambda hass: [sync("unsub.recognition")]),
+            note_person_detected=sync("note_person"),
+            remember_recognition=sync("remember_recognition")),
         "sentinel": _mod("sentinel", NovaSentinel=Sentinel),
         "database": _mod("database", purge_old_records=sync(
             "purge_old_records", lambda days: world.purged[0])),
@@ -282,6 +283,9 @@ def _install(monkeypatch, load, world: World):
             async_setup_proactive_audio=asyn("setup_proactive_audio"),
             async_unload_proactive_audio=asyn("unload_proactive_audio")),
         "eufy": _mod("eufy", all_camera_roles=lambda hass: world.eufy_roles,
+                     detection_kind=lambda t: {
+                         "person": "person", "stranger": "stranger",
+                         "identified_person": "known"}.get(t),
                      event_press=lambda old, new, now: (
                          world.eufy_press_calls.append((old, new)) or world.eufy_press)),
         "package_monitor": _mod(
@@ -930,17 +934,16 @@ async def test_nest_chime_fires_full_analysis_once_per_twelve_seconds(env, monke
     assert kw == {"doorbell": True}
 
 
-async def test_nest_person_is_silent_visitor_learning(env, monkeypatch):
+async def test_nest_person_is_noted_without_ai(env, monkeypatch):
     env.world.nest_map = {"d1": "camera.door"}
     await _setup(env)
     cb = env.hass.listeners["nest_event"]
-    for t in (100.0, 279.0, 280.0):
-        with _at(monkeypatch, t):
-            cb(_event({"device_id": "d1", "type": "camera_person"}))
+    with _at(monkeypatch, 100.0):
+        cb(_event({"device_id": "d1", "type": "camera_person"}))
     await env.hass.drain()
-    calls = env.world.calls("visitor_observation")
-    assert len(calls) == 2 and calls[0][0][2:] == ("boss", "camera.door")
+    assert env.world.calls("note_person") == [(("camera.door",), {})]
     assert not env.world.calls("auto_analyze")
+    assert env.hass._tasks == []
 
 
 async def test_nest_ignores_motion_unknown_devices_and_learning_off(env, monkeypatch):
@@ -1002,7 +1005,6 @@ async def test_frigate_and_nest_keep_their_own_camera_cooldown(env, monkeypatch)
         env.hass.listeners["nest_event"](_event({"device_id": "d1", "type": "person"}))
     await env.hass.drain()
     assert len(env.world.calls("auto_analyze")) == 1
-    assert len(env.world.calls("visitor_observation")) == 1
 
 
 # ── Eufy ────────────────────────────────────────────────────────────────────
@@ -1083,10 +1085,80 @@ async def test_eufy_stranger(env, monkeypatch):
         with _at(monkeypatch, t):
             cb(_change("binary_sensor.stranger"))
     await env.hass.drain()
-    assert len(env.world.calls("visitor_observation")) == 2
-    _a, kw = env.world.calls("record_event")[0]
-    assert kw == {"label": "person", "camera_entity": "camera.porch", "source": "eufy",
-                  "attribute": False, "detail": "stranger"}
+    calls = env.world.calls("record_event")
+    assert len(calls) == 2
+    assert calls[0][1] == {"label": "person", "camera_entity": "camera.porch",
+                           "source": "eufy", "attribute": False, "detail": "stranger"}
+    assert not env.world.calls("auto_analyze")
+
+
+DETECT = {"camera.door": {"ringing": "event.door_doorbell",
+                          "detection": "event.door_detection"}}
+
+
+def _detected(event_type, name="", old="2026-01-01T11:00:00+00:00"):
+    attrs = {"event_type": event_type}
+    if name:
+        attrs["person_name"] = name
+    return _event({"entity_id": "event.door_detection",
+                   "new_state": FakeState("event.door_detection",
+                                          "2026-01-01T12:00:00+00:00", attrs),
+                   "old_state": FakeState("event.door_detection", old) if old else None})
+
+
+@pytest.mark.parametrize("event_type, name, noted, known, stranger", [
+    ("person", "", True, False, False),
+    ("identified_person", "Alex", True, True, False),
+    ("stranger", "", True, False, True),
+    ("vehicle", "", False, False, False),
+])
+async def test_eufy_detection_event(env, monkeypatch, event_type, name, noted, known,
+                                    stranger):
+    env.world.eufy_roles = DETECT
+    await _setup(env)
+    ids, cb = env.world.state_tracks[0]
+    assert sorted(ids) == ["event.door_detection", "event.door_doorbell"]
+    with _at(monkeypatch, 5.0):
+        cb(_detected(event_type, name))
+    await env.hass.drain()
+    assert env.world.calls("note_person") == ([(("camera.door",), {})] if noted else [])
+    assert len(env.world.calls("log_event")) == (1 if known else 0)
+    details = [k["detail"] for _a, k in env.world.calls("record_event")]
+    assert details == (["known_person"] if known else ["stranger"] if stranger else [])
+    assert not env.world.calls("auto_analyze")
+
+
+async def test_eufy_detection_names_reach_recognition(env, monkeypatch):
+    env.world.eufy_roles = DETECT
+    await _setup(env)
+    _ids, cb = env.world.state_tracks[0]
+    with _at(monkeypatch, 5.0):
+        cb(_detected("identified_person", " Alex "))
+    assert env.world.calls("remember_recognition") == [
+        (("camera.door", "Alex", 1.0), {"source": "eufy"})]
+
+
+async def test_eufy_detection_that_is_not_fresh_is_ignored(env, monkeypatch):
+    env.world.eufy_roles = DETECT
+    await _setup(env)
+    _ids, cb = env.world.state_tracks[0]
+    env.world.eufy_press = False
+    with _at(monkeypatch, 5.0):
+        cb(_detected("identified_person", "Alex"))
+    assert not env.world.calls("note_person")
+    assert not env.world.calls("remember_recognition")
+
+
+async def test_eufy_detection_note_ignores_camera_watch(env, monkeypatch):
+    env.world.eufy_roles = DETECT
+    await _setup(env)
+    _ids, cb = env.world.state_tracks[0]
+    env.entry.runtime_data.runtime_config["camera_auto_analyze"] = False
+    with _at(monkeypatch, 5.0):
+        cb(_detected("stranger"))
+    await env.hass.drain()
+    assert env.world.calls("note_person") == [(("camera.door",), {})]
+    assert not env.world.calls("record_event")
 
 
 async def test_eufy_known_person_is_logged_not_analysed(env, monkeypatch):
@@ -1102,7 +1174,6 @@ async def test_eufy_known_person_is_logged_not_analysed(env, monkeypatch):
     (_a, kw), = env.world.calls("record_event")
     assert kw == {"label": "person", "camera_entity": "camera.porch", "source": "eufy",
                   "detail": "known_person"}
-    assert not env.world.calls("visitor_observation")
 
 
 async def test_eufy_person_and_stranger_need_visitor_learning(env, monkeypatch):

@@ -1274,32 +1274,6 @@ async def test_auto_analyse_doorbell(cam, flows, fake_hass, monkeypatch):
     assert seen == [(fake_hass, "C", "sir", "tts.x", ["m.k"], "camera.d", "Ring")]
 
 
-async def test_visitor_observation(cam, flows, fake_hass, monkeypatch):
-    flows.media = b"EV"
-    flows.results = [{"success": True}]
-    await cam.async_visitor_observation(fake_hass, "C", "sir", "camera.door")
-    assert flows.calls[0] == {"slept": 2}
-    call = flows.calls[1]
-    assert call["force"] == [b"small:EV"] and call["tts"] is None and call["speakers"] == []
-    assert call["data"]["announce"] is False and call["gate"] is True
-    assert call["background"] is True
-    assert call["data"]["prompt"].startswith("A person was detected at the door (no doorbell")
-    assert flows.logged == [("Door", "camera.door", "visitor", {"success": True})]
-
-
-async def test_visitor_observation_live_and_nothing(cam, flows, fake_hass, monkeypatch):
-    frames = [b"LIVE", None]
-
-    async def best(hass, eid):
-        return frames.pop(0)
-    monkeypatch.setattr(cam, "_get_best_image", best)
-    flows.results = [{"success": False}]
-    await cam.async_visitor_observation(fake_hass, "C", "sir", "camera.door")
-    assert flows.calls[1]["force"] == [b"small:LIVE"] and flows.logged == []
-    await cam.async_visitor_observation(fake_hass, "C", "sir", "camera.door")
-    assert len([c for c in flows.calls if "data" in c]) == 1
-
-
 def test_fake_call(cam):
     assert cam._FakeCall({"a": 1}).data == {"a": 1}
 

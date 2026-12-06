@@ -85,12 +85,8 @@ def camera_calls(monkeypatch):
                        doorbell=False):
         calls.append(("analyze", entity_id))
 
-    async def _visitor(hass, client, honorific, entity_id):
-        calls.append(("visitor", entity_id))
-
     monkeypatch.setattr(camera, "_nest_device_to_camera",
                         lambda hass, device_id: f"camera.{device_id}")
-    monkeypatch.setattr(camera, "async_visitor_observation", _visitor)
     monkeypatch.setattr(nova, "async_auto_analyze_on_event", _analyze)
     return calls
 
@@ -135,22 +131,6 @@ async def test_auto_flag_keeps_boolean_coercion(hass, camera_calls, value, fires
     entry.runtime_data.runtime_config["camera_auto_analyze"] = value
     await _chime(hass, "d1")
     assert bool(camera_calls) is fires
-
-
-async def test_visitor_learning_flag_is_live(hass, camera_calls):
-    entry = await _setup(hass)
-    rc = entry.runtime_data.runtime_config
-    rc["camera_auto_analyze"] = True
-    rc.pop("visitor_learning", None)
-
-    await _person(hass, "p1")                      # default: on
-    assert camera_calls == [("visitor", "camera.p1")]
-    rc["visitor_learning"] = "false"
-    await _person(hass, "p2")
-    assert camera_calls == [("visitor", "camera.p1")]
-    rc["visitor_learning"] = True
-    await _person(hass, "p3")
-    assert camera_calls[-1] == ("visitor", "camera.p3")
 
 
 async def test_frigate_motion_flag_defaults_off_and_is_live(hass, camera_calls):
