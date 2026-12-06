@@ -100,3 +100,18 @@ def test_a_replaced_cache_heals_itself(cfg, monkeypatch):
     assert cfg.get("a", "fallback") == "fallback"
     cfg.set("b", 2)
     assert cfg.get_all() == {"b": 2}
+
+
+@pytest.mark.parametrize("saved, default, expected", [
+    ('{"den": "media_player.den"}', {}, {"den": "media_player.den"}),  # as the panel saves it
+    ({"den": "media_player.den"}, {}, {"den": "media_player.den"}),    # as a hand edit or a migration
+    ('["light.a"]', [], ["light.a"]),
+    (["light.a"], [], ["light.a"]),
+    ('["light.a"]', {}, {}),           # the wrong shape gives the default
+    ("not json", [], []),
+    ("", {}, {}),
+    (None, [], []),
+])
+def test_a_json_setting_reads_back_decoded(cfg, monkeypatch, saved, default, expected):
+    monkeypatch.setattr(cfg, "get", lambda key, d=None: saved if key == "k" else d)
+    assert cfg.get_json("k", default) == expected

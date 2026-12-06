@@ -491,7 +491,6 @@
   "No face recognition source found. Set up Frigate face recognition or Double Take, and make sure Home Assistant has MQTT. Recent faces appear here once one of them names someone.": "未找到人脸识别来源。请设置 Frigate 或 Double Take 的人脸识别，并确保 Home Assistant 已配置 MQTT。一旦其中之一识别出某人，最近的人脸就会显示在这里。",
   "No faces seen recently. Names appear here when Frigate or Double Take recognises someone.": "最近未见到人脸。Frigate 或 Double Take 识别出某人后，名称会显示在这里。",
   "No goals yet.": "尚无目标。",
-  "No intrusion events recorded yet.": "尚无入侵事件记录。",
   "No intrusion snapshots captured. This stays empty unless Nova confirms an intruder on camera.": "未捕获入侵快照。除非 Nova 在摄像头中确认有入侵者，否则此处保持为空。",
   "No matches. Try different words, or ingest more documents.": "无匹配结果。请尝试其他词语，或导入更多文档。",
   "No notification services found.": "未找到通知服务。",
@@ -953,7 +952,6 @@
   "{done}/{total} DONE": "{done}/{total} 已完成",
   "{done}/{total} STEPS": "{done}/{total} 步",
   "{kw} kW · OVER PEAK": "{kw} kW · 超过峰值",
-  "{labelled}/{events} labelled": "已标记 {labelled}/{events}",
   "{model} — not in the live list": "{model}——不在实时列表中",
   "{name} added.": "已添加 {name}。",
   "{name} is already a resident.": "{name} 已是住户。",
@@ -1371,5 +1369,6 @@
   "Check for parcels": "检查包裹",
   "for the camera that sees where parcels are left": "用于能看到包裹放置位置的摄像头",
   "only the cameras set to check for parcels below": "仅限下方设为检查包裹的摄像头",
-  "Uses its own package sensors": "使用自己的包裹传感器"
+  "Uses its own package sensors": "使用自己的包裹传感器",
+  "Undo": "撤销"
 }

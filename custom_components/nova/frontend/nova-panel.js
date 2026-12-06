@@ -2,7 +2,7 @@
  * frontend/src/. Edit the sources there, then run the build. */
 /*
  * Nova Command Center Panel.
- * v8.89.3
+ * v8.90.0
  *
  * Started life as "Command Center" — a genuinely separate implementation
  * from the original Classic UI, built with full creative freedom over
@@ -78,7 +78,7 @@ class NovaPanel extends HTMLElement {
   connectedCallback() {
     if (!window.__novaBannerLogged) {
       window.__novaBannerLogged = true;
-      console.log("%c Nova Panel %c v8.89.3 ",
+      console.log("%c Nova Panel %c v8.90.0 ",
         "color: #f4b860; background: #1e0d06; padding: 2px 6px;",   // colour-ok: the browser console banner, not the panel
         "color: #e2542f; background: #050403; padding: 2px 6px;");   // colour-ok: the browser console banner, not the panel
     }
@@ -115,6 +115,7 @@ class NovaPanel extends HTMLElement {
     this._coreStop();
     this._presentStop();
     if (this._heroTypeTimer) { clearTimeout(this._heroTypeTimer); this._heroTypeTimer = null; }
+    if (this._ilogUndoTimer) { clearTimeout(this._ilogUndoTimer); this._ilogUndoTimer = null; }
     this._stopEnergyFlowPoll();
     if (this._flowVisListener) {
       document.removeEventListener("visibilitychange", this._flowVisListener);
@@ -1420,13 +1421,30 @@ ${this._dockHtml()}`;
     const title = key => this._esc(key.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase()));
     const surest = (a, b) => (b.confidence || 0) - (a.confidence || 0);
     const habit = r => `
-            <div class="cfg-row">
+            <div class="cfg-row" data-id="${r.id}">
               <label>${this._esc(r.description)}</label>
-              <span class="toggle-desc">${Math.round((r.confidence || 0) * 100)}% · ×${r.occurrences || "?"}</span>
+              <div style="display:flex;align-items:center;gap:6px">
+                <span class="toggle-desc">${Math.round((r.confidence || 0) * 100)}% · ×${r.occurrences || "?"}</span>
+                <button class="new-routine-forget danger" data-id="${r.id}" title="${this._tHtml("Forget")}" aria-label="${this._tHtml("Forget")}">✕</button>
+              </div>
             </div>`;
     this._setHtml(box, people
       .map(person => `<div class="mode-bind-head">${title(person)}</div>${groups[person].slice().sort(surest).map(habit).join("")}`)
       .join(""));
+    this._memBind(box, ".new-routine-forget", id => this._forgetPersonRoutine(id));
+  }
+
+  // A routine learned from something that no longer behaves that way can be
+  // removed by hand; analysis also drops one it has not found for 30 days.
+  async _forgetPersonRoutine(id) {
+    if (!this._hass) return;
+    const all = Object.values(this._personRoutines?.groups || {}).flat();
+    const routine = all.find(r => r.id === id);
+    if (!window.confirm(this._t("Forget \"{name}\"?", { name: routine ? routine.description : "" }))) return;
+    const { reply, failed, err } = await this._memAsk({ type: "nova/forget_person_routine", routine_id: id });
+    if (failed) this._fail(err, "forget");
+    else this._personRoutines = { groups: reply?.routines || {} };
+    this._renderPersonRoutines();
   }
 
   _renderKnowledgeList() {
@@ -1676,6 +1694,8 @@ ${this._dockHtml()}`;
   // this tab only shows Nova's state and sends its exact websocket actions.
   // The timeout select and vision toggle save through _saveSetting like
   // the controls on the Settings tab.
+  static INTRUSION_UNDO_MS = 10000;   // how long a labelled event offers Undo
+
   _htmlIntrusion() {
     return `
         <div class="panel">
@@ -1797,7 +1817,7 @@ ${this._dockHtml()}`;
       const log = await this._intrSend("log", { limit: 40 });
       this._ilog = log;
       const tally = log?.learning || {};
-      if (learned) this._setText(learned, this._t("{labelled}/{events} labelled", { labelled: tally.labeled || 0, events: tally.events || 0 }));
+      if (learned) this._setText(learned, this._t("{count} waiting", { count: tally.waiting || 0 }));
       this._setHtml(body, this._renderIntrusionLogHtml(log));
       this._wireIntrusionLabels();
     } catch (_) {
@@ -1807,14 +1827,15 @@ ${this._dockHtml()}`;
 
   _renderIntrusionLogHtml(res) {
     const events = (res && res.events) || [];
-    if (!events.length) return `<div class="stub-body">No intrusion events recorded yet.</div>`;
+    // Only events still waiting for a label come back: a labelled or
+    // called-off one is handled, so it is not shown.
+    if (!events.length) return `<div class="stub-body">${this._tHtml("ALL QUIET · NOTHING NEEDS YOU RIGHT NOW")}</div>`;
     const quiet = ((res.learning || {}).damped_patterns || []).length;
     const head = quiet
       ? `<div class="stub-body">${this._tHtml(quiet === 1 ? "Nova has learned {count} benign pattern — low-confidence alerts for these stay quiet." : "Nova has learned {count} benign patterns — low-confidence alerts for these stay quiet.", { count: quiet })}</div>`
       : "";
     const tone = { confirmed: "diag-down", unresolved: "diag-warn", investigating: "diag-off" };
     const row = e => {
-      const label = e.label || "", on = v => (label === v ? " mode-chip-on" : "");
       return `<div class="new-ilog-item" data-ev="${this._esc(e.id)}">
         <div class="cfg-row">
           <span class="${tone[e.kind] || "diag-off"}">${this._esc((e.kind || "").toUpperCase())}</span>
@@ -1823,9 +1844,8 @@ ${this._dockHtml()}`;
         <div class="toggle-desc">${this._esc(e.breach || e.camera || "activity")}${e.reason ? " — " + this._esc(e.reason) : ""}</div>
         ${e.image_b64 ? `<img class="intr-img" src="data:image/jpeg;base64,${e.image_b64}" alt="snapshot">` : ""}
         <div class="mode-grid">
-          <button class="mode-chip new-ilog-btn${on("real")}" data-label="real">Real</button>
-          <button class="mode-chip new-ilog-btn${on("false")}" data-label="false">False alarm</button>
-          ${label ? `<button class="mode-chip new-ilog-btn" data-label="">Clear</button>` : ""}
+          <button class="mode-chip new-ilog-btn" data-label="real">Real</button>
+          <button class="mode-chip new-ilog-btn" data-label="false">False alarm</button>
         </div>
       </div>`;
     };
@@ -1836,13 +1856,35 @@ ${this._dockHtml()}`;
     const body = this.shadowRoot?.getElementById("newIlogBody");
     if (!body) return;
     body.querySelectorAll(".new-ilog-btn").forEach(btn => btn.addEventListener("click", async () => {
-      const eventId = btn.closest(".new-ilog-item")?.getAttribute("data-ev");
+      const item = btn.closest(".new-ilog-item");
+      const eventId = item?.getAttribute("data-ev");
       if (!eventId || !this._hass) return;
       try {
         await this._intrSend("label", { event_id: eventId, label: btn.getAttribute("data-label") });
-        await this._fetchIntrusionLog();
+        this._offerIntrusionUndo(item, eventId);
       } catch (err) { this._fail(err, "intrusion label"); }
     }));
+  }
+
+  // A labelled event is handled, so it leaves the log, but not at once: for
+  // INTRUSION_UNDO_MS it stays with an Undo button, in case of a mis-tap.
+  _offerIntrusionUndo(item, eventId) {
+    const grid = item?.querySelector(".mode-grid");
+    if (!grid) return;
+    clearTimeout(this._ilogUndoTimer);
+    this._setHtml(grid, `<button class="mode-chip new-ilog-undo">${this._tHtml("Undo")}</button>`);
+    grid.querySelector(".new-ilog-undo").addEventListener("click", async () => {
+      clearTimeout(this._ilogUndoTimer);
+      this._ilogUndoTimer = null;
+      try {
+        await this._intrSend("label", { event_id: eventId, label: "" });
+      } catch (err) { this._fail(err, "intrusion undo"); }
+      await this._fetchIntrusionLog();
+    });
+    this._ilogUndoTimer = setTimeout(() => {
+      this._ilogUndoTimer = null;
+      this._fetchIntrusionLog();
+    }, NovaPanel.INTRUSION_UNDO_MS);
   }
 
   _wireIntrusion() {

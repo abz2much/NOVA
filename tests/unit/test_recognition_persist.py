@@ -108,3 +108,15 @@ def test_stopping_cancels_a_pending_save_and_writes_now(rec, monkeypatch):
         assert rec._SAVE_HANDLE is None      # nothing new is scheduled after stop
     finally:
         loop.close()
+
+
+def test_a_save_leaves_out_sightings_older_than_a_day(rec, tmp_path, monkeypatch):
+    import types
+    rec.remember_recognition("hall", "Old", 80.0, source="frigate")
+    rec._FACE_LOG[-1]["ts"] = rec._utcnow() - timedelta(hours=25)
+    rec.remember_recognition("hall", "New", 80.0, source="frigate")
+    monkeypatch.setattr(rec, "_HASS", types.SimpleNamespace(
+        async_add_executor_job=lambda fn, *a: fn(*a)))
+    rec._save_now()
+    saved = json.loads((tmp_path / "recent_faces.json").read_text())
+    assert [e["name"] for e in saved["faces"]] == ["New"]

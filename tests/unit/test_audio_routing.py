@@ -503,3 +503,11 @@ def test_notify_only_flag(ar, load, fake_hass, cfg, monkeypatch):
         raise RuntimeError("unreadable")
     monkeypatch.setattr(load("nova_config"), "announce_notify_only", broken)
     assert ar.notify_only_enabled(fake_hass) is False
+
+
+def test_room_speakers_saved_by_the_panel_are_read(ar, fake_hass, cfg):
+    """The panel saves them as JSON text; reading that as a table raised and
+    left the alert with no speaker."""
+    fake_hass.states.set("media_player.den", "idle")
+    cfg["room_speakers"] = '{"den": "media_player.den"}'
+    assert ar.room_speaker(fake_hass, "den") == "media_player.den"

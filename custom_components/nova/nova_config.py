@@ -186,6 +186,15 @@ def get(key: str, default: Any = None) -> Any:
         return _cache_dict().get(key, default)
 
 
+def get_json(key: str, default: Any) -> Any:
+    """A setting kept as a JSON list or object, decoded. The panel saves these
+    as JSON text, a hand edit or a migration as the list or object itself.
+    Text that does not parse, or a value of another shape than `default`,
+    gives `default`."""
+    from .settings_schema import decode_json
+    return decode_json(get(key, default), default)
+
+
 def get_all() -> dict:
     """A copy of every setting in config.json."""
     _ensure_loaded()

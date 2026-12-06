@@ -294,7 +294,7 @@ _ALL = (
     # A spoken alert that ends in "?" opens the satellite mic in that room
     # for the answer. Off unless switched on; never for high or critical.
     _b("proactive_question_listen", False),
-    # Days of pattern history to keep (7 to 365). The daily purge trims past
+    # Days of pattern history to keep (7 to 90). The daily purge trims past
     # it and compacts the database; chats stay at 30 days or less.
     _n("data_retention_days", 90),
     _u("llm_base_url"),
@@ -359,6 +359,19 @@ def valid_kind(key: str, value: Any) -> bool:
         except ValueError:
             return False
     return False
+
+
+def decode_json(value: Any, default: Any) -> Any:
+    """A JSON kind setting as it is used: the list or object itself. The panel
+    saves these as JSON text, a hand edit or a migration as the value. Text
+    that does not parse, or a value of another shape than `default`, gives
+    `default`."""
+    if isinstance(value, str):
+        try:
+            value = json.loads(value) if value.strip() else default
+        except ValueError:
+            return default
+    return value if isinstance(value, type(default)) else default
 
 
 _KIND_WORDING = {

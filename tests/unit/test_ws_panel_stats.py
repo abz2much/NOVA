@@ -105,25 +105,19 @@ def test_person_routines_empty(mod, analyzer):
 
 # ── _get_goals ───────────────────────────────────────────────────────────────
 
-def test_goals_are_shaped_for_the_panel(mod, load, monkeypatch):
+def test_only_active_goals_are_shaped_for_the_panel(mod, load, monkeypatch):
     goals = load("goals")
-    seen = {}
-
-    def recent(limit):
-        seen["limit"] = limit
-        return [
-            {"id": "g1", "title": "Tidy", "outcome": "done", "status": "closed",
-             "steps": [{"status": "done"}, {"status": "open"}, {"status": "done"}],
-             "next_check_ts": "t1", "deadline_ts": 5, "last_result": "ok",
-             "updated_ts": "t2"},
-            {"id": "g2"},
-        ]
-
-    monkeypatch.setattr(goals, "recent", recent)
+    monkeypatch.setattr(goals, "recent", lambda limit: [{"id": "g0", "status": "done"}])
+    monkeypatch.setattr(goals, "active", lambda: [
+        {"id": "g1", "title": "Tidy", "outcome": "done", "status": "active",
+         "steps": [{"status": "done"}, {"status": "open"}, {"status": "done"}],
+         "next_check_ts": "t1", "deadline_ts": 5, "last_result": "ok",
+         "updated_ts": "t2"},
+        {"id": "g2"},
+    ])
     out = mod._get_goals()
-    assert seen["limit"] == 20
     assert out[0] == {
-        "id": "g1", "title": "Tidy", "outcome": "done", "status": "closed",
+        "id": "g1", "title": "Tidy", "outcome": "done", "status": "active",
         "steps_done": 2, "steps_total": 3,
         "steps": [{"status": "done"}, {"status": "open"}, {"status": "done"}],
         "next_check_ts": "t1", "deadline_ts": 5, "last_result": "ok", "updated_ts": "t2"}
@@ -131,12 +125,13 @@ def test_goals_are_shaped_for_the_panel(mod, load, monkeypatch):
         "id": "g2", "title": "", "outcome": "", "status": "active",
         "steps_done": 0, "steps_total": 0, "steps": [],
         "next_check_ts": "", "deadline_ts": None, "last_result": "", "updated_ts": ""}
+    assert len(out) == 2
 
 
 def test_goals_never_raise(mod, load, monkeypatch):
-    def boom(limit):
+    def boom():
         raise RuntimeError("store unavailable")
-    monkeypatch.setattr(load("goals"), "recent", boom)
+    monkeypatch.setattr(load("goals"), "active", boom)
     assert mod._get_goals() == []
 
 

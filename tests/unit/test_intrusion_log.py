@@ -126,7 +126,7 @@ def test_a_label_is_stored_on_the_event(ilog, label):
     event = ilog.record_event("investigating", breach_area="kitchen")
     result = ilog.label_event(event["id"], label)
     assert result == {"ok": True, "id": event["id"], "label": label}
-    stored = ilog.get_log()[0]
+    stored = ilog._log[-1]
     assert stored["label"] == label
     assert stored["label_source"] == ilog.LABEL_SOURCE_PANEL
 
@@ -135,7 +135,7 @@ def test_a_label_is_stored_on_the_event(ilog, label):
 def test_an_unknown_label_is_refused_and_changes_nothing(ilog, bad):
     event = ilog.record_event("investigating")
     assert ilog.label_event(event["id"], bad)["ok"] is False
-    assert ilog.get_log()[0]["label"] is None
+    assert ilog._log[-1]["label"] is None
 
 
 def test_labelling_a_missing_event_is_refused(ilog):
@@ -147,7 +147,7 @@ def test_a_label_can_be_taken_back(ilog, blank):
     event = ilog.record_event("investigating")
     ilog.label_event(event["id"], "false")
     assert ilog.label_event(event["id"], blank)["ok"] is True
-    stored = ilog.get_log()[0]
+    stored = ilog._log[-1]
     assert stored["label"] is None
     assert stored["label_source"] is None
 
@@ -226,6 +226,7 @@ def test_the_learning_summary(ilog):
     summary = ilog.learning_summary()
     assert summary["events"] == ilog._LEARN_MIN_FALSE + 1
     assert summary["labeled"] == ilog._LEARN_MIN_FALSE
+    assert summary["waiting"] == 1
     assert summary["damped_patterns"] == ["kitchen|4"]
     assert summary["patterns"]["kitchen|4"] == {"false": ilog._LEARN_MIN_FALSE, "real": 0}
     assert summary["min_false_to_damp"] == ilog._LEARN_MIN_FALSE
@@ -243,3 +244,70 @@ def test_a_fault_while_judging_means_no_damping(ilog, monkeypatch):
 
     monkeypatch.setattr(ilog, "pattern_verdict", broken)
     assert ilog.should_damp_weak_alert("kitchen", None) is False
+
+
+# ── handled events go, and nothing is kept past 90 days ────────────────────
+
+def test_a_labelled_event_leaves_the_panel_list(ilog):
+    first = ilog.record_event("investigating", reason="labelled")
+    ilog.record_event("investigating", reason="waiting")
+    ilog.label_event(first["id"], "false")
+    assert [ev["reason"] for ev in ilog.get_log()] == ["waiting"]
+
+
+def test_a_called_off_alert_leaves_the_panel_list(ilog, clock):
+    ilog.record_event("investigating", reason="called off")
+    ilog._label_call_off(None, clock.now)
+    assert ilog.get_log() == []
+
+
+def test_events_older_than_90_days_are_deleted(ilog, clock):
+    ilog.record_event("investigating", reason="old")
+    clock.now = NOON + 91 * 86400
+    ilog.record_event("investigating", reason="new")
+    assert [ev["reason"] for ev in ilog._log] == ["new"]
+    assert [ev["reason"] for ev in json.loads(ilog.LOG_PATH.read_text())] == ["new"]
+
+
+def test_labels_count_for_90_days(ilog):
+    assert ilog._LEARN_WINDOW == 90 * 86400
+
+
+def test_the_learning_summary_counts_only_labels_inside_the_window(ilog, clock):
+    mark_false(ilog, ilog._LEARN_MIN_FALSE)
+    clock.now = NOON + ilog._LEARN_WINDOW - 3600     # still kept, out of the window
+    for ev in ilog._log:
+        ev["ts"] -= 7200
+    summary = ilog.learning_summary()
+    assert summary["labeled"] == 0
+    assert summary["damped_patterns"] == []
+
+
+def test_a_call_off_hides_the_whole_incident_and_labels_only_the_first_alert(ilog, clock):
+    ilog.record_event("investigating", breach_area="kitchen")
+    ilog.record_event("unresolved", breach_area="kitchen")
+    ilog.dismiss_intrusion("panel")
+    assert ilog.get_log() == []
+    assert ilog.pattern_verdict("kitchen", None)["false_count"] == 1
+
+
+def test_acknowledging_hides_the_incident_without_a_label(ilog, clock):
+    ilog.record_event("investigating", breach_area="kitchen")
+    ilog.record_event("confirmed", breach_area="kitchen")
+    ilog.acknowledge("panel")
+    assert ilog.get_log() == []
+    assert ilog.learning_summary()["waiting"] == 0
+    assert not any(ev.get("label") for ev in ilog._log)
+
+
+def test_handling_leaves_older_incidents_waiting(ilog, clock):
+    ilog.record_event("investigating", reason="yesterday")
+    clock.now += 86400
+    ilog.record_event("investigating", reason="now")
+    ilog.acknowledge("panel")
+    assert [ev["reason"] for ev in ilog.get_log()] == ["yesterday"]
+
+
+def test_an_event_with_an_odd_time_does_not_break_the_summary(ilog):
+    ilog._log.append({"id": "x", "ts": "soon", "label": "false"})
+    assert ilog.learning_summary()["events"] == 1

@@ -21,6 +21,10 @@ global.window = window; global.document = window.document;
 // jsdom doesn't implement window.confirm (always undefined/falsy) — both
 // panels' document-delete flows gate on it, so stub it to auto-confirm.
 window.confirm = () => true;
+// The learned routines the fake server holds; forgetting one removes it.
+let _routinesFake = [
+  { id: 1, pattern_type: "time_routine", description: "office light turns on around 07:00 most days when Username is home", confidence: 0.82, occurrences: 9, last_seen: "2026-07-13" },
+];
 // jsdom's own window.prompt exists but a runtime reassignment (e.g. a test
 // setting window.prompt = fn after the component scripts are already
 // eval'd) isn't visible to bare `prompt(...)` calls inside that eval'd
@@ -323,9 +327,11 @@ const hass = {
       { ts: "09:05", urgency: "high", tag: "SAFETY", msg: "garage door left open" },
     ] };
     if (m.type === "nova/get_cognitive_status") return { learning: { days_of_data: 48, state_changes: 217802, commands: 93, suggestions: 0 }, ignore_rules: 0 };
-    if (m.type === "nova/get_person_routines") return { routines: { username: [
-      { id: 1, pattern_type: "time_routine", description: "office light turns on around 07:00 most days when Username is home", confidence: 0.82, occurrences: 9, last_seen: "2026-07-13" },
-    ] } };
+    if (m.type === "nova/get_person_routines") return { routines: { username: _routinesFake.slice() } };
+    if (m.type === "nova/forget_person_routine") {
+      _routinesFake = _routinesFake.filter(r => r.id !== m.routine_id);
+      return { removed: true, routines: { username: _routinesFake.slice() } };
+    }
     if (m.type === "nova/get_knowledge") return { facts: _knownFacts, pending: _pendingFacts, stats: {} };
     if (m.type === "nova/list_relations") return { pending: _relPending, confirmed: _relConfirmed, counts: { pending: _relPending.length, confirmed: _relConfirmed.length }, cap: 500 };
     if (m.type === "nova/relation_action") {
@@ -428,8 +434,8 @@ const hass = {
           breach: "kitchen window", breach_area: "kitchen", camera: "camera.kitchen",
           snapshot_path: "/config/nova/intrusion/a.jpg", image_b64: "ZmFrZQ==", label: null },
         { id: "evt_2", ts: 1785999000, kind: "unresolved", reason: "no response",
-          breach: "kitchen window", breach_area: "kitchen", snapshot_path: "", label: "false" },
-      ], learning: { events: 2, labeled: 1, patterns: {}, damped_patterns: ["kitchen|4"], min_false_to_damp: 3 } };
+          breach: "kitchen window", breach_area: "kitchen", snapshot_path: "", label: null },
+      ], learning: { events: 5, labeled: 3, waiting: 2, patterns: {}, damped_patterns: ["kitchen|4"], min_false_to_damp: 3 } };
       if (m.action === "label") { _intrLabelCalls.push({ event_id: m.event_id, label: m.label }); return { ok: true, id: m.event_id, label: m.label,
         learning: { events: 2, labeled: 2, patterns: {}, damped_patterns: [], min_false_to_damp: 3 } }; }
       if (m.action === "learning") return { events: 2, labeled: 1, patterns: {}, damped_patterns: [], min_false_to_damp: 3 };
@@ -4287,6 +4293,14 @@ if (require.main === module) setTimeout(async () => {
   checks.push(["memory tab: forgetting a fact removes it via nova/forget_knowledge",
     !/trash day/.test(sRoot.getElementById("newMemList")?.textContent || "")]);
 
+  const forgetRoutine = sRoot.querySelector('.new-routine-forget[data-id="1"]');
+  forgetRoutine?.click();
+  await new Promise(r => setTimeout(r, 20));
+  sRoot = elNew.shadowRoot;
+  checks.push(["memory tab: a learned routine has a forget button that removes it via nova/forget_person_routine",
+    !!forgetRoutine && forgetRoutine.classList.contains("danger")
+    && !/office light turns on/.test(sRoot.getElementById("newProutineList")?.textContent || "")]);
+
   // Relations: pending ones can be confirmed, edited or rejected, confirmed
   // ones can be removed. Nothing pending is presented as known.
   sRoot = elNew.shadowRoot;
@@ -4553,18 +4567,28 @@ if (require.main === module) setTimeout(async () => {
       sRoot.querySelectorAll(".new-ilog-item").length === 2
       && /CONFIRMED/.test(sRoot.getElementById("newIlogBody")?.textContent || "")
       && !!sRoot.querySelector(".intr-img")
-      && /1\/2 labelled/.test(sRoot.getElementById("newIlogLearn")?.textContent || "")],
-    ["intrusion log: an already-labelled event shows its CLEAR option, marks the right button active",
+      && /2 waiting/.test(sRoot.getElementById("newIlogLearn")?.textContent || "")],
+    ["intrusion log: a waiting event offers Real and False alarm, and no Clear",
       (() => {
         const item2 = sRoot.querySelector('.new-ilog-item[data-ev="evt_2"]');
-        return !!item2 && !!item2.querySelector('.new-ilog-btn[data-label=""]')
-          && item2.querySelector('.new-ilog-btn[data-label="false"]')?.classList.contains("mode-chip-on");
+        return !!item2 && !!item2.querySelector('.new-ilog-btn[data-label="false"]')
+          && !item2.querySelector('.new-ilog-btn[data-label=""]');
       })()],
+    ["intrusion log: with nothing waiting it says all quiet",
+      /ALL QUIET/.test(elNew._renderIntrusionLogHtml({ events: [], learning: { waiting: 0 } }))],
   );
   sRoot.querySelector('.new-ilog-item[data-ev="evt_1"] .new-ilog-btn[data-label="real"]').click();
   await new Promise(r => setTimeout(r, 20));
   checks.push(["intrusion log: labelling an event calls nova/intrusion label with the right event/label",
     _intrLabelCalls.some(c => c.event_id === "evt_1" && c.label === "real")]);
+  checks.push(["intrusion log: a labelled event offers Undo before it leaves",
+    !!sRoot.querySelector('.new-ilog-item[data-ev="evt_1"] .new-ilog-undo')
+    && !sRoot.querySelector('.new-ilog-item[data-ev="evt_1"] .new-ilog-btn')]);
+  sRoot.querySelector('.new-ilog-item[data-ev="evt_1"] .new-ilog-undo').click();
+  await new Promise(r => setTimeout(r, 20));
+  checks.push(["intrusion log: Undo clears the label",
+    _intrLabelCalls.some(c => c.event_id === "evt_1" && c.label === "")
+    && !elNew._ilogUndoTimer]);
 
   // ── New look: Suggestions tab (ported from Classic's own Suggestions tab) ──
   // Data rides on the same nova/get_panel_data payload already polled for
@@ -4767,8 +4791,8 @@ if (require.main === module) setTimeout(async () => {
       geometry: "a836aa626ac3def0",
       floorHelpers: "923ab6caa41608ad",   // 8.74.0: an open lock pin takes the theme's red (8.85.2: structural fingerprint)
       editorMarkup: "bcc04281b3147567",   // 8.75.0: plan labels in the main font, sizes and corners on the scale (8.85.2: structural)
-      memoryMarkup: "c45830d8a216729e",   // 8.75.1: button labels in normal case (8.85.2: structural)
-      intrusionMarkup: "3b0b68bfbdbb2fc3",   // 8.75.1: button labels in normal case (8.85.2: structural)
+      memoryMarkup: "6746c5995d276438",   // 8.75.1: button labels in normal case (8.85.2: structural; 8.89.4: routine forget button)
+      intrusionMarkup: "7943466881ea2de8",   // 8.90.0: only events waiting for a label, no Clear
       editorDrag: "eb48d5e0572a8041",   // 8.73.0: a press under 4px is a tap; zoom limits keep the plan's shape
     };
     // The screen reader pass numbers the ids it adds (a11y-1, a11y-2…) in

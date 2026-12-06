@@ -98,7 +98,6 @@
   "NOT SET UP": "NENASTAVENÉ",
   "NOTIFICATIONS": "OZNÁMENIA",
   "No camera entities in Home Assistant.": "V Home Assistant nie sú žiadne entity kamier.",
-  "No intrusion events recorded yet.": "Zatiaľ neboli zaznamenané žiadne udalosti vniknutia.",
   "No rooms detected yet.": "Zatiaľ neboli zistené žiadne miestnosti.",
   "No specific entities added.": "Neboli pridané žiadne konkrétne entity.",
   "Notification — test phone push": "Oznámenie — test push do telefónu",
@@ -1279,7 +1278,6 @@
   "{done}/{total} DONE": "{done}/{total} HOTOVO",
   "{done}/{total} STEPS": "{done}/{total} KROKOV",
   "{kw} kW · OVER PEAK": "{kw} kW · NAD ŠPIČKOU",
-  "{labelled}/{events} labelled": "{labelled}/{events} označených",
   "{model} — not in the live list": "{model} – nie je v živom zozname",
   "{name} added.": "{name} pridané.",
   "{name} is already a resident.": "{name} už je obyvateľ.",
@@ -1376,5 +1374,6 @@
   "Check for parcels": "Hľadať balíky",
   "for the camera that sees where parcels are left": "pre kameru, ktorá vidí, kam sa balíky odkladajú",
   "only the cameras set to check for parcels below": "len kamery nižšie nastavené na hľadanie balíkov",
-  "Uses its own package sensors": "Používa vlastné senzory balíkov"
+  "Uses its own package sensors": "Používa vlastné senzory balíkov",
+  "Undo": "Späť"
 }

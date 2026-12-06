@@ -98,7 +98,6 @@
   "NOT SET UP": "NÃO CONFIGURADO",
   "NOTIFICATIONS": "NOTIFICAÇÕES",
   "No camera entities in Home Assistant.": "Sem entidades de câmera no Home Assistant.",
-  "No intrusion events recorded yet.": "Ainda não há eventos de intrusão.",
   "No rooms detected yet.": "Ainda nenhum cômodo detectado.",
   "No specific entities added.": "Nenhuma entidade específica adicionada.",
   "Notification — test phone push": "Notificação — testar envio para celular",
@@ -914,7 +913,6 @@
   "{done}/{total} DONE": "{done}/{total} CONCLUÍDO",
   "{done}/{total} STEPS": "{done}/{total} ETAPAS",
   "{kw} kW · OVER PEAK": "{kw} kW · ACIMA DO PICO",
-  "{labelled}/{events} labelled": "{labelled}/{events} marcados",
   "{model} — not in the live list": "{model} — fora da lista ao vivo",
   "{name} added.": "{name} adicionado.",
   "{name} is already a resident.": "{name} já é morador.",
@@ -1376,5 +1374,6 @@
   "Check for parcels": "Procurar encomendas",
   "for the camera that sees where parcels are left": "para a câmera que vê onde as encomendas são deixadas",
   "only the cameras set to check for parcels below": "apenas as câmeras abaixo configuradas para procurar encomendas",
-  "Uses its own package sensors": "Usa os próprios sensores de encomendas"
+  "Uses its own package sensors": "Usa os próprios sensores de encomendas",
+  "Undo": "Desfazer"
 }

@@ -394,7 +394,11 @@ _COMPONENTS = (
             "CREATE INDEX IF NOT EXISTS idx_pp_person ON person_patterns(person)",
         ),
         # v2: routines are identified by what they are, not by their wording.
-        columns=(Column("person_patterns", "routine_key", "TEXT"),),
+        # forgotten_at: when the user forgot it from the Memory tab. The row
+        # stays as a record for FORGET_FOR_DAYS so the routine is not learned
+        # straight back, then goes.
+        columns=(Column("person_patterns", "routine_key", "TEXT"),
+                 Column("person_patterns", "forgotten_at", "TEXT")),
         post=("CREATE INDEX IF NOT EXISTS idx_pp_key "
               "ON person_patterns(person, pattern_type, routine_key)",),
         data=(DataStep(2, _PERSON_ROUTINES_V2),),

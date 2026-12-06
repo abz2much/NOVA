@@ -505,3 +505,19 @@ def test_ai_roles_runs_off_the_event_loop(sh):
     import inspect
     src = inspect.getsource(sh.run_setup_health)
     assert "async_add_executor_job(_check_ai_roles, hass, entry)" in src
+
+
+def test_room_speakers_saved_by_the_panel_are_checked(sh, nova_config, fake_hass, monkeypatch):
+    monkeypatch.setattr(nova_config, "get", _cfg_get(nova_config, {
+        "room_speakers": '{"kitchen": "media_player.gone"}',
+    }))
+    out = sh._check_room_speakers(fake_hass)
+    assert out["status"] == "warn" and "media_player.gone" in out["detail"]
+
+
+def test_the_learning_list_saved_by_the_panel_is_checked(sh, nova_config, fake_hass, monkeypatch):
+    monkeypatch.setattr(nova_config, "get", _cfg_get(nova_config, {
+        "pattern_include_entities": '["light.gone"]',
+    }))
+    out = sh._check_entity_references(fake_hass)
+    assert out["status"] == "warn" and "light.gone" in out["detail"]

@@ -98,7 +98,6 @@
   "NOT SET UP": "NECONFIGURAT",
   "NOTIFICATIONS": "NOTIFICĂRI",
   "No camera entities in Home Assistant.": "Nicio entitate de cameră în Home Assistant.",
-  "No intrusion events recorded yet.": "Încă nu au fost înregistrate evenimente de intruziune.",
   "No rooms detected yet.": "Încă nu au fost detectate camere.",
   "No specific entities added.": "Nu au fost adăugate entități specifice.",
   "Notification — test phone push": "Notificare — testează push pe telefon",
@@ -1279,7 +1278,6 @@
   "{done}/{total} DONE": "{done}/{total} GATA",
   "{done}/{total} STEPS": "{done}/{total} PAȘI",
   "{kw} kW · OVER PEAK": "{kw} kW · PESTE VÂRF",
-  "{labelled}/{events} labelled": "{labelled}/{events} etichetate",
   "{model} — not in the live list": "{model} – nu este în lista live",
   "{name} added.": "{name} adăugat.",
   "{name} is already a resident.": "{name} este deja rezident.",
@@ -1376,5 +1374,6 @@
   "Check for parcels": "Caută colete",
   "for the camera that sees where parcels are left": "pentru camera care vede unde sunt lăsate coletele",
   "only the cameras set to check for parcels below": "doar camerele de mai jos setate să caute colete",
-  "Uses its own package sensors": "Folosește propriii senzori de colete"
+  "Uses its own package sensors": "Folosește propriii senzori de colete",
+  "Undo": "Anulează"
 }

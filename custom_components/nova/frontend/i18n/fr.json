@@ -98,7 +98,6 @@
   "NOT SET UP": "NON CONFIGURÉ",
   "NOTIFICATIONS": "NOTIFICATIONS",
   "No camera entities in Home Assistant.": "Aucune entité caméra dans Home Assistant.",
-  "No intrusion events recorded yet.": "Aucun événement d'intrusion enregistré.",
   "No rooms detected yet.": "Aucune pièce détectée pour l'instant.",
   "No specific entities added.": "Aucune entité spécifique ajoutée.",
   "Notification — test phone push": "Notification — tester la notification push",
@@ -914,7 +913,6 @@
   "{done}/{total} DONE": "{done}/{total} TERMINÉ",
   "{done}/{total} STEPS": "{done}/{total} ÉTAPES",
   "{kw} kW · OVER PEAK": "{kw} kW · AU-DESSUS DU PIC",
-  "{labelled}/{events} labelled": "{labelled}/{events} étiquetés",
   "{model} — not in the live list": "{model} — absent de la liste en direct",
   "{name} added.": "{name} ajouté.",
   "{name} is already a resident.": "{name} est déjà résident.",
@@ -1376,5 +1374,6 @@
   "Check for parcels": "Rechercher des colis",
   "for the camera that sees where parcels are left": "pour la caméra qui voit où les colis sont déposés",
   "only the cameras set to check for parcels below": "uniquement les caméras ci-dessous réglées pour rechercher des colis",
-  "Uses its own package sensors": "Utilise ses propres capteurs de colis"
+  "Uses its own package sensors": "Utilise ses propres capteurs de colis",
+  "Undo": "Annuler"
 }

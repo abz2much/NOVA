@@ -193,10 +193,10 @@ def _goal_row(goal: dict) -> dict:
 
 
 def _get_goals() -> list[dict]:
-    """Active and recently closed goals."""
+    """Active goals. A finished or failed goal is handled, so it is not shown."""
     try:
         from . import goals
-        return [_goal_row(g) for g in goals.recent(limit=20)]
+        return [_goal_row(g) for g in goals.active()]
     except Exception:
         return []
 

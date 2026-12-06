@@ -41,11 +41,12 @@ def test_snapshots_survive_a_restart(pb):
     assert snaps[1].camera_entity == "camera.drive" and snaps[1].urgency == "medium"
 
 
-def test_old_snapshots_are_kept(pb):
-    week_ago = time.time() - 7 * 86400
-    pb.path.write_text(json.dumps([{
-        "timestamp": week_ago, "camera_name": "Garden", "camera_entity": "camera.garden",
-        "analysis": "A fox.", "detection_type": "motion", "urgency": "low"}]))
+def test_snapshots_are_kept_for_90_days_only(pb):
+    def snap(days, text):
+        return {"timestamp": time.time() - days * 86400, "camera_name": "Garden",
+                "camera_entity": "camera.garden", "analysis": text,
+                "detection_type": "motion", "urgency": "low"}
+    pb.path.write_text(json.dumps([snap(91, "A badger."), snap(7, "A fox.")]))
     pb.load_snapshots()
     assert [s.analysis for s in pb._SNAPSHOTS] == ["A fox."]
 

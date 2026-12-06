@@ -74,6 +74,10 @@ def acknowledge(reason: str = "") -> dict:
     person on camera, still alerts."""
     global _acknowledged_ts
     _acknowledged_ts = time.time()
+    try:
+        _mark_handled(_acknowledged_ts)
+    except Exception:
+        pass
     _LOGGER.info("Nova: intrusion acknowledged by user%s, holding auto-escalation",
                  _because(reason))
     return {"ok": True, "held_seconds": int(_ACK_WINDOW)}
@@ -128,6 +132,10 @@ def dismiss_intrusion(reason: str = "") -> dict:
     # The person's call-off is a confirmed label for learned damping.
     try:
         _label_call_off(_last_decision_id, time.time())
+    except Exception:
+        pass
+    try:
+        _mark_handled(time.time())
     except Exception:
         pass
     try:
@@ -387,7 +395,8 @@ def last_snapshot() -> Optional[dict]:
 # always alerts, whatever the labels say.
 
 _MAX_LOG = 200
-_LEARN_WINDOW = 30 * 86400.0   # labels older than this no longer count
+_KEEP = 90 * 86400.0           # events older than this are deleted
+_LEARN_WINDOW = 90 * 86400.0   # labels older than this no longer count
 _LEARN_MIN_FALSE = 3           # false labels needed before weak alerts are damped
 _log: list = []
 _log_loaded = False
@@ -403,10 +412,22 @@ def _log_path() -> Path:
     return LOG_PATH or Path(paths.nova_path("intrusion_log.json"))
 
 
+def _drop_old() -> None:
+    """Delete events older than _KEEP, and save when any went. An event with
+    no time is left alone."""
+    oldest = time.time() - _KEEP
+    kept = [ev for ev in _log if not isinstance(ev, dict)
+            or not isinstance(ev.get("ts"), (int, float)) or ev["ts"] >= oldest]
+    if len(kept) != len(_log):
+        _log[:] = kept
+        _save_log()
+
+
 def _load_log() -> list:
-    """The saved log, read from disk once per run."""
+    """The saved log, read from disk once per run, without events past _KEEP."""
     global _log, _log_loaded
     if _log_loaded:
+        _drop_old()
         return _log
     _log_loaded = True
     try:
@@ -418,6 +439,7 @@ def _load_log() -> list:
     except Exception as exc:
         _LOGGER.debug("intrusion log: load failed: %s", exc)
         _log = []
+    _drop_old()
     return _log
 
 
@@ -466,14 +488,44 @@ def record_event(kind: str, reason: str = "", breach: Optional[str] = None,
     return event
 
 
+def _waiting(ev: dict) -> bool:
+    """Not labelled and not part of an incident the user already handled."""
+    return not ev.get("label") and not ev.get("handled")
+
+
+def _mark_handled(now: float) -> None:
+    """A call-off or an acknowledgement handles the whole incident: every
+    event of the last _CALL_OFF_REACH still waiting is hidden. Only the
+    first alert gets a label (_label_call_off), so one incident never
+    counts twice for learning."""
+    _load_log()
+    changed = False
+    for ev in _log:
+        if _waiting(ev) and now - _ts(ev) <= _CALL_OFF_REACH:
+            ev["handled"] = True
+            changed = True
+    if changed:
+        _save_log()
+
+
+def _ts(ev: dict) -> float:
+    """The event's time, or 0 when it has none that reads as a number."""
+    try:
+        return float(ev.get("ts") or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
 def get_log(limit: int = 50) -> list:
-    """The newest events first, for the panel."""
+    """The events still waiting for the user, newest first, for the panel.
+    A labelled, called-off or acknowledged event is handled, so it is not
+    shown. Copies, so what the panel adds (the image) is never saved."""
     _load_log()
     try:
         count = min(max(int(limit), 1), _MAX_LOG)
     except (TypeError, ValueError):
         count = 50
-    return _log[-count:][::-1]
+    return [dict(ev) for ev in _log if _waiting(ev)][-count:][::-1]
 
 
 def _label_source(ev: dict) -> str:
@@ -557,12 +609,16 @@ def should_damp_weak_alert(area: Optional[str], camera: Optional[str]) -> bool:
 def learning_summary() -> dict:
     """The panel's view of what the labels have taught."""
     _load_log()
-    labelled = [ev for ev in _log if ev.get("label")]
+    oldest = time.time() - _LEARN_WINDOW
+    labelled = [ev for ev in _log if ev.get("label") in ("real", "false")
+                and _label_source(ev) in _CONFIRMED_LABEL_SOURCES
+                and _ts(ev) >= oldest]
     patterns: dict = {}
     for ev in labelled:
         counts = patterns.setdefault(ev.get("pattern") or "?", {"false": 0, "real": 0})
         counts[ev["label"]] = counts.get(ev["label"], 0) + 1
     damped = [key for key, counts in patterns.items()
               if not counts.get("real", 0) and counts.get("false", 0) >= _LEARN_MIN_FALSE]
-    return {"events": len(_log), "labeled": len(labelled), "patterns": patterns,
+    return {"events": len(_log), "labeled": len(labelled),
+            "waiting": sum(1 for ev in _log if _waiting(ev)), "patterns": patterns,
             "damped_patterns": damped, "min_false_to_damp": _LEARN_MIN_FALSE}

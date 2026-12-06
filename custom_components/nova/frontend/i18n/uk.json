@@ -98,7 +98,6 @@
   "NOT SET UP": "НЕ НАЛАШТОВАНО",
   "NOTIFICATIONS": "СПОВІЩЕННЯ",
   "No camera entities in Home Assistant.": "У Home Assistant немає сутностей камер.",
-  "No intrusion events recorded yet.": "Подій вторгнення ще не зафіксовано.",
   "No rooms detected yet.": "Кімнат ще не виявлено.",
   "No specific entities added.": "Певних сутностей не додано.",
   "Notification — test phone push": "Сповіщення — тест push на телефон",
@@ -1279,7 +1278,6 @@
   "{done}/{total} DONE": "ГОТОВО {done}/{total}",
   "{done}/{total} STEPS": "КРОКІВ {done}/{total}",
   "{kw} kW · OVER PEAK": "{kw} кВт · НАД ПІКОМ",
-  "{labelled}/{events} labelled": "позначено {labelled}/{events}",
   "{model} — not in the live list": "{model} – немає в живому списку",
   "{name} added.": "{name} додано.",
   "{name} is already a resident.": "{name} уже є мешканцем.",
@@ -1376,5 +1374,6 @@
   "Check for parcels": "Шукати посилки",
   "for the camera that sees where parcels are left": "для камери, яка бачить, де залишають посилки",
   "only the cameras set to check for parcels below": "лише камери нижче, налаштовані на пошук посилок",
-  "Uses its own package sensors": "Використовує власні датчики посилок"
+  "Uses its own package sensors": "Використовує власні датчики посилок",
+  "Undo": "Скасувати"
 }

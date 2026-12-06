@@ -318,3 +318,10 @@ def test_observed_days_counts_distinct_days(hm):
     hm.record_event("b", at(1, 20))
     hm.record_event("a", at(3, 8))
     assert hm.observed_days() == 2
+
+
+def test_events_older_than_90_days_are_dropped_when_a_new_one_is_recorded(hm, store):
+    hm.record_event("light.old", ts=at(1, 8))
+    hm.record_event("light.kept", ts=at(1, 8, month=5))
+    hm.record_event("light.new", ts=at(10, 8, month=6))
+    assert [e["key"] for e in _read(store)] == ["light.kept", "light.new"]

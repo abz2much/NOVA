@@ -637,10 +637,14 @@ class PatternAnalyzer:
         # the bar, or not automatable) is retired: hidden, and pending again
         # if found later. Only for detectors that completed this pass.
         retired = 0
+        from .. import person_patterns
         for kind in sorted(self._completed_types):
             retired += await hass.async_add_executor_job(
                 self._suggestions().retire_missing, kind,
                 [p for p in kept if p.pattern_type == kind])
+            # A person's routine this detector has not found for 30 days
+            # is removed the same way.
+            await hass.async_add_executor_job(person_patterns.prune, kind, self._db)
         # "Ran and found nothing worth showing" must read differently from
         # "never ran", so the panel gets the outcome of every pass.
         self._last_result = {
@@ -718,8 +722,11 @@ class PatternAnalyzer:
         pattern.details["automation_match"] = match
         if match.get("status") == "already_automated":
             tally["automated"] += 1
+            # Still happening, so a routine already kept stays fresh.
+            await self._keep_person_routine(hass, pattern, tally, only_existing=True)
             return
         if reviewer is not None and not await self._passes_review(hass, pattern, reviewer, tally):
+            await self._keep_person_routine(hass, pattern, tally, only_existing=True)
             return
         if await hass.async_add_executor_job(self._store_suggestion, pattern):
             tally["new"] += 1
@@ -727,9 +734,12 @@ class PatternAnalyzer:
         # routine store, apart from the household suggestions.
         await self._keep_person_routine(hass, pattern, tally)
 
-    async def _keep_person_routine(self, hass, pattern: DetectedPattern, tally: Counter) -> None:
+    async def _keep_person_routine(self, hass, pattern: DetectedPattern, tally: Counter,
+                                   only_existing: bool = False) -> None:
+        """Keep a person's routine. With ``only_existing`` it is only
+        refreshed when already kept, never added."""
         if pattern.details.get("person") and await hass.async_add_executor_job(
-                self._store_person_pattern, pattern):
+                self._store_person_pattern, pattern, only_existing):
             tally["person"] += 1
 
     async def _passes_review(self, hass, pattern: DetectedPattern, reviewer,
@@ -1596,7 +1606,7 @@ class PatternAnalyzer:
                 _LOGGER.debug("knowledge promote failed for %r: %s", key, exc)
         return written
 
-    def _store_person_pattern(self, pattern: DetectedPattern) -> bool:
+    def _store_person_pattern(self, pattern: DetectedPattern, only_existing: bool = False) -> bool:
         """Keep a routine owned by one person in their routine store, keyed on
         what the routine is so a new analysis updates one row. A daily routine
         is only a person's when it is something a person does (a light, a
@@ -1615,7 +1625,8 @@ class PatternAnalyzer:
         return person_patterns.store(
             owner, pattern.pattern_type, pattern.description,
             data=data, confidence=pattern.confidence, occurrences=pattern.occurrences,
-            db_path=self._db, key=routines.routine_key(pattern.pattern_type, entity, data))
+            db_path=self._db, key=routines.routine_key(pattern.pattern_type, entity, data),
+            only_existing=only_existing)
 
     def get_person_patterns(self, person: Optional[str] = None) -> list[dict]:
         """Stored person routines, optionally for one (normalised) person."""

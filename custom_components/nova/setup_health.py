@@ -36,6 +36,12 @@ def _cfg(key: str, default=None):
         return default
 
 
+def _cfg_json(key: str, default):
+    """A JSON list or object setting, decoded (the panel saves it as text)."""
+    from .settings_schema import decode_json
+    return decode_json(_cfg(key, default), default)
+
+
 def _entity_exists(hass, entity_id: str) -> bool:
     try:
         return hass.states.get(entity_id) is not None
@@ -55,8 +61,8 @@ def _check_entity_references(hass) -> dict:
         "departure_travel_sensor": str(_cfg("departure_travel_sensor", "") or "").strip(),
     }
     configured = {k: v for k, v in fields.items() if v}
-    incl = _cfg("pattern_include_entities", []) or []
-    if isinstance(incl, list):
+    incl = _cfg_json("pattern_include_entities", [])
+    if incl:
         for i, eid in enumerate(incl):
             configured[f"pattern_include_entities[{i}]"] = str(eid)
 
@@ -78,10 +84,8 @@ def _check_entity_references(hass) -> dict:
 
 def _check_room_speakers(hass) -> dict:
     out = {"name": "Room speakers", "key": "room_speakers", "status": _OFF, "detail": ""}
-    room_speakers = _cfg("room_speakers", {}) or {}
+    room_speakers = _cfg_json("room_speakers", {})
     general_speaker = str(_cfg("general_speaker", "") or "").strip()
-    if not isinstance(room_speakers, dict):
-        room_speakers = {}
     if not room_speakers and not general_speaker:
         out["detail"] = "no room speakers configured"
         return out

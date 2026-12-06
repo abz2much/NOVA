@@ -98,7 +98,6 @@
   "NOT SET UP": "KURULMADI",
   "NOTIFICATIONS": "BİLDİRİMLER",
   "No camera entities in Home Assistant.": "Home Assistant'ta kamera varlığı yok.",
-  "No intrusion events recorded yet.": "Henüz izinsiz giriş olayı kaydedilmedi.",
   "No rooms detected yet.": "Henüz oda algılanmadı.",
   "No specific entities added.": "Belirli varlık eklenmedi.",
   "Notification — test phone push": "Bildirim — telefon push testi",
@@ -1279,7 +1278,6 @@
   "{done}/{total} DONE": "{done}/{total} TAMAM",
   "{done}/{total} STEPS": "{done}/{total} ADIM",
   "{kw} kW · OVER PEAK": "{kw} kW · TEPENİN ÜZERİNDE",
-  "{labelled}/{events} labelled": "{labelled}/{events} etiketlendi",
   "{model} — not in the live list": "{model} – canlı listede yok",
   "{name} added.": "{name} eklendi.",
   "{name} is already a resident.": "{name} zaten bir sakin.",
@@ -1376,5 +1374,6 @@
   "Check for parcels": "Paket kontrolü",
   "for the camera that sees where parcels are left": "paketlerin bırakıldığı yeri gören kamera için",
   "only the cameras set to check for parcels below": "yalnızca aşağıda paket kontrolüne ayarlı kameralar",
-  "Uses its own package sensors": "Kendi paket sensörlerini kullanır"
+  "Uses its own package sensors": "Kendi paket sensörlerini kullanır",
+  "Undo": "Geri al"
 }

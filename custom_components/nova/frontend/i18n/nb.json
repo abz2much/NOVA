@@ -98,7 +98,6 @@
   "NOT SET UP": "IKKE SATT OPP",
   "NOTIFICATIONS": "VARSLER",
   "No camera entities in Home Assistant.": "Ingen kameraenheter i Home Assistant.",
-  "No intrusion events recorded yet.": "Ingen innbruddshendelser registrert ennå.",
   "No rooms detected yet.": "Ingen rom oppdaget ennå.",
   "No specific entities added.": "Ingen bestemte enheter lagt til.",
   "Notification — test phone push": "Varsel — test push til telefon",
@@ -1279,7 +1278,6 @@
   "{done}/{total} DONE": "{done}/{total} FERDIGE",
   "{done}/{total} STEPS": "{done}/{total} TRINN",
   "{kw} kW · OVER PEAK": "{kw} kW · OVER TOPPBELASTNING",
-  "{labelled}/{events} labelled": "{labelled}/{events} merket",
   "{model} — not in the live list": "{model} – ikke i den live listen",
   "{name} added.": "{name} lagt til.",
   "{name} is already a resident.": "{name} er allerede en beboer.",
@@ -1376,5 +1374,6 @@
   "Check for parcels": "Se etter pakker",
   "for the camera that sees where parcels are left": "for kameraet som ser hvor pakker blir satt",
   "only the cameras set to check for parcels below": "bare kameraene nedenfor som er satt til å se etter pakker",
-  "Uses its own package sensors": "Bruker sine egne pakkesensorer"
+  "Uses its own package sensors": "Bruker sine egne pakkesensorer",
+  "Undo": "Angre"
 }

@@ -21,6 +21,8 @@ import threading
 import pytest
 from ws_sources import COMP
 
+_TODAY = __import__("datetime").date.today().isoformat()
+
 _MODULE_NAME = "jc._ws_log_under_test"
 
 
@@ -296,7 +298,7 @@ def test_writer_uses_the_override_path_and_creates_its_folder(make_log, tmp_path
 
 def test_writer_rotates_a_log_over_2mb_to_its_last_2000_lines(make_log):
     mod = make_log()
-    line = "2026-01-01 10:00:00 [SENTINEL] " + "x" * 960 + "\n"     # 1,000 bytes
+    line = f"{_TODAY} 10:00:00 [SENTINEL] " + "x" * 960 + "\n"     # 1,000 bytes
     make_log.log_path.write_text("".join(
         line.replace("[SENTINEL] x", f"[SENTINEL] {i:04d}x", 1) for i in range(2100)))
     assert make_log.log_path.stat().st_size > 2_000_000
@@ -312,7 +314,7 @@ def test_writer_rotates_a_log_over_2mb_to_its_last_2000_lines(make_log):
 def test_writer_does_not_rotate_a_small_log(make_log):
     mod = make_log()
     make_log.log_path.write_text("".join(
-        f"2026-01-01 10:00:00 [SENTINEL] l{i}\n" for i in range(50)))
+        f"{_TODAY} 10:00:00 [SENTINEL] l{i}\n" for i in range(50)))
     mod.nova_log("CONV", "x")
     mod._LOG_QUEUE.join()
     assert len(make_log.log_path.read_text().splitlines()) == 51
@@ -370,3 +372,17 @@ def test_websocket_reexports_the_log_names_other_code_reaches_through_it(load, m
         assert getattr(ws, name) is getattr(log, name), name     # the same object, not a copy
     # _LOG_FILE is reassigned in tests; a copy of it in websocket.py would be a trap.
     assert not hasattr(ws, "_LOG_FILE")
+
+
+def test_writer_drops_lines_older_than_90_days(make_log):
+    import datetime
+    mod = make_log()
+    today = datetime.date.today()
+    old = (today - datetime.timedelta(days=91)).isoformat()
+    kept = (today - datetime.timedelta(days=80)).isoformat()
+    make_log.log_path.write_text(f"{old} 10:00:00 [SENTINEL] old\n"
+                                 f"{kept} 10:00:00 [SENTINEL] kept\n")
+    mod.nova_log("CONV", "new")
+    mod._LOG_QUEUE.join()
+    lines = make_log.log_path.read_text().splitlines()
+    assert [line.rsplit(" ", 1)[-1] for line in lines] == ["kept", "new"]

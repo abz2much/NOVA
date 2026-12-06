@@ -298,3 +298,13 @@ def test_recent_negative_drops_from_front(ledger):
     for i in range(4):
         ledger.commit_event(f"r{i}")
     assert [e["text"] for e in ledger.recent(-1)] == ["r1", "r2", "r3"]
+
+
+def test_faults_older_than_90_days_are_dropped_when_a_new_one_is_saved(ledger, ledger_path):
+    import time
+    ledger_path.parent.mkdir(parents=True, exist_ok=True)
+    ledger_path.write_text(json.dumps([
+        {"text": "old", "ts": time.time() - 91 * 86400, "tags": []},
+        {"text": "kept", "ts": time.time() - 80 * 86400, "tags": []}]))
+    ledger.commit_event("new")
+    assert [e["text"] for e in _read(ledger_path)] == ["kept", "new"]

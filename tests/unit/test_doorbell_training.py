@@ -425,3 +425,11 @@ def test_stats_with_a_record_missing_its_time_raises(dbt):
     _rows(dbt, [{"category": "delivery"}])
     with pytest.raises(KeyError):
         dbt.stats()
+
+
+def test_events_older_than_90_days_are_dropped(dbt):
+    _rows(dbt, [_ev(_ago(91, 9), category="old"), _ev(_ago(5, 9), category="new")])
+    assert [e["category"] for e in dbt.load_events()] == ["new"]
+    dbt.log_event("Porch", "camera.porch", "live", {"category": "newest"})
+    with open(_path(dbt), encoding="utf-8") as fh:
+        assert "old" not in fh.read()

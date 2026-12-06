@@ -30,6 +30,7 @@ CACHE_PATH: Optional[Path] = None
 
 REFRESH_AGE = 14 * 86400   # an entry older than this is stale for get()
 MAX_ENTRIES = 2000
+MAX_AGE = 90 * 86400        # an entry not refreshed for this long is dropped
 _NUMERIC_RE = re.compile(r"^-?\d+(\.\d+)?$")
 _BLANK_STATES = ("unknown", "unavailable", "none", "")
 
@@ -66,6 +67,16 @@ def signature(domain, device_class, category, from_state, to_state,
             f"home={1 if anyone_home else 0}|u={urgency or '-'}")
 
 
+def _too_old(entry) -> bool:
+    """An entry not refreshed for MAX_AGE. Odd entries are left alone."""
+    try:
+        return time.time() - float(entry["refreshed"]) > MAX_AGE
+    except KeyError:
+        return False
+    except (AttributeError, TypeError, ValueError):
+        return False
+
+
 def load() -> int:
     """Read the file once per process; later calls only report the size."""
     global _cache, _loaded
@@ -78,7 +89,8 @@ def load() -> int:
                 _LOGGER.warning("Reasoning cache file is corrupt, starting empty: %s",
                                 read.error)
             if read.status == OK and isinstance(read.value, dict):
-                _cache = read.value
+                _cache = {key: entry for key, entry in read.value.items()
+                          if not _too_old(entry)}
             else:
                 _cache = {}
             _loaded = True
@@ -94,6 +106,8 @@ def save() -> None:
     try:
         with _write_lock:
             with _lock:
+                for key in [k for k, entry in _cache.items() if _too_old(entry)]:
+                    del _cache[key]
                 excess = len(_cache) - MAX_ENTRIES
                 if excess > 0:
                     by_age = sorted(_cache, key=lambda k: (_cache[k] or {}).get("refreshed", 0))

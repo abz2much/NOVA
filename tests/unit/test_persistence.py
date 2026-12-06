@@ -7,6 +7,7 @@ built by hand from the columns older releases shipped with.
 """
 import ast
 import json
+import time
 import os
 import sqlite3
 import stat
@@ -486,6 +487,7 @@ def test_corrupt_reasoning_cache_loads_empty(load, tmp_path, monkeypatch):
     monkeypatch.setattr(rc, "_loaded", False)
     monkeypatch.setattr(rc, "_cache", {})
     assert rc.load() == 0
-    rc._cache["sig"] = {"speak": True, "refreshed": 1}
+    fresh = time.time()
+    rc._cache["sig"] = {"speak": True, "refreshed": fresh}
     rc.save()
-    assert json.loads(p.read_text()) == {"sig": {"speak": True, "refreshed": 1}}
+    assert json.loads(p.read_text()) == {"sig": {"speak": True, "refreshed": fresh}}

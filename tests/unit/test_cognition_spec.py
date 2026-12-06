@@ -507,5 +507,18 @@ def test_save_and_load_round_trip(cog, tmp_path):
     assert cog._RECUR_ALERTED == {"k": cog._local_day(now)}
 
 
+def test_an_entity_unchanged_for_90_days_is_dropped_when_saving(cog, tmp_path):
+    import sqlite3
+    db = str(tmp_path / "patterns.db")
+    now = _at(2026, 6, 1, 9)
+    cog.observe("light.old", None, "on", now - 91 * 86400)
+    cog.observe("light.new", None, "on", now - 86400)
+    assert cog.save_to_db(db, now) == 1
+    assert "light.old" not in cog._MODEL
+    with sqlite3.connect(db) as conn:
+        rows = dict(conn.execute("SELECT entity_id, updated FROM cognition_model"))
+    assert rows == {"light.new": now - 86400}
+
+
 def test_a_failed_save_is_zero(cog, tmp_path):
     assert cog.save_to_db(str(tmp_path / "missing" / "x.db")) == 0

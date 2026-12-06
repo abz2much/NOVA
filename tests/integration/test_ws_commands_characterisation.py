@@ -413,6 +413,7 @@ def goals_fake(monkeypatch):
     monkeypatch.setattr(goals, "delete", lambda gid: (calls.delete.append(gid), state.ok)[1])
     monkeypatch.setattr(goals, "cancel", lambda gid: (calls.cancel.append(gid), state.ok)[1])
     monkeypatch.setattr(goals, "recent", lambda limit=20: state.recent)
+    monkeypatch.setattr(goals, "active", lambda: state.recent)
     return types.SimpleNamespace(calls=calls, state=state, mod=goals)
 
 

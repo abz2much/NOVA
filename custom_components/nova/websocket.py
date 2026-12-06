@@ -67,7 +67,7 @@ from .ws_ai import (  # noqa: F401
 
 # Every other command handler, by the module that owns it.
 from .ws_automation import (
-    ws_automation_trial_feedback, ws_get_person_routines, ws_goal_action,
+    ws_automation_trial_feedback, ws_forget_person_routine, ws_get_person_routines, ws_goal_action,
     ws_list_automation_inventory, ws_list_automation_trials, ws_suggestion_action,
 )
 from .ws_cameras import (
@@ -162,6 +162,7 @@ def async_register(hass: HomeAssistant) -> None:
         ws_test_provider_endpoint,
         # Suggestions, goals, routines and automation trials.
         ws_automation_trial_feedback,
+        ws_forget_person_routine,
         ws_get_person_routines,
         ws_goal_action,
         ws_list_automation_inventory,
