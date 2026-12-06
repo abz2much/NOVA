@@ -3,6 +3,8 @@
   // this tab only shows Nova's state and sends its exact websocket actions.
   // The timeout select and vision toggle save through _saveSetting like
   // the controls on the Settings tab.
+  static INTRUSION_UNDO_MS = 10000;   // how long a labelled event offers Undo
+
   _htmlIntrusion() {
     return `
         <div class="panel">
@@ -163,13 +165,35 @@
     const body = this.shadowRoot?.getElementById("newIlogBody");
     if (!body) return;
     body.querySelectorAll(".new-ilog-btn").forEach(btn => btn.addEventListener("click", async () => {
-      const eventId = btn.closest(".new-ilog-item")?.getAttribute("data-ev");
+      const item = btn.closest(".new-ilog-item");
+      const eventId = item?.getAttribute("data-ev");
       if (!eventId || !this._hass) return;
       try {
         await this._intrSend("label", { event_id: eventId, label: btn.getAttribute("data-label") });
-        await this._fetchIntrusionLog();
+        this._offerIntrusionUndo(item, eventId);
       } catch (err) { this._fail(err, "intrusion label"); }
     }));
+  }
+
+  // A labelled event is handled, so it leaves the log, but not at once: for
+  // INTRUSION_UNDO_MS it stays with an Undo button, in case of a mis-tap.
+  _offerIntrusionUndo(item, eventId) {
+    const grid = item?.querySelector(".mode-grid");
+    if (!grid) return;
+    clearTimeout(this._ilogUndoTimer);
+    this._setHtml(grid, `<button class="mode-chip new-ilog-undo">${this._tHtml("Undo")}</button>`);
+    grid.querySelector(".new-ilog-undo").addEventListener("click", async () => {
+      clearTimeout(this._ilogUndoTimer);
+      this._ilogUndoTimer = null;
+      try {
+        await this._intrSend("label", { event_id: eventId, label: "" });
+      } catch (err) { this._fail(err, "intrusion undo"); }
+      await this._fetchIntrusionLog();
+    });
+    this._ilogUndoTimer = setTimeout(() => {
+      this._ilogUndoTimer = null;
+      this._fetchIntrusionLog();
+    }, NovaPanel.INTRUSION_UNDO_MS);
   }
 
   _wireIntrusion() {

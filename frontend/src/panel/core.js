@@ -113,6 +113,7 @@ class NovaPanel extends HTMLElement {
     this._coreStop();
     this._presentStop();
     if (this._heroTypeTimer) { clearTimeout(this._heroTypeTimer); this._heroTypeTimer = null; }
+    if (this._ilogUndoTimer) { clearTimeout(this._ilogUndoTimer); this._ilogUndoTimer = null; }
     this._stopEnergyFlowPoll();
     if (this._flowVisListener) {
       document.removeEventListener("visibilitychange", this._flowVisListener);

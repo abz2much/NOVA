@@ -4581,6 +4581,14 @@ if (require.main === module) setTimeout(async () => {
   await new Promise(r => setTimeout(r, 20));
   checks.push(["intrusion log: labelling an event calls nova/intrusion label with the right event/label",
     _intrLabelCalls.some(c => c.event_id === "evt_1" && c.label === "real")]);
+  checks.push(["intrusion log: a labelled event offers Undo before it leaves",
+    !!sRoot.querySelector('.new-ilog-item[data-ev="evt_1"] .new-ilog-undo')
+    && !sRoot.querySelector('.new-ilog-item[data-ev="evt_1"] .new-ilog-btn')]);
+  sRoot.querySelector('.new-ilog-item[data-ev="evt_1"] .new-ilog-undo').click();
+  await new Promise(r => setTimeout(r, 20));
+  checks.push(["intrusion log: Undo clears the label",
+    _intrLabelCalls.some(c => c.event_id === "evt_1" && c.label === "")
+    && !elNew._ilogUndoTimer]);
 
   // ── New look: Suggestions tab (ported from Classic's own Suggestions tab) ──
   // Data rides on the same nova/get_panel_data payload already polled for

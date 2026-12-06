@@ -99,6 +99,8 @@ CASES = {
     "person routines": ("patterns.db", "person_patterns", "person_patterns", [
         ("INSERT INTO person_patterns (person, pattern_type, description, last_seen) VALUES ('p', 't', 'a', ?)", (OLD_DAY,), False),
         ("INSERT INTO person_patterns (person, pattern_type, description, last_seen) VALUES ('p', 't', 'b', ?)", (NEW_DAY,), True),
+        ("INSERT INTO person_patterns (person, pattern_type, description, last_seen, forgotten_at) VALUES ('p', 't', 'c', ?, ?)", (OLD_DAY, NEW_DAY), True),
+        ("INSERT INTO person_patterns (person, pattern_type, description, last_seen, forgotten_at) VALUES ('p', 't', 'd', ?, ?)", (NEW_DAY, OLD_DAY), False),
     ]),
     "reminders": ("reminders.db", "reminders", "reminders", [
         ("INSERT INTO reminders (created, label, trigger_at) VALUES (?, 'a', ?)", (OLD_DAY, OLD_DAY), False),

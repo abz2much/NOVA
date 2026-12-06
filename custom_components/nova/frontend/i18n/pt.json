@@ -1374,5 +1374,6 @@
   "Check for parcels": "Procurar encomendas",
   "for the camera that sees where parcels are left": "para a câmara que vê onde as encomendas são deixadas",
   "only the cameras set to check for parcels below": "apenas as câmaras abaixo configuradas para procurar encomendas",
-  "Uses its own package sensors": "Usa os próprios sensores de encomendas"
+  "Uses its own package sensors": "Usa os próprios sensores de encomendas",
+  "Undo": "Anular"
 }

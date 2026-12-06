@@ -17,6 +17,7 @@ from __future__ import annotations
 import sqlite3
 import logging
 import json
+import os
 from typing import Optional
 from datetime import datetime, timedelta
 
@@ -97,6 +98,15 @@ def store(person: str, pattern_type: str, description: str, *,
         with _open(path) as conn:
             ids = _existing_ids(conn, person, pattern_type, description, key)
             seen_at = datetime.now().isoformat()
+            if ids:
+                forgotten = conn.execute(
+                    "SELECT forgotten_at FROM person_patterns WHERE id = ?",
+                    (ids[0],)).fetchone()[0]
+                if forgotten and forgotten >= _forget_cutoff():
+                    return False          # the user forgot it, not long ago
+                if forgotten:
+                    conn.execute("UPDATE person_patterns SET forgotten_at = NULL "
+                                 "WHERE id = ?", (ids[0],))
             payload = json.dumps(data or {})
             if not ids and only_existing:
                 return False
@@ -135,22 +145,38 @@ def prune(pattern_type: str, db_path: Optional[str] = None) -> int:
     call this only after a pass whose detector for the type finished. Gives
     the number removed. Never raises."""
     cutoff = (datetime.now() - timedelta(days=STALE_AFTER_DAYS)).isoformat()
+    path = db_path or _db_path()
     try:
-        with _open(db_path or _db_path()) as conn:
+        ensure_schema(path)
+        with _open(path) as conn:
             return conn.execute(
-                "DELETE FROM person_patterns WHERE pattern_type = ? AND last_seen < ?",
+                "DELETE FROM person_patterns WHERE pattern_type = ? AND last_seen < ? "
+                "AND forgotten_at IS NULL",
                 (pattern_type, cutoff)).rowcount
     except Exception as exc:
         _LOGGER.debug("person_patterns prune failed: %s", exc)
         return 0
 
 
+# A forgotten routine is not learned back for this long; after that it may
+# return if it is still happening (nothing is fixed for ever).
+FORGET_FOR_DAYS = 90
+
+
+def _forget_cutoff() -> str:
+    return (datetime.now() - timedelta(days=FORGET_FOR_DAYS)).isoformat()
+
+
 def forget(routine_id: int, db_path: Optional[str] = None) -> bool:
-    """Remove one routine by its id. True when one was removed. Never raises."""
+    """Forget one routine by its id: it leaves the list and is not learned
+    back for FORGET_FOR_DAYS. True when one was forgotten. Never raises."""
+    path = db_path or _db_path()
     try:
-        with _open(db_path or _db_path()) as conn:
-            return conn.execute("DELETE FROM person_patterns WHERE id = ?",
-                                (int(routine_id),)).rowcount > 0
+        ensure_schema(path)
+        with _open(path) as conn:
+            return conn.execute("UPDATE person_patterns SET forgotten_at = ? "
+                                "WHERE id = ? AND forgotten_at IS NULL",
+                                (datetime.now().isoformat(), int(routine_id))).rowcount > 0
     except Exception as exc:
         _LOGGER.debug("person_patterns forget failed: %s", exc)
         return False
@@ -160,15 +186,19 @@ def read(person: Optional[str] = None, db_path: Optional[str] = None) -> list[di
     """Stored routines as column-keyed dicts, for one person (normalised) or
     for everyone, best confidence first. Never raises."""
     path = db_path or _db_path()
+    if not os.path.exists(path):
+        return []
+    ensure_schema(path)          # adds forgotten_at to an older table
     try:
         with _open(path) as conn:
             conn.row_factory = sqlite3.Row
             params: tuple
             if not person:
-                query, params = ("SELECT * FROM person_patterns "
+                query, params = ("SELECT * FROM person_patterns WHERE forgotten_at IS NULL "
                                  "ORDER BY person, confidence DESC"), ()
             else:
                 query, params = ("SELECT * FROM person_patterns WHERE person = ? "
+                                 "AND forgotten_at IS NULL "
                                  "ORDER BY confidence DESC"), (_normalize(person),)
             return [dict(row) for row in conn.execute(query, params).fetchall()]
     except Exception as exc:

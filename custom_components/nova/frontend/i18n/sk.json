@@ -1374,5 +1374,6 @@
   "Check for parcels": "Hľadať balíky",
   "for the camera that sees where parcels are left": "pre kameru, ktorá vidí, kam sa balíky odkladajú",
   "only the cameras set to check for parcels below": "len kamery nižšie nastavené na hľadanie balíkov",
-  "Uses its own package sensors": "Používa vlastné senzory balíkov"
+  "Uses its own package sensors": "Používa vlastné senzory balíkov",
+  "Undo": "Späť"
 }

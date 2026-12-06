@@ -1374,5 +1374,6 @@
   "Check for parcels": "Nach Paketen suchen",
   "for the camera that sees where parcels are left": "für die Kamera, die sieht, wo Pakete abgelegt werden",
   "only the cameras set to check for parcels below": "nur die unten zur Paketsuche eingestellten Kameras",
-  "Uses its own package sensors": "Nutzt die eigenen Paketsensoren"
+  "Uses its own package sensors": "Nutzt die eigenen Paketsensoren",
+  "Undo": "Rückgängig"
 }

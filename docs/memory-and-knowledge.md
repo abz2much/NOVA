@@ -93,7 +93,9 @@ inbox, check your calendar and look things up on the web.
 ## Settings
 
 The **Memory** tab: **What Nova Knows**, **Pending Confirmation**,
-**Relations** and **Person Routines**, to review, edit and forget.
+**Relations** and **Person Routines**, to review, edit and forget. A
+forgotten routine is not learned back for 90 days; after that it can
+return if it is still happening.
 
 Panel, **Settings → Memory**: the memory backend and the number of stored
 memories. Full review lives on the Memory tab.

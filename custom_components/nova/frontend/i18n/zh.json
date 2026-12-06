@@ -1369,5 +1369,6 @@
   "Check for parcels": "检查包裹",
   "for the camera that sees where parcels are left": "用于能看到包裹放置位置的摄像头",
   "only the cameras set to check for parcels below": "仅限下方设为检查包裹的摄像头",
-  "Uses its own package sensors": "使用自己的包裹传感器"
+  "Uses its own package sensors": "使用自己的包裹传感器",
+  "Undo": "撤销"
 }

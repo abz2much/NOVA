@@ -170,7 +170,8 @@ def test_rows_are_dicts_keyed_by_column(pp, db):
     (row,) = pp.read(db_path=db)
     assert type(row) is dict
     assert set(row) == {"id", "person", "pattern_type", "description", "data",
-                        "confidence", "last_seen", "occurrences", "routine_key"}
+                        "confidence", "last_seen", "occurrences", "routine_key",
+                        "forgotten_at"}
 
 
 def test_reading_a_missing_database_gives_nothing(pp, tmp_path):
@@ -178,12 +179,14 @@ def test_reading_a_missing_database_gives_nothing(pp, tmp_path):
 
 
 def test_a_failed_read_is_an_empty_list_noted_at_debug(pp, db, monkeypatch, caplog):
+    pp.ensure_schema(db)
+
     def boom(*a, **k):
         raise RuntimeError("broken")
     monkeypatch.setattr(pp._store, "connect", boom)
     with caplog.at_level(logging.DEBUG, logger=pp._LOGGER.name):
         assert pp.read("username", db_path=db) == []
-    assert [r.getMessage() for r in caplog.records] == ["person_patterns read failed: broken"]
+    assert caplog.records[-1].getMessage() == "person_patterns read failed: broken"
 
 
 # ── schema and paths ─────────────────────────────────────────────────────────
@@ -265,3 +268,36 @@ def test_only_existing_refreshes_a_routine_but_never_adds_one(pp, db):
     assert pp.store("abi", "time_routine", "porch light at six", db_path=db,
                     key="k", only_existing=True) is True
     assert pp.read(db_path=db)[0]["last_seen"] > "2000-01-01"
+
+
+def _forget_ago(db, routine_id, days):
+    with sqlite3.connect(db) as conn:
+        conn.execute("UPDATE person_patterns SET forgotten_at = ? WHERE id = ?",
+                     ((datetime.now() - timedelta(days=days)).isoformat(), routine_id))
+
+
+def test_a_forgotten_routine_does_not_come_back_for_90_days(pp, db):
+    pp.store("abi", "time_routine", "porch light on at six", db_path=db, key="k")
+    gone = pp.read(db_path=db)[0]["id"]
+    pp.forget(gone, db_path=db)
+    _forget_ago(db, gone, 89)
+    assert pp.store("abi", "time_routine", "porch light on at six", db_path=db, key="k") is False
+    assert pp.read(db_path=db) == []
+
+
+def test_a_forgotten_routine_can_come_back_after_90_days(pp, db):
+    pp.store("abi", "time_routine", "porch light on at six", db_path=db, key="k")
+    gone = pp.read(db_path=db)[0]["id"]
+    pp.forget(gone, db_path=db)
+    _forget_ago(db, gone, 91)
+    assert pp.store("abi", "time_routine", "porch light on at six", db_path=db, key="k") is True
+    assert [r["description"] for r in pp.read(db_path=db)] == ["porch light on at six"]
+
+
+def test_pruning_keeps_the_record_of_a_forgotten_routine(pp, db):
+    pp.store("abi", "time_routine", "porch light on at six", db_path=db, key="k")
+    gone = pp.read(db_path=db)[0]["id"]
+    pp.forget(gone, db_path=db)
+    _age(db, gone, 45)
+    assert pp.prune("time_routine", db_path=db) == 0
+    assert len(_rows(db)) == 1

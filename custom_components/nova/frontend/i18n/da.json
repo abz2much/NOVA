@@ -1374,5 +1374,6 @@
   "Check for parcels": "Tjek for pakker",
   "for the camera that sees where parcels are left": "for kameraet, der ser, hvor pakker bliver stillet",
   "only the cameras set to check for parcels below": "kun kameraerne nedenfor, der er sat til at tjekke for pakker",
-  "Uses its own package sensors": "Bruger sine egne pakkesensorer"
+  "Uses its own package sensors": "Bruger sine egne pakkesensorer",
+  "Undo": "Fortryd"
 }

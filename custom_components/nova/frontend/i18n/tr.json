@@ -1374,5 +1374,6 @@
   "Check for parcels": "Paket kontrolü",
   "for the camera that sees where parcels are left": "paketlerin bırakıldığı yeri gören kamera için",
   "only the cameras set to check for parcels below": "yalnızca aşağıda paket kontrolüne ayarlı kameralar",
-  "Uses its own package sensors": "Kendi paket sensörlerini kullanır"
+  "Uses its own package sensors": "Kendi paket sensörlerini kullanır",
+  "Undo": "Geri al"
 }

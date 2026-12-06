@@ -1374,5 +1374,6 @@
   "Check for parcels": "Caută colete",
   "for the camera that sees where parcels are left": "pentru camera care vede unde sunt lăsate coletele",
   "only the cameras set to check for parcels below": "doar camerele de mai jos setate să caute colete",
-  "Uses its own package sensors": "Folosește propriii senzori de colete"
+  "Uses its own package sensors": "Folosește propriii senzori de colete",
+  "Undo": "Anulează"
 }

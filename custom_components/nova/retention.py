@@ -43,7 +43,8 @@ _RULES = (
      "status IN ('superseded', 'retired', 'already_automated')"
      " AND substr(created, 1, 10) < :day"),
     ("patterns.db", "person_patterns",
-     "last_seen IS NULL OR substr(last_seen, 1, 10) < :day"),
+     "(forgotten_at IS NULL AND (last_seen IS NULL OR substr(last_seen, 1, 10) < :day))"
+     " OR substr(forgotten_at, 1, 10) < :day"),
     ("patterns.db", "automation_trials",
      "MAX(installed_at, COALESCE(last_run, 0), COALESCE(manual_outcome_ts, 0)) < :cut"),
     ("patterns.db", "followups", "status != 'pending' AND substr(due_ts, 1, 10) < :day"),

@@ -95,7 +95,9 @@ A few advanced settings have no control in either place and are only set in
   of five buttons at the bottom: Home, Nova (what Nova did, and Ask Nova),
   Areas, Goals and More (Operational Mode, Quick Actions, Cognitive Core,
   camera snapshots and the Muted list).
-- **Intrusion.** The intrusion status and the Intrusion Log.
+- **Intrusion.** The intrusion status and the Intrusion Log, which lists only
+  events still waiting for you. After you label one it stays for 10 seconds
+  with **Undo**, then leaves.
 - **Chat.** Type to Nova from the panel. Any Home Assistant user can use it,
   and each person has their own thread. A message can be up to 1000
   characters, you can send 20 a minute, and one at a time. To unlock a door,

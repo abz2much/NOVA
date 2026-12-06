@@ -1374,5 +1374,6 @@
   "Check for parcels": "Искать посылки",
   "for the camera that sees where parcels are left": "для камеры, которая видит, где оставляют посылки",
   "only the cameras set to check for parcels below": "только камеры ниже, настроенные на поиск посылок",
-  "Uses its own package sensors": "Использует собственные датчики посылок"
+  "Uses its own package sensors": "Использует собственные датчики посылок",
+  "Undo": "Отменить"
 }

@@ -1374,5 +1374,6 @@
   "Check for parcels": "Se etter pakker",
   "for the camera that sees where parcels are left": "for kameraet som ser hvor pakker blir satt",
   "only the cameras set to check for parcels below": "bare kameraene nedenfor som er satt til å se etter pakker",
-  "Uses its own package sensors": "Bruker sine egne pakkesensorer"
+  "Uses its own package sensors": "Bruker sine egne pakkesensorer",
+  "Undo": "Angre"
 }

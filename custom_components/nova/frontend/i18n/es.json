@@ -1374,5 +1374,6 @@
   "Check for parcels": "Buscar paquetes",
   "for the camera that sees where parcels are left": "para la cámara que ve dónde se dejan los paquetes",
   "only the cameras set to check for parcels below": "solo las cámaras de abajo configuradas para buscar paquetes",
-  "Uses its own package sensors": "Usa sus propios sensores de paquetes"
+  "Uses its own package sensors": "Usa sus propios sensores de paquetes",
+  "Undo": "Deshacer"
 }
