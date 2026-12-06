@@ -55,6 +55,7 @@ class World:
         self.unload_ok = True
         self.purged = (0, 0)
         self.purged_history = 0
+        self.purged_stores = 0
         self.unchosen = ()               # alarm panels waiting for a choice
         self.docs = (0, 0)
         self.hazard = {"fired": False}
@@ -305,6 +306,8 @@ def _install(monkeypatch, load, world: World):
                                 maybe_prompt_sleep=asyn("maybe_prompt_sleep")),
         "knowledge": _mod("knowledge", purge_expired=sync(
             "purge_expired", lambda: world.purged[1])),
+        "retention": _mod("retention", purge_stores=sync(
+            "purge_stores", lambda: world.purged_stores)),
         "household": _mod("household", everyone_away=sync(
             "everyone_away", lambda hass: world.away)),
         "adaptive_awareness": _mod("adaptive_awareness", async_listen=sync(
@@ -1318,9 +1321,9 @@ async def test_db_purge_tick_prunes_pattern_history_after_90_days(env, caplog):
 
 @pytest.mark.parametrize("setting, convo_days, history_days", [
     (14, 14, 14),        # a shorter keep-time trims everything sooner
-    (200, 30, 200),      # a longer one lengthens history only; chats stay at 30
+    (60, 30, 60),        # a longer one lengthens history only; chats stay at 30
     (1, 7, 7),           # too small a value is raised to the 7-day floor
-    (9999, 30, 365),     # too large is held to the 365-day ceiling
+    (200, 30, 90),       # nothing is kept past 90 days, whatever the setting
     ("soon", 30, 90),    # rubbish falls back to the default
     (None, 30, 90)])
 async def test_db_purge_tick_follows_the_data_retention_setting(
@@ -1331,6 +1334,15 @@ async def test_db_purge_tick_follows_the_data_retention_setting(
     await _tick(env.world, "db_purge")(None)
     assert env.world.calls("purge_old_records")[0][0] == (convo_days,)
     assert env.world.calls("purge_old_history")[0][0] == (history_days,)
+
+
+async def test_db_purge_tick_removes_everything_past_90_days(env, caplog):
+    await _setup(env)
+    env.world.purged_stores = 7
+    with caplog.at_level(logging.INFO):
+        await _tick(env.world, "db_purge")(None)
+    assert len(env.world.calls("purge_stores")) == 1
+    assert "7 row(s) past 90 days" in caplog.text
 
 
 # ── Briefings ───────────────────────────────────────────────────────────────

@@ -294,7 +294,7 @@ _ALL = (
     # A spoken alert that ends in "?" opens the satellite mic in that room
     # for the answer. Off unless switched on; never for high or critical.
     _b("proactive_question_listen", False),
-    # Days of pattern history to keep (7 to 365). The daily purge trims past
+    # Days of pattern history to keep (7 to 90). The daily purge trims past
     # it and compacts the database; chats stay at 30 days or less.
     _n("data_retention_days", 90),
     _u("llm_base_url"),

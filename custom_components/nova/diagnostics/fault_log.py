@@ -19,6 +19,7 @@ _LOGGER = logging.getLogger(__name__)
 # Tests may point this at a temporary file; read at call time.
 DEFAULT_FAULT_LOG_PATH: Optional[str] = None
 MAX_ENTRIES = 1000
+MAX_AGE_DAYS = 90   # faults older than this are dropped when one is saved
 
 
 def _default_fault_log_path() -> str:
@@ -65,7 +66,10 @@ class FaultLog:
                  "tags": [str(t).lower() for t in (tags or [])]}
         with self._lock:
             # Slicing keeps the newest max_entries (all of them when it is 0).
-            self._save((self._load() + [entry])[-self.max_entries:])
+            oldest = entry["ts"] - MAX_AGE_DAYS * 86400
+            kept = [e for e in self._load()
+                    if not isinstance(e.get("ts"), (int, float)) or e["ts"] >= oldest]
+            self._save((kept + [entry])[-self.max_entries:])
         return entry
 
     def query_related_faults(self, target_keywords: list[str]) -> list[dict]:

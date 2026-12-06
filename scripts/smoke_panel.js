@@ -434,8 +434,8 @@ const hass = {
           breach: "kitchen window", breach_area: "kitchen", camera: "camera.kitchen",
           snapshot_path: "/config/nova/intrusion/a.jpg", image_b64: "ZmFrZQ==", label: null },
         { id: "evt_2", ts: 1785999000, kind: "unresolved", reason: "no response",
-          breach: "kitchen window", breach_area: "kitchen", snapshot_path: "", label: "false" },
-      ], learning: { events: 2, labeled: 1, patterns: {}, damped_patterns: ["kitchen|4"], min_false_to_damp: 3 } };
+          breach: "kitchen window", breach_area: "kitchen", snapshot_path: "", label: null },
+      ], learning: { events: 5, labeled: 3, waiting: 2, patterns: {}, damped_patterns: ["kitchen|4"], min_false_to_damp: 3 } };
       if (m.action === "label") { _intrLabelCalls.push({ event_id: m.event_id, label: m.label }); return { ok: true, id: m.event_id, label: m.label,
         learning: { events: 2, labeled: 2, patterns: {}, damped_patterns: [], min_false_to_damp: 3 } }; }
       if (m.action === "learning") return { events: 2, labeled: 1, patterns: {}, damped_patterns: [], min_false_to_damp: 3 };
@@ -4567,13 +4567,15 @@ if (require.main === module) setTimeout(async () => {
       sRoot.querySelectorAll(".new-ilog-item").length === 2
       && /CONFIRMED/.test(sRoot.getElementById("newIlogBody")?.textContent || "")
       && !!sRoot.querySelector(".intr-img")
-      && /1\/2 labelled/.test(sRoot.getElementById("newIlogLearn")?.textContent || "")],
-    ["intrusion log: an already-labelled event shows its CLEAR option, marks the right button active",
+      && /2 waiting/.test(sRoot.getElementById("newIlogLearn")?.textContent || "")],
+    ["intrusion log: a waiting event offers Real and False alarm, and no Clear",
       (() => {
         const item2 = sRoot.querySelector('.new-ilog-item[data-ev="evt_2"]');
-        return !!item2 && !!item2.querySelector('.new-ilog-btn[data-label=""]')
-          && item2.querySelector('.new-ilog-btn[data-label="false"]')?.classList.contains("mode-chip-on");
+        return !!item2 && !!item2.querySelector('.new-ilog-btn[data-label="false"]')
+          && !item2.querySelector('.new-ilog-btn[data-label=""]');
       })()],
+    ["intrusion log: with nothing waiting it says all quiet",
+      /ALL QUIET/.test(elNew._renderIntrusionLogHtml({ events: [], learning: { waiting: 0 } }))],
   );
   sRoot.querySelector('.new-ilog-item[data-ev="evt_1"] .new-ilog-btn[data-label="real"]').click();
   await new Promise(r => setTimeout(r, 20));
@@ -4782,7 +4784,7 @@ if (require.main === module) setTimeout(async () => {
       floorHelpers: "923ab6caa41608ad",   // 8.74.0: an open lock pin takes the theme's red (8.85.2: structural fingerprint)
       editorMarkup: "bcc04281b3147567",   // 8.75.0: plan labels in the main font, sizes and corners on the scale (8.85.2: structural)
       memoryMarkup: "6746c5995d276438",   // 8.75.1: button labels in normal case (8.85.2: structural; 8.89.4: routine forget button)
-      intrusionMarkup: "3b0b68bfbdbb2fc3",   // 8.75.1: button labels in normal case (8.85.2: structural)
+      intrusionMarkup: "7943466881ea2de8",   // 8.90.0: only events waiting for a label, no Clear
       editorDrag: "eb48d5e0572a8041",   // 8.73.0: a press under 4px is a tap; zoom limits keep the plan's shape
     };
     // The screen reader pass numbers the ids it adds (a11y-1, a11y-2…) in

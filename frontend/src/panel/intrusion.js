@@ -124,7 +124,7 @@
       const log = await this._intrSend("log", { limit: 40 });
       this._ilog = log;
       const tally = log?.learning || {};
-      if (learned) this._setText(learned, this._t("{labelled}/{events} labelled", { labelled: tally.labeled || 0, events: tally.events || 0 }));
+      if (learned) this._setText(learned, this._t("{count} waiting", { count: tally.waiting || 0 }));
       this._setHtml(body, this._renderIntrusionLogHtml(log));
       this._wireIntrusionLabels();
     } catch (_) {
@@ -134,14 +134,15 @@
 
   _renderIntrusionLogHtml(res) {
     const events = (res && res.events) || [];
-    if (!events.length) return `<div class="stub-body">No intrusion events recorded yet.</div>`;
+    // Only events still waiting for a label come back: a labelled or
+    // called-off one is handled, so it is not shown.
+    if (!events.length) return `<div class="stub-body">${this._tHtml("ALL QUIET · NOTHING NEEDS YOU RIGHT NOW")}</div>`;
     const quiet = ((res.learning || {}).damped_patterns || []).length;
     const head = quiet
       ? `<div class="stub-body">${this._tHtml(quiet === 1 ? "Nova has learned {count} benign pattern — low-confidence alerts for these stay quiet." : "Nova has learned {count} benign patterns — low-confidence alerts for these stay quiet.", { count: quiet })}</div>`
       : "";
     const tone = { confirmed: "diag-down", unresolved: "diag-warn", investigating: "diag-off" };
     const row = e => {
-      const label = e.label || "", on = v => (label === v ? " mode-chip-on" : "");
       return `<div class="new-ilog-item" data-ev="${this._esc(e.id)}">
         <div class="cfg-row">
           <span class="${tone[e.kind] || "diag-off"}">${this._esc((e.kind || "").toUpperCase())}</span>
@@ -150,9 +151,8 @@
         <div class="toggle-desc">${this._esc(e.breach || e.camera || "activity")}${e.reason ? " — " + this._esc(e.reason) : ""}</div>
         ${e.image_b64 ? `<img class="intr-img" src="data:image/jpeg;base64,${e.image_b64}" alt="snapshot">` : ""}
         <div class="mode-grid">
-          <button class="mode-chip new-ilog-btn${on("real")}" data-label="real">Real</button>
-          <button class="mode-chip new-ilog-btn${on("false")}" data-label="false">False alarm</button>
-          ${label ? `<button class="mode-chip new-ilog-btn" data-label="">Clear</button>` : ""}
+          <button class="mode-chip new-ilog-btn" data-label="real">Real</button>
+          <button class="mode-chip new-ilog-btn" data-label="false">False alarm</button>
         </div>
       </div>`;
     };

@@ -10,6 +10,22 @@ config directory Home Assistant reports, so it never writes outside it.
 There is no Nova cloud and no telemetry. Nova never sends anything anywhere
 on its own initiative.
 
+## How long anything is kept
+
+Nothing Nova learns, logs or caches is kept for more than 90 days. Once a
+day Nova deletes what is older and shrinks the files to match. That covers
+what it said, the action log, the Decisions view, AI use totals, learned
+facts and links still waiting for review, removed links, dismissed and
+replaced suggestions, finished reminders, follow-ups and goals, trials
+nobody has used, learned device and convenience models, the intrusion log,
+the doorbell log, camera summaries, the habit and reasoning caches, the
+fault history and `nova.log`. Chats and the activity log go after 30 days.
+
+What you chose stays until you remove it: facts you stated or confirmed,
+links you confirmed, your documents, your face roster, mutes, approvals,
+repeating reminders, open goals, suggestions you installed and convenience
+patterns you stopped.
+
 ## What is stored, and where
 
 ### Learned routines
@@ -17,7 +33,7 @@ on its own initiative.
 - Learned behaviour lives in `patterns.db` (the state changes and commands
   Nova uses to suggest automations), the per person routines table, and the
   reasoning cache. All of it is local SQLite. State changes and commands are
-  deleted after 90 days (`data_retention_days` changes that, 7 to 365), and
+  deleted after 90 days (`data_retention_days` can make that 7 to 90), and
   the database file is shrunk when they are.
 - State change records keep a limited note of what caused each change. That
   lets Nova leave out changes made by an automation you already have,
@@ -78,7 +94,8 @@ bike" or "child's room adjacent_to hallway", in `knowledge.db`.
 - Nothing works out relations by itself.
 - The table holds at most 500 live links. At that limit new proposals are
   refused, and nothing is removed to make room.
-- A relation you remove stays removed, unless you state it again yourself.
+- A relation you remove stays removed for 90 days, unless you state it again
+  yourself.
 
 ### Decisions and activity
 
@@ -87,7 +104,7 @@ bike" or "child's room adjacent_to hallway", in `knowledge.db`.
   event, the reading it used, only the facts it relied on (who was home,
   asleep, quiet hours, with their source and time) and what delivery did. The
   home's full state is never copied in. The Shadow comparison of anticipation
-  alerts is kept here for 180 days.
+  alerts is kept here for 90 days.
 - The Command Center's cards are built from live readings and kept in memory
   only. The reminders card uses `nova/get_reminders`, which sends only each
   reminder's label, time and whether it is due.

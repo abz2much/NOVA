@@ -33,6 +33,7 @@ LOG_DIR: Optional[str] = None
 LOG_PATH: Optional[str] = None
 
 MAX_RECORDS = 5000          # the log keeps only this many newest records
+MAX_AGE_DAYS = 90           # and nothing older than this
 _RESULT_TEXT = ("summary", "analysis", "category")
 
 CATEGORY_LABEL = {
@@ -81,18 +82,34 @@ def log_event(camera: str, entity_id: str, source: str, result: dict) -> None:
         _LOGGER.debug("Doorbell log write failed: %s", err)
 
 
+def _oldest_day() -> str:
+    """The first UTC date kept, as YYYY-MM-DD (the log's "ts" is UTC)."""
+    return (datetime.now(timezone.utc) - timedelta(days=MAX_AGE_DAYS)).strftime("%Y-%m-%d")
+
+
+def _too_old(line: str, oldest: str) -> bool:
+    """A record whose "ts" date is before ``oldest``. Unreadable lines are kept."""
+    try:
+        stamp = json.loads(line).get("ts")
+    except (ValueError, AttributeError):
+        return False
+    return isinstance(stamp, str) and stamp[:10] < oldest
+
+
 def _keep_newest() -> None:
-    """Cut the file back to the newest MAX_RECORDS lines."""
+    """Cut the file back to the newest MAX_RECORDS lines, none older than
+    MAX_AGE_DAYS."""
     try:
         target = _log_path()
         if not os.path.exists(target):
             return
         with open(target, encoding="utf-8") as src:
             lines = src.readlines()
-        excess = len(lines) - MAX_RECORDS
-        if excess > 0:
+        oldest = _oldest_day()
+        kept = [line for line in lines if not _too_old(line, oldest)][-MAX_RECORDS:]
+        if len(kept) != len(lines):
             with open(target, "w", encoding="utf-8") as out:
-                out.writelines(lines[excess:])
+                out.writelines(kept)
     except Exception as err:  # noqa: BLE001
         _LOGGER.debug("Doorbell log trim failed: %s", err)
 
@@ -102,6 +119,7 @@ def load_events(limit: Optional[int] = None) -> list[dict]:
     many. Blank or unreadable lines are skipped. Never raises."""
     target = _log_path()
     events: list[dict] = []
+    oldest = _oldest_day()
     try:
         if not os.path.exists(target):
             return []
@@ -109,6 +127,8 @@ def load_events(limit: Optional[int] = None) -> list[dict]:
             for raw in src:
                 text = raw.strip()
                 if not text:
+                    continue
+                if _too_old(text, oldest):
                     continue
                 try:
                     events.append(json.loads(text))

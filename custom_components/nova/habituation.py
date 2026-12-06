@@ -40,6 +40,7 @@ def _state_file() -> str:
 
 QUIET_AFTER_DAYS = 3
 QUIET_FOR_DAYS = 30       # then it speaks again, and the count starts over
+MAX_AGE_DAYS = 90         # a record not seen for this long is dropped
 QUIET_NOTE = "This has come up three days running, so I'll stop mentioning it."
 
 _EXEMPT_TYPE_PREFIXES = ("intrusion", "lockdown", "freeze", "package", "doorbell",
@@ -54,6 +55,14 @@ def _day(now: float) -> int:
     return datetime.datetime.fromtimestamp(now).toordinal()
 
 
+def _recent(rec: dict, oldest: int) -> bool:
+    """Seen on or after day ``oldest``. A record with no readable day is kept."""
+    try:
+        return int(rec["last_day"]) >= oldest
+    except (KeyError, TypeError, ValueError):
+        return True
+
+
 def _load() -> dict:
     global _state
     if _state is None:
@@ -63,7 +72,9 @@ def _load() -> dict:
             with open(_state_file(), encoding="utf-8") as f:
                 data = json.load(f)
             if isinstance(data, dict):
-                _state = {str(k): v for k, v in data.items() if isinstance(v, dict)}
+                oldest = _day(time.time()) - MAX_AGE_DAYS
+                _state = {str(k): v for k, v in data.items()
+                          if isinstance(v, dict) and _recent(v, oldest)}
         except FileNotFoundError:
             pass
         except Exception as exc:

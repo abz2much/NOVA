@@ -2,7 +2,7 @@
  * frontend/src/. Edit the sources there, then run the build. */
 /*
  * Nova Command Center Panel.
- * v8.89.3
+ * v8.90.0
  *
  * Started life as "Command Center" — a genuinely separate implementation
  * from the original Classic UI, built with full creative freedom over
@@ -78,7 +78,7 @@ class NovaPanel extends HTMLElement {
   connectedCallback() {
     if (!window.__novaBannerLogged) {
       window.__novaBannerLogged = true;
-      console.log("%c Nova Panel %c v8.89.3 ",
+      console.log("%c Nova Panel %c v8.90.0 ",
         "color: #f4b860; background: #1e0d06; padding: 2px 6px;",   // colour-ok: the browser console banner, not the panel
         "color: #e2542f; background: #050403; padding: 2px 6px;");   // colour-ok: the browser console banner, not the panel
     }
@@ -1814,7 +1814,7 @@ ${this._dockHtml()}`;
       const log = await this._intrSend("log", { limit: 40 });
       this._ilog = log;
       const tally = log?.learning || {};
-      if (learned) this._setText(learned, this._t("{labelled}/{events} labelled", { labelled: tally.labeled || 0, events: tally.events || 0 }));
+      if (learned) this._setText(learned, this._t("{count} waiting", { count: tally.waiting || 0 }));
       this._setHtml(body, this._renderIntrusionLogHtml(log));
       this._wireIntrusionLabels();
     } catch (_) {
@@ -1824,14 +1824,15 @@ ${this._dockHtml()}`;
 
   _renderIntrusionLogHtml(res) {
     const events = (res && res.events) || [];
-    if (!events.length) return `<div class="stub-body">No intrusion events recorded yet.</div>`;
+    // Only events still waiting for a label come back: a labelled or
+    // called-off one is handled, so it is not shown.
+    if (!events.length) return `<div class="stub-body">${this._tHtml("ALL QUIET · NOTHING NEEDS YOU RIGHT NOW")}</div>`;
     const quiet = ((res.learning || {}).damped_patterns || []).length;
     const head = quiet
       ? `<div class="stub-body">${this._tHtml(quiet === 1 ? "Nova has learned {count} benign pattern — low-confidence alerts for these stay quiet." : "Nova has learned {count} benign patterns — low-confidence alerts for these stay quiet.", { count: quiet })}</div>`
       : "";
     const tone = { confirmed: "diag-down", unresolved: "diag-warn", investigating: "diag-off" };
     const row = e => {
-      const label = e.label || "", on = v => (label === v ? " mode-chip-on" : "");
       return `<div class="new-ilog-item" data-ev="${this._esc(e.id)}">
         <div class="cfg-row">
           <span class="${tone[e.kind] || "diag-off"}">${this._esc((e.kind || "").toUpperCase())}</span>
@@ -1840,9 +1841,8 @@ ${this._dockHtml()}`;
         <div class="toggle-desc">${this._esc(e.breach || e.camera || "activity")}${e.reason ? " — " + this._esc(e.reason) : ""}</div>
         ${e.image_b64 ? `<img class="intr-img" src="data:image/jpeg;base64,${e.image_b64}" alt="snapshot">` : ""}
         <div class="mode-grid">
-          <button class="mode-chip new-ilog-btn${on("real")}" data-label="real">Real</button>
-          <button class="mode-chip new-ilog-btn${on("false")}" data-label="false">False alarm</button>
-          ${label ? `<button class="mode-chip new-ilog-btn" data-label="">Clear</button>` : ""}
+          <button class="mode-chip new-ilog-btn" data-label="real">Real</button>
+          <button class="mode-chip new-ilog-btn" data-label="false">False alarm</button>
         </div>
       </div>`;
     };

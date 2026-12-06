@@ -364,3 +364,11 @@ def test_exempt_covers_every_cover(load):
     hab = load("habituation")
     for eid in ("cover.garage_door", "cover.gate", "cover.living_blind"):
         assert hab.exempt(urgency="low", kind="anticipation", entity_id=eid)
+
+
+def test_a_record_not_seen_for_90_days_is_dropped(hab):
+    today = hab._day(_ts(10))
+    with open(hab.STATE_FILE, "w", encoding="utf-8") as fh:
+        json.dump({"old": {"last_day": today - 91, "streak": 1},
+                   "new": {"last_day": today - 5, "streak": 1}}, fh)
+    assert set(hab._load()) == {"new"}

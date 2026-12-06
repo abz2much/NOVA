@@ -621,14 +621,15 @@ async def _sleep_prompt_tick(hass: HomeAssistant, entry: NovaConfigEntry,
 
 # Chats and the activity log are never kept past 30 days. Pattern history is
 # what camera awareness looks back over, so it gets the data_retention_days
-# setting (90 by default). A shorter setting trims chats sooner too.
+# setting (90 by default). A shorter setting trims chats sooner too. Nothing
+# is kept past 90 days (retention.py), so that is also the ceiling.
 _PURGE_KEEP_DAYS = 30
 _RETENTION_DEFAULT = 90
-_RETENTION_RANGE = (7, 365)
+_RETENTION_RANGE = (7, 90)
 
 
 def _retention_days() -> int:
-    """The data_retention_days setting, held to 7..365; 90 if unusable."""
+    """The data_retention_days setting, held to 7..90; 90 if unusable."""
     value = _briefing_setting("data_retention_days", _RETENTION_DEFAULT)
     try:
         days = int(float(value))
@@ -654,6 +655,10 @@ async def _db_purge_tick(hass: HomeAssistant, _now: Any) -> None:
             cognitive_core.purge_old_history, keep)
         if history:
             _LOGGER.info("Nova daily purge: %d pattern history row(s)", history)
+        from . import retention
+        aged = await hass.async_add_executor_job(retention.purge_stores)
+        if aged:
+            _LOGGER.info("Nova daily purge: %d row(s) past 90 days", aged)
     except Exception as exc:
         _LOGGER.debug("Nova db purge tick error: %s", exc)
 

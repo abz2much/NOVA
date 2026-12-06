@@ -26,6 +26,7 @@ DEFAULT_BUCKET_MINUTES = 30
 DEFAULT_THRESHOLD = 0.90
 DEFAULT_LEAD_MINUTES = 7
 MAX_EVENTS = 5000
+MAX_AGE_DAYS = 90   # events this much older than the newest are dropped
 
 
 def _default_matrix_path() -> str:
@@ -82,7 +83,10 @@ class PredictiveHabitMatrix:
                  "day": _day_key(when)}
         with self._lock:
             # Slicing keeps the newest max_events (all of them when it is 0).
-            self._save((self._load() + [event])[-self.max_events:])
+            oldest = when - MAX_AGE_DAYS * 86400
+            kept = [e for e in self._load()
+                    if not isinstance(e.get("ts"), (int, float)) or e["ts"] >= oldest]
+            self._save((kept + [event])[-self.max_events:])
         return event
 
     def probability(self, key: str, at_ts: float) -> float:

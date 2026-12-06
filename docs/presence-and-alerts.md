@@ -166,7 +166,7 @@ house, and sends nothing. The current path still decides and delivers.
 
 Open **Logs → Shadow** to see each pattern with how many verdicts agree, and
 the latest alerts with both verdicts (said or held) and their reasons side by
-side. The comparison is kept for 180 days.
+side. The comparison is kept for 90 days.
 
 - A pattern can switch to the new path only after at least 14 days and 10
   comparisons, and only when you press **Switch to new**. **Back to current**

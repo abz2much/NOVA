@@ -56,6 +56,7 @@ class CameraSnapshot:
 
 
 MAX_SNAPSHOTS = 20
+MAX_AGE_DAYS = 90           # nothing older is kept (retention.KEEP_DAYS)
 SNAPSHOTS_FILE = "camera_snapshots.json"
 _SNAPSHOTS: deque[CameraSnapshot] = deque(maxlen=MAX_SNAPSHOTS)
 
@@ -87,7 +88,8 @@ def _save_snapshots() -> None:
     if hass is None:
         return
     _WRITES["queued"] += 1
-    data = [asdict(snap) for snap in _SNAPSHOTS]
+    oldest = time.time() - MAX_AGE_DAYS * 86400
+    data = [asdict(snap) for snap in _SNAPSHOTS if snap.timestamp >= oldest]
     try:
         task = hass.async_add_executor_job(_write_snapshots, _WRITES["queued"], data)
     except Exception as exc:  # noqa: BLE001
@@ -127,7 +129,9 @@ def load_snapshots() -> None:
         read = read_json(_snapshots_path())
         if read.status != OK or not isinstance(read.value, list):
             return
-        saved = [snap for snap in map(_snapshot_from, read.value) if snap]
+        oldest = time.time() - MAX_AGE_DAYS * 86400
+        saved = [snap for snap in map(_snapshot_from, read.value)
+                 if snap and snap.timestamp >= oldest]
         if not saved:
             return
         seen = {(s.timestamp, s.camera_entity, s.analysis) for s in _SNAPSHOTS}

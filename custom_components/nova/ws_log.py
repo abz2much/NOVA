@@ -20,6 +20,7 @@ import queue as _queue
 import re as _re
 import threading as _threading
 from collections import deque as _deque
+import datetime as _dt
 from datetime import datetime as _datetime
 from pathlib import Path as _Path
 from typing import Optional
@@ -37,6 +38,8 @@ _LOG_FILE: Optional[_Path] = None   # set to use another file; None asks paths.p
 _ROTATE_ABOVE = 2_000_000           # bytes
 _KEEP_ON_ROTATE = 2000              # lines kept when the file is cut back
 _READ_BACK = 200                    # lines read back at import
+_MAX_AGE_DAYS = 90                  # older lines go, checked once a day
+_aged_on: Optional[str] = None      # the day the file was last checked for age
 _LINE = _re.compile(r"(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) \[(\w+)\] (.+)")
 
 
@@ -59,9 +62,18 @@ def _append_to_file(entry: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "a") as fh:
         fh.write(f"{entry['date']} {entry['ts']} [{entry['cat']}] {entry['msg']}\n")
-    if path.stat().st_size > _ROTATE_ABOVE:
-        kept = path.read_text().splitlines()[-_KEEP_ON_ROTATE:]
-        path.write_text("\n".join(kept) + "\n")
+    global _aged_on
+    today = _dt.date.today().isoformat()
+    too_big = path.stat().st_size > _ROTATE_ABOVE
+    if too_big or _aged_on != today:
+        _aged_on = today
+        oldest = (_dt.date.today() - _dt.timedelta(days=_MAX_AGE_DAYS)).isoformat()
+        lines = path.read_text().splitlines()
+        kept = [line for line in lines if not (_LINE.match(line) and line[:10] < oldest)]
+        if too_big:
+            kept = kept[-_KEEP_ON_ROTATE:]
+        if len(kept) != len(lines):
+            path.write_text("\n".join(kept) + "\n")
 
 
 def _log_writer_loop() -> None:

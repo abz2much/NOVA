@@ -36,7 +36,7 @@ KINDS = ("anticipation_overdue", "anticipation_routine", "anticipation_departure
          "anticipation_presence", "anticipation_arriving")
 MIN_DAYS = 14
 MIN_DECISIONS = 10
-KEEP_DAYS = 180
+KEEP_DAYS = 90
 RECENT = 50
 
 SAID, HELD = "said", "held"

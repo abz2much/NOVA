@@ -131,6 +131,8 @@ async def test_labelling_feeds_learning_and_the_log_inlines_snapshots(
     intrusion.record_event("confirmed", reason="route", breach_area="hall",
                            snapshot={"path": str(snap), "camera": "camera.hall"})
     event_id = intrusion.get_log(1)[0]["id"]
+    intrusion.record_event("investigating", reason="waiting", breach_area="hall",
+                           snapshot={"path": str(snap), "camera": "camera.hall"})
 
     async def b64(hass, path):
         return "B64:" + path
@@ -142,9 +144,9 @@ async def test_labelling_feeds_learning_and_the_log_inlines_snapshots(
     assert conn.results[0][1]["ok"] is True
     await ws.ws_intrusion(FakeHass(), conn, {"id": 5, "action": "log", "limit": 5})
     log = conn.results[1][1]
-    assert log["events"][0]["label"] == "false"
+    assert [ev["reason"] for ev in log["events"]] == ["waiting"]   # the labelled one is handled
     assert log["events"][0]["image_b64"] == "B64:" + str(snap)
-    assert "learning" in log
+    assert log["learning"]["labeled"] == 1
 
 
 async def test_an_error_becomes_an_intrusion_failed_reply(ws, intrusion, monkeypatch):

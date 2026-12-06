@@ -24,6 +24,9 @@ def rc(load, tmp_path, monkeypatch):
     return m
 
 
+T0 = time.time() - 1000   # recent refresh times, well inside 90 days
+
+
 def _file(rc):
     return json.loads(rc.CACHE_PATH.read_text())
 
@@ -107,16 +110,16 @@ def test_load_is_idempotent_once_loaded(rc):
 # ── save ───────────────────────────────────────────────────────────────────
 
 def test_save_writes_the_whole_cache(rc):
-    rc._cache = {"a": {"speak": True, "refreshed": 5}}
+    rc._cache = {"a": {"speak": True, "refreshed": T0 + 5}}
     rc.save()
-    assert _file(rc) == {"a": {"speak": True, "refreshed": 5}}
+    assert _file(rc) == {"a": {"speak": True, "refreshed": T0 + 5}}
 
 
 def test_save_evicts_oldest_refreshed_above_the_cap(rc, monkeypatch):
     monkeypatch.setattr(rc, "MAX_ENTRIES", 3)
     rc._cache = {
-        "old": {"refreshed": 1}, "none": {}, "mid": {"refreshed": 5},
-        "new": {"refreshed": 9}, "newer": {"refreshed": 10},
+        "old": {"refreshed": T0 + 1}, "none": {}, "mid": {"refreshed": T0 + 5},
+        "new": {"refreshed": T0 + 9}, "newer": {"refreshed": T0 + 10},
     }
     rc.save()
     assert set(rc._cache) == {"mid", "new", "newer"}
@@ -125,7 +128,7 @@ def test_save_evicts_oldest_refreshed_above_the_cap(rc, monkeypatch):
 
 def test_save_at_the_cap_keeps_everything(rc, monkeypatch):
     monkeypatch.setattr(rc, "MAX_ENTRIES", 2)
-    rc._cache = {"a": {"refreshed": 1}, "b": {"refreshed": 2}}
+    rc._cache = {"a": {"refreshed": T0 + 1}, "b": {"refreshed": T0 + 2}}
     rc.save()
     assert set(rc._cache) == {"a", "b"}
 
@@ -236,7 +239,7 @@ def test_remember_refreshes_existing_entry(rc):
 
 
 def test_remember_loads_before_writing(rc):
-    rc.CACHE_PATH.write_text(json.dumps({"kept": {"speak": True, "refreshed": 1}}))
+    rc.CACHE_PATH.write_text(json.dumps({"kept": {"speak": True, "refreshed": T0}}))
     rc.remember("new", False, "low")
     assert set(_file(rc)) == {"kept", "new"}
 
@@ -356,3 +359,16 @@ def test_remember_calls_the_module_save(rc, monkeypatch):
     rc.remember("s", True, "low")
     assert saved == [True]
     assert not rc.CACHE_PATH.exists()
+
+
+def test_an_entry_not_refreshed_for_90_days_is_dropped(rc):
+    now = time.time()
+    rc.CACHE_PATH.write_text(json.dumps({
+        "old": {"speak": True, "urgency": "low", "created": now - 200 * 86400,
+                "refreshed": now - 91 * 86400},
+        "new": {"speak": False, "urgency": "low", "created": now - 200 * 86400,
+                "refreshed": now - 80 * 86400}}))
+    rc.load()
+    rc.save()
+    assert set(rc._cache) == {"new"}
+    assert set(_file(rc)) == {"new"}
