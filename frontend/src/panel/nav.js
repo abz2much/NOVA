@@ -70,9 +70,12 @@
   // place's heading.
   _goPlace(id, opts = {}) {
     const place = NovaPanel.PLACES.find(p => p.id === id) || NovaPanel.PLACES[0];
-    if (opts.push) {
+    const href = this._placeHref(place.id, opts.view);
+    let here = "";
+    try { here = window.location.pathname + window.location.search; } catch (_) { here = ""; }
+    if (opts.push && href !== here) {
       try {
-        window.history.pushState(null, "", this._placeHref(place.id, opts.view));
+        window.history.pushState(null, "", href);
         window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
       } catch (err) { this._fail(err, "change address"); }
     }
@@ -263,7 +266,29 @@
   }
   _htmlNeeds() {
     return `<div class="panel" id="needsEmpty" hidden><div class="stub-body">Nothing needs you right now.</div></div>`
-      + this._htmlLearnedOpportunities() + this._htmlPendingFacts() + this._htmlPendingRelations();
+      + `<div id="needsSuggestions" style="display:contents">${this._htmlLearnedOpportunities()}</div>`
+      + this._htmlPendingFacts() + this._htmlPendingRelations();
+  }
+  // Only the suggestions box: the rest of Needs you keeps what is typed in it.
+  _redrawSuggestions() {
+    const box = this.shadowRoot?.getElementById("needsSuggestions");
+    if (!box) { this._render(); return; }
+    this._setHtml(box, this._htmlLearnedOpportunities());
+    this._wireSuggestions(box);
+    this._emptyStatesUpdate();
+  }
+  // Facts and relations waiting for a yes are fetched when the page opens.
+  // When the poll's count of them changes while the page is open, fetch the
+  // lists again, so the page and the badge agree.
+  _needsListsRefresh() {
+    const k = this._liveData?.knowledge || {};
+    const n = v => Number(v) || 0;
+    const sig = `${n(k.pending)}/${n(k.relations?.pending)}`;
+    const was = this._needsCountSig;
+    this._needsCountSig = sig;
+    if (was === undefined || was === sig || !this._shows("memory")) return;
+    if (this._knowledgeLoaded) this._fetchKnowledge();
+    if (this._relationsLoaded) this._fetchRelations();
   }
   _htmlActivity() {
     return this._novaFeedHtml() + this._htmlLogs() + ((this._logView || "system") === "intrusion" ? this._htmlIntrusionLog() : "");

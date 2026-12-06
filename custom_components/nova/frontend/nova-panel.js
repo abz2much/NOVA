@@ -182,13 +182,15 @@ class NovaPanel extends HTMLElement {
     if (this._shows("logs")) this._fetchDebugLog();
     // Suggestion cards are drawn with the page, not by _renderData, so when
     // the set of suggestions changes (or arrives after the page opened on
-    // Needs you), the page is drawn again. Unchanged polls leave it alone.
+    // Needs you), only their box is drawn again: a half-typed edit to a
+    // waiting fact or relation stays. Unchanged polls leave it alone.
     const sugSig = (this._liveData?.suggestions || []).map(x => x.id).join();
     if (sugSig !== this._sugSig) {
       const had = this._sugSig !== undefined;
       this._sugSig = sugSig;
-      if (this._shows("suggestions") && (had || sugSig)) this._render();
+      if (this._shows("suggestions") && (had || sugSig)) this._redrawSuggestions();
     }
+    this._needsListsRefresh();
     this._loadUiStrings();
     this._applyTheme();
     this._detectFlare();
@@ -585,9 +587,12 @@ class NovaPanel extends HTMLElement {
   // place's heading.
   _goPlace(id, opts = {}) {
     const place = NovaPanel.PLACES.find(p => p.id === id) || NovaPanel.PLACES[0];
-    if (opts.push) {
+    const href = this._placeHref(place.id, opts.view);
+    let here = "";
+    try { here = window.location.pathname + window.location.search; } catch (_) { here = ""; }
+    if (opts.push && href !== here) {
       try {
-        window.history.pushState(null, "", this._placeHref(place.id, opts.view));
+        window.history.pushState(null, "", href);
         window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
       } catch (err) { this._fail(err, "change address"); }
     }
@@ -778,7 +783,29 @@ class NovaPanel extends HTMLElement {
   }
   _htmlNeeds() {
     return `<div class="panel" id="needsEmpty" hidden><div class="stub-body">Nothing needs you right now.</div></div>`
-      + this._htmlLearnedOpportunities() + this._htmlPendingFacts() + this._htmlPendingRelations();
+      + `<div id="needsSuggestions" style="display:contents">${this._htmlLearnedOpportunities()}</div>`
+      + this._htmlPendingFacts() + this._htmlPendingRelations();
+  }
+  // Only the suggestions box: the rest of Needs you keeps what is typed in it.
+  _redrawSuggestions() {
+    const box = this.shadowRoot?.getElementById("needsSuggestions");
+    if (!box) { this._render(); return; }
+    this._setHtml(box, this._htmlLearnedOpportunities());
+    this._wireSuggestions(box);
+    this._emptyStatesUpdate();
+  }
+  // Facts and relations waiting for a yes are fetched when the page opens.
+  // When the poll's count of them changes while the page is open, fetch the
+  // lists again, so the page and the badge agree.
+  _needsListsRefresh() {
+    const k = this._liveData?.knowledge || {};
+    const n = v => Number(v) || 0;
+    const sig = `${n(k.pending)}/${n(k.relations?.pending)}`;
+    const was = this._needsCountSig;
+    this._needsCountSig = sig;
+    if (was === undefined || was === sig || !this._shows("memory")) return;
+    if (this._knowledgeLoaded) this._fetchKnowledge();
+    if (this._relationsLoaded) this._fetchRelations();
   }
   _htmlActivity() {
     return this._novaFeedHtml() + this._htmlLogs() + ((this._logView || "system") === "intrusion" ? this._htmlIntrusionLog() : "");
@@ -3699,8 +3726,8 @@ class NovaPanel extends HTMLElement {
     }
   }
 
-  _wireSuggestions() {
-    const root = this.shadowRoot;
+  _wireSuggestions(scope) {
+    const root = scope || this.shadowRoot;
     root.querySelectorAll(".new-sug").forEach(card => {
       const sid = parseInt(card.getAttribute("data-sug-id"), 10);
       const act = async (action) => {
@@ -11191,7 +11218,7 @@ class NovaPanel extends HTMLElement {
       .nav-tab[aria-current="page"]{background:var(--ember);background-image:linear-gradient(180deg,color-mix(in srgb,var(--ember) 78%,var(--gold-pale)),var(--ember));color:var(--on-accent);box-shadow:0 4px 14px color-mix(in srgb,var(--ember) 30%,transparent)}
       .nav-tab:not([aria-current="page"]):hover{color:var(--ink);background:color-mix(in srgb,var(--glass) 16%,transparent)}
       .nav-tab:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
-      .nav-badge{margin-left:auto;min-width:20px;padding:0 6px;border-radius:999px;background:var(--bad);color:var(--on-accent);
+      .nav-badge{margin-left:auto;min-width:20px;padding:0 6px;border-radius:999px;background:var(--bad);color:var(--surface);
         font-size:var(--t-cap);font-weight:700;line-height:20px;text-align:center}
       .nav-dot{margin-left:auto;width:8px;height:8px;border-radius:50%;background:var(--bad);flex:none}
       .nav-badge[hidden],.nav-dot[hidden]{display:none}

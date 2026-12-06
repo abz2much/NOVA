@@ -249,8 +249,8 @@
     }
   }
 
-  _wireSuggestions() {
-    const root = this.shadowRoot;
+  _wireSuggestions(scope) {
+    const root = scope || this.shadowRoot;
     root.querySelectorAll(".new-sug").forEach(card => {
       const sid = parseInt(card.getAttribute("data-sug-id"), 10);
       const act = async (action) => {

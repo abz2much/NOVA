@@ -6260,6 +6260,17 @@ if (require.main === module) setTimeout(async () => {
         ? lum(tok(k).ink) < 0.05 && tok(k).glass === "#ffffff" && lum(tok(k).surface) > 0.3
         : lum(tok(k).ink) > 0.7)]);
 
+    // The Needs you badge number is read on its red in every theme (9.0.0 review).
+    {
+      const cssB = document.createElement("nova-panel")._css();
+      const rule = (cssB.match(/\.nav-badge\{[^}]*\}/) || [""])[0];
+      const fg = (rule.match(/[;{]color:var\(--([a-z0-9-]+)\)/) || [])[1];
+      const bg = (rule.match(/background:var\(--([a-z0-9-]+)\)/) || [])[1];
+      const poor = keys.filter(k => !fg || !bg || !tok(k)[fg] || !tok(k)[bg] || ratio(tok(k)[fg], tok(k)[bg]) < 4.5)
+        .map(k => `${k} ${fg && bg && tok(k)[fg] && tok(k)[bg] ? ratio(tok(k)[fg], tok(k)[bg]).toFixed(2) : "?"}`);
+      checks.push([`badge: the count reaches 4.5:1 on its red in every theme (${fg} on ${bg}; ${poor.join(", ") || "all"})`,
+        keys.length === 12 && poor.length === 0]);
+    }
     // Glass over a lit page, with shadows; the greeting is not painted in the accent.
     {
       const P0 = document.createElement("nova-panel");
@@ -6804,6 +6815,76 @@ if (require.main === module) setTimeout(async () => {
       E._liveData = base;
     } catch (err) { checks.push([`empty: the checks ran to the end (${err.message})`, false]); }
     E.remove();
+  }
+
+  // Nova 9 (9.0.0) review fixes: Needs you keeps up while it is open, typed
+  // edits survive a new suggestion, and Back never meets a duplicate entry.
+  {
+    const N = document.createElement("nova-panel");
+    N._presentFirstMs = 60000;
+    const pd = JSON.parse(JSON.stringify(PANEL));
+    pd.suggestions = []; pd.knowledge = { ...(pd.knowledge || {}), pending: 0, relations: { pending: 1 } };
+    let kPending = [];
+    const asked = [];
+    const rel = { id: 7, subject: "garage", predicate: "next_to", object: "kitchen" };
+    N.hass = { ...hass, callWS: async (m) => {
+      asked.push(m.type);
+      if (m.type === "nova/get_panel_data") return JSON.parse(JSON.stringify(pd));
+      if (m.type === "nova/get_knowledge") return { facts: [], pending: kPending, stats: {} };
+      if (m.type === "nova/list_relations") return { pending: [rel], confirmed: [], cap: 500 };
+      if (m.type === "nova/suggestion_action") return { ok: true };
+      return hass.callWS(m);
+    } };
+    document.body.appendChild(N);
+    await new Promise(r => setTimeout(r, 200));
+    const R = N.shadowRoot;
+    try {
+      N._goPlace("needs");
+      await new Promise(r => setTimeout(r, 50));
+      // A fact arrives (said by voice) while the page is open.
+      kPending = [{ id: 41, key: "bin_day", value: "tuesday" }];
+      pd.knowledge.pending = 1;
+      await N._fetchLiveData();
+      await new Promise(r => setTimeout(r, 50));
+      checks.push([`needs: a fact that arrives while the page is open shows up (empty ${R.getElementById("needsEmpty")?.hidden})`,
+        R.getElementById("needsEmpty")?.hidden === true && !!R.querySelector('#newPendingList [data-id="41"]')]);
+      const fetchesBefore = asked.filter(t => t === "nova/get_knowledge").length;
+      await N._fetchLiveData();
+      await new Promise(r => setTimeout(r, 50));
+      checks.push(["needs: an unchanged poll fetches nothing again",
+        asked.filter(t => t === "nova/get_knowledge").length === fetchesBefore]);
+
+      // Half-typed edit to a waiting relation, then a new suggestion.
+      const subj = R.querySelector(".rel-row .rel-subject");
+      if (subj) subj.value = "garage door";
+      pd.suggestions = [{ id: 900, description: "Lights off at 23:00", confidence: 0.9 }];
+      await N._fetchLiveData();
+      await new Promise(r => setTimeout(r, 50));
+      const card = R.querySelector('.new-sug[data-sug-id="900"]');
+      checks.push([`needs: a new suggestion keeps a half-typed edit (${R.querySelector(".rel-row .rel-subject")?.value})`,
+        !!card && R.querySelector(".rel-row .rel-subject")?.value === "garage door"]);
+      card?.querySelector(".new-sug-approve")?.click();
+      await new Promise(r => setTimeout(r, 30));
+      checks.push(["needs: the new suggestion's buttons work", asked.filter(t => t === "nova/suggestion_action").length === 1]);
+
+      // Back: tapping the place you are on, or a settings jump while on
+      // Setup, adds no history entry.
+      const pushes = [];
+      const realPush = window.history.pushState.bind(window.history);
+      window.history.replaceState(null, "", N._placeHref("needs"));
+      window.history.pushState = (a, b, u) => { pushes.push(u); return realPush(a, b, u); };
+      R.querySelector('.place-nav .nav-tab[data-tab="needs"]')?.click();
+      const sameTap = pushes.length;
+      N._goPlace("setup", { push: true });
+      const toSetup = pushes.length;
+      N._openSettingsCard("Cameras");
+      const jump = pushes.length;
+      window.history.pushState = realPush;
+      window.history.replaceState(null, "", "/");
+      checks.push([`history: no duplicate entries (same place ${sameTap}, to setup ${toSetup}, jump on setup ${jump})`,
+        sameTap === 0 && toSetup === 1 && jump === 1]);
+    } catch (err) { checks.push([`review fixes: the checks ran to the end (${err.message})`, false]); }
+    N.remove();
   }
 
   // Nova 9: every place has an address. Home Assistant's route picks the

@@ -180,13 +180,15 @@ class NovaPanel extends HTMLElement {
     if (this._shows("logs")) this._fetchDebugLog();
     // Suggestion cards are drawn with the page, not by _renderData, so when
     // the set of suggestions changes (or arrives after the page opened on
-    // Needs you), the page is drawn again. Unchanged polls leave it alone.
+    // Needs you), only their box is drawn again: a half-typed edit to a
+    // waiting fact or relation stays. Unchanged polls leave it alone.
     const sugSig = (this._liveData?.suggestions || []).map(x => x.id).join();
     if (sugSig !== this._sugSig) {
       const had = this._sugSig !== undefined;
       this._sugSig = sugSig;
-      if (this._shows("suggestions") && (had || sugSig)) this._render();
+      if (this._shows("suggestions") && (had || sugSig)) this._redrawSuggestions();
     }
+    this._needsListsRefresh();
     this._loadUiStrings();
     this._applyTheme();
     this._detectFlare();
