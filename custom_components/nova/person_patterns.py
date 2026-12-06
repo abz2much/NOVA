@@ -79,8 +79,9 @@ def _existing_ids(conn, person: str, pattern_type: str, description: str,
 def store(person: str, pattern_type: str, description: str, *,
           data: Optional[dict] = None, confidence: float = 0.0,
           occurrences: int = 1, db_path: Optional[str] = None,
-          key: Optional[str] = None) -> bool:
+          key: Optional[str] = None, only_existing: bool = False) -> bool:
     """Save a routine for a person, updating it when it already exists.
+    With ``only_existing`` a routine not stored yet is not added.
 
     With a `key` (cognitive.routines.routine_key) the routine is found by
     (person, pattern_type, routine_key), so measuring the same habit again
@@ -97,6 +98,8 @@ def store(person: str, pattern_type: str, description: str, *,
             ids = _existing_ids(conn, person, pattern_type, description, key)
             seen_at = datetime.now().isoformat()
             payload = json.dumps(data or {})
+            if not ids and only_existing:
+                return False
             if not ids:
                 conn.execute(
                     "INSERT INTO person_patterns "

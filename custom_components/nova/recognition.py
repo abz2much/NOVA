@@ -291,6 +291,14 @@ def _read_log() -> list:
     return kept[-SAVE_KEEP:]
 
 
+def _rows_to_save() -> list:
+    """The sightings to write. Only the last day is ever read back
+    (_read_log), so only the last day is kept."""
+    oldest = _utcnow() - timedelta(seconds=RECENT_FACES_MAX_AGE_S)
+    return [_stamp_out(e) for e in list(_FACE_LOG)[-SAVE_KEEP:]
+            if not isinstance(e.get("ts"), datetime) or e["ts"] >= oldest]
+
+
 def _save_now() -> None:
     global _SAVE_HANDLE
     _SAVE_HANDLE = None
@@ -298,7 +306,7 @@ def _save_now() -> None:
     if hass is None:
         return
     try:
-        rows = [_stamp_out(e) for e in list(_FACE_LOG)[-SAVE_KEEP:]]
+        rows = _rows_to_save()
         hass.async_add_executor_job(_write_log, rows)
     except Exception as exc:  # noqa: BLE001
         _LOGGER.debug("recognition: could not save the recent faces: %s", exc)
@@ -332,7 +340,7 @@ def stop_saving() -> None:
     try:
         handle.cancel()
         if hass is not None:
-            rows = [_stamp_out(e) for e in list(_FACE_LOG)[-SAVE_KEEP:]]
+            rows = _rows_to_save()
             hass.async_add_executor_job(_write_log, rows)
     except Exception as exc:  # noqa: BLE001
         _LOGGER.debug("recognition: final save failed: %s", exc)

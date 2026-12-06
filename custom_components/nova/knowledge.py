@@ -427,8 +427,10 @@ def stats(now: Optional[float] = None) -> dict:
 #   • EVERY relation starts 'pending', whatever its source. Nothing is read
 #     back, shown to the model, or counted as known until a person confirms it.
 #   • Nothing infers relations by itself. Nova only learns from confirmations.
-#   • Removing a relation is a SOFT delete (deleted_at). A later write that is
-#     not user stated can never bring an edge back that a person removed.
+#   • Removing a relation is a SOFT delete (deleted_at). For 90 days a later
+#     write that is not user stated can never bring back an edge a person
+#     removed; after that the record goes (retention.py), like everything
+#     else Nova keeps.
 #   • Nodes are stored normalized (like identity.normalize), so "Guest" and
 #     "guest" are one node; a predicate is lowercase snake case.
 # Every write path validates, and none raises.

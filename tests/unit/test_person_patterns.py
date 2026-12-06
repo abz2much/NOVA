@@ -253,3 +253,15 @@ def test_one_routine_can_be_forgotten(pp, db):
     assert pp.forget(first, db_path=db) is True
     assert [r["id"] for r in pp.read(db_path=db)] == [second]
     assert pp.forget(first, db_path=db) is False
+
+
+def test_only_existing_refreshes_a_routine_but_never_adds_one(pp, db):
+    assert pp.store("abi", "time_routine", "porch light at six", db_path=db,
+                    key="k", only_existing=True) is False
+    assert pp.read(db_path=db) == []
+    pp.store("abi", "time_routine", "porch light at six", db_path=db, key="k")
+    with sqlite3.connect(db) as conn:
+        conn.execute("UPDATE person_patterns SET last_seen = '2000-01-01'")
+    assert pp.store("abi", "time_routine", "porch light at six", db_path=db,
+                    key="k", only_existing=True) is True
+    assert pp.read(db_path=db)[0]["last_seen"] > "2000-01-01"

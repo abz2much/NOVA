@@ -15,16 +15,18 @@ on its own initiative.
 Nothing Nova learns, logs or caches is kept for more than 90 days. Once a
 day Nova deletes what is older and shrinks the files to match. That covers
 what it said, the action log, the Decisions view, AI use totals, learned
-facts and links still waiting for review, removed links, dismissed and
-replaced suggestions, finished reminders, follow-ups and goals, trials
+facts and links still waiting for review, removed links, replaced
+suggestions, finished reminders, follow-ups and goals, routines not seen,
+copies of chat turns in memory search (30 days, like chats), trials
 nobody has used, learned device and convenience models, the intrusion log,
 the doorbell log, camera summaries, the habit and reasoning caches, the
 fault history and `nova.log`. Chats and the activity log go after 30 days.
 
 What you chose stays until you remove it: facts you stated or confirmed,
 links you confirmed, your documents, your face roster, mutes, approvals,
-repeating reminders, open goals, suggestions you installed and convenience
-patterns you stopped.
+repeating reminders, open goals, suggestions you installed or dismissed (so
+a dismissed one is never offered again) and convenience patterns you
+stopped or switched on.
 
 ## What is stored, and where
 

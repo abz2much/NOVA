@@ -372,3 +372,11 @@ def test_a_record_not_seen_for_90_days_is_dropped(hab):
         json.dump({"old": {"last_day": today - 91, "streak": 1},
                    "new": {"last_day": today - 5, "streak": 1}}, fh)
     assert set(hab._load()) == {"new"}
+
+
+def test_an_old_record_held_in_memory_is_not_saved_again(hab):
+    today = hab._day(_ts(10))
+    hab._load()["old"] = {"last_day": today - 91, "streak": 1}
+    hab.record("new", now=_ts(10))
+    with open(hab.STATE_FILE, encoding="utf-8") as fh:
+        assert set(json.load(fh)) == {"new"}

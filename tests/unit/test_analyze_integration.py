@@ -80,7 +80,7 @@ class _Run:
             self.filed.append(pattern)
             return True
         monkeypatch.setattr(self.analyzer, "_store_suggestion", keep)
-        monkeypatch.setattr(self.analyzer, "_store_person_pattern", lambda pattern: False)
+        monkeypatch.setattr(self.analyzer, "_store_person_pattern", lambda pattern, only_existing=False: False)
         monkeypatch.setattr(self.analyzer, "_promote_to_knowledge", lambda found: 0)
 
     async def go(self, hass):
@@ -216,6 +216,24 @@ async def test_the_numeric_detector_ignores_a_sensor_in_another_room(
         "switch.space_heater": "bedroom"})
     await run.go(fake_hass)
     assert run.of_type("numeric_trigger") == []
+
+
+async def test_a_covered_routine_is_still_seen_but_not_newly_kept(
+        patterns, tmp_path, monkeypatch, fake_hass):
+    """An automation already doing it (often the user's own installed
+    suggestion) must not make the person's routine look gone."""
+    db = _write(tmp_path / "covered_person.db", _porch_each_evening())
+    run = _Run(patterns, db, monkeypatch)
+
+    def covered(hass, pattern):
+        pattern.details["person"] = "abi"
+        return {"status": "already_automated", "matches": [], "reason": "equivalent"}
+    monkeypatch.setattr(run.analyzer, "_automation_match", covered)
+    refreshed = []
+    monkeypatch.setattr(run.analyzer, "_store_person_pattern",
+                        lambda pattern, only_existing=False: refreshed.append(only_existing))
+    await run.go(fake_hass)
+    assert refreshed and all(refreshed)
 
 
 async def test_a_pass_removes_the_routines_it_no_longer_finds(

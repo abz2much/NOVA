@@ -281,3 +281,33 @@ def test_the_learning_summary_counts_only_labels_inside_the_window(ilog, clock):
     summary = ilog.learning_summary()
     assert summary["labeled"] == 0
     assert summary["damped_patterns"] == []
+
+
+def test_a_call_off_hides_the_whole_incident_and_labels_only_the_first_alert(ilog, clock):
+    ilog.record_event("investigating", breach_area="kitchen")
+    ilog.record_event("unresolved", breach_area="kitchen")
+    ilog.dismiss_intrusion("panel")
+    assert ilog.get_log() == []
+    assert ilog.pattern_verdict("kitchen", None)["false_count"] == 1
+
+
+def test_acknowledging_hides_the_incident_without_a_label(ilog, clock):
+    ilog.record_event("investigating", breach_area="kitchen")
+    ilog.record_event("confirmed", breach_area="kitchen")
+    ilog.acknowledge("panel")
+    assert ilog.get_log() == []
+    assert ilog.learning_summary()["waiting"] == 0
+    assert not any(ev.get("label") for ev in ilog._log)
+
+
+def test_handling_leaves_older_incidents_waiting(ilog, clock):
+    ilog.record_event("investigating", reason="yesterday")
+    clock.now += 86400
+    ilog.record_event("investigating", reason="now")
+    ilog.acknowledge("panel")
+    assert [ev["reason"] for ev in ilog.get_log()] == ["yesterday"]
+
+
+def test_an_event_with_an_odd_time_does_not_break_the_summary(ilog):
+    ilog._log.append({"id": "x", "ts": "soon", "label": "false"})
+    assert ilog.learning_summary()["events"] == 1

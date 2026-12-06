@@ -235,16 +235,17 @@ def test_damping_reads_the_pattern_of_now(intr, monkeypatch):
     assert intr.should_damp_weak_alert("garden", None) is False
 
 
-def test_the_summary_counts_every_label(intr):
+def test_the_summary_counts_only_labels_a_person_gave(intr):
+    """Automatic labels never damp (pattern_verdict), so they are not counted."""
     for _ in range(3):
         _labelled(intr, "false", source="automatic")
     _labelled(intr, "real", area="porch")
     intr.record_event("confirmed", breach_area="porch")
     summary = intr.learning_summary()
     hall, porch = intr._pattern_key("hall", None), intr._pattern_key("porch", None)
-    assert summary == {"events": 5, "labeled": 4, "waiting": 1,
-                       "patterns": {hall: {"false": 3, "real": 0}, porch: {"false": 0, "real": 1}},
-                       "damped_patterns": [hall], "min_false_to_damp": 3}
+    assert summary == {"events": 5, "labeled": 1, "waiting": 1,
+                       "patterns": {porch: {"false": 0, "real": 1}},
+                       "damped_patterns": [], "min_false_to_damp": 3}
 
 
 # ── snapshots ───────────────────────────────────────────────────────────────

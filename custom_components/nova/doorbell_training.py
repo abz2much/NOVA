@@ -128,12 +128,14 @@ def load_events(limit: Optional[int] = None) -> list[dict]:
                 text = raw.strip()
                 if not text:
                     continue
-                if _too_old(text, oldest):
-                    continue
                 try:
-                    events.append(json.loads(text))
+                    event = json.loads(text)
                 except ValueError:
                     continue
+                stamp = event.get("ts") if isinstance(event, dict) else None
+                if isinstance(stamp, str) and stamp[:10] < oldest:
+                    continue
+                events.append(event)
     except Exception as err:  # noqa: BLE001
         _LOGGER.debug("Doorbell log read failed: %s", err)
         return []

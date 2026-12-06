@@ -66,7 +66,7 @@ def _offline_analyzer(patterns, db, monkeypatch, *, accepted: bool):
         filed.append(pattern)
         return accepted
     monkeypatch.setattr(analyzer, "_store_suggestion", file_one)
-    monkeypatch.setattr(analyzer, "_store_person_pattern", lambda pattern: False)
+    monkeypatch.setattr(analyzer, "_store_person_pattern", lambda pattern, only_existing=False: False)
     monkeypatch.setattr(analyzer, "_promote_to_knowledge", lambda found: 0)
     return analyzer, filed
 

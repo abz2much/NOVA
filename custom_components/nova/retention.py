@@ -4,7 +4,10 @@ Run once a day by the nightly purge. Each rule below deletes the rows of one
 table that are older than the limit. What the user chose stays until they
 remove it: facts they stated or confirmed, confirmed relations, repeating
 reminders, open goals and follow-ups, pending, approved and installed
-suggestions, and convenience patterns they stopped.
+suggestions, suggestions they dismissed (and ones the review turned down,
+which count the same), so Nova never offers them again, and convenience
+patterns they stopped or switched on. Copies of chat turns in the memory
+search table go after CHAT_DAYS, like the chats themselves.
 
 A database file or table that does not exist yet is skipped.
 """
@@ -22,10 +25,13 @@ from .persistence import sqlite as _store
 _LOGGER = logging.getLogger(__name__)
 
 KEEP_DAYS = 90
+CHAT_DAYS = 30
 
 # (database file, table, WHERE clause). :cut is the cut-off as epoch seconds,
 # :day the cut-off date as YYYY-MM-DD for columns that hold ISO text (only
 # the date part is compared, so "T" or " " between date and time is fine).
+# :chat_day is the same for CHAT_DAYS. One rule failing (an old file missing
+# a column, say) never undoes the others: each is saved on its own.
 _RULES = (
     ("conversations.db", "spoken_history", "timestamp < :cut"),
     ("conversations.db", "action_log", "ts_updated < :cut"),
@@ -34,23 +40,27 @@ _RULES = (
      "(deleted_at IS NOT NULL AND deleted_at < :cut)"
      " OR (deleted_at IS NULL AND status = 'pending' AND updated_at < :cut)"),
     ("patterns.db", "suggestions",
-     "(status = 'dismissed' AND substr(COALESCE(dismissed_at, created), 1, 10) < :day)"
-     " OR (status IN ('superseded', 'retired', 'rejected', 'already_automated')"
-     " AND substr(created, 1, 10) < :day)"),
+     "status IN ('superseded', 'retired', 'already_automated')"
+     " AND substr(created, 1, 10) < :day"),
+    ("patterns.db", "person_patterns",
+     "last_seen IS NULL OR substr(last_seen, 1, 10) < :day"),
     ("patterns.db", "automation_trials",
      "MAX(installed_at, COALESCE(last_run, 0), COALESCE(manual_outcome_ts, 0)) < :cut"),
     ("patterns.db", "followups", "status != 'pending' AND substr(due_ts, 1, 10) < :day"),
     ("patterns.db", "goals", "status != 'active' AND substr(updated_ts, 1, 10) < :day"),
     ("patterns.db", "cognition_model", "COALESCE(updated, 0) < :cut"),
     ("decisions.db", "decision_records", "ts < :cut"),
-    ("decisions.db", "convenience_patterns", "stopped = 0 AND updated_ts < :cut"),
+    ("decisions.db", "convenience_patterns",
+     "stopped = 0 AND active = 0 AND updated_ts < :cut"),
     ("provider_activity.db", "provider_activity_daily", "day < :day"),
     ("reminders.db", "reminders", "repeat IS NULL AND substr(trigger_at, 1, 10) < :day"),
+    ("nova.db", "memory_fts", "substr(timestamp, 1, 10) < :chat_day"),
 )
 
 
 def _db_path(name: str) -> str:
-    return paths.nova_path(name)
+    # nova.db (memory and document search) sits in the config folder itself.
+    return paths.nova_db() if name == "nova.db" else paths.nova_path(name)
 
 
 def cutoff(now: float | None = None) -> float:
@@ -81,14 +91,20 @@ def purge_stores(now: float | None = None) -> int:
         except Exception as exc:
             _LOGGER.warning("Nova retention: cannot open %s: %s", name, exc)
             continue
+        params = {"cut": cut, "day": day, "chat_day": limit_date(now, CHAT_DAYS)}
         try:
             gone = 0
             for table, where in rules:
-                if not _table_exists(conn, table):
-                    continue
-                gone += conn.execute(f"DELETE FROM {table} WHERE {where}",
-                                     {"cut": cut, "day": day}).rowcount or 0
-            conn.commit()
+                try:
+                    if not _table_exists(conn, table):
+                        continue
+                    gone += conn.execute(f"DELETE FROM {table} WHERE {where}",
+                                         params).rowcount or 0
+                    conn.commit()
+                except Exception as exc:
+                    conn.rollback()
+                    _LOGGER.warning("Nova retention: purge of %s in %s failed: %s",
+                                    table, name, exc)
             if gone:
                 _store.compact(conn)
             removed += gone
@@ -107,9 +123,10 @@ def older_than_limit(ts: float, now: float | None = None) -> bool:
         return False
 
 
-def limit_date(now: float | None = None) -> str:
-    """The cut-off as an ISO date, for stores keyed by date text."""
-    return (datetime.fromtimestamp(cutoff(now))).strftime("%Y-%m-%d")
+def limit_date(now: float | None = None, days: int = KEEP_DAYS) -> str:
+    """The cut-off ``days`` back as an ISO date, for stores keyed by date text."""
+    moment = (now if now is not None else time.time()) - days * 86400
+    return datetime.fromtimestamp(moment).strftime("%Y-%m-%d")
 
 
 __all__ = ["KEEP_DAYS", "cutoff", "limit_date", "older_than_limit", "purge_stores"]

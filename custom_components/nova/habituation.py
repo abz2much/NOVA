@@ -109,7 +109,11 @@ def _save() -> None:
     global _save_gen
     _save_gen += 1
     gen = _save_gen
-    snapshot = {k: dict(v) for k, v in _load().items()}
+    state = _load()
+    oldest = _day(time.time()) - MAX_AGE_DAYS
+    for key in [k for k, v in state.items() if not _recent(v, oldest)]:
+        del state[key]
+    snapshot = {k: dict(v) for k, v in state.items()}
     try:
         loop = asyncio.get_running_loop()
     except RuntimeError:

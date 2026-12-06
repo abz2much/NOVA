@@ -147,6 +147,7 @@ async def test_labelling_feeds_learning_and_the_log_inlines_snapshots(
     assert [ev["reason"] for ev in log["events"]] == ["waiting"]   # the labelled one is handled
     assert log["events"][0]["image_b64"] == "B64:" + str(snap)
     assert log["learning"]["labeled"] == 1
+    assert not any("image_b64" in ev for ev in intrusion._log)      # never saved
 
 
 async def test_an_error_becomes_an_intrusion_failed_reply(ws, intrusion, monkeypatch):

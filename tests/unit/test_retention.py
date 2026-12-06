@@ -12,6 +12,8 @@ OLD = time.time() - 91 * 86400
 NEW = time.time() - 80 * 86400
 OLD_DAY = (datetime.now() - timedelta(days=91)).isoformat(sep=" ")
 NEW_DAY = (datetime.now() - timedelta(days=80)).isoformat(sep=" ")
+CHAT_OLD = (datetime.utcnow() - timedelta(days=31)).isoformat()   # chats: 30 days
+CHAT_NEW = (datetime.utcnow() - timedelta(days=20)).isoformat()
 
 
 @pytest.fixture
@@ -51,7 +53,8 @@ CASES = {
         ("INSERT INTO relations (subject, predicate, object, status, created_at, updated_at) VALUES ('d', 'p', 'o', 'confirmed', ?, ?)", (OLD, OLD), True),
     ]),
     "suggestions": ("patterns.db", "pattern_log", "suggestions", [
-        ("INSERT INTO suggestions (pattern_type, description, created, status, dismissed_at) VALUES ('t', 'a', ?, 'dismissed', ?)", (OLD_DAY, OLD_DAY), False),
+        ("INSERT INTO suggestions (pattern_type, description, created, status, dismissed_at) VALUES ('t', 'a', ?, 'dismissed', ?)", (OLD_DAY, OLD_DAY), True),
+        ("INSERT INTO suggestions (pattern_type, description, created, status) VALUES ('t', 'r', ?, 'rejected')", (OLD_DAY,), True),
         ("INSERT INTO suggestions (pattern_type, description, created, status, dismissed_at) VALUES ('t', 'b', ?, 'dismissed', ?)", (OLD_DAY, NEW_DAY), True),
         ("INSERT INTO suggestions (pattern_type, description, created, status) VALUES ('t', 'c', ?, 'pending')", (OLD_DAY,), True),
         ("INSERT INTO suggestions (pattern_type, description, created, status) VALUES ('t', 'd', ?, 'superseded')", (OLD_DAY,), False),
@@ -83,10 +86,19 @@ CASES = {
         ("INSERT INTO convenience_patterns (pattern_key, updated_ts) VALUES ('a', ?)", (OLD,), False),
         ("INSERT INTO convenience_patterns (pattern_key, updated_ts) VALUES ('b', ?)", (NEW,), True),
         ("INSERT INTO convenience_patterns (pattern_key, stopped, updated_ts) VALUES ('c', 1, ?)", (OLD,), True),
+        ("INSERT INTO convenience_patterns (pattern_key, active, updated_ts) VALUES ('d', 1, ?)", (OLD,), True),
     ]),
     "AI use per day": ("provider_activity.db", "provider_activity", "provider_activity_daily", [
         ("INSERT INTO provider_activity_daily (day, provider, model, role, location, data_category) VALUES (?, 'p', 'm', 'r', 'l', 'd')", (OLD_DAY[:10],), False),
         ("INSERT INTO provider_activity_daily (day, provider, model, role, location, data_category) VALUES (?, 'p', 'm', 'r', 'l', 'd')", (NEW_DAY[:10],), True),
+    ]),
+    "chat copies in memory search": ("nova.db", "memory_fts", "memory_fts", [
+        ("INSERT INTO memory_fts (content, metadata, timestamp) VALUES ('a', '{}', ?)", (CHAT_OLD,), False),
+        ("INSERT INTO memory_fts (content, metadata, timestamp) VALUES ('b', '{}', ?)", (CHAT_NEW,), True),
+    ]),
+    "person routines": ("patterns.db", "person_patterns", "person_patterns", [
+        ("INSERT INTO person_patterns (person, pattern_type, description, last_seen) VALUES ('p', 't', 'a', ?)", (OLD_DAY,), False),
+        ("INSERT INTO person_patterns (person, pattern_type, description, last_seen) VALUES ('p', 't', 'b', ?)", (NEW_DAY,), True),
     ]),
     "reminders": ("reminders.db", "reminders", "reminders", [
         ("INSERT INTO reminders (created, label, trigger_at) VALUES (?, 'a', ?)", (OLD_DAY, OLD_DAY), False),
@@ -128,3 +140,16 @@ def test_a_store_that_does_not_exist_yet_is_skipped(ret):
 ])
 def test_no_store_keeps_anything_past_90_days(load, module, days):
     assert days(load(module)) <= 90
+
+
+def test_one_failing_rule_does_not_undo_the_others(ret, tmp_path, monkeypatch):
+    conn = _db(ret, tmp_path, "conversations.db", "spoken_history")
+    conn.execute("INSERT INTO spoken_history (timestamp, text, source, speakers) "
+                 "VALUES (?, 'a', 'alert', '[]')", (OLD,))
+    conn.execute("CREATE TABLE action_log (id INTEGER)")   # an old file, no ts_updated
+    conn.commit()
+    conn.close()
+    ret.purge_stores()
+    conn = sqlite3.connect(str(tmp_path / "conversations.db"))
+    assert conn.execute("SELECT COUNT(*) FROM spoken_history").fetchone()[0] == 0
+    conn.close()

@@ -243,6 +243,12 @@
     ],
     "tables": []
   },
+  "retention": {
+    "paths": [
+      "nova.db"
+    ],
+    "tables": []
+  },
   "scene_memory": {
     "paths": [
       "nova/scene_memory.db"

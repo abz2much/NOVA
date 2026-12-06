@@ -1535,15 +1535,28 @@ def _open(db_path: str):
                           busy_timeout_ms=None)
 
 
+MODEL_MAX_AGE = 90 * 86400   # nothing is kept past 90 days (retention.KEEP_DAYS)
+
+
 def save_to_db(db_path: str, now: Optional[float] = None) -> int:
     """Save the model and the once a day ledger to patterns.db. Blocking: run
     it in the executor."""
     try:
-        ledger = _prune_alerted(_local_day(now or time.time()))
+        moment = now or time.time()
+        ledger = _prune_alerted(_local_day(moment))
+        # An entity unchanged for MODEL_MAX_AGE (gone from the house, say) is
+        # dropped; each row is dated from its last real change, so the
+        # nightly purge (retention.py) can age it out too.
+        stale = [eid for eid, entry in list(_MODEL.items())
+                 if moment - entry.last_changed > MODEL_MAX_AGE]
+        for eid in stale:
+            _MODEL.pop(eid, None)
         with _open(db_path) as conn:
             _store.ensure(conn, "cognition")
-            rows = [(eid, json.dumps(_entry_to_dict(entry)), time.time())
+            rows = [(eid, json.dumps(_entry_to_dict(entry)), entry.last_changed)
                     for eid, entry in list(_MODEL.items())]
+            conn.executemany("DELETE FROM cognition_model WHERE entity_id = ?",
+                             [(eid,) for eid in stale])
             conn.executemany("INSERT OR REPLACE INTO cognition_model (entity_id, data, "
                              "updated) VALUES (?, ?, ?)", rows)
             conn.execute("DELETE FROM cognition_alerted")
