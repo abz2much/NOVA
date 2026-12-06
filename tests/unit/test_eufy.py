@@ -103,9 +103,10 @@ def _auid(role: str, serial: str = ANKER_SERIAL) -> str:
 
 @pytest.mark.parametrize("suffix,expected", [
     ("doorbell", "ringing"),
-    # Plain person detection, not a known face: Nova's "person" role means a
-    # recognised resident (logged as known_resident), so it stays unmapped.
+    # A short on/off pulse with no kind or name; the detection event carries
+    # both, so Nova reads that instead.
     ("person_detected", None),
+    ("detection", "detection"),
     ("pet_detected", "pet"),
     ("vehicle_detected", "vehicle"),
     ("package_delivered", "package_delivered"),
@@ -114,7 +115,6 @@ def _auid(role: str, serial: str = ANKER_SERIAL) -> str:
     ("last_event", "event_image"),
     # Siblings Nova has no role for.
     ("motion_detected", None),
-    ("detection", None),
     ("camera", None),
     ("main_lens", None),
     ("preset_0_image", None),
@@ -144,6 +144,7 @@ ANKER_DOORBELL_FAMILY = [
 
 ANKER_DOORBELL_ROLES = {
     "ringing": "event.front_door_bell_doorbell",
+    "detection": "event.front_door_bell_detection",
     "pet": "binary_sensor.front_door_bell_pet",
     "vehicle": "binary_sensor.front_door_bell_vehicle",
     "package_delivered": "binary_sensor.front_door_bell_package_delivered",
@@ -376,3 +377,18 @@ def test_all_camera_roles_keeps_every_eufy_security_camera(eufy, fake_hass, monk
     monkeypatch.setitem(sys.modules, "jc.camera", types.SimpleNamespace(
         active_cameras=lambda hass: ["camera.front_door_bell", "camera.front_door_bell_2"]))
     assert sorted(eufy.all_camera_roles(fake_hass)) == ["camera.front_door_bell", "camera.front_door_bell_2"]
+
+
+@pytest.mark.parametrize("event_type, kind", [
+    ("person", "person"),
+    ("loitering", "person"),
+    ("stranger", "stranger"),
+    ("identified_person", "known"),
+    ("family_member", "known"),
+    ("IDENTIFIED_PERSON", "known"),
+    ("vehicle", None),
+    ("", None),
+    (None, None),
+])
+def test_detection_kind(eufy, event_type, kind):
+    assert eufy.detection_kind(event_type) == kind

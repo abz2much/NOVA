@@ -571,9 +571,19 @@ async def _trigger_briefing(reason: str, person_name: str = "",
         # Spoken and pushed, so in Nova's output language.
         system = output_language.with_language(hass, system)
 
-        text = await _generate(hass, config, system, context)
+        try:
+            text = await _generate(hass, config, system, context)
+        except Exception as exc:
+            _LOGGER.warning("Proactive briefing (%s): AI call failed, using "
+                            "deterministic fallback: %s", reason, exc)
+            text = ""
         if not text:
-            return
+            # No AI answer: say the gathered facts in plain words instead.
+            text = _deterministic_fallback_briefing(
+                honorific=honorific, greeting=greeting, reason=reason,
+                weather=weather, open_things=open_things, events=events)
+            if not text:
+                return
 
         if contains_unsupported_device_action_claim(text):
             _LOGGER.warning(

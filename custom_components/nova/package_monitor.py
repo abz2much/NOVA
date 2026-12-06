@@ -8,8 +8,7 @@ vision question, and each camera's state is tracked so that:
 * a package disappearing while nobody is home is flagged as possible theft.
 
 Sightings come from a slow periodic sweep (so a courier who never rings is
-still noticed), from the text of the doorbell press analysis (no extra vision
-call), from Eufy's own package sensors, and optionally from a mailbox
+still noticed), from Eufy's own package sensors, and optionally from a mailbox
 sensor. A porch motion sensor can bring the sweep forward. Everything goes
 through ``evaluate``, and speech for a camera and kind is limited to once
 every 30 minutes.
@@ -73,7 +72,7 @@ _MAIL_WORDS = ("mail", "letter", "letters", "envelope", "envelopes", "mailman",
 _MAIL_KEYWORDS = re.compile(r"\b(" + _either(*_MAIL_WORDS) + r")\b", re.I)
 
 # Negated mentions ("no package visible", "not carrying a delivery", "no sign
-# of packages or mail") are cut out before matching. The doorbell analysis
+# of packages or mail") are cut out before matching. A camera description
 # often rules a delivery out in exactly these words, and plain keyword
 # matching used to turn that into a false "package delivered". Chains joined
 # by commas, or, and, nor are cut too.

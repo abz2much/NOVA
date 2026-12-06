@@ -13,8 +13,8 @@ Three jobs live here:
   briefing snapshot and semantic learning, and is spoken only when it should
   be.
 * Reacting to camera events: Nest and Frigate events are cached so their
-  recorded media can be fetched, doorbell presses get their own two pass
-  analysis, and visitor sightings are logged silently for training.
+  recorded media can be fetched. A doorbell press is never analysed here; it
+  starts the doorbell wait (doorbell_wait.py, wired in __init__.py).
 """
 from __future__ import annotations
 
@@ -1243,7 +1243,7 @@ _PARTIAL_BUS_LABELS = (("person", "person"), ("package", "package"),
 def _map_bus_label(raw) -> Optional[str]:
     """A nova_camera_event label (Frigate's object label, or Nest's event type)
     as a camera_semantic label, or None. A chime and anything without a clear
-    match are skipped; the doorbell press is learned from its own analysis."""
+    match are skipped."""
     label = str(raw or "").strip().lower()
     if not label:
         return None
@@ -1296,7 +1296,7 @@ def register_event_listeners(hass: HomeAssistant) -> list:
     return unsubs
 
 
-# ─── Doorbell presses, visitors and automatic analysis ───────────────────────
+# ─── Automatic analysis ───────────────────────────────────────────────────────
 
 class _FakeCall:
     """Just enough of a ServiceCall for internal async_analyze_camera calls."""
@@ -1328,125 +1328,15 @@ def _scene_has_subject(analysis: str) -> bool:
     return _SUBJECT_PAT.search(analysis) is not None
 
 
-_DOORBELL_NO_LOOK = "Someone rang the doorbell, but I couldn't get a look."
-
-
-async def _analyze_doorbell_press(hass: HomeAssistant, groq_client, honorific: str,
-                                  tts_entity: str | None, speakers: list[str],
-                                  entity_id: str, reason: str) -> dict:
-    """Analyse a doorbell press and announce it once.
-
-    A live clip goes first, since the visitor may still be there. When it shows
-    nobody, the event media (frozen at the press) is tried; it wins if it shows
-    someone or if the live pass failed. The chosen result is delivered when
-    notable, logged for training and handed to the package watch."""
-    # The task never names the honorific: the model would echo it as a third
-    # person ("Sir has a visitor"). build_system_prompt handles addressing.
-    prompt = (f"{reason}. Someone is at the door. Identify who is there and what they "
-              "are doing — appearance, clothing, whether they carry a package or wait, "
-              "any vehicle behind them. Focus on what the resident would want to know.")
-    result = await async_analyze_camera(
-        hass, _FakeCall({"entity_id": entity_id, "prompt": prompt, "announce": False,
-                         "frames": 3, "interval": 1.2, "doorbell": True}),
-        groq_client, honorific, tts_entity, speakers, gate_announce=True)
-    used = "live"
-
-    if not (result.get("success") and _scene_has_subject(result.get("analysis", ""))):
-        media = await _fetch_event_media_image(hass, entity_id)
-        if media:
-            moment = await async_analyze_camera(
-                hass, _FakeCall({
-                    "entity_id": entity_id,
-                    "prompt": prompt + " (This frame was captured at the moment the "
-                                       "doorbell rang.)",
-                    "announce": False, "doorbell": True}),
-                groq_client, honorific, tts_entity, speakers,
-                gate_announce=True, force_images=[_downscale_jpeg(media)])
-            found = _scene_has_subject(moment.get("analysis", ""))
-            if moment.get("success") and (found or not result.get("success")):
-                result, used = moment, "event-media"
-
-    if result.get("success"):
-        if result.get("notable") and result.get("speak"):
-            from . import delivery
-            sent = await delivery.async_deliver(hass, delivery.DeliveryRequest(
-                source="doorbell", message=result["speak"], entity_id=entity_id,
-                category="doorbell", speakers=tuple(speakers or ()),
-                tts_entity=tts_entity or "", tts_context="camera"))
-            result["spoke"] = sent.spoken
-        await _log_training(hass, entity_id, used, result)
-        try:
-            from . import package_monitor
-            await package_monitor.note_from_doorbell(
-                hass, groq_client, honorific, tts_entity, speakers,
-                entity_id, result.get("analysis", ""))
-        except Exception as exc:  # noqa: BLE001
-            _LOGGER.debug("Nova: doorbell package check failed: %s", exc)
-    else:
-        # Nova could not look (no image, or the vision call failed), but the
-        # doorbell did ring: that is still said.
-        from . import delivery
-        sent = await delivery.async_deliver(hass, delivery.DeliveryRequest(
-            source="doorbell", message=_DOORBELL_NO_LOOK, entity_id=entity_id,
-            category="doorbell", speakers=tuple(speakers or ()),
-            tts_entity=tts_entity or "", tts_context="camera"))
-        result["spoke"] = sent.spoken
-
-    _LOGGER.info("Nova: doorbell press on %s analysed from %s frames, notable=%s",
-                 entity_id, used, result.get("notable"))
-    return result
-
-
-async def _log_training(hass: HomeAssistant, entity_id: str, kind: str, result: dict) -> None:
-    try:
-        from . import doorbell_training
-        await hass.async_add_executor_job(
-            doorbell_training.log_event,
-            _camera_friendly_name(hass, entity_id), entity_id, kind, result)
-    except Exception as exc:  # noqa: BLE001
-        _LOGGER.debug("Nova: doorbell training log failed: %s", exc)
-
-
-async def async_visitor_observation(hass: HomeAssistant, groq_client, honorific: str,
-                                    entity_id: str) -> None:
-    """Quietly learn from a person at the door (no press): analyse the event
-    media, or a live frame, and log it for training. Never spoken or pushed.
-    Keep it for events worth a vision call, such as a stranger."""
-    await asyncio.sleep(2)
-    frame = await _fetch_event_media_image(hass, entity_id)
-    if not frame:
-        frame = await _get_best_image(hass, entity_id)
-    if not frame:
-        return
-    request = _FakeCall({
-        "entity_id": entity_id,
-        "prompt": ("A person was detected at the door (no doorbell press). Briefly note "
-                   "who: appearance, apparent purpose (delivery, passer-by, approaching, "
-                   "leaving), any package or vehicle. One or two sentences."),
-        "announce": False,
-    })
-    result = await async_analyze_camera(
-        hass, request, groq_client, honorific, None, [],
-        gate_announce=True, force_images=[_downscale_jpeg(frame)], background=True)
-    if not result.get("success"):
-        return
-    await _log_training(hass, entity_id, "visitor", result)
-    _LOGGER.info("Nova: visitor on %s logged quietly", entity_id)
-
-
 async def async_auto_analyze_on_event(hass: HomeAssistant, groq_client, honorific: str,
                                       tts_entity: str | None, speakers: list[str],
-                                      entity_id: str, reason: str = "Motion detected",
-                                      doorbell: bool = False) -> None:
-    """Analyse a camera event after a short wait for its media. A doorbell
-    press takes the doorbell path; anything else gets a short live clip,
-    spoken only when notable."""
+                                      entity_id: str,
+                                      reason: str = "Motion detected") -> None:
+    """Analyse a camera event after a short wait for its media: a short live
+    clip, spoken only when notable. A doorbell press never comes here; it
+    starts the doorbell wait instead (doorbell_wait.py)."""
     await asyncio.sleep(3)
-    if doorbell:
-        await _analyze_doorbell_press(
-            hass, groq_client, honorific, tts_entity, speakers, entity_id, reason)
-        return
-    # As with the doorbell, the task leaves the honorific out.
+    # The task leaves the honorific out (build_system_prompt addresses).
     request = _FakeCall({
         "entity_id": entity_id,
         "prompt": (f"{reason}. Describe what you see clearly. If there is a person, "

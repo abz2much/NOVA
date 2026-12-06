@@ -138,6 +138,10 @@ _ALL = (
     # The cameras the package photo check uses; none until chosen (8.89.0).
     _j("package_photo_cameras", []),
     _b("visitor_learning", True),
+    # Visitor still waiting: speak if a person is still seen a minute after a
+    # ring, the door shut and someone home. Off until chosen (8.91.0).
+    _b("doorbell_waiting_alert", False, exact_true=True),
+    _j("doorbell_waiting_speakers", []),
     _j("disabled_cameras", []),
     _t("recognition_source", "off"),
     _n("identity_min_confidence", 0.45),
@@ -285,7 +289,7 @@ _ALL = (
     _t("camera_reasoning_provider", "groq"),
     _t("camera_reasoning_model", None),
     # Camera analyses Nova starts itself, per day, over every camera. 0 is
-    # no limit. Doorbell presses, requests and the alarm are never held back.
+    # no limit. Requests and the alarm are never held back.
     _n("vision_daily_limit", 300),
     # What the AI calls cost, in the user's own prices: {"provider/model":
     # {"input": x, "output": y}} per million tokens. Nova ships no prices.

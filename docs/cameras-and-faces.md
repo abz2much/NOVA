@@ -1,16 +1,21 @@
 # Nova Cameras and Faces
 
-Nova can look at your cameras when the doorbell rings or a person is seen,
-watch the porch for packages and mail, remember what the cameras described,
+Nova can tell you when a visitor is still waiting at the door, watch the porch for packages and mail, remember what the cameras described,
 and know which faces belong to the people who live here. Every part of this
 is optional.
 
 ## What it does
 
-- **Doorbell and person events.** When the doorbell rings, or a camera sees a
-  person, Nova looks at the picture and tells you who or what is there in one
-  short sentence. If it can't get a look, or can't judge the scene, it still
-  tells you the doorbell rang.
+- **Visitor still waiting.** Nova says nothing when the doorbell rings, and
+  makes no AI call: your own automations announce the ring. If you turn on
+  **Visitor still waiting**, Nova speaks only when a camera still sees a person
+  between one and three minutes after the ring, the front door has stayed shut
+  and someone is home: "Alex is still at Front Door", or "Someone is still at
+  Front Door" when the camera gave no name. A new ring starts the minute again.
+  A camera that can't detect people never triggers it, and if Nova can't tell
+  whether anyone is home, it stays silent. Off by default (since 8.91.0).
+- **Names from the camera.** When a camera names the person it saw (the Anker
+  eufy Integration does), Nova uses that name for recognition, with no AI call.
 - **Packages and mail.** Once you turn on Package Watch, Nova watches the
   cameras you choose for a package or mail, and says when one arrives, is left out, or
   is taken.
@@ -35,8 +40,8 @@ is optional.
 - [ ] **Nest:** the official Google Nest integration. Nest streams expire, so
   [Camera setup](camera-setup.md) explains how to restream them through go2rtc.
 - [ ] **Eufy:** the [eufy_security](https://github.com/fuatakgun/eufy_security)
-  integration. Nova finds each Eufy camera by itself and uses its own
-  doorbell, face and package sensors, with no vision call for routine events.
+  or the Anker eufy Integration. Nova finds each Eufy camera by itself and
+  uses its own doorbell, person, face and package signals, with no vision call.
 - [ ] **For faces:** Frigate face recognition or Double Take, and MQTT in
   Home Assistant.
 
@@ -106,11 +111,11 @@ a security control.
   the pavement and the neighbours' land are left out of what it says and what
   it remembers. Anyone who comes onto the property, or stops at it, is
   described. The security alarm's own camera check is not limited this way.
-- Camera analyses that Nova starts itself (motion clips, quiet visitor notes
-  and the package check) stop at 300 a day over all cameras, to keep a paid
-  vision model from running up a bill. Set `vision_daily_limit` to change it,
-  or to 0 for no limit. A doorbell press, a request you make and the security
-  alarm are never held back. The count starts again at midnight and when Home
+- Camera analyses that Nova starts itself (motion clips and the package
+  check) stop at 300 a day over all cameras, to keep a paid vision model from
+  running up a bill. Set `vision_daily_limit` to change it, or to 0 for no
+  limit. A request you make and the security alarm are never held back. A
+  doorbell press makes no analysis at all (since 8.91.0). The count starts again at midnight and when Home
   Assistant restarts.
 
 ## Troubleshooting
@@ -129,18 +134,19 @@ Panel, **Settings → Cameras**:
 
 | Setting | What it does |
 |---|---|
-| Camera Watch | Looks at the picture on a doorbell press or person event. |
-| Also analyze motion events | Also looks at Frigate detection events that are not doorbell presses. Noisier. Off by default. |
+| Camera Watch | Reacts to camera detections: logs known faces and strangers, announces a vehicle, and with the motion setting below, looks at Frigate detections. A doorbell press is never analysed (since 8.91.0). |
+| Also analyze motion events | Also looks at Frigate detection events. Noisier. Off by default. |
 | Package Watch | Watches for packages and mail at the door. Off until you turn it on (since 8.41.0). |
 | Package photo checks | Lets Package Watch look at camera pictures (a vision call each). On by default. Off uses only cameras' own package sensors (since 8.86.0). |
 | Check for parcels (on each camera) | Picks the cameras the picture check uses. Off for every camera at first (since 8.89.0). |
-| Visitor Learning | Keeps a quiet log of visitors. Never spoken. |
+| Visitor Learning | Keeps a quiet log of strangers and known faces the camera reports. Never spoken, and no AI call (since 8.91.0). |
+| Visitor still waiting | Speaks only when a person is still seen a minute after a ring, the door is shut and someone is home. Off by default. Pick its speakers below it; with none picked it uses the announcement speakers (since 8.91.0). |
 | Face recognition source | Off (the default), Both (Double Take + Frigate), Frigate only, or Double Take only. Nothing listens for faces while it is off. |
 | Recognition confidence | How sure a face match must be before Nova uses it. |
 | Each camera | A name for Nova, and its location. AUTO shows what Nova worked out. |
 
-Panel, **Settings → Doorbell Training**: the analysed doorbell events and any
-recurring visitor patterns. **Scan backlog** reads older recorded events.
+Panel, **Settings → Doorbell Training**: the doorbell events (known faces the
+camera reports, and any you scan in) and any recurring visitor patterns. **Scan backlog** reads older recorded events.
 
 Panel, **Settings → Routine Learning**:
 

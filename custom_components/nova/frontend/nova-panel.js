@@ -2,7 +2,7 @@
  * frontend/src/. Edit the sources there, then run the build. */
 /*
  * Nova Command Center Panel.
- * v8.90.1
+ * v8.91.0
  *
  * Started life as "Command Center" — a genuinely separate implementation
  * from the original Classic UI, built with full creative freedom over
@@ -78,7 +78,7 @@ class NovaPanel extends HTMLElement {
   connectedCallback() {
     if (!window.__novaBannerLogged) {
       window.__novaBannerLogged = true;
-      console.log("%c Nova Panel %c v8.90.1 ",
+      console.log("%c Nova Panel %c v8.91.0 ",
         "color: #f4b860; background: #1e0d06; padding: 2px 6px;",   // colour-ok: the browser console banner, not the panel
         "color: #e2542f; background: #050403; padding: 2px 6px;");   // colour-ok: the browser console banner, not the panel
     }
@@ -5401,6 +5401,26 @@ ${this._dockHtml()}`;
     return `<div class="toggle-list">${rows}</div>`;
   }
 
+  _doorbellSpeakersBody(cfg) {
+    const castDevs = cfg.cast_devices || [];
+    if (!castDevs.length) return "";
+    let selected = cfg.doorbell_waiting_speakers || [];
+    if (typeof selected === "string") {
+      try { selected = JSON.parse(selected); } catch (e) { selected = []; } // quiet: a damaged saved list counts as none
+    }
+    if (!Array.isArray(selected)) selected = [];
+    const rows = castDevs.map(cd => {
+      const on = selected.includes(cd.entity_id);
+      return `
+        <div class="toggle-row">
+          <span class="toggle-label">${this._esc(cd.name)}</span>
+          <span class="toggle-desc">${this._esc(cd.entity_id)}</span>
+          <button class="toggle-btn ${on ? "on" : "off"} new-doorbell-speaker-toggle" data-speaker-id="${this._esc(cd.entity_id)}">${on ? "ON" : "OFF"}</button>
+        </div>`;
+    }).join("");
+    return `<div class="stub-body">Speakers for Visitor still waiting. None chosen: Nova's announcement speakers.</div><div class="toggle-list">${rows}</div>`;
+  }
+
   _notificationsCardBody() {
     const cfg = this._data()?.config || {};
     const svcs = cfg.notify_services_available || [];
@@ -6053,7 +6073,7 @@ ${this._dockHtml()}`;
     return `
       <div class="stub-body">Names are Nova-only (HA untouched; blank reverts). Location governs intrusion + outdoor-event filtering — AUTO shows what the heuristics resolve.</div>
       <div class="cfg-row">
-        <label>Camera Watch — auto-analyze doorbell and person events</label>
+        <label>Camera Watch — react to camera detections</label>
         <button class="toggle-btn ${cfg.camera_auto_analyze !== false ? "on" : "off"}" data-cfg-key="camera_auto_analyze" data-cfg-val="${cfg.camera_auto_analyze !== false ? "false" : "true"}">${cfg.camera_auto_analyze !== false ? "ON" : "OFF"}</button>
       </div>
       <div class="cfg-row">
@@ -6072,6 +6092,11 @@ ${this._dockHtml()}`;
         <label>Visitor Learning — silently log strangers seen at the door</label>
         <button class="toggle-btn ${cfg.visitor_learning !== false ? "on" : "off"}" data-cfg-key="visitor_learning" data-cfg-val="${cfg.visitor_learning !== false ? "false" : "true"}">${cfg.visitor_learning !== false ? "ON" : "OFF"}</button>
       </div>
+      <div class="cfg-row">
+        <label>Visitor still waiting — speak if a person is still seen a minute after a ring, the door is shut and someone is home</label>
+        <button class="toggle-btn ${cfg.doorbell_waiting_alert === true ? "on" : "off"}" data-cfg-key="doorbell_waiting_alert" data-cfg-val="${cfg.doorbell_waiting_alert === true ? "false" : "true"}">${cfg.doorbell_waiting_alert === true ? "ON" : "OFF"}</button>
+      </div>
+      ${this._doorbellSpeakersBody(cfg)}
       <div class="cfg-row">
         <label>Face recognition source</label>
         <select class="cfg-field" data-cfg-key="recognition_source">${this._optSelect([["off", "Off"], ["both", "Both (Double Take + Frigate)"], ["frigate", "Frigate only (sub_label)"], ["doubletake", "Double Take only"]], cfg.recognition_source || "off")}</select>
@@ -6201,7 +6226,7 @@ ${this._dockHtml()}`;
       : "none yet";
     const rows = events.length
       ? events.slice().reverse().map(e => this._dbTrainRow(e)).join("")
-      : `<div class="stub-body">No analysed doorbell events yet. Run a backlog scan, or wait for the next doorbell press.</div>`;
+      : `<div class="stub-body">No doorbell events yet. Run a backlog scan to read the recorded history.</div>`;
     // Patterns are timing-only — no names, no face matching. Nova has no
     // local face model; that needs Frigate or DoubleTake (recognition.py),
     // neither configured here. This just clusters the vision model's own
@@ -6213,7 +6238,7 @@ ${this._dockHtml()}`;
          </ul>`
       : `<div class="stub-body">No recurring patterns yet — needs a few more days of data, or nothing repeats at a consistent time yet.</div>`;
     return `
-      <div class="stub-body">Analysed doorbell events — Nova's visitor training data. Each press is logged automatically; run a backlog scan to mine the recorded-event history into the dataset.</div>
+      <div class="stub-body">Doorbell events — Nova's visitor training data. Known faces the camera reports are logged automatically; run a backlog scan to mine the recorded-event history into the dataset.</div>
       <div class="cfg-row">
         <label>Scan limit</label>
         <div style="display:flex;gap:6px;align-items:center">
@@ -7307,6 +7332,19 @@ ${this._dockHtml()}`;
         const isOn = current.includes(spkId);
         const updated = isOn ? current.filter(id => id !== spkId) : [...current, spkId];
         await this._saveSetting("announcement_speakers", JSON.stringify(updated));
+      });
+    });
+    root.querySelectorAll(".new-doorbell-speaker-toggle").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        const spkId = btn.getAttribute("data-speaker-id");
+        if (!spkId) return;
+        let current = this._data()?.config?.doorbell_waiting_speakers || [];
+        if (typeof current === "string") {
+          try { current = JSON.parse(current); } catch (e) { current = []; } // quiet: a damaged saved list counts as none
+        }
+        if (!Array.isArray(current)) current = [];
+        const updated = current.includes(spkId) ? current.filter(id => id !== spkId) : [...current, spkId];
+        await this._saveSetting("doorbell_waiting_speakers", JSON.stringify(updated));
       });
     });
     root.querySelectorAll(".new-notify-service-toggle").forEach(btn => {

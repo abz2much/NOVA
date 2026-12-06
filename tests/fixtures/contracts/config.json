@@ -105,6 +105,8 @@
     "disabled_sentinel_rules",
     "document_watch_folders",
     "door_mapping",
+    "doorbell_waiting_alert",
+    "doorbell_waiting_speakers",
     "embed_base_url",
     "embed_model",
     "energy_agency",

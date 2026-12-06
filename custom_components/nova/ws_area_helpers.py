@@ -341,7 +341,7 @@ def _get_onboarding_state(hass: HomeAssistant, entry, current_notify: str) -> di
          "hint": "Where Nova sends security alerts and notifications (your phone)."},
         {"id": "cameras", "done": has_cameras, "jump": "Cameras",
          "label": "Connect cameras (optional)",
-         "hint": "Nest/Frigate cameras enable doorbell analysis, package detection, the live floor plan."},
+         "hint": "Nest/Frigate cameras enable visitor alerts, package detection, the live floor plan."},
         {"id": "voice", "label": "Set up voice (optional)",
          "hint": "On HA OS/Supervised Nova installs the voice stack for you. Done when "
                  "an Assist pipeline uses Nova as its conversation agent "

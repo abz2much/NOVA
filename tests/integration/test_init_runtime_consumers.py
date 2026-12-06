@@ -81,16 +81,11 @@ def camera_calls(monkeypatch):
     from custom_components.nova import camera
     calls: list[tuple[str, str]] = []
 
-    async def _analyze(hass, client, honorific, tts, spk, entity_id, reason,
-                       doorbell=False):
+    async def _analyze(hass, client, honorific, tts, spk, entity_id, reason):
         calls.append(("analyze", entity_id))
-
-    async def _visitor(hass, client, honorific, entity_id):
-        calls.append(("visitor", entity_id))
 
     monkeypatch.setattr(camera, "_nest_device_to_camera",
                         lambda hass, device_id: f"camera.{device_id}")
-    monkeypatch.setattr(camera, "async_visitor_observation", _visitor)
     monkeypatch.setattr(nova, "async_auto_analyze_on_event", _analyze)
     return calls
 
@@ -107,21 +102,27 @@ async def _person(hass, device_id):
     await hass.async_block_till_done()
 
 
+async def _frigate(hass, camera):
+    hass.states.async_set(f"camera.{camera}", "idle")
+    hass.bus.async_fire("frigate_event", {"type": "new", "after": {"camera": camera}})
+    await hass.async_block_till_done()
+
+
 async def test_auto_flag_reads_live_runtime_values(hass, camera_calls):
     entry = await _setup(hass)
     rc = entry.runtime_data.runtime_config
     rc.pop("camera_auto_analyze", None)
-    rc.pop("visitor_learning", None)
+    rc["camera_auto_analyze_motion"] = True
 
-    await _chime(hass, "d1")                       # default: on
+    await _frigate(hass, "d1")                     # default: on
     assert camera_calls == [("analyze", "camera.d1")]
 
     rc["camera_auto_analyze"] = False              # panel turns it off
-    await _chime(hass, "d2")
+    await _frigate(hass, "d2")
     assert camera_calls == [("analyze", "camera.d1")]
 
     rc["camera_auto_analyze"] = True               # and back on
-    await _chime(hass, "d3")
+    await _frigate(hass, "d3")
     assert camera_calls[-1] == ("analyze", "camera.d3")
 
 
@@ -132,25 +133,18 @@ async def test_auto_flag_reads_live_runtime_values(hass, camera_calls):
 ])
 async def test_auto_flag_keeps_boolean_coercion(hass, camera_calls, value, fires):
     entry = await _setup(hass)
-    entry.runtime_data.runtime_config["camera_auto_analyze"] = value
-    await _chime(hass, "d1")
+    rc = entry.runtime_data.runtime_config
+    rc["camera_auto_analyze"] = value
+    rc["camera_auto_analyze_motion"] = True
+    await _frigate(hass, "d1")
     assert bool(camera_calls) is fires
 
 
-async def test_visitor_learning_flag_is_live(hass, camera_calls):
+async def test_a_doorbell_press_calls_no_analysis(hass, camera_calls):
     entry = await _setup(hass)
-    rc = entry.runtime_data.runtime_config
-    rc["camera_auto_analyze"] = True
-    rc.pop("visitor_learning", None)
-
-    await _person(hass, "p1")                      # default: on
-    assert camera_calls == [("visitor", "camera.p1")]
-    rc["visitor_learning"] = "false"
-    await _person(hass, "p2")
-    assert camera_calls == [("visitor", "camera.p1")]
-    rc["visitor_learning"] = True
-    await _person(hass, "p3")
-    assert camera_calls[-1] == ("visitor", "camera.p3")
+    entry.runtime_data.runtime_config["doorbell_waiting_alert"] = True
+    await _chime(hass, "d1")
+    assert camera_calls == []
 
 
 async def test_frigate_motion_flag_defaults_off_and_is_live(hass, camera_calls):
@@ -176,8 +170,9 @@ async def test_frigate_motion_flag_defaults_off_and_is_live(hass, camera_calls):
 async def test_auto_flag_ignores_stale_hass_data(hass, camera_calls):
     entry = await _setup(hass)
     entry.runtime_data.runtime_config["camera_auto_analyze"] = False
+    entry.runtime_data.runtime_config["camera_auto_analyze_motion"] = True
     _plant_stale(hass, entry, {"camera_auto_analyze": True})
-    await _chime(hass, "d1")
+    await _frigate(hass, "d1")
     assert camera_calls == []
 
 
@@ -186,16 +181,17 @@ async def test_auto_flag_ignores_missing_or_damaged_hass_data(
         hass, camera_calls, damage):
     entry = await _setup(hass)
     entry.runtime_data.runtime_config["camera_auto_analyze"] = False
+    entry.runtime_data.runtime_config["camera_auto_analyze_motion"] = True
     if damage == "missing":
         hass.data.pop(DOMAIN, None)
     elif damage == "not_a_dict":
         hass.data.setdefault(DOMAIN, {})[entry.entry_id] = "garbage"
     else:
         hass.data.setdefault(DOMAIN, {})[entry.entry_id] = {}
-    await _chime(hass, "d1")
+    await _frigate(hass, "d1")
     assert camera_calls == []
     entry.runtime_data.runtime_config["camera_auto_analyze"] = True
-    await _chime(hass, "d2")
+    await _frigate(hass, "d2")
     assert camera_calls == [("analyze", "camera.d2")]
 
 
@@ -207,7 +203,7 @@ async def test_auto_flag_fails_visibly_for_loaded_entry_without_runtime(
     _plant_stale(hass, entry, {"camera_auto_analyze": True})
     _drop_runtime(entry)
     with caplog.at_level(logging.ERROR):
-        await _chime(hass, "d1")
+        await _frigate(hass, "d1")
     assert camera_calls == []
     assert _unavailable_logged(caplog)
 
@@ -235,8 +231,8 @@ async def test_auto_flag_uses_defaults_for_an_event_during_setup(
     entry = await _setup(hass)
     assert fired == [True]
     assert entry.state is ConfigEntryState.LOADED
-    # camera_auto_analyze defaults on, camera_auto_analyze_motion defaults off.
-    assert camera_calls == [("analyze", "camera.early")]
+    # A press never analyses; camera_auto_analyze_motion defaults off.
+    assert camera_calls == []
 
 
 # ── Scheduled ticks ─────────────────────────────────────────────────────────

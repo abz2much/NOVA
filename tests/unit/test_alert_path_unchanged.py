@@ -389,37 +389,3 @@ async def test_package_stranded(package, fake_hass, residents):
     assert package["spoken"] == ["Sir, a package at the front door hasn't been picked up yet."]
 
 
-# ── doorbell ────────────────────────────────────────────────────────────────
-
-@pytest.mark.parametrize("residents", PEOPLE)
-async def test_doorbell(load, fake_hass, monkeypatch, residents):
-    if "aiohttp" not in sys.modules:
-        monkeypatch.setitem(sys.modules, "aiohttp", types.ModuleType("aiohttp"))
-    cam = load("camera")
-    _people(fake_hass, residents)
-    spoken = []
-
-    async def _analyse(hass, call, *a, **kw):
-        return {"success": True, "notable": True, "speak": "A courier is at the door.",
-                "analysis": "A person in a red jacket holds a parcel."}
-    monkeypatch.setattr(cam, "async_analyze_camera", _analyse)
-
-    async def _no_media(hass, eid):
-        return None
-    monkeypatch.setattr(cam, "_fetch_event_media_image", _no_media)
-
-    async def _announce(hass, message, tts_entity, targets, **kw):
-        spoken.append((message, list(targets)))
-        return True
-    # 8.44.0: the press goes out through delivery.py; with no rule holding
-    # it (daytime, awake, announcements on), it is spoken as before.
-    monkeypatch.setattr(load("tts_helper"), "async_announce", _announce)
-    dl = load("delivery")
-    monkeypatch.setattr(dl, "conditions", lambda hass, req: dl.Conditions())
-
-    async def _no_package(*a, **k):
-        return None
-    monkeypatch.setattr(load("package_monitor"), "note_from_doorbell", _no_package)
-    res = await cam._analyze_doorbell_press(
-        fake_hass, None, "Sir", "tts.x", [SPEAKER], "camera.front_doorbell", "Doorbell pressed")
-    assert spoken == [("A courier is at the door.", [SPEAKER])] and res["spoke"] is True

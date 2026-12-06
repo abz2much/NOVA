@@ -1,7 +1,7 @@
 """The doorbell log: analysed doorbell events kept as JSON Lines.
 
-Every analysed doorbell press is appended here (camera.py and the Eufy path
-call log_event), and the Nest doorbell's recorded history can be scanned
+Known faces the camera reports are appended here (the Eufy path calls
+log_event), and the Nest doorbell's recorded history can be scanned
 into it as well (scan_backlog). The panel reads it back through
 load_events and stats, and find_patterns looks for visitors who keep
 turning up at about the same time of day.

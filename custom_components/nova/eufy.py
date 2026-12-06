@@ -78,14 +78,16 @@ _ROLE_ORDER = sorted(_ROLE_SUFFIXES, key=len, reverse=True)
 
 # The anker_eufy_integration builds unique_id as "<serial>_<role>", snake
 # case, with no separator inside the serial. Verified live (v0.8, Nov 2026).
-# Its doorbell press is an event entity (state = time of the last press), not
-# an on/off sensor, and it has no stranger sensor. Its last-event image is the
-# frame of the event; other images on a device (pan/tilt presets) are not.
+# Its doorbell press and its detections are event entities (state = time of
+# the last event), not on/off sensors. A detection says what was seen in its
+# event_type and, for a known face, who in person_name. Its last-event image
+# is the frame of the event; other images on a device (pan/tilt presets) are not.
 ANKER_PLATFORM = "anker_eufy_integration"
-# Its person_detected is plain person detection, while Nova's "person" role
-# means a recognised face (logged as a known resident), so it is not mapped.
+# Its person_detected is a short on/off pulse with no kind or name, so Nova
+# reads the detection event instead.
 _ANKER_ROLES = {
     "doorbell": "ringing",
+    "detection": "detection",
     "pet_detected": "pet",
     "vehicle_detected": "vehicle",
     "package_delivered": "package_delivered",
@@ -94,6 +96,25 @@ _ANKER_ROLES = {
     "last_event": "event_image",
 }
 PLATFORMS = (PLATFORM, ANKER_PLATFORM)
+
+# The detection event's event_type values that mean a person, by what Nova
+# does with them: a known face, a stranger, or just a person.
+_KNOWN_TYPES = frozenset({"identified_person", "family_member"})
+_STRANGER_TYPES = frozenset({"stranger"})
+_PERSON_TYPES = frozenset({"person", "loitering"})
+
+
+def detection_kind(event_type: Optional[str]) -> Optional[str]:
+    """"known", "stranger" or "person" for a detection that saw a person;
+    None for anything else (a vehicle, a pet, a missing type)."""
+    kind = str(event_type or "").strip().lower()
+    if kind in _KNOWN_TYPES:
+        return "known"
+    if kind in _STRANGER_TYPES:
+        return "stranger"
+    if kind in _PERSON_TYPES:
+        return "person"
+    return None
 # Of two cameras on one anker device, the one Nova reacts with.
 _ANKER_PREFERRED_CAMERA = "main_lens"
 
