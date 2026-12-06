@@ -17,7 +17,7 @@ Nova uses where, the language it speaks, and how it addresses people.
 ## What it needs
 
 - [ ] **A voice pipeline.** On Home Assistant OS or Supervised, turn on
-  "Install voice add-ons" (Settings → Anticipation & Memory). At the next
+  "Install voice add-ons" (Setup → Anticipation & Memory). At the next
   restart Nova installs and starts the Piper, Whisper and openWakeWord add
   ons and creates an Assist pipeline with Nova as the conversation agent. On
   Container or Core, install them yourself and create the pipeline in
@@ -25,7 +25,7 @@ Nova uses where, the language it speaks, and how it addresses people.
 - [ ] **Optional: voice satellites**, such as ESP32-S3 boards running Assist
   or Wyoming satellites. Google speakers work for replies and announcements.
 - [ ] **Speakers in Home Assistant**, as media players.
-- [ ] **One speaker per room** in **Settings → Room Speakers**.
+- [ ] **One speaker per room** in **Setup → Room Speakers**.
 
 ## Which speaker Nova uses
 
@@ -94,7 +94,7 @@ never add or change one.
 ### Safety
 
 - Every target goes through Nova's usual permission check, and every run is
-  in the Logs tab.
+  in Activity.
 - **Say it exactly and it runs.** Saying one of a phrase's sayings word for
   word counts as your OK, so it runs straight away, by voice or in Chat, even
   with Voice Confirmation on. "Nova" at the start, punctuation and "I'm"
@@ -103,12 +103,12 @@ never add or change one.
   runs a script, an automation or a scene. On a voice satellite Nova asks
   itself, with just the phrase's name ("House is cold?"); say yes on the same
   satellite (see [Confirming by voice](#confirming-by-voice)). In Chat it is
-  handed to the AI to ask, so the Logs tab shows two rows for it: the
+  handed to the AI to ask, so Activity shows two rows for it: the
   phrase's own row, blocked as "handed to agent", and the row of the tool
   that asked. The card's "Asks first" note is about these looser matches.
 - **Unlock, open and disarm** (and toggling or setting the position of a
-  cover) still need a tap on your phone when asked by voice or in the Chat
-  tab, even when you say the phrase exactly. A phrase
+  cover) still need a tap on your phone when asked by voice or in Chat,
+  even when you say the phrase exactly. A phrase
   can't ask for that tap, so such a phrase runs nothing there: Nova says it
   needs confirming and can't ask for that right now. Say it the usual way
   instead ("unlock the front door"). Saying a phrase exactly never skips any
@@ -141,7 +141,7 @@ entity from asking when you write it with a `!`, such as
 ### Offline
 
 Matching and running happen on your Home Assistant, so phrases work in the
-Chat tab and while the AI is offline. Only picking by meaning needs the AI.
+Chat and while the AI is offline. Only picking by meaning needs the AI.
 
 ### What comes first
 
@@ -175,7 +175,7 @@ satellite:
 What to know:
 
 - Only the satellite you were asked on can say yes. A yes on another
-  satellite, in the Chat tab or in the panel does nothing, and leaves the
+  satellite, in Chat or in the panel does nothing, and leaves the
   question waiting.
 - A yes that confirms a risky action, such as unlocking, is accepted in English
   only. A no is accepted in the languages Nova writes its alerts in.
@@ -189,7 +189,7 @@ What to know:
   actions that need confirming (a device, a plan, a mode, or one of Home
   Assistant's own tools) still ask in the reply. For those, say the full
   request again after Nova asks.
-- The Logs tab shows the run as "approved".
+- Activity shows the run as "approved".
 
 ### Answering after Nova reopens the mic
 
@@ -225,7 +225,7 @@ every voice turn and, once you turn it on, uses it to tell who is speaking
 (see "Telling who is speaking" below). It is off by default.
 
 1. Install and start the Nova Voice ID app.
-2. In Nova, open **Settings → Voice & Speakers → Voice ID**. The app fills in
+2. In Nova, open **Setup → Voice & Speakers → Voice ID**. The app fills in
    its address and token when Nova finds it. If it doesn't, paste the address
    from the app's log (it looks like `tcp://<name>:10350`) and the token from
    the app's Configuration tab. The status says **Connected**, with the app's
@@ -236,7 +236,7 @@ every voice turn and, once you turn it on, uses it to tell who is speaking
 
 If the app is stopped or can't be reached, Nova hands the audio to the
 fallback, so voice keeps working. If the app stops halfway through a
-sentence, that one request fails; say it again. The Logs tab shows one STT
+sentence, that one request fails; say it again. Activity shows one STT
 line per request (app, fallback or error, and how long it took) and, for each
 voice turn, a **VOICE** line with the app's result: status, best match,
 scores, seconds of speech and the satellite. Never your words. Settings →
@@ -293,7 +293,7 @@ sure who spoke:
 
 The app has its own limits on top: the person needs at least 3 recorded
 samples, it takes at most 3 learned samples a day per person, and at most 16
-in all. Learned samples never replace recorded ones. The Logs tab shows
+in all. Learned samples never replace recorded ones. Activity shows
 `… + learned` when one is saved and `… learn refused (refused)` when the app
 turned one down.
 
@@ -305,7 +305,7 @@ learned".
 
 The app decides the status with its own options (in the app's Configuration
 tab, not in Nova): `t_known`, `t_maybe`, `m_gap`, `sure_speech_s` and
-`min_speech_s`. Use the VOICE lines in the Logs tab to set them:
+`min_speech_s`. Use the VOICE lines in Activity to set them:
 
 - Look at `score` for your own commands. Set `t_known` a little below the
   lowest score you see for yourself, and above the scores for other people.
@@ -393,7 +393,7 @@ person's voice again. The token is in the backup, so Nova keeps working.
 | "No rooms found yet." | Home Assistant has no areas | Create areas and assign devices to them. |
 | "No satellites found." | No Assist satellites in Home Assistant | Add one, or ignore this card. |
 | "No Cast devices found." | No Cast speakers for broadcasts | Add one, or use Room Speakers only. |
-| Nova speaks on a TV in that room | That TV is the room's assigned speaker | Pick another in **Settings → Room Speakers**. |
+| Nova speaks on a TV in that room | That TV is the room's assigned speaker | Pick another in **Setup → Room Speakers**. |
 | The voice changed after an update | Nova follows Home Assistant's default voice | Set the voice in your Assist pipeline. |
 | A voice phrase does nothing | Another phrase ties with it, the words are a near miss, or Home Assistant answered first | Try the sentence in **Try a sentence**, and check your automations for a sentence trigger with the same words. |
 | A phrase says it needs confirming | Voice Confirmation is on, or it unlocks, opens or disarms | Answer the question. For unlock, open or disarm, ask the usual way and tap your phone. |
@@ -406,7 +406,7 @@ person's voice again. The token is in the backup, so Nova keeps working.
 
 ## Settings
 
-Panel, **Settings → General**:
+Panel, **Setup → General**:
 
 | Setting | What it does |
 |---|---|
@@ -414,20 +414,20 @@ Panel, **Settings → General**:
 | Nova speaks | The language Nova talks and writes in. Auto follows Home Assistant, including its region, such as Brazilian Portuguese, Canadian French, Latin American Spanish, Swiss German or Traditional Chinese. |
 | Language | The panel's language. Auto follows Home Assistant. Translated in all 20 panel languages. |
 
-Panel, **Settings → Room Speakers**, **Satellite → Speaker** and
+Panel, **Setup → Room Speakers**, **Satellite → Speaker** and
 **Announcement Speakers**: see above.
 
-Panel, **Settings → Voice Phrases**: the on/off switch for all phrases, and
+Panel, **Setup → Voice Phrases**: the on/off switch for all phrases, and
 your phrases. See [Voice phrases](#voice-phrases).
 
-Panel, **Settings → Person Honorifics**: what Nova calls each person when they
+Panel, **Setup → Person Honorifics**: what Nova calls each person when they
 are home alone, or a custom address.
 
-Panel, **Settings → Nova Character & Research**: **Banter level**, from
+Panel, **Setup → Nova Character & Research**: **Banter level**, from
 Plain (no wit) through Dry (occasional wit, the default) to Full (expressive
 wit). Urgent or grave events are always spoken plainly.
 
-Panel, **Settings → Anticipation & Memory**:
+Panel, **Setup → Anticipation & Memory**:
 
 | Setting | What it does |
 |---|---|
@@ -435,7 +435,7 @@ Panel, **Settings → Anticipation & Memory**:
 | Continued conversation | Keep listening for a follow up after Nova answers. Off by default. |
 | Follow me between rooms | Reopen the microphone where you moved to. Needs two or more satellites. |
 
-Panel, **Settings → Voice & Speakers → Voice ID**:
+Panel, **Setup → Voice & Speakers → Voice ID**:
 
 | Setting | What it does |
 |---|---|

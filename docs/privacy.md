@@ -64,7 +64,7 @@ stopped or switched on.
 
 ### Chat
 
-The Chat tab keeps one thread per Home Assistant user, with the conversation
+Chat keeps one thread per Home Assistant user, with the conversation
 id `nova_chat_` followed by the user's id. A thread can only be used by its own
 user.
 
@@ -86,7 +86,7 @@ Nova keeps a small map of how things relate, for example "house member owns
 bike" or "child's room adjacent_to hallway", in `knowledge.db`.
 
 - Every relation starts as pending, whoever or whatever proposed it. Only a
-  person confirming it in the Memory tab makes it live.
+  person confirming it in Needs you makes it live.
 - Nova can't confirm a relation, and there is no tool for it to do so. It
   can only propose one, drop a pending one, and look up confirmed ones.
   Facts are different: Nova can still confirm a pending fact with you in
@@ -107,7 +107,7 @@ bike" or "child's room adjacent_to hallway", in `knowledge.db`.
   asleep, quiet hours, with their source and time) and what delivery did. The
   home's full state is never copied in. The Shadow comparison of anticipation
   alerts is kept here for 90 days.
-- The Command Center's cards are built from live readings and kept in memory
+- Home's cards are built from live readings and kept in memory
   only. The reminders card uses `nova/get_reminders`, which sends only each
   reminder's label, time and whether it is due.
 - Provider Activity keeps daily totals: number of calls, model, token counts
@@ -140,7 +140,7 @@ Recording is Frigate's job, and under your control.
 
 ### Faces
 
-The Faces tab's list of residents is saved in `nova/face_roster.json`, names
+The Faces card's list of residents is saved in `nova/face_roster.json`, names
 only, and readable only by Home Assistant's own user. Nova has no face
 engine of its own and keeps no face images.
 
@@ -152,7 +152,7 @@ no voice prints. It holds the app's address in its settings, the token in
 `secrets.yaml`, and, for a single request, the app's result (who it thinks
 spoke, and how sure it is), which is logged as numbers and ids, never words.
 
-To delete voice data, use **Settings → Voice & Speakers → Voice ID**:
+To delete voice data, use **Setup → Voice & Speakers → Voice ID**:
 
 - **Delete voice** next to a person removes their profile and recordings.
 - **Remove learned** removes only the samples learned from everyday use. The

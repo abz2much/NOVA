@@ -21,7 +21,7 @@ restart or repair the machine.
 4. Turn on the recommended entities listed below. System Monitor turns
    several of them off by default.
 5. Turn on any optional entities your hardware actually reports.
-6. Come back to Nova's **Settings → Host Health**.
+6. Come back to Nova's **Setup → Host Health**.
 7. Check the readings Nova found, and pick a source by hand for anything
    that has more than one candidate. This is most often disk use, if you
    monitor more than one disk.
@@ -85,7 +85,7 @@ evidence it and HOMER look at.
 ## Infrastructure audit
 
 Separately, every 15 minutes Nova checks the sensors you list under
-**Settings → Host Health → Infrastructure audit**. A sensor measured in
+**Setup → Host Health → Infrastructure audit**. A sensor measured in
 percent is flagged above 90 and critical above 96. A binary sensor is
 flagged when it goes off, or when it goes on for a problem sensor. A listed
 sensor that can't be read gets a warning. The list starts empty, and with

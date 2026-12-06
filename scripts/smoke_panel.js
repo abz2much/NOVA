@@ -4854,7 +4854,7 @@ if (require.main === module) setTimeout(async () => {
       geometry: "a836aa626ac3def0",
       floorHelpers: "923ab6caa41608ad",   // 8.74.0: an open lock pin takes the theme's red (8.85.2: structural fingerprint)
       editorMarkup: "bcc04281b3147567",   // 8.75.0: plan labels in the main font, sizes and corners on the scale (8.85.2: structural)
-      memoryMarkup: "6d2e50d294bfb5ca",   // 8.75.1: button labels in normal case (8.85.2: structural; 8.89.4: routine forget button; 9.0.0: split between Needs you and Knowledge)
+      memoryMarkup: "b884388460cae52e",   // 8.75.1: button labels in normal case (8.85.2: structural; 8.89.4: routine forget button; 9.0.0: split between Needs you and Knowledge, links confirmed in Needs you)
       intrusionMarkup: "5bec929cb7177565",   // 9.0.0: log moved to Activity, link added; pin covers both
       editorDrag: "eb48d5e0572a8041",   // 8.73.0: a press under 4px is a tap; zoom limits keep the plan's shape
     };
@@ -6619,6 +6619,9 @@ if (require.main === module) setTimeout(async () => {
         R.getElementById("newRelationsPending")?.querySelectorAll(".rel-row").length === 2]);
       N._goPlace("knowledge");
       await new Promise(r => setTimeout(r, 100));
+      checks.push(["knowledge: Relations says links wait in Needs you, not here",
+        /waits in Needs you/.test(R.getElementById("newRelationsPanel")?.textContent || "")
+        && !/waits here|confirm it here/.test(R.getElementById("newRelationsPanel")?.textContent || "")]);
       checks.push(["knowledge: holds the lists",
         ["newMemList", "newRelationsList", "newProutineList", "goalList"].every(id => R.getElementById(id))
         && Array.from(R.querySelectorAll(".panel-title")).some(t => t.textContent.trim() === "Created by Nova")

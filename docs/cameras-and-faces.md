@@ -34,7 +34,7 @@ is optional.
 ## What it needs
 
 - [ ] **Cameras in Home Assistant.** Any `camera.*` entity works.
-- [ ] **A vision model**, set in **Settings → AI Models**. Any provider that
+- [ ] **A vision model**, set in **Setup → AI Models**. Any provider that
   reports image support works, including a local Ollama vision model.
 - [ ] **Recommended: [Frigate](https://frigate.video).** Its person and object
   detection is more reliable than a model guessing, and its snapshots are
@@ -50,7 +50,7 @@ is optional.
 ## Packages and mail
 
 - Nova checks pictures only from the cameras you choose: turn on **Check for
-  parcels** for that camera in **Settings → Cameras** (since 8.89.0). None is
+  parcels** for that camera in **Setup → Cameras** (since 8.89.0). None is
   chosen at first, so no picture check runs until you pick one. Choose the
   camera that sees where parcels are left.
 - A porch motion sensor starts a check early. It counts as a porch sensor when
@@ -74,7 +74,7 @@ Sensors are found when Nova starts, so a new one needs a Nova reload.
 ## What it learns by itself
 
 - Which cameras are indoors or outdoors. You can override this per camera in
-  **Settings → Cameras**.
+  **Setup → Cameras**.
 - Eufy cameras and their sensors, by their unique id, so renaming them is
   fine.
 - Repeated camera patterns, once they show up over several days.
@@ -83,14 +83,14 @@ Sensors are found when Nova starts, so a new one needs a Nova reload.
 
 - Keep a picture it analysed. Confirmed intrusion pictures are the only
   exception.
-- Store an image or a face. Scene memory keeps text only, and the Faces tab
-  shows names only.
+- Store an image or a face. Scene memory keeps text only, and the Faces card
+  in Security shows names only.
 - Name a person from a guess. A name comes from Frigate or Double Take.
 - Close an intrusion that is already open because a resident was seen.
 
 ## Faces and the intrusion stand down
 
-On the **Faces** tab, add each resident with **ADD RESIDENT**, using the name
+In **Security**, on the **Faces** card, add each resident with **ADD RESIDENT**, using the name
 exactly as Frigate or Double Take reports it. Case and spacing do not matter.
 
 **Residents can stand down a new intrusion alert** is in **Settings →
@@ -124,15 +124,15 @@ a security control.
 
 | You see | What it means | What to do |
 |---|---|---|
-| A camera tile is blank or black | The camera gives no still picture | Press **DIAGNOSE** on that camera on the Command Center. For Nest, use a restream and `camera_overrides`. |
-| The porch camera is not checked for packages | It is not chosen for picture checks | Turn on **Check for parcels** for it in **Settings → Cameras**. |
+| A camera tile is blank or black | The camera gives no still picture | Press **DIAGNOSE** on that camera in Security. For Nest, use a restream and `camera_overrides`. |
+| The porch camera is not checked for packages | It is not chosen for picture checks | Turn on **Check for parcels** for it in **Setup → Cameras**. |
 | A new mailbox sensor is ignored | Sensors are found at start | Reload Nova. |
-| Faces tab says no recognition source | Nova sees no Frigate or Double Take names | Set one up, with MQTT in Home Assistant. |
+| The Faces card says no recognition source | Nova sees no Frigate or Double Take names | Set one up, with MQTT in Home Assistant. |
 | No faces seen recently | Nobody has been recognised lately | Nothing to do. |
 
 ## Settings
 
-Panel, **Settings → Cameras**:
+Panel, **Setup → Cameras**:
 
 | Setting | What it does |
 |---|---|
@@ -147,10 +147,10 @@ Panel, **Settings → Cameras**:
 | Recognition confidence | How sure a face match must be before Nova uses it. |
 | Each camera | A name for Nova, and its location. AUTO shows what Nova worked out. |
 
-Panel, **Settings → Doorbell Training**: the doorbell events (known faces the
+Panel, **Setup → Doorbell Training**: the doorbell events (known faces the
 camera reports, and any you scan in) and any recurring visitor patterns. **Scan backlog** reads older recorded events.
 
-Panel, **Settings → Routine Learning**:
+Panel, **Setup → Routine Learning**:
 
 | Setting | What it does |
 |---|---|

@@ -16,7 +16,7 @@ of the panel. Each main feature has its own guide, listed at the end.
   Gemini, the address of an Ollama server on your network, or any
   OpenAI-compatible server. You can use more than one.
 - [ ] **For voice:** on Home Assistant OS or Supervised, turn on "Install
-  voice add-ons" (Settings → Anticipation & Memory) and Nova installs the
+  voice add-ons" (Setup → Anticipation & Memory) and Nova installs the
   voice apps (called add-ons before) at the next restart. On Container or Core you add Piper, Whisper and
   openWakeWord yourself. See [Voice and speakers](voice-and-speakers.md).
 
@@ -61,7 +61,7 @@ loads.
   reports image support. Any provider works, including a local Ollama vision
   model.
 
-To change them later, use the panel's **Settings → AI Models** card. It has
+To change them later, use the panel's **Setup → AI Models** card. It has
 profiles (Hybrid and Local Text move background work to Ollama), a separate
 OpenAI-compatible endpoint, and an Ollama context length. Changes are staged
 until you press **Apply**. Nova checks them, saves them and reloads itself.
@@ -74,8 +74,8 @@ so a busy provider never stops you saving.
 
 There are two places.
 
-- **The Nova panel, Settings tab.** Most day to day settings, in cards grouped
-  by task, with a search box.
+- **The Nova panel, Setup.** Most day to day settings, in cards grouped by
+  task, with a search box.
 - **Configure.** In **Settings → Devices & Services → Nova → Configure**:
   - **Core:** "Call me", the directive, your own directive, the conversation
     model, and "Let Nova control the home".
@@ -91,13 +91,30 @@ A few advanced settings have no control in either place and are only set in
 
 ## A tour of the panel
 
-- **Command Center.** Nova's core and rings with live cards round it, and a bar
-  of five buttons at the bottom: Home, Nova (what Nova did, and Ask Nova),
-  Areas, Goals and More (Operational Mode, Quick Actions, Cognitive Core,
-  camera snapshots and the Muted list).
-- **Intrusion.** The intrusion status and the Intrusion Log, which lists only
-  events still waiting for you. After you label one it stays for 10 seconds
-  with **Undo**, then leaves.
+The panel has eight places. On a wide screen they sit in a rail down the left,
+in two groups, with Setup apart at the bottom. On a phone, or when Home
+Assistant's layout is narrow, a bar at the bottom holds Home, Needs you, Chat,
+Security and Menu; Menu lists Energy, Activity, Knowledge and Setup. Every
+place has its own address, so Back, a refresh and a bookmark all open the same
+place. Old links to the panel still open Home.
+
+Home group:
+
+- **Home.** Nova's core and rings with live cards round it, then Ask Nova,
+  Quick Actions (with Operational Mode) and Areas.
+- **Security.** The intrusion status, Camera Watch and Faces (the faces
+  recently named and your list of residents). **Open intrusion log** opens
+  the Intrusion log in Activity, which lists only events still waiting for
+  you. After you label one it stays for 10 seconds with **Undo**, then leaves.
+  See [Cameras and faces](cameras-and-faces.md).
+- **Energy.** See [Energy](energy.md).
+
+Nova group:
+
+- **Needs you.** Everything waiting for your yes: Learned Opportunities (new
+  automation suggestions), facts Pending Confirmation, and relations waiting
+  for a yes. A number on the item counts them. See
+  [Routines and suggestions](routines-and-suggestions.md).
 - **Chat.** Type to Nova from the panel. Any Home Assistant user can use it,
   and each person has their own thread. A message can be up to 1000
   characters, you can send 20 a minute, and one at a time. To unlock a door,
@@ -105,24 +122,26 @@ A few advanced settings have no control in either place and are only set in
   intrusion from here, Nova sends a request to your phone and waits for your
   tap, so link your phone to your person entity. NEW CHAT clears your
   thread. See [Safety and security](safety-and-security.md#chat).
-- **Faces.** The faces recently named and your list of residents. See
-  [Cameras and faces](cameras-and-faces.md).
-- **Suggestions.** Learned Opportunities, automations Created by Nova, and
-  your Existing Home Assistant Automations. See
-  [Routines and suggestions](routines-and-suggestions.md).
-- **Settings.** The setting cards.
-- **Logs.** System Log, Decisions, Spoken History, Actions and Shadow (the
-  new path for anticipation alerts, see
-  [Presence and alerts](presence-and-alerts.md#the-new-path-in-shadow)).
-- **Diagnostics.** Core services, Setup Doctor, Provider Activity, HOMER (a
-  read only helper that looks into "why is this broken" questions), and
-  Presence sensors, the live presence, motion and mmWave sensors in each
-  room.
-- **Memory.** What Nova Knows, facts Pending Confirmation, Relations and
-  Person Routines.
-- **Energy.** See [Energy](energy.md).
+- **Activity.** The Nova feed (what Nova did, in plain sentences), then
+  System Log, Decisions, Spoken History, Actions, Shadow (the new path for
+  anticipation alerts, see
+  [Presence and alerts](presence-and-alerts.md#the-new-path-in-shadow)) and
+  the Intrusion log.
+- **Knowledge.** What Nova Knows, Relations, Person Routines, Goals, and the
+  automations: Created by Nova, then Filtered by AI review and your Existing
+  Home Assistant Automations, folded until you open them.
 
-The Command Center is Nova's only dashboard. In the middle is Nova itself: a
+Apart:
+
+- **Setup.** The setting cards. Its list also holds **Health &
+  Diagnostics** (Cognitive Core, core services, Setup Doctor, Provider
+  Activity, HOMER, a read only helper that looks into "why is this broken"
+  questions, and Presence sensors) and **Muted** (what you asked Nova to
+  stop announcing). A dot on Setup means Setup Doctor found a problem.
+
+A dot on Security means an intrusion or a triggered alarm.
+
+Home is Nova's only dashboard. In the middle is Nova itself: a
 glowing core inside turning broken rings, in the theme's colour, the same mark
 as the icon. It shows what Nova is doing. At rest it turns slowly and
 breathes; while Nova is thinking the rings spin fast and the core pulses;
@@ -145,39 +164,30 @@ live card, which glows. The cards are energy, security
 next calendar event, reminders due in the next 24 hours, the weather outside
 and the indoor temperature. A card with nothing to show is skipped. Cards
 stay quiet while the house is asleep, while something is happening on the
-head, when the page is hidden and on every other tab. Tap a card to dismiss
+head, when the page is hidden and on every other place. Tap a card to dismiss
 it. When you ask Nova about energy, a card of the real figures shows at once
-for 30 seconds. Turn the rotation off under **Settings → General → Cards on
+for 30 seconds. Turn the rotation off under **Setup → General → Cards on
 the Command Center**.
 
-A bar of five buttons sits at the bottom of the Command Center. Each one
-but Home opens a panel that slides up over the lower part of the hero, so the
-head stays in view; tap the button again, Home, Close or Esc to shut it.
-
-- **Nova** says what Nova did in plain sentences: what it told you, what it
-  sent to your phone, what it kept quiet about, devices that needed a second
-  try, and work on your goals and follow-ups. Changes it noticed and let pass
-  are grouped into one line. These sentences are written by the panel, so
-  they cost no AI calls. A number on the button counts what is new since you
-  last opened it. Ask Nova sends a question through the same conversation as
-  the Chat tab and shows the answer in the panel. **See everything** opens
-  the Logs tab.
-- **Areas** and **Goals** hold the same cards as before.
-- **More** lists Operational Mode, Quick Actions, Cognitive Core, Camera
-  Watch and Muted. Camera Watch and Muted are listed only when they have
-  something to show.
+Under the hero, **Ask Nova** sends a question through the same conversation as
+Chat and shows the answer there, with a link to open Chat. What Nova did is
+listed at the top of **Activity**, in plain sentences: what it told you, what
+it sent to your phone, what it kept quiet about, devices that needed a second
+try, and work on your goals and follow-ups. Changes it noticed and let pass
+are grouped into one line. These sentences are written by the panel, so they
+cost no AI calls.
 
 The Areas panel shows every room Nova watches,
 with icons for what each room has, temperature and humidity trends, and a
 light switch. A first run checklist shows the main setup steps, and the
 Lockdown control asks before it acts.
 
-**Settings → Home & Extras → Home layout** holds the number of stories,
+**Setup → Home & Extras → Home layout** holds the number of stories,
 whether you have a garage and a basement, which entity is each door, and the
 exit doors you leave the house by. Garage and basement rows only appear when
 your home has them.
 
-You draw the house in **Settings → Home & Extras → Floor Plan Editor**:
+You draw the house in **Setup → Home & Extras → Floor Plan Editor**:
 rooms, outdoor zones, the property line,
 windows, doors and dormers, camera positions, and a background image whose
 opacity you can change. You can export the plan as JSON to back it up or move
@@ -216,7 +226,7 @@ says "Unsaved changes." **Reset Default** asks before it replaces your plan.
 
 ## When something is not working
 
-Start with the **Diagnostics** tab.
+Start with **Setup › Health & Diagnostics**.
 
 - **Setup Doctor** checks your setup and gives a plain fix for each problem.
   It looks at entity references, room speakers, camera overrides, the
@@ -244,7 +254,7 @@ and whether it was confirmed.
 | A provider fails its test during setup | Check the key, or that the Ollama address answers from Home Assistant. You can pick another model or provider on the same screen. |
 | "Nova is ready" lists problems | Each line has a suggested fix. Run the checks again in Diagnostics, Setup Doctor. |
 | The panel looks old after an update | Refresh with `Ctrl+Shift+R`. |
-| Vision is "Not now" | Add a vision capable model later in Settings → AI Models. |
+| Vision is "Not now" | Add a vision capable model later in Setup → AI Models. |
 
 ## The feature guides
 

@@ -1,3 +1,26 @@
+## [9.0.0] Eight places, one menu
+
+### Breaking
+- **The ten tabs and the Command Center dock are replaced by eight places.** On a wide screen they sit in a rail on the left: Home, Security and Energy; Needs you, Chat, Activity and Knowledge; and Setup apart at the bottom. On a phone, or when Home Assistant's layout is narrow, a bar at the bottom holds Home, Needs you, Chat, Security and Menu, and Menu lists the other four. The look, the cards and the twelve themes are unchanged. Old links to `/nova` still open Home.
+
+### Where things went
+- **Command Center** is now **Home**: the hero, then Ask Nova, Quick Actions (with Operational Mode) and Areas.
+- **Intrusion** and **Faces** are now **Security**, with Camera Watch from the dock. **Open intrusion log** opens the Intrusion log in Activity.
+- **Suggestions**: new suggestions are in **Needs you**; Created by Nova, Filtered by AI review and your existing automations are in **Knowledge**, the long lists folded.
+- **Memory**: facts and relations waiting for a yes are in **Needs you**; What Nova Knows, Relations and Person Routines are in **Knowledge**, with Goals from the dock.
+- **Logs** is now **Activity**, with the Nova feed from the dock at the top.
+- **Settings** is now **Setup**. Its list also holds **Health & Diagnostics** (Cognitive Core and the old Diagnostics tab) and **Muted** (from the dock).
+- **Chat** and **Energy** are unchanged.
+
+### Added
+- **Every place has its own address**, so Back, Forward, a refresh and a bookmark open the same place. Focus moves to the new place's heading, and a **Skip to content** link comes first.
+- **Badges.** Needs you counts what waits for your yes (9+ above nine) and says so once each time the count goes up. Security shows a dot during an intrusion or a triggered alarm. Setup shows a dot when Setup Doctor, already run, found a problem; Nova never runs it just for the dot.
+- **Helpful empty states.** Security with no alarm and no cameras offers **Set up an alarm** and **Add cameras**; Needs you says "Nothing needs you right now."; Knowledge says how Nova learns.
+
+### Changed
+- Every place's cards sit in one column with the same spacing. Rail items are at least 44 px tall.
+- Needs you redraws when new suggestions arrive, so opening it from its address shows them.
+
 ## [8.91.1] Visitor still waiting names the area
 
 ### Changed
