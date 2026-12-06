@@ -14,7 +14,7 @@
     { id: "activity", label: "Activity", group: "nova", path: "activity", parts: ["logs", "feed"] },
     { id: "knowledge", label: "Knowledge", group: "nova", path: "knowledge", parts: ["memory", "automations", "goals"] },
     { id: "setup", label: "Setup", group: "setup", path: "setup", parts: ["settings", "diagnostics"] },
-    { id: "menu", label: "Menu", group: "menu", path: "menu", parts: [] },
+    { id: "menu", label: "Menu", group: "menu", path: "menu", parts: ["menu"] },
   ];
   static PLACE_GROUPS = [["home", "Home"], ["nova", "Nova"]];
   static PLACE_ICONS = {
@@ -103,18 +103,18 @@
     return `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NovaPanel.PLACE_ICONS[id] || ""}</svg>`;
   }
 
-  _placeLinkHtml(p, extra = "", bar = false) {
+  _placeLinkHtml(p, extra = "", bar = false, value = false) {
     const on = p.id === this._currentTab;
     const mark = p.id === "needs" ? '<span class="nav-badge" aria-hidden="true" hidden></span>'
       : NovaPanel.DOT_PLACES.includes(p.id) ? '<span class="nav-dot" aria-hidden="true" hidden></span>' : "";
-    return `<a class="nav-tab${extra}" data-tab="${p.id}"${bar ? ' data-bar="1"' : ""} href="${this._esc(this._placeHref(p.id))}"${on ? ' aria-current="page"' : ""}>${this._placeIcon(p.id)}<span class="nav-label">${this._esc(p.label)}</span>${mark}</a>`;
+    return `<a class="nav-tab${extra}" data-tab="${p.id}"${bar ? ' data-bar="1"' : ""} href="${this._esc(this._placeHref(p.id))}"${on ? ' aria-current="page"' : ""}>${this._placeIcon(p.id)}<span class="nav-label">${this._esc(p.label)}</span>${value ? '<span class="nav-value"></span>' : mark}</a>`;
   }
 
   // ─── Badges (9.0.0) ───────────────────────────────────────────────────
   // Needs you shows how many things wait for a yes. Security, Setup and the
   // phone's Menu show a dot when they need a look. All from the panel data
-  // the page already polls; Setup's dot only from a Setup Doctor result
-  // already fetched, since that check makes a real LLM/TTS probe.
+  // the page already polls; Setup's dot from a Setup Doctor result once
+  // one is fetched (by the welcome card, Needs you or Setup's Health).
   static DOT_PLACES = ["security", "setup", "menu"];
   static MENU_PLACES = ["energy", "activity", "knowledge", "setup"];
 
@@ -128,7 +128,7 @@
     const alarm = (d?.config?.alarm_panels || []).some(p => states[p?.entity_id]?.state === "triggered");
     const dots = {
       security: d?.intrusion?.active === true || alarm,
-      setup: (this._setupHealth?.checks || []).some(c => c?.status === "warn" || c?.status === "down"),
+      setup: this._setupProblems().length > 0,
     };
     dots.menu = NovaPanel.MENU_PLACES.some(id => dots[id] === true);
     return dots;
@@ -156,6 +156,13 @@
       }
       if (label) a.setAttribute("aria-label", label); else a.removeAttribute("aria-label");   // i18n-ok: built with _t above
     });
+    // The phone's Menu (9.1.0): Energy's figure as it orbits Nova, and
+    // Setup Doctor's problems.
+    const energyValue = root?.querySelector('.menu-list .nav-tab[data-tab="energy"] .nav-value');
+    if (energyValue) this._setText(energyValue, this._orbitEnergy ? ((this._orbitValues(this._orbitEnergy).energy || [])[0] || "") : "");
+    const setupValue = root?.querySelector('.menu-list .nav-tab[data-tab="setup"] .nav-value');
+    const problems = this._setupProblems().length;
+    if (setupValue) this._setText(setupValue, problems ? this._t(problems === 1 ? "{count} problem" : "{count} problems", { count: problems }) : "");
     // Say so once each time the count goes up, not on every poll, and not
     // for what was already waiting when the page opened.
     if (this._needsSeen !== undefined && count > this._needsSeen) {
@@ -210,17 +217,26 @@
   // Menu: on a phone, the places that are not in the bar, grouped as in
   // the rail. A full page, so it also works from its address on a wide
   // screen.
+  // Menu's Energy figure: read when Menu opens, at most once a minute.
+  async _menuEnergyRead() {
+    if (this._orbitEnergy && this._orbitEnergyAt && Date.now() - this._orbitEnergyAt < 60000) { this._badgeUpdate(); return; }
+    this._orbitEnergyAt = Date.now();
+    try { this._orbitEnergy = await this._presentEnergyData(); }
+    catch (_) { this._orbitEnergy = null; }   // quiet: no figure, the row shows its name only
+    this._badgeUpdate();
+  }
+
   _htmlMenu() {
     const inMenu = NovaPanel.MENU_PLACES;
     const groups = NovaPanel.PLACE_GROUPS.map(([g, label]) => {
       const items = NovaPanel.PLACES.filter(p => p.group === g && inMenu.includes(p.id));
       return items.length ? `
-          <div class="place-group">${this._esc(label)}</div>${items.map(p => this._placeLinkHtml(p)).join("")}` : "";
+          <div class="place-group">${this._esc(label)}</div>${items.map(p => this._placeLinkHtml(p, "", false, p.id === "energy")).join("")}` : "";
     }).join("");
     return `
         <div class="panel menu-list">
           <div class="panel-head"><div class="panel-title">Menu</div></div>${groups}
-          ${this._placeLinkHtml(this._place("setup"), " nav-tab-apart")}
+          ${this._placeLinkHtml(this._place("setup"), " nav-tab-apart", false, true)}
         </div>`;
   }
 
@@ -268,16 +284,101 @@
     const show = (id, on) => { const el = root.getElementById(id); if (el) el.hidden = !on; };
     const cfg = live.config || {};
     show("securityEmpty", !(cfg.alarm_panels || []).length && !(cfg.cameras || []).length);
+    show("needsEmpty", !this._needsCounts().all && !this._setupProblems().length);
+    this._needsHeadUpdate();
     const n = v => Number(v) || 0;
-    const facts = this._knowledgeLoaded ? n(this._knowledge?.pending?.length) : n(live.knowledge?.pending);
-    const links = this._relationsLoaded ? n(this._relations?.pending?.length) : n(live.knowledge?.relations?.pending);
-    show("needsEmpty", !n(live.suggestions?.length) && !facts && !links);
     show("knowledgeEmpty", this._knowledgeLoaded && !n(this._knowledge?.facts?.length) && !n(live.goals?.length));
   }
+  // Needs you (9.1.0): a summary card with a filter per kind, then each
+  // kind in its own box so a filter can hide the others, then Setup
+  // Doctor's problems.
   _htmlNeeds() {
-    return `<div class="panel" id="needsEmpty" hidden><div class="stub-body">Nothing needs you right now.</div></div>`
-      + `<div id="needsSuggestions" style="display:contents">${this._htmlLearnedOpportunities()}</div>`
-      + this._htmlPendingFacts() + this._htmlPendingRelations();
+    return `
+        <div class="panel" id="needsHead" hidden>
+          <div class="panel-head"><div class="panel-title">Needs you</div><div class="panel-meta" id="needsHeadCount"></div></div>
+          <div class="stub-body">Everything waiting for your yes: automation suggestions, facts Nova wants to remember, and links between things. Nothing here is used until you say so.</div>
+          <div class="mode-grid" id="needsFilters"></div>
+        </div>`
+      + `<div class="panel" id="needsEmpty" hidden><div class="stub-body">Nothing needs you right now.</div></div>`
+      + `<div class="needs-kind" data-needs-kind="suggestions" id="needsSuggestions">${this._htmlLearnedOpportunities()}</div>`
+      + `<div class="needs-kind" data-needs-kind="facts">${this._htmlPendingFacts()}</div>`
+      + `<div class="needs-kind" data-needs-kind="links">${this._htmlPendingRelations()}</div>`
+      + `<div class="needs-kind" data-needs-kind="doctor"><div class="panel" id="needsDoctor" hidden></div></div>`;
+  }
+
+  // Setup Doctor's checks that need a look: the same ones that light Setup's dot.
+  _setupProblems() {
+    return (this._setupHealth?.checks || []).filter(c => c?.status === "warn" || c?.status === "down");
+  }
+
+  // How many of each kind wait: from the lists once fetched, else the poll.
+  _needsCounts() {
+    const live = this._liveData || {};
+    const n = v => Number(v) || 0;
+    const suggestions = n(live.suggestions?.length);
+    const facts = this._knowledgeLoaded ? n(this._knowledge?.pending?.length) : n(live.knowledge?.pending);
+    const links = this._relationsLoaded ? n(this._relations?.pending?.length) : n(live.knowledge?.relations?.pending);
+    return { suggestions, facts, links, all: suggestions + facts + links };
+  }
+
+  // The summary card, its filters and the Setup Doctor card, after each poll.
+  _needsHeadUpdate() {
+    const root = this.shadowRoot;
+    const head = root?.getElementById("needsHead");
+    if (!head || !this._liveData) return;
+    const c = this._needsCounts();
+    head.hidden = c.all < 1;
+    this._setText(root.getElementById("needsHeadCount"), this._t("{count} to review", { count: c.all }));
+    if (this._needsFilter && this._needsFilter !== "all" && !c[this._needsFilter]) this._needsFilter = "all";
+    const f = this._needsFilter || "all";
+    const label = {
+      all: this._t("All {count}", { count: c.all }),
+      suggestions: this._t("Suggestions {count}", { count: c.suggestions }),
+      facts: this._t("Facts {count}", { count: c.facts }),
+      links: this._t("Links {count}", { count: c.links }),
+    };
+    const chips = ["all", "suggestions", "facts", "links"].filter(k => k === "all" || c[k] > 0)
+      .map(k => `<button class="mode-chip${k === f ? " mode-chip-on" : ""}" data-needs-filter="${k}">${this._esc(label[k])}</button>`).join("");
+    this._setHtml(root.getElementById("needsFilters"), chips);
+    root.querySelectorAll(".needs-kind").forEach(k => { k.hidden = f !== "all" && k.getAttribute("data-needs-kind") !== f; });
+    const doc = root.getElementById("needsDoctor");
+    const problems = this._setupProblems();
+    if (doc) {
+      doc.hidden = !problems.length;
+      if (problems.length) {
+        const rows = problems.map(p => `<div class="stub-body"><b>${this._esc(p.name || p.key || "")}</b>: ${this._esc(p.detail || "")}${
+          p.suggested_fix ? ` — ${this._esc(p.suggested_fix)}` : ""}</div>`).join("");
+        this._setHtml(doc, `
+          <div class="panel-head"><div class="panel-title">Setup Doctor</div><div class="panel-meta">${this._tHtml(problems.length === 1 ? "{count} problem" : "{count} problems", { count: problems.length })}</div></div>
+          ${rows}
+          <div class="mode-grid"><button class="mode-chip" id="needsDoctorOpen">Open in Setup</button></div>`);
+      }
+    }
+  }
+
+  // Needs you's filters and its Setup Doctor button, wired once per render.
+  _wireNeeds() {
+    const root = this.shadowRoot;
+    root.getElementById("needsFilters")?.addEventListener("click", e => {
+      const b = e.target.closest("[data-needs-filter]");
+      if (!b) return;
+      this._needsFilter = b.getAttribute("data-needs-filter");
+      this._needsHeadUpdate();
+    });
+    root.getElementById("needsDoctor")?.addEventListener("click", e => {
+      if (!e.target.closest("#needsDoctorOpen")) return;
+      this._settingsSection = "health";
+      this._settingsSearch = "";
+      this._goPlace("setup", { push: true });
+    });
+    // Setup Doctor runs once if nothing has run it yet; it only reads.
+    if (this._hass && !this._setupHealth && !this._needsHealthPending) {
+      this._needsHealthPending = true;
+      this._hass.callWS({ type: "nova/get_setup_health" })
+        .then(res => { this._setupHealth = res; },
+              err => { this._setupHealth = { error: true, unauthorized: err?.code === "unauthorized" }; })
+        .finally(() => { this._needsHealthPending = false; this._emptyStatesUpdate(); this._badgeUpdate(); });
+    }
   }
   // Only the suggestions box: the rest of Needs you keeps what is typed in it.
   _redrawSuggestions() {

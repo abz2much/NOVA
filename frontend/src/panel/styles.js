@@ -356,6 +356,10 @@
       .place-bar{display:none}
       .menu-list .nav-tab{min-height:48px}
       .menu-list .nav-tab-apart{margin-top:14px}
+      .nav-value{margin-left:auto;font-size:var(--t-cap);font-weight:600;color:var(--ink-dim)}
+      .nav-tab[data-tab="setup"] .nav-value{color:var(--bad-ink)}
+      .needs-kind{display:contents}
+      .needs-kind[hidden]{display:none}
       /* Below 820px of screen, or when Home Assistant says narrow, a bottom
          bar replaces the rail. It is fixed to the screen, so these use the
          screen width: a container query would contain the bar instead. */

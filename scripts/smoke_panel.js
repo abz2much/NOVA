@@ -6803,6 +6803,7 @@ if (require.main === module) setTimeout(async () => {
       E._liveData = { ...base, suggestions: [], knowledge: { pending: 0, relations: { pending: 0 } } };
       E._goPlace("needs");
       await new Promise(r => setTimeout(r, 30));
+      E._setupHealth = { checks: [] };   // 9.1.0: a Setup Doctor problem also needs you
       E._knowledge = { facts: [], pending: [], stats: {} }; E._knowledgeLoaded = true;
       E._relations = { pending: [], confirmed: [], cap: 500 }; E._relationsLoaded = true;
       E._renderPendingFacts(); E._renderRelations(); E._renderData();
@@ -7189,13 +7190,13 @@ if (require.main === module) setTimeout(async () => {
       // G. The phone's Menu shows a live figure beside Energy and Setup.
       E._setupHealth = { checks: [{ name: "Vision", key: "vision", status: "warn", detail: "" }, { name: "TTS", key: "tts", status: "down", detail: "" }] };
       const realEnergy = E._presentEnergyData;
-      E._presentEnergyData = async () => ({ house_w: 640 });
+      E._presentEnergyData = async () => ({ solar_w: 640 });
       E._orbitEnergy = null; E._orbitEnergyAt = 0;
       E._goPlace("menu");
       await new Promise(r => setTimeout(r, 30));
       E._renderData();
       const val = id => R.querySelector(`.menu-list .nav-tab[data-tab="${id}"] .nav-value`)?.textContent.trim();
-      const wantW = (E._orbitValues({ house_w: 640 }).energy || [])[0];
+      const wantW = (E._orbitValues({ solar_w: 640 }).energy || [])[0];
       checks.push([`9.1 menu: Energy shows its figure, Setup its problems (${val("energy")} / ${val("setup")})`,
         !!wantW && wantW !== "—" && val("energy") === wantW && val("setup") === "2 problems"
         && !R.querySelector('.place-nav .nav-value')]);

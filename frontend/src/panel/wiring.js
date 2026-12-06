@@ -70,6 +70,8 @@
       root.getElementById("placeMain")?.focus();
     });
 
+    if (this._shows("suggestions")) this._wireNeeds();
+    if (this._shows("menu")) this._menuEnergyRead();
     if (this._shows("settings")) this._wireSettings();
     if (this._shows("logs")) {
       this._wireLogs();
