@@ -289,7 +289,7 @@ _ALL = (
     _t("camera_reasoning_provider", "groq"),
     _t("camera_reasoning_model", None),
     # Camera analyses Nova starts itself, per day, over every camera. 0 is
-    # no limit. Doorbell presses, requests and the alarm are never held back.
+    # no limit. Requests and the alarm are never held back.
     _n("vision_daily_limit", 300),
     # What the AI calls cost, in the user's own prices: {"provider/model":
     # {"input": x, "output": y}} per million tokens. Nova ships no prices.

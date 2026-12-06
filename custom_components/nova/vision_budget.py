@@ -5,9 +5,9 @@ cameras together, so a fault that made every camera fire (a storm, a bad
 sensor, a loop in someone's automation) could run up an unlimited bill with a
 paid vision model.
 
-Only the analyses Nova begins on its own count: motion clips, quiet visitor
-observations and the package check. A request someone makes, a doorbell press
-and the security alarm are never held back.
+Only the analyses Nova begins on its own count: motion clips and the package
+check. A request someone makes and the security alarm are never held back. A
+doorbell press makes no analysis at all.
 
 The count lives in memory and starts again at midnight and on a restart.
 Standard library only, so the tests run without Home Assistant.

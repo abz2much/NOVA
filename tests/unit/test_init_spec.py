@@ -1418,6 +1418,55 @@ async def test_nest_press_follows_the_same_rule(env, monkeypatch):
     assert req.entity_id == "camera.door"
 
 
+async def test_a_frigate_person_counts_for_the_wait(env, monkeypatch):
+    # Frigate reports people over its own event; the wait must hear them
+    # even with motion analysis off.
+    ring = await _ring_env(env, monkeypatch)
+    ring.press(0)
+    monkeypatch.setattr(env.nova, "_utcnow", lambda: T0 + timedelta(seconds=90))
+    env.hass.listeners["frigate_event"](_event(
+        {"type": "new", "after": {"camera": "porch", "label": "person"}}))
+    await env.hass.drain()
+    assert len(_spoken(env)) == 1
+    assert not env.world.calls("auto_analyze")
+
+
+async def test_a_frigate_non_person_does_not_count(env, monkeypatch):
+    ring = await _ring_env(env, monkeypatch)
+    ring.press(0)
+    monkeypatch.setattr(env.nova, "_utcnow", lambda: T0 + timedelta(seconds=90))
+    env.hass.listeners["frigate_event"](_event(
+        {"type": "new", "after": {"camera": "porch", "label": "car"}}))
+    await env.hass.drain()
+    assert _spoken(env) == []
+
+
+@pytest.mark.parametrize("watch", [True, False])
+async def test_an_eufy_security_person_counts_for_the_wait(env, monkeypatch, watch):
+    env.world.eufy_roles = {"camera.porch": {"ringing": "binary_sensor.ring",
+                                             "person": "binary_sensor.person"}}
+    await _setup(env)
+    rc = env.entry.runtime_data.runtime_config
+    rc["doorbell_waiting_alert"] = True
+    rc["camera_auto_analyze"] = watch
+    _ids, cb = env.world.state_tracks[0]
+    for seconds, sensor in ((0, "binary_sensor.ring"), (90, "binary_sensor.person")):
+        monkeypatch.setattr(env.nova, "_utcnow",
+                            lambda s=seconds: T0 + timedelta(seconds=s))
+        with _at(monkeypatch, 1000.0 + seconds):
+            cb(_change(sensor))
+    await env.hass.drain()
+    assert len(_spoken(env)) == 1
+
+
+@pytest.mark.parametrize("alert", [True, False])
+async def test_a_ring_name_reaches_recognition(env, monkeypatch, alert):
+    ring = await _ring_env(env, monkeypatch, alert=alert)
+    ring.press(0, name="Alex")
+    assert env.world.calls("remember_recognition") == [
+        (("camera.porch", "Alex", 1.0), {"source": "eufy"})]
+
+
 # ── Package early-check sensors ─────────────────────────────────────────────
 
 async def test_package_sensors_only_react_to_a_real_off_to_on(env, caplog):

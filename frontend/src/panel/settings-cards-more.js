@@ -927,7 +927,7 @@
       : "none yet";
     const rows = events.length
       ? events.slice().reverse().map(e => this._dbTrainRow(e)).join("")
-      : `<div class="stub-body">No analysed doorbell events yet. Run a backlog scan, or wait for the next doorbell press.</div>`;
+      : `<div class="stub-body">No doorbell events yet. Run a backlog scan to read the recorded history.</div>`;
     // Patterns are timing-only — no names, no face matching. Nova has no
     // local face model; that needs Frigate or DoubleTake (recognition.py),
     // neither configured here. This just clusters the vision model's own
@@ -939,7 +939,7 @@
          </ul>`
       : `<div class="stub-body">No recurring patterns yet — needs a few more days of data, or nothing repeats at a consistent time yet.</div>`;
     return `
-      <div class="stub-body">Analysed doorbell events — Nova's visitor training data. Each press is logged automatically; run a backlog scan to mine the recorded-event history into the dataset.</div>
+      <div class="stub-body">Doorbell events — Nova's visitor training data. Known faces the camera reports are logged automatically; run a backlog scan to mine the recorded-event history into the dataset.</div>
       <div class="cfg-row">
         <label>Scan limit</label>
         <div style="display:flex;gap:6px;align-items:center">

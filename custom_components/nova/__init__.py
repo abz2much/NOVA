@@ -239,7 +239,7 @@ class _CameraWatch:
     def listen_bus(self, unsubs: list) -> None:
         unsubs.append(self.hass.bus.async_listen("nest_event", self.on_nest))
         unsubs.append(self.hass.bus.async_listen("frigate_event", self.on_frigate))
-        _LOGGER.info("Nova: camera auto-analysis active (doorbell always, "
+        _LOGGER.info("Nova: camera auto-analysis active (doorbell wait, "
                      "person/motion throttled)")
 
     # Nest ------------------------------------------------------------------
@@ -276,6 +276,14 @@ class _CameraWatch:
         """A doorbell press: silent, no AI; it starts or restarts the wait."""
         if not self._due(self._pressed, camera, _PRESS_GAP):
             return
+        if name:
+            # The camera named the visitor at the press: recognition hears it
+            # whatever the switches say, as it does for a detection.
+            try:
+                from .recognition import remember_recognition
+                remember_recognition(camera, name, 1.0, source="eufy")
+            except Exception as exc:
+                _LOGGER.debug("Nova: could not note %s on %s: %s", name, camera, exc)
         if self._flag("doorbell_waiting_alert", False):
             self._wait.press(camera, _utcnow(), name)
 
@@ -381,8 +389,15 @@ class _CameraWatch:
 
     @callback
     def on_frigate(self, event: Any) -> None:
-        # Frigate reports detections, never a press, so with the press-only
-        # default it stays quiet unless motion analysis is opted into too.
+        # A Frigate person counts for the doorbell wait whatever the switches
+        # say. Frigate already notes people for stand-down itself
+        # (recognition.py), so only the wait is checked here.
+        try:
+            self._frigate_person(event.data)
+        except Exception as exc:
+            _LOGGER.debug("Nova (frigate doorbell wait) error: %s", exc)
+        # Frigate reports detections, never a press, so it stays quiet unless
+        # motion analysis is opted into too.
         if not (self._flag("camera_auto_analyze", True)
                 and self._flag("camera_auto_analyze_motion", False)):
             return
@@ -390,6 +405,14 @@ class _CameraWatch:
             self._frigate(event.data)
         except Exception as exc:
             _LOGGER.debug("Nova auto-analyze (frigate) error: %s", exc)
+
+    def _frigate_person(self, data: dict) -> None:
+        if data.get("type") != "new":
+            return
+        tracked = data.get("after") or data.get("before") or {}
+        name = tracked.get("camera")
+        if name and str(tracked.get("label") or "").lower() == "person":
+            self._still_waiting(f"camera.{str(name).lower()}", "")
 
     def _frigate(self, data: dict) -> None:
         if data.get("type") != "new":
@@ -455,6 +478,10 @@ class _CameraWatch:
             return
         if role == "stranger":
             self._note_person(camera)
+        elif role == "person":
+            # eufy_security's known face: it counts for the doorbell wait
+            # whatever the switches say. Stand-down notes stay as they were.
+            self._still_waiting(camera, "")
         if role.startswith("package_"):
             # Package Watch alone, as with the porch sweep this replaced, so
             # Camera Watch off with Package Watch on keeps working.

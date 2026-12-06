@@ -145,8 +145,8 @@ Panel, **Settings → Cameras**:
 | Recognition confidence | How sure a face match must be before Nova uses it. |
 | Each camera | A name for Nova, and its location. AUTO shows what Nova worked out. |
 
-Panel, **Settings → Doorbell Training**: the analysed doorbell events and any
-recurring visitor patterns. **Scan backlog** reads older recorded events.
+Panel, **Settings → Doorbell Training**: the doorbell events (known faces the
+camera reports, and any you scan in) and any recurring visitor patterns. **Scan backlog** reads older recorded events.
 
 Panel, **Settings → Routine Learning**:
 

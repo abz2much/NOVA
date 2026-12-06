@@ -13,8 +13,8 @@ Three jobs live here:
   briefing snapshot and semantic learning, and is spoken only when it should
   be.
 * Reacting to camera events: Nest and Frigate events are cached so their
-  recorded media can be fetched, doorbell presses get their own two pass
-  analysis, and visitor sightings are logged silently for training.
+  recorded media can be fetched. A doorbell press is never analysed here; it
+  starts the doorbell wait (doorbell_wait.py, wired in __init__.py).
 """
 from __future__ import annotations
 
@@ -1243,7 +1243,7 @@ _PARTIAL_BUS_LABELS = (("person", "person"), ("package", "package"),
 def _map_bus_label(raw) -> Optional[str]:
     """A nova_camera_event label (Frigate's object label, or Nest's event type)
     as a camera_semantic label, or None. A chime and anything without a clear
-    match are skipped; the doorbell press is learned from its own analysis."""
+    match are skipped."""
     label = str(raw or "").strip().lower()
     if not label:
         return None
@@ -1296,7 +1296,7 @@ def register_event_listeners(hass: HomeAssistant) -> list:
     return unsubs
 
 
-# ─── Doorbell presses, visitors and automatic analysis ───────────────────────
+# ─── Automatic analysis ───────────────────────────────────────────────────────
 
 class _FakeCall:
     """Just enough of a ServiceCall for internal async_analyze_camera calls."""
