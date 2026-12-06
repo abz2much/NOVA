@@ -267,6 +267,30 @@ def test_read_metric_fahrenheit_converted_to_celsius(hh, registry):
     assert math.isclose(sample.value, 100.0, abs_tol=0.01)
 
 
+def test_uptime_is_read_from_the_boot_time(hh, registry):
+    """System Monitor gives the time the host last booted, not a number, and
+    that sensor only changes when the host reboots, so it is never stale."""
+    from datetime import datetime, timedelta, timezone
+    registry.add(_sysmon_entry("sensor.uptime", "last_boot"))
+    hass = FakeHass()
+    now = datetime.now(timezone.utc)
+    booted = (now - timedelta(days=38, hours=12)).replace(microsecond=0)
+    hass.states.set("sensor.uptime", booted.isoformat(), last_updated=booted,
+                    device_class="timestamp")
+    mapping = hh.resolve_mappings(hass, {})["uptime"]
+    sample = hh.read_metric(hass, mapping, 600.0)
+    assert sample.available and sample.reason == "ok" and sample.unit == "d"
+    assert math.isclose(sample.value, 38.5, abs_tol=0.01)
+
+
+def test_a_boot_time_that_is_not_a_time_is_not_read(hh, registry):
+    registry.add(_sysmon_entry("sensor.uptime", "last_boot"))
+    hass = FakeHass()
+    hass.states.set("sensor.uptime", "yesterday")
+    mapping = hh.resolve_mappings(hass, {})["uptime"]
+    assert hh.read_metric(hass, mapping, 600.0).reason == "non_numeric"
+
+
 def test_read_metric_stale_reading_rejected(hh, registry):
     import datetime
     registry.add(_sysmon_entry("sensor.cpu", "processor_use"))

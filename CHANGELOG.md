@@ -1,3 +1,8 @@
+## [8.89.3] Host health shows uptime
+
+### Fixed
+- **Host health now shows how long the host has been up.** System Monitor gives the time the host last booted, not a number, so Nova never read it: Uptime showed a dash and host health always said "partial" on a healthy host. Nova now works out the uptime in days from the boot time.
+
 ## [8.89.2] Settings clear, learning respects exclusions, local models act
 
 ### Fixed
