@@ -4855,7 +4855,7 @@ if (require.main === module) setTimeout(async () => {
       floorHelpers: "923ab6caa41608ad",   // 8.74.0: an open lock pin takes the theme's red (8.85.2: structural fingerprint)
       editorMarkup: "bcc04281b3147567",   // 8.75.0: plan labels in the main font, sizes and corners on the scale (8.85.2: structural)
       memoryMarkup: "b884388460cae52e",   // 8.75.1: button labels in normal case (8.85.2: structural; 8.89.4: routine forget button; 9.0.0: split between Needs you and Knowledge, links confirmed in Needs you)
-      intrusionMarkup: "5bec929cb7177565",   // 9.0.0: log moved to Activity, link added; pin covers both
+      intrusionMarkup: "aaf40de222d722ea",   // 9.0.0: log moved to Activity, link inside the Intrusion card; pin covers both
       editorDrag: "eb48d5e0572a8041",   // 8.73.0: a press under 4px is a tap; zoom limits keep the plan's shape
     };
     // The screen reader pass numbers the ids it adds (a11y-1, a11y-2…) in
@@ -6550,6 +6550,11 @@ if (require.main === module) setTimeout(async () => {
     const link = R.querySelector("a.intrusion-log-link");
     checks.push([`intrusion log: Security links to it (${link?.getAttribute("href")})`,
       !!link && /\/activity\?view=intrusion$/.test(link.getAttribute("href") || "") && !R.getElementById("newIlogBody")]);
+    checks.push(["intrusion log: the link sits inside the Intrusion card, not stretched across the page",
+      !!link?.closest(".panel") && link.closest(".panel").contains(R.getElementById("newIntrBody"))]);
+    const css = Array.from(R.querySelectorAll("style")).map(x => x.textContent).join("");
+    checks.push(["intrusion log: the link looks like the chips beside it (no underline)",
+      /a\.mode-chip\{[^}]*text-decoration:none/.test(css)]);
     } catch (err) { checks.push([`dock: the checks ran to the end (${err.message})`, false]); }
     D.remove();
   }

@@ -14,9 +14,10 @@
           </div>
           <div class="stub-body">Last intrusion snapshot and false-alarm call-off. When Nova confirms an intruder on camera it grabs a still; if it's not real, call it off here or say "it's a false alarm".</div>
           <div id="newIntrBody"><div class="stub-body">Loading…</div></div>
+          <div class="mode-grid" style="margin-top:10px">
+            <a class="mode-chip intrusion-log-link" href="${this._esc(this._placeHref("activity", "intrusion"))}">Open intrusion log</a>
+          </div>
         </div>
-
-        <a class="mode-chip intrusion-log-link" href="${this._esc(this._placeHref("activity", "intrusion"))}">Open intrusion log</a>
     `;
   }
 

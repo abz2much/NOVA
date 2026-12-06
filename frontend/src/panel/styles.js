@@ -404,6 +404,7 @@ ${this._phoneBarCss(".wrap.narrow ")}
         padding:6px 12px;border-radius:var(--r-ctl);border:1px solid var(--line-soft);background:var(--surface-2);color:var(--ink-dim);cursor:pointer}
       .mode-chip[data-mode], .mode-chip[data-agency]{text-transform:capitalize}
       .mode-chip:hover{border-color:var(--gold)}
+      a.mode-chip{text-decoration:none;display:inline-block}
       .mode-chip-on{background:var(--ember);border-color:var(--ember);color:var(--on-accent)}
       .mode-bindings>summary{cursor:pointer;list-style:none}
       .mode-bindings>summary::-webkit-details-marker{display:none}
