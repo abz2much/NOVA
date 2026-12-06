@@ -119,7 +119,7 @@ Panel, **Setup → General**:
 |---|---|
 | Announcements | Master switch for proactive speech. On by default. Your own reminders and briefings ignore it, and high alerts still go to your phone. |
 | Notifications only | Send proactive alerts to your phone instead of speaking them. Critical safety alerts still speak. |
-| Cards on the Command Center | The rotating cards beside Nova's core. On by default. See [Getting started](getting-started.md#a-tour-of-the-panel). |
+| Cards on Home | The rotating cards beside Nova's core. On by default. See [Getting started](getting-started.md#a-tour-of-the-panel). |
 | Sentinel | Doors, windows and locks left open. Garage settings and wording show only when your home has a garage; see Setup → Home & Extras → Home layout → Garage (Auto, Yes or No). |
 | Observer | AI event awareness. Off by default. |
 | Cognition | Local first look at events, deciding what deserves deeper reasoning. |
