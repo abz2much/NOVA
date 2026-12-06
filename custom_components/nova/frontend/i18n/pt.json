@@ -920,7 +920,6 @@
   "No satellites found.": "Nenhum satélite encontrado.",
   "No sentinel rules found.": "Nenhuma regra de sentinela encontrada.",
   "No spoken messages recorded yet.": "Ainda sem mensagens faladas registadas.",
-  "No suggestions right now. Nova proposes automations as it notices routines repeat — a light you turn on each evening, a scene after a button press, the heat when it's cold. As patterns build up, they'll appear here for you to review and approve. Nothing is ever created without your say-so.": "Sem sugestões neste momento. A Nova propõe automatizações à medida que repara em rotinas que se repetem — uma luz que acende todas as noites, uma cena depois de premir um botão, o aquecimento quando está frio. À medida que os padrões se formam, aparecem aqui para os rever e aprovar. Nunca é criado nada sem o seu consentimento.",
   "No tracked Nova automations yet. Automations installed from new suggestions will appear here.": "Ainda sem automatizações da Nova acompanhadas. As automatizações instaladas a partir de novas sugestões aparecerão aqui.",
   "No unsaved changes.": "Sem alterações por guardar.",
   "No warnings in force for your area.": "Nenhum aviso em vigor para a sua zona.",
@@ -1057,7 +1056,6 @@
   "Search settings — try “camera” or “sleep”…": "Pesquisar nas definições — experimente \"câmara\" ou \"sono\"…",
   "Security Alarm": "Alarme de segurança",
   "Security alarm": "Alarme de segurança",
-  "See why nothing has qualified yet, or force a fresh pass over your history.": "Veja porque é que nada se qualificou ainda, ou force uma nova passagem pelo seu histórico.",
   "Self sufficiency today": "Autossuficiência hoje",
   "Self-hosted endpoints": "Pontos finais alojados por si",
   "Send proactive alerts to your phone instead of speaking them. Critical safety alerts still speak": "Enviar os alertas proativos para o telemóvel em vez de os falar. Os alertas críticos de segurança continuam a ser falados",
@@ -1382,5 +1380,10 @@
   "Relations waiting for a yes": "Relações à espera de um sim",
   "{count} things need you": "{count} itens precisam de si",
   "{place}, needs a look": "{place}, precisa de atenção",
-  "{place}, {count} waiting": "{place}, {count} à espera"
+  "{place}, {count} waiting": "{place}, {count} à espera",
+  "Add cameras": "Adicionar câmaras",
+  "No alarm or cameras set up yet.": "Ainda não há alarme nem câmaras configurados.",
+  "Nothing needs you right now.": "Nada precisa de si neste momento.",
+  "Nova learns from what you tell it and from how your home runs. Teach it a fact below, or add a goal.": "A Nova aprende com o que lhe diz e com o funcionamento da sua casa. Ensine-lhe um facto abaixo ou adicione um objetivo.",
+  "Set up an alarm": "Configurar um alarme"
 }

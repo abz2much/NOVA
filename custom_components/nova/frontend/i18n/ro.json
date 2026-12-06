@@ -920,7 +920,6 @@
   "No satellites found.": "Niciun satelit găsit.",
   "No sentinel rules found.": "Nicio regulă de santinelă găsită.",
   "No spoken messages recorded yet.": "Niciun mesaj vorbit înregistrat încă.",
-  "No suggestions right now. Nova proposes automations as it notices routines repeat — a light you turn on each evening, a scene after a button press, the heat when it's cold. As patterns build up, they'll appear here for you to review and approve. Nothing is ever created without your say-so.": "Nicio sugestie acum. Nova propune automatizări pe măsură ce observă rutine care se repetă – o lumină pe care o aprinzi în fiecare seară, o scenă după o apăsare de buton, căldura când e frig. Pe măsură ce tiparele se formează, vor apărea aici ca să le revizuiești și să le aprobi. Nimic nu se creează vreodată fără acordul tău.",
   "No tracked Nova automations yet. Automations installed from new suggestions will appear here.": "Nicio automatizare Nova urmărită încă. Automatizările instalate din sugestii noi vor apărea aici.",
   "No unsaved changes.": "Nicio modificare nesalvată.",
   "No warnings in force for your area.": "Niciun avertisment în vigoare pentru zona ta.",
@@ -1057,7 +1056,6 @@
   "Search settings — try “camera” or “sleep”…": "Caută în setări – încearcă \"cameră\" sau \"somn\"…",
   "Security Alarm": "Alarmă de securitate",
   "Security alarm": "Alarmă de securitate",
-  "See why nothing has qualified yet, or force a fresh pass over your history.": "Vezi de ce nimic nu s-a calificat încă sau forțează o nouă trecere prin istoricul tău.",
   "Self sufficiency today": "Autosuficiență azi",
   "Self-hosted endpoints": "Puncte finale găzduite de tine",
   "Send proactive alerts to your phone instead of speaking them. Critical safety alerts still speak": "Trimite alertele proactive pe telefon în loc să le rostească. Alertele critice de siguranță se rostesc în continuare",
@@ -1382,5 +1380,10 @@
   "Relations waiting for a yes": "Relații care așteaptă un da",
   "{count} things need you": "{count} lucruri au nevoie de tine",
   "{place}, needs a look": "{place}, necesită atenție",
-  "{place}, {count} waiting": "{place}, {count} în așteptare"
+  "{place}, {count} waiting": "{place}, {count} în așteptare",
+  "Add cameras": "Adaugă camere",
+  "No alarm or cameras set up yet.": "Încă nu este configurată nicio alarmă sau cameră.",
+  "Nothing needs you right now.": "Nimic nu are nevoie de tine acum.",
+  "Nova learns from what you tell it and from how your home runs. Teach it a fact below, or add a goal.": "Nova învață din ce îi spui și din felul în care funcționează casa ta. Învaț-o un fapt mai jos sau adaugă un obiectiv.",
+  "Set up an alarm": "Configurează o alarmă"
 }

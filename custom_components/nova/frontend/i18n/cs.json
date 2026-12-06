@@ -564,7 +564,6 @@
   "No satellites found.": "Nenalezeny žádné satelity.",
   "No sentinel rules found.": "Nenalezena žádná pravidla hlídače.",
   "No spoken messages recorded yet.": "Zatím nejsou zaznamenány žádné vyslovené zprávy.",
-  "No suggestions right now. Nova proposes automations as it notices routines repeat — a light you turn on each evening, a scene after a button press, the heat when it's cold. As patterns build up, they'll appear here for you to review and approve. Nothing is ever created without your say-so.": "Momentálně žádné návrhy. Nova navrhuje automatizace, když si všimne opakujících se zvyků — světla, které zapínáte každý večer, scény po stisku tlačítka, topení, když je zima. Jak se vzorce budou tvořit, objeví se zde ke kontrole a schválení. Bez vašeho souhlasu se nikdy nic nevytvoří.",
   "No tracked Nova automations yet. Automations installed from new suggestions will appear here.": "Zatím žádné sledované automatizace Novy. Automatizace nainstalované z nových návrhů se objeví zde.",
   "No unsaved changes.": "Žádné neuložené změny.",
   "No warnings in force for your area.": "Pro vaši oblast neplatí žádná varování.",
@@ -700,7 +699,6 @@
   "Search settings — try “camera” or “sleep”…": "Hledat v nastavení — zkuste „kamera“ nebo „spánek“…",
   "Security Alarm": "Bezpečnostní alarm",
   "Security alarm": "Bezpečnostní alarm",
-  "See why nothing has qualified yet, or force a fresh pass over your history.": "Podívejte se, proč se zatím nic nekvalifikovalo, nebo vynuťte nový průchod historií.",
   "Self sufficiency today": "Soběstačnost dnes",
   "Self-hosted endpoints": "Vlastní koncové body",
   "Sends \"Hello\" to Nova and shows the reply, to check it can answer.": "Pošle Nově „Ahoj“ a zobrazí odpověď, aby se ověřilo, že umí odpovídat.",
@@ -1382,5 +1380,10 @@
   "Relations waiting for a yes": "Vazby čekající na potvrzení",
   "{count} things need you": "Na vás čeká: {count}",
   "{place}, needs a look": "{place}, vyžaduje pozornost",
-  "{place}, {count} waiting": "{place}, čeká: {count}"
+  "{place}, {count} waiting": "{place}, čeká: {count}",
+  "Add cameras": "Přidat kamery",
+  "No alarm or cameras set up yet.": "Zatím není nastaven alarm ani kamery.",
+  "Nothing needs you right now.": "Teď nic nečeká na vás.",
+  "Nova learns from what you tell it and from how your home runs. Teach it a fact below, or add a goal.": "Nova se učí z toho, co jí řeknete, a z toho, jak váš domov funguje. Níže ji naučte fakt nebo přidejte cíl.",
+  "Set up an alarm": "Nastavit alarm"
 }

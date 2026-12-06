@@ -564,7 +564,6 @@
   "No satellites found.": "Inga satelliter hittades.",
   "No sentinel rules found.": "Inga vaktregler hittades.",
   "No spoken messages recorded yet.": "Inga talade meddelanden registrerade ännu.",
-  "No suggestions right now. Nova proposes automations as it notices routines repeat — a light you turn on each evening, a scene after a button press, the heat when it's cold. As patterns build up, they'll appear here for you to review and approve. Nothing is ever created without your say-so.": "Inga förslag just nu. Nova föreslår automationer när den märker att rutiner upprepas — en lampa du tänder varje kväll, en scen efter ett knapptryck, värmen när det är kallt. När mönster växer fram visas de här så att du kan granska och godkänna dem. Inget skapas någonsin utan ditt godkännande.",
   "No tracked Nova automations yet. Automations installed from new suggestions will appear here.": "Inga följda Nova-automationer ännu. Automationer som installeras från nya förslag visas här.",
   "No unsaved changes.": "Inga osparade ändringar.",
   "No warnings in force for your area.": "Inga varningar gäller för ditt område.",
@@ -700,7 +699,6 @@
   "Search settings — try “camera” or “sleep”…": "Sök i inställningar — prova \"kamera\" eller \"sömn\"…",
   "Security Alarm": "Säkerhetslarm",
   "Security alarm": "Säkerhetslarm",
-  "See why nothing has qualified yet, or force a fresh pass over your history.": "Se varför inget har kvalificerat sig ännu, eller tvinga fram en ny genomgång av din historik.",
   "Self sufficiency today": "Självförsörjning i dag",
   "Self-hosted endpoints": "Egna slutpunkter",
   "Sends \"Hello\" to Nova and shows the reply, to check it can answer.": "Skickar \"Hej\" till Nova och visar svaret, för att kontrollera att den kan svara.",
@@ -1382,5 +1380,10 @@
   "Relations waiting for a yes": "Relationer som väntar på ett ja",
   "{count} things need you": "{count} saker behöver dig",
   "{place}, needs a look": "{place}, behöver ses över",
-  "{place}, {count} waiting": "{place}, {count} väntar"
+  "{place}, {count} waiting": "{place}, {count} väntar",
+  "Add cameras": "Lägg till kameror",
+  "No alarm or cameras set up yet.": "Inget larm eller några kameror är konfigurerade än.",
+  "Nothing needs you right now.": "Inget väntar på dig just nu.",
+  "Nova learns from what you tell it and from how your home runs. Teach it a fact below, or add a goal.": "Nova lär sig av det du berättar och av hur ditt hem fungerar. Lär den ett faktum nedan eller lägg till ett mål.",
+  "Set up an alarm": "Konfigurera ett larm"
 }

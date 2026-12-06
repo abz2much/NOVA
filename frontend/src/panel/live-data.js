@@ -182,6 +182,7 @@
     }
     this._localizeDOM(root);
     this._badgeUpdate();
+    this._emptyStatesUpdate();
   }
 
   async _refreshCameraSnapshot(entityId) {

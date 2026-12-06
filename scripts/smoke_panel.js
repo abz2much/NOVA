@@ -6737,6 +6737,67 @@ if (require.main === module) setTimeout(async () => {
     Ph.remove();
   }
 
+  // Nova 9 (9.0.0): every place's cards sit in one .grid, so the spacing is
+  // the same everywhere; a place with nothing in it says what to do next.
+  {
+    const E = document.createElement("nova-panel");
+    E._presentFirstMs = 60000;
+    document.body.appendChild(E);
+    E.hass = hass;
+    await new Promise(r => setTimeout(r, 200));
+    const R = E.shadowRoot;
+    try {
+      const notGrid = [];
+      for (const p of ["security", "energy", "needs", "chat", "activity", "knowledge", "setup", "menu"]) {
+        E._goPlace(p);
+        const first = Array.from(R.getElementById("placeMain").children).find(c => !c.classList.contains("place-title"));
+        if (!first || !first.classList.contains("grid")) notGrid.push(p);
+      }
+      checks.push([`layout: every place in a grid (${notGrid.join(",") || "all"})`, notGrid.length === 0]);
+
+      const base = E._liveData;
+      E._liveData = { ...base, config: { ...(base.config || {}), alarm_panels: [], cameras: [] } };
+      E._goPlace("security");
+      const sec = R.getElementById("securityEmpty");
+      const jumps = Array.from(sec?.querySelectorAll("[data-settings-title]") || []).map(b => b.textContent.trim());
+      checks.push([`empty: security (${jumps.join(",")})`,
+        !!sec && sec.hidden === false && /No alarm or cameras set up yet\./.test(sec.textContent)
+        && jumps.join() === "Set up an alarm,Add cameras"]);
+      sec?.querySelector('[data-settings-title="Cameras"]')?.click();
+      await new Promise(r => setTimeout(r, 30));
+      const camCard = Array.from(R.querySelectorAll(".settings-card")).find(c => /cameras/.test(c.getAttribute("data-search") || ""));
+      checks.push(["empty: security, Add cameras opens Setup at Cameras",
+        E._currentTab === "setup" && !!camCard && !camCard.hidden && E._settingsSection === "cameras"]);
+      E._liveData = base;
+      E._goPlace("security");
+      checks.push(["empty: security hidden with an alarm or a camera", R.getElementById("securityEmpty")?.hidden === true]);
+
+      E._liveData = { ...base, suggestions: [], knowledge: { pending: 0, relations: { pending: 0 } } };
+      E._goPlace("needs");
+      await new Promise(r => setTimeout(r, 30));
+      E._knowledge = { facts: [], pending: [], stats: {} }; E._knowledgeLoaded = true;
+      E._relations = { pending: [], confirmed: [], cap: 500 }; E._relationsLoaded = true;
+      E._renderPendingFacts(); E._renderRelations(); E._renderData();
+      const shown = Array.from(R.querySelectorAll("#placeMain .panel")).filter(p => !p.hidden && !p.closest("[hidden]"));
+      checks.push([`empty: needs (${shown.length} cards)`,
+        shown.length === 1 && shown[0].textContent.trim() === "Nothing needs you right now."]);
+
+      E._liveData = { ...base, goals: [] };
+      E._knowledge = { facts: [], pending: [], stats: {} }; E._knowledgeLoaded = true;
+      E._goPlace("knowledge");
+      E._renderKnowledgeList(); E._renderData();
+      const kh = R.getElementById("knowledgeEmpty");
+      checks.push(["empty: knowledge",
+        !!kh && !kh.hidden && kh.textContent.trim() === "Nova learns from what you tell it and from how your home runs. Teach it a fact below, or add a goal."
+        && !!R.getElementById("newMemAdd") && !!R.getElementById("goalCreate")]);
+      E._knowledge = { facts: [{ id: 1, subject: "household", key: "a", value: "b" }], pending: [], stats: {} };
+      E._renderKnowledgeList();
+      checks.push(["empty: knowledge hint leaves once there is a fact", R.getElementById("knowledgeEmpty")?.hidden === true]);
+      E._liveData = base;
+    } catch (err) { checks.push([`empty: the checks ran to the end (${err.message})`, false]); }
+    E.remove();
+  }
+
   // Nova 9: every place has an address. Home Assistant's route picks the
   // place; a click pushes the new address; Back and refresh follow it.
   {

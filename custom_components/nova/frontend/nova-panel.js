@@ -720,13 +720,20 @@ class NovaPanel extends HTMLElement {
           <div class="place-group">${this._esc(label)}</div>${items.map(p => this._placeLinkHtml(p)).join("")}` : "";
     }).join("");
     return `
-        <div class="grid"><div class="panel menu-list">
+        <div class="panel menu-list">
           <div class="panel-head"><div class="panel-title">Menu</div></div>${groups}
           ${this._placeLinkHtml(this._place("setup"), " nav-tab-apart")}
-        </div></div>`;
+        </div>`;
   }
 
+  // Every place but Home sits in one .grid, so the spacing between cards is
+  // the same everywhere (9.0.0). Home keeps its hero, its cards below it.
   _placeBodyHtml() {
+    return this._currentTab === "home" || !NovaPanel.PLACES.some(p => p.id === this._currentTab)
+      ? this._htmlDashboard() : `<div class="grid">${this._placeInnerHtml()}</div>`;
+  }
+
+  _placeInnerHtml() {
     switch (this._currentTab) {
       case "security": return this._htmlSecurity();
       case "energy": return this._htmlEnergy();
@@ -740,12 +747,46 @@ class NovaPanel extends HTMLElement {
     }
   }
 
-  _htmlSecurity() { return this._htmlIntrusion() + this._cameraWatchHtml() + this._htmlFaces(); }
-  _htmlNeeds() { return this._htmlLearnedOpportunities() + this._htmlPendingFacts() + this._htmlPendingRelations(); }
+  _htmlSecurity() { return this._securityEmptyHtml() + this._htmlIntrusion() + this._cameraWatchHtml() + this._htmlFaces(); }
+
+  _securityEmptyHtml() {
+    return `
+        <div class="panel" id="securityEmpty" hidden>
+          <div class="stub-body">No alarm or cameras set up yet.</div>
+          <div class="mode-grid">
+            <button class="mode-chip settings-jump" data-settings-title="Security Alarm">Set up an alarm</button>
+            <button class="mode-chip settings-jump" data-settings-title="Cameras">Add cameras</button>
+          </div>
+        </div>`;
+  }
+
+  // The empty-state cards (9.0.0) show only once there is data to say a
+  // place is empty, and leave as soon as something arrives. Called after
+  // each poll and after each list Nova fetches on its own.
+  _emptyStatesUpdate() {
+    const root = this.shadowRoot;
+    const live = this._liveData;
+    if (!root || !live) return;
+    const show = (id, on) => { const el = root.getElementById(id); if (el) el.hidden = !on; };
+    const cfg = live.config || {};
+    show("securityEmpty", !(cfg.alarm_panels || []).length && !(cfg.cameras || []).length);
+    const n = v => Number(v) || 0;
+    const facts = this._knowledgeLoaded ? n(this._knowledge?.pending?.length) : n(live.knowledge?.pending);
+    const links = this._relationsLoaded ? n(this._relations?.pending?.length) : n(live.knowledge?.relations?.pending);
+    show("needsEmpty", !n(live.suggestions?.length) && !facts && !links);
+    show("knowledgeEmpty", this._knowledgeLoaded && !n(this._knowledge?.facts?.length) && !n(live.goals?.length));
+  }
+  _htmlNeeds() {
+    return `<div class="panel" id="needsEmpty" hidden><div class="stub-body">Nothing needs you right now.</div></div>`
+      + this._htmlLearnedOpportunities() + this._htmlPendingFacts() + this._htmlPendingRelations();
+  }
   _htmlActivity() {
     return this._novaFeedHtml() + this._htmlLogs() + ((this._logView || "system") === "intrusion" ? this._htmlIntrusionLog() : "");
   }
-  _htmlKnowledge() { return this._htmlKnowledgeLists() + this._goalsHtml() + this._htmlAutomationsSection(); }
+  _htmlKnowledge() {
+    return `<div class="panel" id="knowledgeEmpty" hidden><div class="stub-body">Nova learns from what you tell it and from how your home runs. Teach it a fact below, or add a goal.</div></div>`
+      + this._htmlKnowledgeLists() + this._goalsHtml() + this._htmlAutomationsSection();
+  }
 
   // True while Setup shows its Health & Diagnostics section.
   _setupHealthOpen() {
@@ -1648,6 +1689,7 @@ class NovaPanel extends HTMLElement {
     this._knowledgeLoaded = true;
     this._renderKnowledgeList();
     this._renderPendingFacts();
+    this._emptyStatesUpdate();
   }
 
   async _fetchPersonRoutines() {
@@ -1708,6 +1750,7 @@ class NovaPanel extends HTMLElement {
     const root = this.shadowRoot;
     const box = root?.getElementById("newMemList");
     if (!box) return;
+    this._emptyStatesUpdate();
     const known = this._knowledge || {}, facts = known.facts || [];
     const count = root.getElementById("newMemCount");
     if (count) this._setText(count, this._t(facts.length === 1 ? "{count} fact" : "{count} facts", { count: facts.length }));
@@ -1831,6 +1874,7 @@ class NovaPanel extends HTMLElement {
       : { pending: reply?.pending || [], confirmed: reply?.confirmed || [], cap: reply?.cap || 500 };
     this._relationsLoaded = true;
     this._renderRelations();
+    this._emptyStatesUpdate();
   }
 
   _relationErrorText(code) {
@@ -3414,19 +3458,12 @@ class NovaPanel extends HTMLElement {
     presence: "Presence", numeric_trigger: "Sensor threshold",
   };
 
-  // Needs you (9.0.0): today's suggestions, or the empty state with
-  // Analyze Now. The automation lists live in Knowledge.
+  // Needs you (9.0.0): today's suggestions. The automation lists live in
+  // Knowledge; Analyze Now is on Home's Quick Actions.
   _htmlLearnedOpportunities() {
     const sugs = this._data()?.suggestions || [];
-    if (!sugs.length) {
-      return `
-        <div class="panel">
-          <div class="panel-head"><div class="panel-title">Learned Opportunities</div></div>
-          <div class="stub-body">No suggestions right now. Nova proposes automations as it notices routines repeat — a light you turn on each evening, a scene after a button press, the heat when it's cold. As patterns build up, they'll appear here for you to review and approve. Nothing is ever created without your say-so.</div>
-          <div class="mode-grid"><button class="mode-chip" id="sugRunAnalysis">Analyze Now</button></div>
-          <div class="toggle-desc" id="sugAnalysisResult" style="margin-top:8px">See why nothing has qualified yet, or force a fresh pass over your history.</div>
-        </div>`;
-    }
+    // Nothing to review: Needs you shows its one empty card instead (9.0.0).
+    if (!sugs.length) return "";
     const rows = sugs.map(s => {
       const pct = Math.round((s.confidence || 0) * 100);
       const confColor = pct >= 80 ? "var(--good)" : pct >= 55 ? "var(--warn)" : "var(--ink-faint)";
@@ -7019,6 +7056,7 @@ class NovaPanel extends HTMLElement {
     }
     this._localizeDOM(root);
     this._badgeUpdate();
+    this._emptyStatesUpdate();
   }
 
   async _refreshCameraSnapshot(entityId) {
@@ -7371,6 +7409,8 @@ class NovaPanel extends HTMLElement {
       this._renderData();
     });
     // The places: the rail, and on a phone the bottom bar.
+    root.querySelectorAll(".settings-jump[data-settings-title]").forEach(btn => btn.addEventListener("click", () =>
+      this._openSettingsCard(btn.getAttribute("data-settings-title"))));
     root.querySelectorAll(".nav-tab[data-tab]").forEach(link => {
       link.addEventListener("click", e => {
         e.preventDefault();

@@ -564,7 +564,6 @@
   "No satellites found.": "Aucun satellite trouvé.",
   "No sentinel rules found.": "Aucune règle de surveillance trouvée.",
   "No spoken messages recorded yet.": "Aucun message parlé enregistré pour l'instant.",
-  "No suggestions right now. Nova proposes automations as it notices routines repeat — a light you turn on each evening, a scene after a button press, the heat when it's cold. As patterns build up, they'll appear here for you to review and approve. Nothing is ever created without your say-so.": "Aucune suggestion pour le moment. Nova propose des automatisations quand elle remarque des routines qui se répètent — une lumière que vous allumez chaque soir, une scène après un appui sur un bouton, le chauffage quand il fait froid. Au fil des schémas, elles apparaîtront ici pour que vous les examiniez et approuviez. Rien n'est jamais créé sans votre accord.",
   "No tracked Nova automations yet. Automations installed from new suggestions will appear here.": "Aucune automatisation Nova suivie pour l'instant. Les automatisations installées depuis de nouvelles suggestions apparaîtront ici.",
   "No unsaved changes.": "Aucune modification non enregistrée.",
   "No warnings in force for your area.": "Aucune alerte en vigueur pour votre zone.",
@@ -700,7 +699,6 @@
   "Search settings — try “camera” or “sleep”…": "Rechercher dans les paramètres — essayez « caméra » ou « sommeil »…",
   "Security Alarm": "Alarme de sécurité",
   "Security alarm": "Alarme de sécurité",
-  "See why nothing has qualified yet, or force a fresh pass over your history.": "Voyez pourquoi rien ne s'est encore qualifié, ou forcez un nouveau passage sur votre historique.",
   "Self sufficiency today": "Autosuffisance aujourd'hui",
   "Self-hosted endpoints": "Points de terminaison auto-hébergés",
   "Sends \"Hello\" to Nova and shows the reply, to check it can answer.": "Envoie « Bonjour » à Nova et affiche la réponse, pour vérifier qu'elle peut répondre.",
@@ -1382,5 +1380,10 @@
   "Relations waiting for a yes": "Relations en attente d'un oui",
   "{count} things need you": "{count} éléments vous attendent",
   "{place}, needs a look": "{place}, à vérifier",
-  "{place}, {count} waiting": "{place}, {count} en attente"
+  "{place}, {count} waiting": "{place}, {count} en attente",
+  "Add cameras": "Ajouter des caméras",
+  "No alarm or cameras set up yet.": "Aucune alarme ni caméra configurée pour l'instant.",
+  "Nothing needs you right now.": "Rien ne vous attend pour le moment.",
+  "Nova learns from what you tell it and from how your home runs. Teach it a fact below, or add a goal.": "Nova apprend de ce que vous lui dites et du fonctionnement de votre maison. Apprenez-lui un fait ci-dessous ou ajoutez un objectif.",
+  "Set up an alarm": "Configurer une alarme"
 }

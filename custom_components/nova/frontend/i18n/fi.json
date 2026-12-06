@@ -920,7 +920,6 @@
   "No satellites found.": "Satelliitteja ei löytynyt.",
   "No sentinel rules found.": "Vartijasääntöjä ei löytynyt.",
   "No spoken messages recorded yet.": "Puhuttuja viestejä ei ole vielä kirjattu.",
-  "No suggestions right now. Nova proposes automations as it notices routines repeat — a light you turn on each evening, a scene after a button press, the heat when it's cold. As patterns build up, they'll appear here for you to review and approve. Nothing is ever created without your say-so.": "Ei ehdotuksia juuri nyt. Nova ehdottaa automaatioita huomatessaan rutiinien toistuvan – valo, jonka sytytät joka ilta, tunnelma painikkeen painalluksen jälkeen, lämpö kun on kylmä. Kaavojen karttuessa ne ilmestyvät tänne tarkistettaviksi ja hyväksyttäviksi. Mitään ei koskaan luoda ilman lupaasi.",
   "No tracked Nova automations yet. Automations installed from new suggestions will appear here.": "Seurattuja Novan automaatioita ei vielä ole. Uusista ehdotuksista asennetut automaatiot näkyvät täällä.",
   "No unsaved changes.": "Ei tallentamattomia muutoksia.",
   "No warnings in force for your area.": "Alueellesi ei ole voimassa varoituksia.",
@@ -1057,7 +1056,6 @@
   "Search settings — try “camera” or “sleep”…": "Hae asetuksista – kokeile \"kamera\" tai \"uni\"…",
   "Security Alarm": "Turvahälytin",
   "Security alarm": "Turvahälytin",
-  "See why nothing has qualified yet, or force a fresh pass over your history.": "Katso, miksi mikään ei ole vielä kelvannut, tai pakota uusi läpikäynti historiastasi.",
   "Self sufficiency today": "Omavaraisuus tänään",
   "Self-hosted endpoints": "Itse isännöidyt päätepisteet",
   "Send proactive alerts to your phone instead of speaking them. Critical safety alerts still speak": "Lähetä ennakoivat hälytykset puhelimeesi niiden puhumisen sijaan. Kriittiset turvahälytykset puhutaan silti ääneen",
@@ -1382,5 +1380,10 @@
   "Relations waiting for a yes": "Suhteet, jotka odottavat hyväksyntää",
   "{count} things need you": "{count} asiaa odottaa sinua",
   "{place}, needs a look": "{place}, vaatii huomiota",
-  "{place}, {count} waiting": "{place}, {count} odottaa"
+  "{place}, {count} waiting": "{place}, {count} odottaa",
+  "Add cameras": "Lisää kameroita",
+  "No alarm or cameras set up yet.": "Hälytintä tai kameroita ei ole vielä määritetty.",
+  "Nothing needs you right now.": "Mikään ei odota sinua juuri nyt.",
+  "Nova learns from what you tell it and from how your home runs. Teach it a fact below, or add a goal.": "Nova oppii siitä, mitä kerrot sille, ja siitä, miten kotisi toimii. Opeta sille tieto alla tai lisää tavoite.",
+  "Set up an alarm": "Määritä hälytin"
 }

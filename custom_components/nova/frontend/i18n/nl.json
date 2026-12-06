@@ -564,7 +564,6 @@
   "No satellites found.": "Geen satellieten gevonden.",
   "No sentinel rules found.": "Geen bewakingsregels gevonden.",
   "No spoken messages recorded yet.": "Nog geen gesproken berichten vastgelegd.",
-  "No suggestions right now. Nova proposes automations as it notices routines repeat — a light you turn on each evening, a scene after a button press, the heat when it's cold. As patterns build up, they'll appear here for you to review and approve. Nothing is ever created without your say-so.": "Op dit moment geen suggesties. Nova stelt automatiseringen voor zodra ze merkt dat routines zich herhalen — een lamp die je elke avond aanzet, een scène na een druk op een knop, de verwarming als het koud is. Naarmate patronen ontstaan, verschijnen ze hier zodat je ze kunt bekijken en goedkeuren. Er wordt nooit iets gemaakt zonder jouw toestemming.",
   "No tracked Nova automations yet. Automations installed from new suggestions will appear here.": "Nog geen gevolgde Nova-automatiseringen. Automatiseringen die uit nieuwe suggesties zijn geïnstalleerd, verschijnen hier.",
   "No unsaved changes.": "Geen niet-opgeslagen wijzigingen.",
   "No warnings in force for your area.": "Geen waarschuwingen van kracht voor jouw gebied.",
@@ -700,7 +699,6 @@
   "Search settings — try “camera” or “sleep”…": "Instellingen doorzoeken — probeer \"camera\" of \"slaap\"…",
   "Security Alarm": "Beveiligingsalarm",
   "Security alarm": "Beveiligingsalarm",
-  "See why nothing has qualified yet, or force a fresh pass over your history.": "Bekijk waarom nog niets in aanmerking kwam, of forceer een nieuwe ronde door je geschiedenis.",
   "Self sufficiency today": "Zelfvoorziening vandaag",
   "Self-hosted endpoints": "Zelf gehoste eindpunten",
   "Sends \"Hello\" to Nova and shows the reply, to check it can answer.": "Stuurt \"Hallo\" naar Nova en toont het antwoord, om te controleren dat ze kan antwoorden.",
@@ -1382,5 +1380,10 @@
   "Relations waiting for a yes": "Relaties die op een ja wachten",
   "{count} things need you": "{count} dingen hebben je nodig",
   "{place}, needs a look": "{place}, vraagt aandacht",
-  "{place}, {count} waiting": "{place}, {count} wachtend"
+  "{place}, {count} waiting": "{place}, {count} wachtend",
+  "Add cameras": "Camera's toevoegen",
+  "No alarm or cameras set up yet.": "Nog geen alarm of camera's ingesteld.",
+  "Nothing needs you right now.": "Er wacht nu niets op je.",
+  "Nova learns from what you tell it and from how your home runs. Teach it a fact below, or add a goal.": "Nova leert van wat je haar vertelt en van hoe je huis draait. Leer haar hieronder een feit of voeg een doel toe.",
+  "Set up an alarm": "Een alarm instellen"
 }

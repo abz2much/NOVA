@@ -506,7 +506,6 @@
   "No sentinel rules found.": "未找到值守規則。",
   "No specific entities added.": "未新增特定實體。",
   "No spoken messages recorded yet.": "尚無播報訊息記錄。",
-  "No suggestions right now. Nova proposes automations as it notices routines repeat — a light you turn on each evening, a scene after a button press, the heat when it's cold. As patterns build up, they'll appear here for you to review and approve. Nothing is ever created without your say-so.": "目前沒有建議。當 Nova 發現習慣重複出現時，會提出自動化——例如您每晚開啟的燈、按下按鈕後的場景、天冷時的暖氣。隨著模式逐漸形成，它們會出現在這裡供您檢視和批准。未經您同意，絕不會建立任何內容。",
   "No tracked Nova automations yet. Automations installed from new suggestions will appear here.": "尚無追蹤的 Nova 自動化。從新建議安裝的自動化會顯示在這裡。",
   "No unsaved changes.": "沒有未儲存的更改。",
   "No warnings in force for your area.": "您所在地區目前沒有生效的預警。",
@@ -692,7 +691,6 @@
   "Search settings — try “camera” or “sleep”…": "搜尋設定——試試「攝影機」或「睡眠」…",
   "Security Alarm": "安全警報",
   "Security alarm": "安全警報",
-  "See why nothing has qualified yet, or force a fresh pass over your history.": "檢視為何還沒有符合條件的內容，或強制重新掃描您的歷史。",
   "Self sufficiency today": "今日自給率",
   "Self-hosted endpoints": "自託管端點",
   "Sends \"Hello\" to Nova and shows the reply, to check it can answer.": "向 Nova 傳送「你好」並顯示回覆，以檢查它能否應答。",
@@ -1377,5 +1375,10 @@
   "Relations waiting for a yes": "等待確認的關聯",
   "{count} things need you": "有 {count} 項需要你處理",
   "{place}, needs a look": "{place}，需要查看",
-  "{place}, {count} waiting": "{place}，{count} 項等待中"
+  "{place}, {count} waiting": "{place}，{count} 項等待中",
+  "Add cameras": "新增攝影機",
+  "No alarm or cameras set up yet.": "尚未設定警報或攝影機。",
+  "Nothing needs you right now.": "目前沒有需要你處理的事項。",
+  "Nova learns from what you tell it and from how your home runs. Teach it a fact below, or add a goal.": "Nova 會從你告訴它的內容以及家中的運作方式中學習。在下方教它一件事，或新增一個目標。",
+  "Set up an alarm": "設定警報"
 }

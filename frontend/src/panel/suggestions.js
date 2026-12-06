@@ -9,19 +9,12 @@
     presence: "Presence", numeric_trigger: "Sensor threshold",
   };
 
-  // Needs you (9.0.0): today's suggestions, or the empty state with
-  // Analyze Now. The automation lists live in Knowledge.
+  // Needs you (9.0.0): today's suggestions. The automation lists live in
+  // Knowledge; Analyze Now is on Home's Quick Actions.
   _htmlLearnedOpportunities() {
     const sugs = this._data()?.suggestions || [];
-    if (!sugs.length) {
-      return `
-        <div class="panel">
-          <div class="panel-head"><div class="panel-title">Learned Opportunities</div></div>
-          <div class="stub-body">No suggestions right now. Nova proposes automations as it notices routines repeat — a light you turn on each evening, a scene after a button press, the heat when it's cold. As patterns build up, they'll appear here for you to review and approve. Nothing is ever created without your say-so.</div>
-          <div class="mode-grid"><button class="mode-chip" id="sugRunAnalysis">Analyze Now</button></div>
-          <div class="toggle-desc" id="sugAnalysisResult" style="margin-top:8px">See why nothing has qualified yet, or force a fresh pass over your history.</div>
-        </div>`;
-    }
+    // Nothing to review: Needs you shows its one empty card instead (9.0.0).
+    if (!sugs.length) return "";
     const rows = sugs.map(s => {
       const pct = Math.round((s.confidence || 0) * 100);
       const confColor = pct >= 80 ? "var(--good)" : pct >= 55 ? "var(--warn)" : "var(--ink-faint)";

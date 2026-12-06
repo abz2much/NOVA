@@ -41,6 +41,8 @@
       this._renderData();
     });
     // The places: the rail, and on a phone the bottom bar.
+    root.querySelectorAll(".settings-jump[data-settings-title]").forEach(btn => btn.addEventListener("click", () =>
+      this._openSettingsCard(btn.getAttribute("data-settings-title"))));
     root.querySelectorAll(".nav-tab[data-tab]").forEach(link => {
       link.addEventListener("click", e => {
         e.preventDefault();

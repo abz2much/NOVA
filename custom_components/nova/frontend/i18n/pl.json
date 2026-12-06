@@ -564,7 +564,6 @@
   "No satellites found.": "Nie znaleziono satelitów.",
   "No sentinel rules found.": "Nie znaleziono reguł strażnika.",
   "No spoken messages recorded yet.": "Nie zapisano jeszcze wypowiedzianych wiadomości.",
-  "No suggestions right now. Nova proposes automations as it notices routines repeat — a light you turn on each evening, a scene after a button press, the heat when it's cold. As patterns build up, they'll appear here for you to review and approve. Nothing is ever created without your say-so.": "Na razie brak sugestii. Nova proponuje automatyzacje, gdy zauważa powtarzające się rutyny — światło, które włączasz co wieczór, scenę po naciśnięciu przycisku, ogrzewanie, gdy jest zimno. Gdy wzorce się utrwalą, pojawią się tutaj do przejrzenia i zatwierdzenia. Nic nie powstaje bez twojej zgody.",
   "No tracked Nova automations yet. Automations installed from new suggestions will appear here.": "Brak śledzonych automatyzacji Novy. Automatyzacje zainstalowane z nowych sugestii pojawią się tutaj.",
   "No unsaved changes.": "Brak niezapisanych zmian.",
   "No warnings in force for your area.": "Brak ostrzeżeń dla twojego obszaru.",
@@ -700,7 +699,6 @@
   "Search settings — try “camera” or “sleep”…": "Szukaj w ustawieniach — spróbuj „kamera” albo „sen”…",
   "Security Alarm": "Alarm bezpieczeństwa",
   "Security alarm": "Alarm bezpieczeństwa",
-  "See why nothing has qualified yet, or force a fresh pass over your history.": "Zobacz, dlaczego nic jeszcze się nie zakwalifikowało, albo wymuś nowe przejście przez historię.",
   "Self sufficiency today": "Samowystarczalność dzisiaj",
   "Self-hosted endpoints": "Własne punkty końcowe",
   "Sends \"Hello\" to Nova and shows the reply, to check it can answer.": "Wysyła „Cześć” do Novy i pokazuje odpowiedź, aby sprawdzić, czy potrafi odpowiedzieć.",
@@ -1382,5 +1380,10 @@
   "Relations waiting for a yes": "Relacje czekające na zgodę",
   "{count} things need you": "Czeka na Ciebie: {count}",
   "{place}, needs a look": "{place}, wymaga uwagi",
-  "{place}, {count} waiting": "{place}, oczekuje: {count}"
+  "{place}, {count} waiting": "{place}, oczekuje: {count}",
+  "Add cameras": "Dodaj kamery",
+  "No alarm or cameras set up yet.": "Nie skonfigurowano jeszcze alarmu ani kamer.",
+  "Nothing needs you right now.": "Teraz nic na Ciebie nie czeka.",
+  "Nova learns from what you tell it and from how your home runs. Teach it a fact below, or add a goal.": "Nova uczy się z tego, co jej mówisz, i z tego, jak działa Twój dom. Naucz ją faktu poniżej lub dodaj cel.",
+  "Set up an alarm": "Skonfiguruj alarm"
 }

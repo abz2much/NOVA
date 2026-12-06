@@ -205,13 +205,20 @@
           <div class="place-group">${this._esc(label)}</div>${items.map(p => this._placeLinkHtml(p)).join("")}` : "";
     }).join("");
     return `
-        <div class="grid"><div class="panel menu-list">
+        <div class="panel menu-list">
           <div class="panel-head"><div class="panel-title">Menu</div></div>${groups}
           ${this._placeLinkHtml(this._place("setup"), " nav-tab-apart")}
-        </div></div>`;
+        </div>`;
   }
 
+  // Every place but Home sits in one .grid, so the spacing between cards is
+  // the same everywhere (9.0.0). Home keeps its hero, its cards below it.
   _placeBodyHtml() {
+    return this._currentTab === "home" || !NovaPanel.PLACES.some(p => p.id === this._currentTab)
+      ? this._htmlDashboard() : `<div class="grid">${this._placeInnerHtml()}</div>`;
+  }
+
+  _placeInnerHtml() {
     switch (this._currentTab) {
       case "security": return this._htmlSecurity();
       case "energy": return this._htmlEnergy();
@@ -225,12 +232,46 @@
     }
   }
 
-  _htmlSecurity() { return this._htmlIntrusion() + this._cameraWatchHtml() + this._htmlFaces(); }
-  _htmlNeeds() { return this._htmlLearnedOpportunities() + this._htmlPendingFacts() + this._htmlPendingRelations(); }
+  _htmlSecurity() { return this._securityEmptyHtml() + this._htmlIntrusion() + this._cameraWatchHtml() + this._htmlFaces(); }
+
+  _securityEmptyHtml() {
+    return `
+        <div class="panel" id="securityEmpty" hidden>
+          <div class="stub-body">No alarm or cameras set up yet.</div>
+          <div class="mode-grid">
+            <button class="mode-chip settings-jump" data-settings-title="Security Alarm">Set up an alarm</button>
+            <button class="mode-chip settings-jump" data-settings-title="Cameras">Add cameras</button>
+          </div>
+        </div>`;
+  }
+
+  // The empty-state cards (9.0.0) show only once there is data to say a
+  // place is empty, and leave as soon as something arrives. Called after
+  // each poll and after each list Nova fetches on its own.
+  _emptyStatesUpdate() {
+    const root = this.shadowRoot;
+    const live = this._liveData;
+    if (!root || !live) return;
+    const show = (id, on) => { const el = root.getElementById(id); if (el) el.hidden = !on; };
+    const cfg = live.config || {};
+    show("securityEmpty", !(cfg.alarm_panels || []).length && !(cfg.cameras || []).length);
+    const n = v => Number(v) || 0;
+    const facts = this._knowledgeLoaded ? n(this._knowledge?.pending?.length) : n(live.knowledge?.pending);
+    const links = this._relationsLoaded ? n(this._relations?.pending?.length) : n(live.knowledge?.relations?.pending);
+    show("needsEmpty", !n(live.suggestions?.length) && !facts && !links);
+    show("knowledgeEmpty", this._knowledgeLoaded && !n(this._knowledge?.facts?.length) && !n(live.goals?.length));
+  }
+  _htmlNeeds() {
+    return `<div class="panel" id="needsEmpty" hidden><div class="stub-body">Nothing needs you right now.</div></div>`
+      + this._htmlLearnedOpportunities() + this._htmlPendingFacts() + this._htmlPendingRelations();
+  }
   _htmlActivity() {
     return this._novaFeedHtml() + this._htmlLogs() + ((this._logView || "system") === "intrusion" ? this._htmlIntrusionLog() : "");
   }
-  _htmlKnowledge() { return this._htmlKnowledgeLists() + this._goalsHtml() + this._htmlAutomationsSection(); }
+  _htmlKnowledge() {
+    return `<div class="panel" id="knowledgeEmpty" hidden><div class="stub-body">Nova learns from what you tell it and from how your home runs. Teach it a fact below, or add a goal.</div></div>`
+      + this._htmlKnowledgeLists() + this._goalsHtml() + this._htmlAutomationsSection();
+  }
 
   // True while Setup shows its Health & Diagnostics section.
   _setupHealthOpen() {

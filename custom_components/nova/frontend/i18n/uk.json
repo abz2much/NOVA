@@ -920,7 +920,6 @@
   "No satellites found.": "Супутників не знайдено.",
   "No sentinel rules found.": "Правил вартового не знайдено.",
   "No spoken messages recorded yet.": "Озвучених повідомлень ще не записано.",
-  "No suggestions right now. Nova proposes automations as it notices routines repeat — a light you turn on each evening, a scene after a button press, the heat when it's cold. As patterns build up, they'll appear here for you to review and approve. Nothing is ever created without your say-so.": "Зараз пропозицій немає. Nova пропонує автоматизації, помічаючи, що рутини повторюються, – світло, яке ви вмикаєте щовечора, сцена після натискання кнопки, опалення, коли холодно. Коли шаблони накопичаться, вони з'являться тут, щоб ви їх переглянули й схвалили. Нічого не створюється без вашої згоди.",
   "No tracked Nova automations yet. Automations installed from new suggestions will appear here.": "Відстежуваних автоматизацій Nova ще немає. Автоматизації, встановлені з нових пропозицій, з'являться тут.",
   "No unsaved changes.": "Незбережених змін немає.",
   "No warnings in force for your area.": "Для вашої зони немає чинних попереджень.",
@@ -1057,7 +1056,6 @@
   "Search settings — try “camera” or “sleep”…": "Пошук у налаштуваннях – спробуйте \"камера\" або \"сон\"…",
   "Security Alarm": "Охоронна сигналізація",
   "Security alarm": "Охоронна сигналізація",
-  "See why nothing has qualified yet, or force a fresh pass over your history.": "Дізнайтеся, чому досі нічого не підійшло, або примусово запустіть новий прохід вашою історією.",
   "Self sufficiency today": "Самозабезпеченість сьогодні",
   "Self-hosted endpoints": "Кінцеві точки з власним хостингом",
   "Send proactive alerts to your phone instead of speaking them. Critical safety alerts still speak": "Надсилати проактивні сповіщення на телефон замість того, щоб озвучувати їх. Критичні сповіщення безпеки все одно озвучуються",
@@ -1382,5 +1380,10 @@
   "Relations waiting for a yes": "Зв'язки, що чекають на підтвердження",
   "{count} things need you": "На вас чекає: {count}",
   "{place}, needs a look": "{place}, потребує уваги",
-  "{place}, {count} waiting": "{place}, очікує: {count}"
+  "{place}, {count} waiting": "{place}, очікує: {count}",
+  "Add cameras": "Додати камери",
+  "No alarm or cameras set up yet.": "Сигналізацію й камери ще не налаштовано.",
+  "Nothing needs you right now.": "Зараз ніщо не чекає на вас.",
+  "Nova learns from what you tell it and from how your home runs. Teach it a fact below, or add a goal.": "Nova вчиться з того, що ви їй кажете, і з того, як працює ваш дім. Навчіть її факту нижче або додайте ціль.",
+  "Set up an alarm": "Налаштувати сигналізацію"
 }

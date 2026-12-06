@@ -920,7 +920,6 @@
   "No satellites found.": "Uydu bulunamadı.",
   "No sentinel rules found.": "Nöbetçi kuralı bulunamadı.",
   "No spoken messages recorded yet.": "Henüz kayıtlı konuşulan mesaj yok.",
-  "No suggestions right now. Nova proposes automations as it notices routines repeat — a light you turn on each evening, a scene after a button press, the heat when it's cold. As patterns build up, they'll appear here for you to review and approve. Nothing is ever created without your say-so.": "Şu anda öneri yok. Nova, rutinlerin tekrarlandığını fark ettikçe otomasyon önerir – her akşam yaktığınız bir ışık, bir düğmeye basıldıktan sonraki sahne, soğukken ısıtma. Örüntüler oluştukça incelemeniz ve onaylamanız için burada görünürler. Sizin onayınız olmadan hiçbir şey oluşturulmaz.",
   "No tracked Nova automations yet. Automations installed from new suggestions will appear here.": "Henüz izlenen Nova otomasyonu yok. Yeni önerilerden kurulan otomasyonlar burada görünür.",
   "No unsaved changes.": "Kaydedilmemiş değişiklik yok.",
   "No warnings in force for your area.": "Bölgeniz için yürürlükte uyarı yok.",
@@ -1057,7 +1056,6 @@
   "Search settings — try “camera” or “sleep”…": "Ayarlarda ara – \"kamera\" veya \"uyku\" deneyin…",
   "Security Alarm": "Güvenlik alarmı",
   "Security alarm": "Güvenlik alarmı",
-  "See why nothing has qualified yet, or force a fresh pass over your history.": "Henüz neden hiçbir şeyin uygun bulunmadığını görün veya geçmişiniz üzerinde yeni bir tarama zorlayın.",
   "Self sufficiency today": "Bugün kendi kendine yeterlilik",
   "Self-hosted endpoints": "Kendi barındırdığınız uç noktalar",
   "Send proactive alerts to your phone instead of speaking them. Critical safety alerts still speak": "Proaktif uyarıları sesli söylemek yerine telefonunuza gönderin. Kritik güvenlik uyarıları yine sesli söylenir",
@@ -1382,5 +1380,10 @@
   "Relations waiting for a yes": "Onay bekleyen ilişkiler",
   "{count} things need you": "{count} şey sizi bekliyor",
   "{place}, needs a look": "{place}, kontrol gerekiyor",
-  "{place}, {count} waiting": "{place}, {count} bekliyor"
+  "{place}, {count} waiting": "{place}, {count} bekliyor",
+  "Add cameras": "Kamera ekle",
+  "No alarm or cameras set up yet.": "Henüz alarm veya kamera kurulmadı.",
+  "Nothing needs you right now.": "Şu anda sizi bekleyen bir şey yok.",
+  "Nova learns from what you tell it and from how your home runs. Teach it a fact below, or add a goal.": "Nova, ona söylediklerinizden ve evinizin nasıl işlediğinden öğrenir. Aşağıda ona bir bilgi öğretin veya bir hedef ekleyin.",
+  "Set up an alarm": "Alarm kur"
 }

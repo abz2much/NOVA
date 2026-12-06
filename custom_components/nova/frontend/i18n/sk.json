@@ -920,7 +920,6 @@
   "No satellites found.": "Nenašli sa žiadne satelity.",
   "No sentinel rules found.": "Nenašli sa žiadne pravidlá strážcu.",
   "No spoken messages recorded yet.": "Zatiaľ nie sú zaznamenané žiadne hovorené správy.",
-  "No suggestions right now. Nova proposes automations as it notices routines repeat — a light you turn on each evening, a scene after a button press, the heat when it's cold. As patterns build up, they'll appear here for you to review and approve. Nothing is ever created without your say-so.": "Momentálne žiadne návrhy. Nova navrhuje automatizácie, keď si všimne opakujúce sa rutiny – svetlo, ktoré zapínate každý večer, scénu po stlačení tlačidla, kúrenie, keď je zima. Keď sa vzorce vytvoria, zobrazia sa tu, aby ste ich skontrolovali a schválili. Nič sa nikdy nevytvorí bez vášho súhlasu.",
   "No tracked Nova automations yet. Automations installed from new suggestions will appear here.": "Zatiaľ žiadne sledované automatizácie Novy. Automatizácie nainštalované z nových návrhov sa zobrazia tu.",
   "No unsaved changes.": "Žiadne neuložené zmeny.",
   "No warnings in force for your area.": "Pre vašu oblasť nie sú v platnosti žiadne výstrahy.",
@@ -1057,7 +1056,6 @@
   "Search settings — try “camera” or “sleep”…": "Hľadať v nastaveniach – skúste \"kamera\" alebo \"spánok\"…",
   "Security Alarm": "Bezpečnostný alarm",
   "Security alarm": "Bezpečnostný alarm",
-  "See why nothing has qualified yet, or force a fresh pass over your history.": "Zistite, prečo sa zatiaľ nič nekvalifikovalo, alebo vynúťte nový prechod vašou históriou.",
   "Self sufficiency today": "Sebestačnosť dnes",
   "Self-hosted endpoints": "Koncové body s vlastným hostingom",
   "Send proactive alerts to your phone instead of speaking them. Critical safety alerts still speak": "Posielať proaktívne upozornenia do telefónu namiesto ich hovorenia. Kritické bezpečnostné upozornenia sa stále hovoria nahlas",
@@ -1382,5 +1380,10 @@
   "Relations waiting for a yes": "Vzťahy čakajúce na potvrdenie",
   "{count} things need you": "Čaká na vás: {count}",
   "{place}, needs a look": "{place}, vyžaduje pozornosť",
-  "{place}, {count} waiting": "{place}, čaká: {count}"
+  "{place}, {count} waiting": "{place}, čaká: {count}",
+  "Add cameras": "Pridať kamery",
+  "No alarm or cameras set up yet.": "Zatiaľ nie je nastavený alarm ani kamery.",
+  "Nothing needs you right now.": "Teraz na vás nič nečaká.",
+  "Nova learns from what you tell it and from how your home runs. Teach it a fact below, or add a goal.": "Nova sa učí z toho, čo jej poviete, a z toho, ako funguje váš domov. Nižšie ju naučte fakt alebo pridajte cieľ.",
+  "Set up an alarm": "Nastaviť alarm"
 }

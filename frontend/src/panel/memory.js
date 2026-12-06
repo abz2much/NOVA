@@ -104,6 +104,7 @@
     this._knowledgeLoaded = true;
     this._renderKnowledgeList();
     this._renderPendingFacts();
+    this._emptyStatesUpdate();
   }
 
   async _fetchPersonRoutines() {
@@ -164,6 +165,7 @@
     const root = this.shadowRoot;
     const box = root?.getElementById("newMemList");
     if (!box) return;
+    this._emptyStatesUpdate();
     const known = this._knowledge || {}, facts = known.facts || [];
     const count = root.getElementById("newMemCount");
     if (count) this._setText(count, this._t(facts.length === 1 ? "{count} fact" : "{count} facts", { count: facts.length }));
@@ -287,6 +289,7 @@
       : { pending: reply?.pending || [], confirmed: reply?.confirmed || [], cap: reply?.cap || 500 };
     this._relationsLoaded = true;
     this._renderRelations();
+    this._emptyStatesUpdate();
   }
 
   _relationErrorText(code) {
