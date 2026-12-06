@@ -17,7 +17,7 @@
     this._wire();
     this._initCore();
     this._renderData();
-    if (this._shows("dashboard")) { this._presentStart(); this._orbitWire(); this._dockWire(); this._arcsStop(); this._arcsStart(); }
+    if (this._shows("dashboard")) { this._presentStart(); this._orbitWire(); this._askNovaWire(); this._arcsStop(); this._arcsStart(); }
     this._a11y(root);
     this._drawNotice();
     this._focusRestore(root, focus);
@@ -225,8 +225,8 @@
           <div class="chips" id="chips"></div>
         </div>
         <div id="onboardingMount"></div>
-
-${this._dockHtml()}`;
+        <div class="grid">${this._askNovaHtml()}${this._quickActionsHtml()}${this._areasHtml()}
+        </div>`;
   }
 
   // Setup Doctor problems (warn/down) for the welcome card, or null while

@@ -89,7 +89,7 @@
       lockdownBtn.title = this._tx(lockdown.reason || "Nova formal lockdown");
     }
 
-    // Nova's feed, in the dock (dock.js)
+    // Nova's feed, at the top of Activity (dock.js)
     this._novaRender();
 
     // areas
@@ -353,7 +353,6 @@
     const root = this.shadowRoot;
     const panel = root.getElementById("mutesPanel");
     const body = root.getElementById("mutesBody");
-    if (!panel || !body) return;
     const m = this._liveData?.config?.output_mutes || {};
     const entities = Array.isArray(m.entities) ? m.entities : [];
     const categories = Array.isArray(m.categories) ? m.categories : [];
@@ -372,8 +371,12 @@
         <b>Blanket shush is on.</b> Nova is not announcing anything except critical safety alerts, and this stays on after a restart until you turn it off.
         <div style="margin-top:8px"><button class="mode-chip" data-unmute="all">Unshush</button> <span class="toggle-desc">clears every mute below as well</span></div>
       </div>` : "");
-    if (!all && !entities.length && !categories.length) { panel.hidden = true; draw(body, ""); return; }
+    // The Muted card is in Setup (9.0.0); the banner above shows on Home.
+    if (!panel || !body) return;
+    const empty = root.querySelector(".mutes-empty");
+    if (!all && !entities.length && !categories.length) { panel.hidden = true; if (empty) empty.hidden = false; draw(body, ""); return; }
     panel.hidden = false;
+    if (empty) empty.hidden = true;
     const row = (label, kind, value) => `
       <div class="feed-row">
         <span class="feed-text">${label}${value ? ` <b>${this._esc(value)}</b>` : ""}</span>

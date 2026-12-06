@@ -167,7 +167,7 @@ class NovaPanel extends HTMLElement {
     try {
       this._mode = await this._hass.callWS({ type: "nova/mode", action: "status" });
     } catch (_) { this._mode = null; }
-    if (this._shows("dashboard")) {
+    if (this._setupHealthOpen()) {
       try {
         this._cognitive = await this._hass.callWS({ type: "nova/get_cognitive_status" });
       } catch (_) { this._cognitive = null; }

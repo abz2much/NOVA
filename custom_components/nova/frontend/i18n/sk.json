@@ -30,7 +30,6 @@
   "Classifier": "Klasifikátor",
   "Cog Escalated": "Kognitívna eskalácia",
   "Cognition": "Kognícia",
-  "Command Center": "Veliteľské centrum",
   "Compute coverage": "Vypočítať pokrytie",
   "Confirm Frigate person with Nova vision before alarming": "Pred poplachom potvrdiť osobu z Frigate videním Nova",
   "Continued conversation": "Pokračujúca konverzácia",
@@ -497,7 +496,6 @@
   "Who's home": "Kto je doma",
   "Indoor": "Vnútri",
   "Ask Nova": "Opýtať sa Novy",
-  "Back to the list": "Späť na zoznam",
   "I followed up on “{what}”: {answer}": "Overila som „{what}“: {answer}",
   "I kept quiet about: {msg}": "Nič som nepovedala o: {msg}",
   "I looked into {change}.": "Preverila som {change}.",
@@ -506,9 +504,7 @@
   "I sent to your phone: {msg}": "Poslala som vám do telefónu: {msg}",
   "I told you: {msg}": "Povedala som vám: {msg}",
   "I worked on your goal “{title}”: {result}": "Pracovala som na vašom cieli „{title}“: {result}",
-  "More": "Viac",
   "Open chat": "Otvoriť chat",
-  "See everything": "Zobraziť všetko",
   "Midnight Signal": "Polnočný signál",
   "Plum Dusk": "Slivkový súmrak",
   "Cocoa Bark": "Kakaová kôra",
@@ -1382,5 +1378,9 @@
   "Setup": "Nastavenie a stav",
   "Health & Diagnostics": "Stav a diagnostika",
   "Menu": "Ponuka",
-  "Skip to content": "Prejsť na obsah"
+  "Skip to content": "Prejsť na obsah",
+  "Intrusion log": "Protokol vniknutí",
+  "Open intrusion log": "Otvoriť protokol vniknutí",
+  "Nova feed": "Kanál Novy",
+  "Nothing is muted right now. When you ask Nova to stop announcing something, it is listed here so you can turn it back on.": "Momentálne nie je nič stlmené. Keď Novu požiadate, aby niečo prestala oznamovať, zobrazí sa to tu, aby ste to mohli znova zapnúť."
 }

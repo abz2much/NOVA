@@ -30,7 +30,6 @@
   "Classifier": "Sınıflandırıcı",
   "Cog Escalated": "Bilişsel yükseltme",
   "Cognition": "Biliş",
-  "Command Center": "Komuta Merkezi",
   "Compute coverage": "Kapsamı hesapla",
   "Confirm Frigate person with Nova vision before alarming": "Alarmdan önce Frigate kişisini Nova görüşüyle doğrula",
   "Continued conversation": "Devam eden konuşma",
@@ -497,7 +496,6 @@
   "Who's home": "Evde kim var",
   "Indoor": "İç mekân",
   "Ask Nova": "Nova'ya sor",
-  "Back to the list": "Listeye dön",
   "I followed up on “{what}”: {answer}": "“{what}” konusunu takip ettim: {answer}",
   "I kept quiet about: {msg}": "Şu konuda bir şey söylemedim: {msg}",
   "I looked into {change}.": "{change} değişikliğini inceledim.",
@@ -506,9 +504,7 @@
   "I sent to your phone: {msg}": "Telefonuna gönderdim: {msg}",
   "I told you: {msg}": "Sana söyledim: {msg}",
   "I worked on your goal “{title}”: {result}": "“{title}” hedefin üzerinde çalıştım: {result}",
-  "More": "Daha fazla",
   "Open chat": "Sohbeti aç",
-  "See everything": "Tümünü gör",
   "Midnight Signal": "Gece yarısı sinyali",
   "Plum Dusk": "Erik alacakaranlığı",
   "Cocoa Bark": "Kakao kabuğu",
@@ -1382,5 +1378,9 @@
   "Setup": "Kurulum",
   "Health & Diagnostics": "Durum ve tanılama",
   "Menu": "Menü",
-  "Skip to content": "İçeriğe geç"
+  "Skip to content": "İçeriğe geç",
+  "Intrusion log": "İzinsiz giriş günlüğü",
+  "Open intrusion log": "İzinsiz giriş günlüğünü aç",
+  "Nova feed": "Nova akışı",
+  "Nothing is muted right now. When you ask Nova to stop announcing something, it is listed here so you can turn it back on.": "Şu anda sessize alınmış bir şey yok. Nova'dan bir şeyi duyurmayı bırakmasını istediğinizde, yeniden açabilmeniz için burada listelenir."
 }

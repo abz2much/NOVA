@@ -30,7 +30,6 @@
   "Classifier": "Clasificator",
   "Cog Escalated": "Escaladare cognitivă",
   "Cognition": "Cogniție",
-  "Command Center": "Centru de comandă",
   "Compute coverage": "Calculează acoperirea",
   "Confirm Frigate person with Nova vision before alarming": "Confirmă persoana Frigate cu vederea Nova înainte de alarmă",
   "Continued conversation": "Conversație continuată",
@@ -497,7 +496,6 @@
   "Who's home": "Cine e acasă",
   "Indoor": "Interior",
   "Ask Nova": "Întreab-o pe Nova",
-  "Back to the list": "Înapoi la listă",
   "I followed up on “{what}”: {answer}": "Am revenit asupra „{what}”: {answer}",
   "I kept quiet about: {msg}": "Nu am spus nimic despre: {msg}",
   "I looked into {change}.": "Am verificat {change}.",
@@ -506,9 +504,7 @@
   "I sent to your phone: {msg}": "Am trimis pe telefonul tău: {msg}",
   "I told you: {msg}": "Ți-am spus: {msg}",
   "I worked on your goal “{title}”: {result}": "Am lucrat la obiectivul tău „{title}”: {result}",
-  "More": "Mai mult",
   "Open chat": "Deschide chatul",
-  "See everything": "Vezi tot",
   "Midnight Signal": "Semnal de miezul nopții",
   "Plum Dusk": "Amurg de prună",
   "Cocoa Bark": "Scoarță de cacao",
@@ -1382,5 +1378,9 @@
   "Setup": "Configurare",
   "Health & Diagnostics": "Stare și diagnosticare",
   "Menu": "Meniu",
-  "Skip to content": "Salt la conținut"
+  "Skip to content": "Salt la conținut",
+  "Intrusion log": "Jurnal intruziuni",
+  "Open intrusion log": "Deschide jurnalul intruziunilor",
+  "Nova feed": "Fluxul Nova",
+  "Nothing is muted right now. When you ask Nova to stop announcing something, it is listed here so you can turn it back on.": "Nimic nu este dezactivat acum. Când îi ceri Novei să nu mai anunțe ceva, apare aici ca să îl poți reactiva."
 }

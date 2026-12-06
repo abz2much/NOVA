@@ -30,7 +30,6 @@
   "Classifier": "Klassifikator",
   "Cog Escalated": "Kognitiv eskalering",
   "Cognition": "Kognisjon",
-  "Command Center": "Kommandosentral",
   "Compute coverage": "Beregn dekning",
   "Confirm Frigate person with Nova vision before alarming": "Bekreft Frigate-person med Nova-syn før alarm",
   "Continued conversation": "Fortsatt samtale",
@@ -497,7 +496,6 @@
   "Who's home": "Hvem er hjemme",
   "Indoor": "Innendørs",
   "Ask Nova": "Spør Nova",
-  "Back to the list": "Tilbake til listen",
   "I followed up on “{what}”: {answer}": "Jeg fulgte opp «{what}»: {answer}",
   "I kept quiet about: {msg}": "Jeg sa ikke noe om: {msg}",
   "I looked into {change}.": "Jeg undersøkte {change}.",
@@ -506,9 +504,7 @@
   "I sent to your phone: {msg}": "Jeg sendte til telefonen din: {msg}",
   "I told you: {msg}": "Jeg sa til deg: {msg}",
   "I worked on your goal “{title}”: {result}": "Jeg jobbet med målet ditt «{title}»: {result}",
-  "More": "Mer",
   "Open chat": "Åpne chat",
-  "See everything": "Se alt",
   "Midnight Signal": "Midnattssignal",
   "Plum Dusk": "Plommeskumring",
   "Cocoa Bark": "Kakaobark",
@@ -1382,5 +1378,9 @@
   "Setup": "Oppsett",
   "Health & Diagnostics": "Helse og diagnostikk",
   "Menu": "Meny",
-  "Skip to content": "Hopp til innhold"
+  "Skip to content": "Hopp til innhold",
+  "Intrusion log": "Innbruddslogg",
+  "Open intrusion log": "Åpne innbruddslogg",
+  "Nova feed": "Novas strøm",
+  "Nothing is muted right now. When you ask Nova to stop announcing something, it is listed here so you can turn it back on.": "Ingenting er dempet nå. Når du ber Nova slutte å annonsere noe, vises det her slik at du kan slå det på igjen."
 }

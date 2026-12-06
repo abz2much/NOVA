@@ -143,6 +143,15 @@ async function renderStrings(window, hass, isLiteral) {
   el._render();
   await new Promise(r => setTimeout(r, 150));
   collect(el.shadowRoot);
+  // So is its Muted section, and Activity's intrusion log view (9.0.0).
+  el._settingsSection = "muted";
+  el._render();
+  await new Promise(r => setTimeout(r, 150));
+  collect(el.shadowRoot);
+  el._logView = "intrusion";
+  el._goPlace("activity");
+  await new Promise(r => setTimeout(r, 150));
+  collect(el.shadowRoot);
   el.remove();
   return found;
 }

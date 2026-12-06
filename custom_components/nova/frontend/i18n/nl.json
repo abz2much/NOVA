@@ -30,7 +30,6 @@
   "Classifier": "Classificatie",
   "Cog Escalated": "Cognitie geëscaleerd",
   "Cognition": "Cognitie",
-  "Command Center": "Commandocentrum",
   "Compute coverage": "Dekking berekenen",
   "Confirm Frigate person with Nova vision before alarming": "Bevestig Frigate-persoon met Nova-visie vóór alarmering",
   "Continued conversation": "Doorlopend gesprek",
@@ -1335,7 +1334,6 @@
   "Who's home": "Wie is er thuis",
   "Indoor": "Binnen",
   "Ask Nova": "Vraag Nova",
-  "Back to the list": "Terug naar de lijst",
   "I followed up on “{what}”: {answer}": "Ik heb “{what}” opgevolgd: {answer}",
   "I kept quiet about: {msg}": "Ik heb niets gezegd over: {msg}",
   "I looked into {change}.": "Ik heb {change} bekeken.",
@@ -1344,9 +1342,7 @@
   "I sent to your phone: {msg}": "Ik heb naar je telefoon gestuurd: {msg}",
   "I told you: {msg}": "Ik heb je verteld: {msg}",
   "I worked on your goal “{title}”: {result}": "Ik heb aan je doel “{title}” gewerkt: {result}",
-  "More": "Meer",
   "Open chat": "Chat openen",
-  "See everything": "Alles bekijken",
   "Midnight Signal": "Middernachtsignaal",
   "Plum Dusk": "Pruimenschemer",
   "Cocoa Bark": "Cacaobast",
@@ -1382,5 +1378,9 @@
   "Setup": "Instellen",
   "Health & Diagnostics": "Status & diagnose",
   "Menu": "Menu",
-  "Skip to content": "Naar inhoud"
+  "Skip to content": "Naar inhoud",
+  "Intrusion log": "Inbraaklogboek",
+  "Open intrusion log": "Inbraaklogboek openen",
+  "Nova feed": "Nova-feed",
+  "Nothing is muted right now. When you ask Nova to stop announcing something, it is listed here so you can turn it back on.": "Er is nu niets gedempt. Als je Nova vraagt iets niet meer te melden, staat het hier zodat je het weer kunt aanzetten."
 }

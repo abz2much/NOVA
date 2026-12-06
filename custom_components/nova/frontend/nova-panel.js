@@ -169,7 +169,7 @@ class NovaPanel extends HTMLElement {
     try {
       this._mode = await this._hass.callWS({ type: "nova/mode", action: "status" });
     } catch (_) { this._mode = null; }
-    if (this._shows("dashboard")) {
+    if (this._setupHealthOpen()) {
       try {
         this._cognitive = await this._hass.callWS({ type: "nova/get_cognitive_status" });
       } catch (_) { this._cognitive = null; }
@@ -236,7 +236,7 @@ class NovaPanel extends HTMLElement {
     this._wire();
     this._initCore();
     this._renderData();
-    if (this._shows("dashboard")) { this._presentStart(); this._orbitWire(); this._dockWire(); this._arcsStop(); this._arcsStart(); }
+    if (this._shows("dashboard")) { this._presentStart(); this._orbitWire(); this._askNovaWire(); this._arcsStop(); this._arcsStart(); }
     this._a11y(root);
     this._drawNotice();
     this._focusRestore(root, focus);
@@ -444,8 +444,8 @@ class NovaPanel extends HTMLElement {
           <div class="chips" id="chips"></div>
         </div>
         <div id="onboardingMount"></div>
-
-${this._dockHtml()}`;
+        <div class="grid">${this._askNovaHtml()}${this._quickActionsHtml()}${this._areasHtml()}
+        </div>`;
   }
 
   // Setup Doctor problems (warn/down) for the welcome card, or null while
@@ -508,12 +508,12 @@ ${this._dockHtml()}`;
   // phones; the CSS decides which.
   static PLACES = [
     { id: "home", label: "Home", group: "home", path: "", parts: ["dashboard"] },
-    { id: "security", label: "Security", group: "home", path: "security", parts: ["intrusion", "faces"] },
+    { id: "security", label: "Security", group: "home", path: "security", parts: ["intrusion", "faces", "camera_watch"] },
     { id: "energy", label: "Energy", group: "home", path: "energy", parts: ["energy"] },
     { id: "needs", label: "Needs you", group: "nova", path: "needs-you", parts: ["suggestions", "memory"] },
     { id: "chat", label: "Chat", group: "nova", path: "chat", parts: ["chat"] },
-    { id: "activity", label: "Activity", group: "nova", path: "activity", parts: ["logs"] },
-    { id: "knowledge", label: "Knowledge", group: "nova", path: "knowledge", parts: ["memory", "suggestions"] },
+    { id: "activity", label: "Activity", group: "nova", path: "activity", parts: ["logs", "feed"] },
+    { id: "knowledge", label: "Knowledge", group: "nova", path: "knowledge", parts: ["memory", "suggestions", "goals"] },
     { id: "setup", label: "Setup", group: "setup", path: "setup", parts: ["settings", "diagnostics"] },
     { id: "menu", label: "Menu", group: "menu", path: "menu", parts: [] },
   ];
@@ -628,17 +628,25 @@ ${this._dockHtml()}`;
     }
   }
 
-  _htmlSecurity() { return this._htmlIntrusion() + this._htmlFaces(); }
+  _htmlSecurity() { return this._htmlIntrusion() + this._cameraWatchHtml() + this._htmlFaces(); }
   _htmlNeeds() { return this._htmlSuggestions(); }
-  _htmlActivity() { return this._htmlLogs(); }
-  _htmlKnowledge() { return this._htmlMemory(); }
+  _htmlActivity() {
+    return this._novaFeedHtml() + this._htmlLogs() + ((this._logView || "system") === "intrusion" ? this._htmlIntrusionLog() : "");
+  }
+  _htmlKnowledge() { return this._htmlMemory() + this._goalsHtml(); }
+
+  // True while Setup shows its Health & Diagnostics section.
+  _setupHealthOpen() {
+    return this._currentTab === "setup" && this._settingsSection === "health" && !this._settingsSearch;
+  }
 
   // Setup: the settings, plus sections that are not settings cards (Health
   // & Diagnostics), shown when their entry in the settings list is chosen.
   _htmlSetup() {
     const on = k => !this._settingsSearch && this._settingsSection === k;
     return `${this._htmlSettings()}
-        <div class="setup-extra" data-setup-section="health"${on("health") ? "" : " hidden"}>${on("health") ? this._htmlDiagnostics() : ""}</div>`;
+        <div class="setup-extra" data-setup-section="health"${on("health") ? "" : " hidden"}>${on("health") ? `<div class="grid">${this._cognitiveCoreHtml()}</div>${this._htmlDiagnostics()}` : ""}</div>
+        <div class="setup-extra" data-setup-section="muted"${on("muted") ? "" : " hidden"}>${on("muted") ? `<div class="grid">${this._mutedHtml()}</div>` : ""}</div>`;
   }
   // ─── Screen reader names and states ───────────────────────────────────
   // Runs after every redraw (_render, _setHtml) over what was just drawn.
@@ -809,7 +817,7 @@ ${this._dockHtml()}`;
       `<button class="mode-chip new-log-filter${(this._logFilter || "all") === f ? " mode-chip-on" : ""}" data-filter="${f}">${f.toUpperCase()}</button>`).join("");
     const view = this._logView || "system";
     const title = view === "decisions" ? "Decisions" : view === "spoken_history" ? "Spoken History"
-      : view === "actions" ? "Actions" : view === "shadow" ? "New path (shadow)" : "System Log";
+      : view === "actions" ? "Actions" : view === "intrusion" ? "Intrusion log" : view === "shadow" ? "New path (shadow)" : "System Log";
     return `
         <div class="panel">
           <div class="panel-head">
@@ -822,9 +830,10 @@ ${this._dockHtml()}`;
             <button class="mode-chip new-logview${view === "spoken_history" ? " mode-chip-on" : ""}" data-view="spoken_history">Spoken history</button>
             <button class="mode-chip new-logview${view === "actions" ? " mode-chip-on" : ""}" data-view="actions">Actions</button>
             <button class="mode-chip new-logview${view === "shadow" ? " mode-chip-on" : ""}" data-view="shadow">Shadow</button>
+            <button class="mode-chip new-logview${view === "intrusion" ? " mode-chip-on" : ""}" data-view="intrusion">Intrusion log</button>
           </div>
           ${view === "decisions" ? this._htmlDecisionsView() : view === "spoken_history" ? this._htmlSpokenHistoryView()
-            : view === "actions" ? this._htmlActionsView() : view === "shadow" ? this._htmlShadowView() : `
+            : view === "actions" ? this._htmlActionsView() : view === "shadow" ? this._htmlShadowView() : view === "intrusion" ? "" : `
           <div class="cfg-row">
             <input id="newLogSearch" class="cfg-field" style="flex:1" type="text" placeholder="search…" autocomplete="off" value="${this._esc(this._logSearch || "")}">
           </div>
@@ -1829,6 +1838,13 @@ ${this._dockHtml()}`;
           <div id="newIntrBody"><div class="stub-body">Loading…</div></div>
         </div>
 
+        <a class="mode-chip intrusion-log-link" href="${this._esc(this._placeHref("activity", "intrusion"))}">Open intrusion log</a>
+    `;
+  }
+
+  // The intrusion log lives in Activity (9.0.0), under its own view.
+  _htmlIntrusionLog() {
+    return `
         <div class="panel">
           <div class="panel-head">
             <div class="panel-title">Intrusion Log</div>
@@ -3588,6 +3604,7 @@ ${this._dockHtml()}`;
     { id: "home", label: "Home & Extras" },
     // Not settings cards: Setup draws these itself (9.0.0).
     { id: "health", label: "Health & Diagnostics", extra: true },
+    { id: "muted", label: "Muted", extra: true },
   ];
 
   static SETTINGS_CARDS = [
@@ -6761,7 +6778,7 @@ ${this._dockHtml()}`;
       lockdownBtn.title = this._tx(lockdown.reason || "Nova formal lockdown");
     }
 
-    // Nova's feed, in the dock (dock.js)
+    // Nova's feed, at the top of Activity (dock.js)
     this._novaRender();
 
     // areas
@@ -7025,7 +7042,6 @@ ${this._dockHtml()}`;
     const root = this.shadowRoot;
     const panel = root.getElementById("mutesPanel");
     const body = root.getElementById("mutesBody");
-    if (!panel || !body) return;
     const m = this._liveData?.config?.output_mutes || {};
     const entities = Array.isArray(m.entities) ? m.entities : [];
     const categories = Array.isArray(m.categories) ? m.categories : [];
@@ -7044,8 +7060,12 @@ ${this._dockHtml()}`;
         <b>Blanket shush is on.</b> Nova is not announcing anything except critical safety alerts, and this stays on after a restart until you turn it off.
         <div style="margin-top:8px"><button class="mode-chip" data-unmute="all">Unshush</button> <span class="toggle-desc">clears every mute below as well</span></div>
       </div>` : "");
-    if (!all && !entities.length && !categories.length) { panel.hidden = true; draw(body, ""); return; }
+    // The Muted card is in Setup (9.0.0); the banner above shows on Home.
+    if (!panel || !body) return;
+    const empty = root.querySelector(".mutes-empty");
+    if (!all && !entities.length && !categories.length) { panel.hidden = true; if (empty) empty.hidden = false; draw(body, ""); return; }
     panel.hidden = false;
+    if (empty) empty.hidden = true;
     const row = (label, kind, value) => `
       <div class="feed-row">
         <span class="feed-text">${label}${value ? ` <b>${this._esc(value)}</b>` : ""}</span>
@@ -7208,6 +7228,11 @@ ${this._dockHtml()}`;
         this._goPlace(link.getAttribute("data-tab"), { push: true });
       });
     });
+    root.querySelector(".intrusion-log-link")?.addEventListener("click", e => {
+      e.preventDefault();
+      this._logView = "intrusion";
+      this._goPlace("activity", { push: true, view: "intrusion" });
+    });
     root.querySelector(".skip-link")?.addEventListener("click", e => {
       e.preventDefault();
       root.getElementById("placeMain")?.focus();
@@ -7221,6 +7246,7 @@ ${this._dockHtml()}`;
       else if (logView === "spoken_history") this._fetchSpokenHistory();
       else if (logView === "actions") this._fetchActions();
       else if (logView === "shadow") this._fetchShadow();
+      else if (logView === "intrusion") this._wireIntrusion();
       else {
         // The shell always starts each render on "Loading…" (torn down and
         // rebuilt fresh on every tab/view switch), but the entries fetched
@@ -7232,7 +7258,13 @@ ${this._dockHtml()}`;
         this._fetchDebugLog();
       }
     }
-    if (this._shows("diagnostics") && this._settingsSection === "health" && !this._settingsSearch) this._wireDiagnostics();
+    if (this._setupHealthOpen()) {
+      this._wireDiagnostics();
+      if (this._hass && !this._cognitive) {
+        this._hass.callWS({ type: "nova/get_cognitive_status" })
+          .then(res => { this._cognitive = res; this._renderData(); }, () => { this._cognitive = null; });
+      }
+    }
     if (this._shows("memory")) { this._wireMemory(); this._fetchKnowledge(); this._fetchPersonRoutines(); }
     if (this._shows("intrusion")) this._wireIntrusion();
     if (this._shows("faces")) this._wireFaces();
@@ -7244,8 +7276,7 @@ ${this._dockHtml()}`;
       if (this._automationInventory === undefined) this._fetchAutomationInventory();
       if (this._automationTrials === undefined) this._fetchAutomationTrials();
     }
-    if (this._shows("dashboard")) {
-      this._wireAnalyzeButton("qaRunAnalysis", "qaAnalysisResult");
+    if (this._shows("goals")) {
       const createGoal = root.getElementById("goalCreate");
       const goalOutcome = root.getElementById("goalOutcome");
       if (createGoal && goalOutcome) createGoal.addEventListener("click", async () => {
@@ -7256,6 +7287,9 @@ ${this._dockHtml()}`;
         goalOutcome.value = "";
         createGoal.disabled = false;
       });
+    }
+    if (this._shows("dashboard")) {
+      this._wireAnalyzeButton("qaRunAnalysis", "qaAnalysisResult");
       root.querySelectorAll(".panel [data-svc]").forEach(btn => {
         if (btn._wired) return;
         btn._wired = true;
@@ -8723,186 +8757,120 @@ ${this._dockHtml()}`;
       ctx.restore();
     }
   }
-  // ─── Command Center dock (8.77.0) ──────────────────────────────────────
-  // Five buttons at the bottom of the Command Center. Each one but Home
-  // opens a panel that slides up over the lower part of the hero, so the
-  // head stays in view; Home, Esc or Close shut it. The boxes that used to
-  // be stacked under the hero live in these panels with their ids
-  // unchanged, so _renderData fills them as before. Nova's panel is the
-  // activity feed in plain sentences, written here from each row's kind
-  // (nova/get_activity_log), so it costs no tokens.
-  static DOCK = [["home", "Home"], ["nova", "Nova"], ["areas", "Areas"], ["goals", "Goals"], ["more", "More"]];
-  static DOCK_ICONS = {
-    home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
-    nova: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',
-    areas: '<rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/>',
-    goals: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
-    more: '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',
-  };
-  // More's sections: [key, title, id of the panel that says whether it shows].
-  static MORE_SECTIONS = [["mode", "Operational Mode", ""], ["actions", "Quick Actions", ""], ["core", "Cognitive Core", ""],
-    ["cameras", "Camera Watch", "cameraPanel"], ["muted", "Muted", "mutesPanel"]];
-  // What counts towards Nova's badge: things Nova did or said, not changes
-  // it only noted.
-  static NOVA_NEWS = ["spoken", "pushed", "verify", "held", "goal", "followup"];
 
-  _dockHtml() {
-    const head = (title, metaId) => `
-          <div class="dock-sheet-head"><div class="panel-title">${title}</div>${metaId ? `<div class="panel-meta" id="${metaId}">—</div>` : ""}
-            <button class="mode-chip dock-close">Close</button></div>`;
-    const sheet = (key, title, body, metaId) => `
-        <section class="dock-sheet" data-sheet="${key}" id="dockSheet-${key}" role="region" aria-label="${title}" tabindex="-1" hidden>${head(title, metaId)}${body}
-        </section>`;
-    const moreSec = {
-      mode: `
-            <div class="panel" id="operationalModePanel">
-              <div class="panel-head"><div class="panel-title">Operational Mode</div></div>
-              <div id="operationalModeBody"></div>
-            </div>`,
-      actions: `
-            <div class="panel">
-              <div class="panel-head"><div class="panel-title">Quick Actions</div></div>
-              <div class="mode-grid">
-                <button class="mode-chip" data-svc="nova.briefing">Briefing</button>
-                <button class="mode-chip" data-svc="nova.nap" data-svc-data='{"duration_minutes":30}'>Nap 30m</button>
-                <button class="mode-chip" data-svc="nova.nap" data-svc-data='{"duration_minutes":60}'>Nap 60m</button>
-                <button class="mode-chip" data-svc="nova.unshush">Unshush All</button>
-                <button class="mode-chip" data-svc="nova.observer_status">Status Dump</button>
-                <button class="mode-chip" id="qaRunAnalysis">Analyze Now</button>
-              </div>
-              <div class="toggle-desc" id="qaAnalysisResult" style="margin-top:8px"></div>
-            </div>`,
-      core: `
-            <div class="panel">
-              <div class="panel-head">
-                <div class="panel-title">Cognitive Core</div>
-                <div class="panel-meta" id="cognitiveState">—</div>
-              </div>
-              <div class="metric-grid" id="cognitiveMetrics"></div>
-              <div class="toggle-desc" id="cognitiveAnalysis"></div>
-            </div>`,
-      cameras: `
-            <div class="panel camera-panel" id="cameraPanel" hidden>
-              <div class="camera-head-row">
-                <div>
-                  <div class="panel-title" style="margin-bottom:5px">Camera Watch</div>
-                  <div class="camera-note">Authenticated snapshots from cameras available to Home Assistant.</div>
-                </div>
-                <button class="camera-toggle" id="camToggle">Show cameras ▾</button>
-              </div>
-              <div class="camera-strip" id="camStrip"></div>
-            </div>`,
-      muted: `
-            <div class="panel" id="mutesPanel" hidden>
-              <div class="panel-head">
-                <div class="panel-title">Muted</div>
-                <div class="panel-meta" id="mutesMeta">SAVED</div>
-              </div>
-              <div id="mutesBody"></div>
-            </div>`,
-    };
-    const more = `
-          <div class="more-list">${NovaPanel.MORE_SECTIONS.map(([k, t]) => `
-            <button class="more-item" data-more="${k}">${t}</button>`).join("")}
-          </div>${NovaPanel.MORE_SECTIONS.map(([k]) => `
-          <div class="more-sec" data-more-sec="${k}" hidden>
-            <button class="mode-chip more-back">Back to the list</button>${moreSec[k]}
-          </div>`).join("")}`;
-    const nova = `
-          <div class="nova-feed" id="novaFeed" role="log"></div>
-          <div class="ask-nova">
-            <input class="cfg-field" id="askNovaInput" maxlength="1000" placeholder="Ask Nova something" aria-label="Ask Nova">
-            <button class="mode-chip" id="askNovaSend">Send</button>
-          </div>
-          <div class="ask-reply" id="askNovaReply" aria-live="polite"></div>
-          <div class="nova-foot"><button class="mode-chip" id="novaSeeAll">See everything</button></div>`;
-    const areas = `
-          <div class="areas-grid" id="areasGrid"></div>`;
-    const goals = `
-          <div class="goal-list" id="goalList"></div>
-          <div class="goal-create">
-            <label class="field" for="goalOutcome"><span>Outcome Nova should work toward</span>
-              <input class="cfg-field" id="goalOutcome" maxlength="500"></label>
-            <button class="mode-chip" id="goalCreate">Add goal</button>
-          </div>
-          <div class="toggle-desc" id="goalResult"></div>`;
-    const icon = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NovaPanel.DOCK_ICONS[k]}</svg>`;
+  // ─── The cards the dock used to hold (9.0.0) ───────────────────────────
+  // The Command Center dock (8.77.0) is gone: each of its cards now sits in
+  // a place, with its ids unchanged so _renderData fills it as before.
+  // Home: Ask Nova, Quick Actions (with Operational Mode) and Areas.
+  // Security: Camera Watch. Activity: Nova's feed. Knowledge: Goals.
+  // Setup: Cognitive Core (Health & Diagnostics) and Muted.
+
+  _askNovaHtml() {
     return `
-        <div class="dock-wrap">${sheet("nova", "Nova", nova)}${sheet("areas", "Areas", areas, "areasMeta")}${sheet("goals", "Goals", goals, "goalsMeta")}${sheet("more", "More", more)}
-          <nav class="dock" aria-label="Command Center">${NovaPanel.DOCK.map(([k, label]) => `
-            <button class="dock-btn" data-dock="${k}"${k === "home" ? "" : ` aria-expanded="false" aria-controls="dockSheet-${k}"`}>${icon(k)}<span class="dock-label">${label}</span>${k === "nova" ? '<span class="dock-badge" hidden></span>' : ""}</button>`).join("")}
-          </nav>
-        </div>`;
+          <div class="panel">
+            <div class="panel-head"><div class="panel-title">Ask Nova</div></div>
+            <div class="ask-nova">
+              <input class="cfg-field" id="askNovaInput" maxlength="1000" placeholder="Ask Nova something" aria-label="Ask Nova">
+              <button class="mode-chip" id="askNovaSend">Send</button>
+            </div>
+            <div class="ask-reply" id="askNovaReply" aria-live="polite"></div>
+          </div>`;
   }
 
-  // After each render: wire the dock and put back the panel that was open.
-  _dockWire() {
+  _quickActionsHtml() {
+    return `
+          <div class="panel">
+            <div class="panel-head"><div class="panel-title">Quick Actions</div></div>
+            <div id="operationalModePanel">
+              <div class="mode-bind-head">Operational Mode</div>
+              <div id="operationalModeBody"></div>
+            </div>
+            <div class="mode-grid">
+              <button class="mode-chip" data-svc="nova.briefing">Briefing</button>
+              <button class="mode-chip" data-svc="nova.nap" data-svc-data='{"duration_minutes":30}'>Nap 30m</button>
+              <button class="mode-chip" data-svc="nova.nap" data-svc-data='{"duration_minutes":60}'>Nap 60m</button>
+              <button class="mode-chip" data-svc="nova.unshush">Unshush All</button>
+              <button class="mode-chip" data-svc="nova.observer_status">Status Dump</button>
+              <button class="mode-chip" id="qaRunAnalysis">Analyze Now</button>
+            </div>
+            <div class="toggle-desc" id="qaAnalysisResult" style="margin-top:8px"></div>
+          </div>`;
+  }
+
+  _areasHtml() {
+    return `
+          <div class="panel">
+            <div class="panel-head"><div class="panel-title">Areas</div><div class="panel-meta" id="areasMeta">—</div></div>
+            <div class="areas-grid" id="areasGrid"></div>
+          </div>`;
+  }
+
+  _cognitiveCoreHtml() {
+    return `
+          <div class="panel">
+            <div class="panel-head">
+              <div class="panel-title">Cognitive Core</div>
+              <div class="panel-meta" id="cognitiveState">—</div>
+            </div>
+            <div class="metric-grid" id="cognitiveMetrics"></div>
+            <div class="toggle-desc" id="cognitiveAnalysis"></div>
+          </div>`;
+  }
+
+  _cameraWatchHtml() {
+    return `
+          <div class="panel camera-panel" id="cameraPanel" hidden>
+            <div class="camera-head-row">
+              <div>
+                <div class="panel-title" style="margin-bottom:5px">Camera Watch</div>
+                <div class="camera-note">Authenticated snapshots from cameras available to Home Assistant.</div>
+              </div>
+              <button class="camera-toggle" id="camToggle">Show cameras ▾</button>
+            </div>
+            <div class="camera-strip" id="camStrip"></div>
+          </div>`;
+  }
+
+  _mutedHtml() {
+    return `
+          <div class="panel" id="mutesPanel" hidden>
+            <div class="panel-head">
+              <div class="panel-title">Muted</div>
+              <div class="panel-meta" id="mutesMeta">SAVED</div>
+            </div>
+            <div id="mutesBody"></div>
+          </div>
+          <div class="panel mutes-empty"><div class="stub-body">Nothing is muted right now. When you ask Nova to stop announcing something, it is listed here so you can turn it back on.</div></div>`;
+  }
+
+  _novaFeedHtml() {
+    return `
+          <div class="panel">
+            <div class="panel-head"><div class="panel-title">Nova feed</div></div>
+            <div class="nova-feed" id="novaFeed" role="log"></div>
+          </div>`;
+  }
+
+  _goalsHtml() {
+    return `
+          <div class="panel">
+            <div class="panel-head"><div class="panel-title">Goals</div><div class="panel-meta" id="goalsMeta">—</div></div>
+            <div class="goal-list" id="goalList"></div>
+            <div class="goal-create">
+              <label class="field" for="goalOutcome"><span>Outcome Nova should work toward</span>
+                <input class="cfg-field" id="goalOutcome" maxlength="500"></label>
+              <button class="mode-chip" id="goalCreate">Add goal</button>
+            </div>
+            <div class="toggle-desc" id="goalResult"></div>
+          </div>`;
+  }
+
+  // Ask Nova's buttons, wired after each render of Home.
+  _askNovaWire() {
     const root = this.shadowRoot;
-    if (!root?.querySelector(".dock")) return;
-    root.querySelectorAll(".dock-btn").forEach(b => b.addEventListener("click", () => {
-      const k = b.getAttribute("data-dock");
-      this._dockOpenSheet(k === "home" || k === this._dockOpen ? null : k, true);
-    }));
-    root.querySelectorAll(".dock-sheet").forEach(s => s.addEventListener("keydown", e => {
-      if (e.key === "Escape") { e.stopPropagation(); this._dockOpenSheet(null, true); }
-    }));
-    root.querySelectorAll(".dock-close").forEach(b => b.addEventListener("click", () => this._dockOpenSheet(null, true)));
-    root.querySelectorAll(".more-item").forEach(b => b.addEventListener("click", () => this._dockMore(b.getAttribute("data-more"))));
-    root.querySelectorAll(".more-back").forEach(b => b.addEventListener("click", () => this._dockMore(null)));
     root.getElementById("askNovaSend")?.addEventListener("click", () => this._askNova());
     root.getElementById("askNovaInput")?.addEventListener("keydown", e => { if (e.key === "Enter") this._askNova(); });
-    root.getElementById("novaSeeAll")?.addEventListener("click", () => this._goPlace("activity", { push: true }));
     this._askNovaDraw();
-    if (this._dockOpen) this._dockOpenSheet(this._dockOpen, false);
-    this._dockMore(this._dockMoreSec || null);
-  }
-
-  // Open one panel (or none). `user` is true for a tap or a key: focus
-  // moves into the panel, or back to its button when it closes.
-  _dockOpenSheet(key, user) {
-    const root = this.shadowRoot;
-    const was = this._dockOpen;
-    this._dockOpen = key || null;
-    if (key === "nova") this._novaMarkSeen();
-    root.querySelectorAll(".dock-btn[aria-expanded]").forEach(b =>
-      b.setAttribute("aria-expanded", String(b.getAttribute("data-dock") === key)));
-    root.querySelectorAll(".dock-sheet").forEach(s => {
-      const open = s.getAttribute("data-sheet") === key;
-      clearTimeout(s._dockTimer);
-      if (open) {
-        s.hidden = false;
-        void s.offsetWidth;   // start the slide from below
-        s.classList.add("dock-open");
-      } else if (!s.hidden) {
-        s.classList.remove("dock-open");
-        // Slide out only when no other panel takes its place.
-        if (this._reduceMotion || !user || key) s.hidden = true;
-        else s._dockTimer = setTimeout(() => { s.hidden = true; }, 300);
-      }
-    });
-    if (!user) return;
-    if (key) root.querySelector(`.dock-sheet[data-sheet="${key}"]`)?.focus();
-    else if (was) root.querySelector(`.dock-btn[data-dock="${was}"]`)?.focus();
-  }
-
-  // Show one of More's sections, or the list when key is null. Cameras and
-  // Muted are listed only while their panels have something to show.
-  _dockMore(key) {
-    const root = this.shadowRoot;
-    const sheet = root?.querySelector('.dock-sheet[data-sheet="more"]');
-    if (!sheet) return;
-    this._dockMoreSec = key || null;
-    sheet.querySelector(".more-list").hidden = !!key;
-    sheet.querySelectorAll(".more-sec").forEach(s => { s.hidden = s.getAttribute("data-more-sec") !== key; });
-    this._dockSync();
-  }
-
-  _dockSync() {
-    const root = this.shadowRoot;
-    NovaPanel.MORE_SECTIONS.forEach(([k, , panelId]) => {
-      const item = root?.querySelector(`.more-item[data-more="${k}"]`);
-      if (item && panelId) item.hidden = !!root.getElementById(panelId)?.hidden;
-    });
   }
 
   // ── Nova's feed in plain sentences ──
@@ -8952,29 +8920,6 @@ ${this._dockHtml()}`;
               <span class="nova-text">${this._esc(l.text)}</span>
             </div>`).join("") : `<div class="stub-body">${this._esc(this._t("No activity yet."))}</div>`);
     }
-    this._dockSync();
-    // The badge: things Nova did since the panel was last opened. It waits
-    // for the first activity fetch, so what is already there is not "new".
-    if (!Array.isArray(this._activityData)) return;
-    const news = lines.filter(l => NovaPanel.NOVA_NEWS.includes(l.kind));
-    if (this._novaSeen === undefined || (this._novaSeen && !news.some(l => l.key === this._novaSeen))) {
-      this._novaSeen = news[0]?.key || null;
-    }
-    if (this._dockOpen === "nova") this._novaSeen = news[0]?.key || null;
-    let count = 0;
-    for (const l of news) { if (l.key === this._novaSeen) break; count++; }
-    const badge = root?.querySelector('.dock-btn[data-dock="nova"] .dock-badge');
-    if (badge) {
-      badge.hidden = count === 0;
-      this._setText(badge, count === 0 ? "" : count > 9 ? "9+" : String(count));
-    }
-  }
-
-  _novaMarkSeen() {
-    const news = this._novaLines().filter(l => NovaPanel.NOVA_NEWS.includes(l.kind));
-    this._novaSeen = news[0]?.key || null;
-    const badge = this.shadowRoot?.querySelector('.dock-btn[data-dock="nova"] .dock-badge');
-    if (badge) badge.hidden = true;
   }
 
   // ── Ask Nova: the same thread as the Chat tab ──
@@ -10817,33 +10762,7 @@ ${this._dockHtml()}`;
         .orbit-tile,.orbit-tile[data-orbit]{position:relative;left:auto;right:auto;top:auto;width:auto;animation:none}
       }
       @media (prefers-reduced-motion: reduce){.hero-caret,.orbit-tile,.hero-latest-in,.hero-stage.presenting .present-card{animation:none}}
-      /* The dock (8.77.0): five buttons at the bottom, panels slide up over the hero */
-      .dock-wrap{position:sticky;bottom:0;z-index:6;max-width:1100px;margin:16px auto 0;padding-bottom:8px}
-      .dock{display:flex;gap:4px;padding:6px;background:var(--surface);
-        border:1px solid var(--line-soft);border-radius:var(--r-card);box-shadow:0 -8px 32px color-mix(in srgb,var(--bg) 70%,transparent)}
-      .dock-btn{flex:1;min-width:0;min-height:48px;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
-        padding:6px 2px;background:none;border:0;border-radius:var(--r-tile);color:var(--ink-dim);font:inherit;font-size:var(--t-cap);font-weight:600;cursor:pointer;
-        transition:color .15s,background .15s}
-      .dock-btn svg{width:24px;height:24px;flex:none}
-      .dock-btn:hover{color:var(--ink)}
-      .dock-btn:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
-      .dock-btn[aria-expanded="true"]{color:var(--gold);background:color-mix(in srgb,var(--gold) 12%,transparent)}
-      .dock-label{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-      .dock-badge{position:absolute;top:2px;left:calc(50% + 6px);min-width:18px;padding:0 5px;border-radius:999px;background:var(--bad);
-        color:var(--on-accent);font-size:var(--t-cap);font-weight:700;line-height:18px;text-align:center}
-      .dock-sheet{position:absolute;left:0;right:0;bottom:calc(100% + 8px);max-height:min(55vh,560px);overflow-y:auto;overscroll-behavior:contain;
-        padding:12px 16px 16px;background:var(--surface);border:1px solid var(--line-soft);border-radius:var(--r-card);
-        box-shadow:0 -12px 40px color-mix(in srgb,var(--bg) 80%,transparent);
-        opacity:0;transform:translateY(24px);transition:transform .3s cubic-bezier(.2,.8,.2,1),opacity .2s ease}
-      .dock-sheet{scrollbar-width:thin;scrollbar-color:var(--line-soft) transparent}
-      .dock-sheet::-webkit-scrollbar{width:6px}
-      .dock-sheet::-webkit-scrollbar-track{background:transparent}
-      .dock-sheet::-webkit-scrollbar-thumb{background:var(--line-soft);border-radius:var(--r-ctl)}
-      .dock-sheet.dock-open{opacity:1;transform:none}
-      .dock-sheet:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
-      .dock-sheet-head{display:flex;align-items:center;gap:12px;margin-bottom:12px}
-      .dock-sheet-head .panel-title{margin-right:auto}
-      .dock-sheet .panel{margin:12px 0 0;padding:0;border:0;background:none}
+      /* Nova's feed (Activity) and Ask Nova (Home) */
       .nova-row{display:flex;align-items:flex-start;gap:10px;padding:9px 0;border-bottom:1px solid var(--line-soft);font-size:var(--t-sm)}
       .nova-time{flex:none;min-width:44px;color:var(--ink-faint);font-size:var(--t-cap);padding-top:2px}
       .nova-dot{flex:none;width:8px;height:8px;border-radius:50%;margin-top:6px;background:var(--ink-faint)}
@@ -10857,12 +10776,6 @@ ${this._dockHtml()}`;
       .ask-reply:not(:empty){margin-top:8px;padding:10px 12px;background:var(--surface-2);border-radius:var(--r-tile);font-size:var(--t-sm)}
       .ask-q{color:var(--ink-dim);margin-bottom:4px}
       .ask-reply .mode-chip{margin-top:8px}
-      .nova-foot{margin-top:12px}
-      .more-item{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:48px;padding:12px 4px;background:none;border:0;
-        border-bottom:1px solid var(--line-soft);color:var(--ink);font:inherit;font-size:var(--t-body);text-align:left;cursor:pointer}
-      .more-item::after{content:"›";color:var(--ink-faint);font-size:var(--t-title)}
-      .more-item:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
-      @media (prefers-reduced-motion: reduce){.dock-sheet{transition:none}.dock-btn{transition:none}}
       .chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:16px 20px 20px;border-top:1px solid var(--line-soft);width:100%}
       .chip{display:flex;align-items:center;gap:6px;padding:6px 12px;border-radius:var(--r-card);background:var(--surface-2);
         font-family:var(--font-body);font-size:var(--t-cap);color:var(--ink-dim);border:1px solid var(--line-soft)}

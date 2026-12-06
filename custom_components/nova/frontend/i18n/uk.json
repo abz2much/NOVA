@@ -30,7 +30,6 @@
   "Classifier": "Класифікатор",
   "Cog Escalated": "Когнітивна ескалація",
   "Cognition": "Когніція",
-  "Command Center": "Командний центр",
   "Compute coverage": "Обчислити покриття",
   "Confirm Frigate person with Nova vision before alarming": "Підтвердити людину Frigate зором Nova перед тривогою",
   "Continued conversation": "Продовжена розмова",
@@ -497,7 +496,6 @@
   "Who's home": "Хто вдома",
   "Indoor": "Удома",
   "Ask Nova": "Запитати Nova",
-  "Back to the list": "Назад до списку",
   "I followed up on “{what}”: {answer}": "Я перевірила «{what}»: {answer}",
   "I kept quiet about: {msg}": "Я нічого не сказала про: {msg}",
   "I looked into {change}.": "Я перевірила {change}.",
@@ -506,9 +504,7 @@
   "I sent to your phone: {msg}": "Я надіслала вам на телефон: {msg}",
   "I told you: {msg}": "Я сказала вам: {msg}",
   "I worked on your goal “{title}”: {result}": "Я попрацювала над вашою ціллю «{title}»: {result}",
-  "More": "Більше",
   "Open chat": "Відкрити чат",
-  "See everything": "Показати все",
   "Midnight Signal": "Опівнічний сигнал",
   "Plum Dusk": "Сливові сутінки",
   "Cocoa Bark": "Кора какао",
@@ -1382,5 +1378,9 @@
   "Setup": "Налаштування",
   "Health & Diagnostics": "Стан і діагностика",
   "Menu": "Меню",
-  "Skip to content": "Перейти до вмісту"
+  "Skip to content": "Перейти до вмісту",
+  "Intrusion log": "Журнал вторгнень",
+  "Open intrusion log": "Відкрити журнал вторгнень",
+  "Nova feed": "Стрічка Nova",
+  "Nothing is muted right now. When you ask Nova to stop announcing something, it is listed here so you can turn it back on.": "Зараз нічого не вимкнено. Коли ви просите Nova припинити щось оголошувати, це з'являється тут, щоб ви могли знову ввімкнути."
 }

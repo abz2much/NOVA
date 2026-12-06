@@ -7,12 +7,12 @@
   // phones; the CSS decides which.
   static PLACES = [
     { id: "home", label: "Home", group: "home", path: "", parts: ["dashboard"] },
-    { id: "security", label: "Security", group: "home", path: "security", parts: ["intrusion", "faces"] },
+    { id: "security", label: "Security", group: "home", path: "security", parts: ["intrusion", "faces", "camera_watch"] },
     { id: "energy", label: "Energy", group: "home", path: "energy", parts: ["energy"] },
     { id: "needs", label: "Needs you", group: "nova", path: "needs-you", parts: ["suggestions", "memory"] },
     { id: "chat", label: "Chat", group: "nova", path: "chat", parts: ["chat"] },
-    { id: "activity", label: "Activity", group: "nova", path: "activity", parts: ["logs"] },
-    { id: "knowledge", label: "Knowledge", group: "nova", path: "knowledge", parts: ["memory", "suggestions"] },
+    { id: "activity", label: "Activity", group: "nova", path: "activity", parts: ["logs", "feed"] },
+    { id: "knowledge", label: "Knowledge", group: "nova", path: "knowledge", parts: ["memory", "suggestions", "goals"] },
     { id: "setup", label: "Setup", group: "setup", path: "setup", parts: ["settings", "diagnostics"] },
     { id: "menu", label: "Menu", group: "menu", path: "menu", parts: [] },
   ];
@@ -127,15 +127,23 @@
     }
   }
 
-  _htmlSecurity() { return this._htmlIntrusion() + this._htmlFaces(); }
+  _htmlSecurity() { return this._htmlIntrusion() + this._cameraWatchHtml() + this._htmlFaces(); }
   _htmlNeeds() { return this._htmlSuggestions(); }
-  _htmlActivity() { return this._htmlLogs(); }
-  _htmlKnowledge() { return this._htmlMemory(); }
+  _htmlActivity() {
+    return this._novaFeedHtml() + this._htmlLogs() + ((this._logView || "system") === "intrusion" ? this._htmlIntrusionLog() : "");
+  }
+  _htmlKnowledge() { return this._htmlMemory() + this._goalsHtml(); }
+
+  // True while Setup shows its Health & Diagnostics section.
+  _setupHealthOpen() {
+    return this._currentTab === "setup" && this._settingsSection === "health" && !this._settingsSearch;
+  }
 
   // Setup: the settings, plus sections that are not settings cards (Health
   // & Diagnostics), shown when their entry in the settings list is chosen.
   _htmlSetup() {
     const on = k => !this._settingsSearch && this._settingsSection === k;
     return `${this._htmlSettings()}
-        <div class="setup-extra" data-setup-section="health"${on("health") ? "" : " hidden"}>${on("health") ? this._htmlDiagnostics() : ""}</div>`;
+        <div class="setup-extra" data-setup-section="health"${on("health") ? "" : " hidden"}>${on("health") ? `<div class="grid">${this._cognitiveCoreHtml()}</div>${this._htmlDiagnostics()}` : ""}</div>
+        <div class="setup-extra" data-setup-section="muted"${on("muted") ? "" : " hidden"}>${on("muted") ? `<div class="grid">${this._mutedHtml()}</div>` : ""}</div>`;
   }

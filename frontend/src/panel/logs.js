@@ -48,7 +48,7 @@
       `<button class="mode-chip new-log-filter${(this._logFilter || "all") === f ? " mode-chip-on" : ""}" data-filter="${f}">${f.toUpperCase()}</button>`).join("");
     const view = this._logView || "system";
     const title = view === "decisions" ? "Decisions" : view === "spoken_history" ? "Spoken History"
-      : view === "actions" ? "Actions" : view === "shadow" ? "New path (shadow)" : "System Log";
+      : view === "actions" ? "Actions" : view === "intrusion" ? "Intrusion log" : view === "shadow" ? "New path (shadow)" : "System Log";
     return `
         <div class="panel">
           <div class="panel-head">
@@ -61,9 +61,10 @@
             <button class="mode-chip new-logview${view === "spoken_history" ? " mode-chip-on" : ""}" data-view="spoken_history">Spoken history</button>
             <button class="mode-chip new-logview${view === "actions" ? " mode-chip-on" : ""}" data-view="actions">Actions</button>
             <button class="mode-chip new-logview${view === "shadow" ? " mode-chip-on" : ""}" data-view="shadow">Shadow</button>
+            <button class="mode-chip new-logview${view === "intrusion" ? " mode-chip-on" : ""}" data-view="intrusion">Intrusion log</button>
           </div>
           ${view === "decisions" ? this._htmlDecisionsView() : view === "spoken_history" ? this._htmlSpokenHistoryView()
-            : view === "actions" ? this._htmlActionsView() : view === "shadow" ? this._htmlShadowView() : `
+            : view === "actions" ? this._htmlActionsView() : view === "shadow" ? this._htmlShadowView() : view === "intrusion" ? "" : `
           <div class="cfg-row">
             <input id="newLogSearch" class="cfg-field" style="flex:1" type="text" placeholder="search…" autocomplete="off" value="${this._esc(this._logSearch || "")}">
           </div>

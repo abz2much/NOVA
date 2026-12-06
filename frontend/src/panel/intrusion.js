@@ -16,6 +16,13 @@
           <div id="newIntrBody"><div class="stub-body">Loading…</div></div>
         </div>
 
+        <a class="mode-chip intrusion-log-link" href="${this._esc(this._placeHref("activity", "intrusion"))}">Open intrusion log</a>
+    `;
+  }
+
+  // The intrusion log lives in Activity (9.0.0), under its own view.
+  _htmlIntrusionLog() {
+    return `
         <div class="panel">
           <div class="panel-head">
             <div class="panel-title">Intrusion Log</div>

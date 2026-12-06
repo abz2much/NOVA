@@ -47,6 +47,11 @@
         this._goPlace(link.getAttribute("data-tab"), { push: true });
       });
     });
+    root.querySelector(".intrusion-log-link")?.addEventListener("click", e => {
+      e.preventDefault();
+      this._logView = "intrusion";
+      this._goPlace("activity", { push: true, view: "intrusion" });
+    });
     root.querySelector(".skip-link")?.addEventListener("click", e => {
       e.preventDefault();
       root.getElementById("placeMain")?.focus();
@@ -60,6 +65,7 @@
       else if (logView === "spoken_history") this._fetchSpokenHistory();
       else if (logView === "actions") this._fetchActions();
       else if (logView === "shadow") this._fetchShadow();
+      else if (logView === "intrusion") this._wireIntrusion();
       else {
         // The shell always starts each render on "Loading…" (torn down and
         // rebuilt fresh on every tab/view switch), but the entries fetched
@@ -71,7 +77,13 @@
         this._fetchDebugLog();
       }
     }
-    if (this._shows("diagnostics") && this._settingsSection === "health" && !this._settingsSearch) this._wireDiagnostics();
+    if (this._setupHealthOpen()) {
+      this._wireDiagnostics();
+      if (this._hass && !this._cognitive) {
+        this._hass.callWS({ type: "nova/get_cognitive_status" })
+          .then(res => { this._cognitive = res; this._renderData(); }, () => { this._cognitive = null; });
+      }
+    }
     if (this._shows("memory")) { this._wireMemory(); this._fetchKnowledge(); this._fetchPersonRoutines(); }
     if (this._shows("intrusion")) this._wireIntrusion();
     if (this._shows("faces")) this._wireFaces();
@@ -83,8 +95,7 @@
       if (this._automationInventory === undefined) this._fetchAutomationInventory();
       if (this._automationTrials === undefined) this._fetchAutomationTrials();
     }
-    if (this._shows("dashboard")) {
-      this._wireAnalyzeButton("qaRunAnalysis", "qaAnalysisResult");
+    if (this._shows("goals")) {
       const createGoal = root.getElementById("goalCreate");
       const goalOutcome = root.getElementById("goalOutcome");
       if (createGoal && goalOutcome) createGoal.addEventListener("click", async () => {
@@ -95,6 +106,9 @@
         goalOutcome.value = "";
         createGoal.disabled = false;
       });
+    }
+    if (this._shows("dashboard")) {
+      this._wireAnalyzeButton("qaRunAnalysis", "qaAnalysisResult");
       root.querySelectorAll(".panel [data-svc]").forEach(btn => {
         if (btn._wired) return;
         btn._wired = true;

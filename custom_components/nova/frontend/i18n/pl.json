@@ -30,7 +30,6 @@
   "Classifier": "Klasyfikator",
   "Cog Escalated": "Eskalacja kognitywna",
   "Cognition": "Kognicja",
-  "Command Center": "Centrum dowodzenia",
   "Compute coverage": "Oblicz pokrycie",
   "Confirm Frigate person with Nova vision before alarming": "Potwierdź osobę z Frigate wizją Nova przed alarmem",
   "Continued conversation": "Kontynuacja rozmowy",
@@ -1335,7 +1334,6 @@
   "Who's home": "Kto jest w domu",
   "Indoor": "Wewnątrz",
   "Ask Nova": "Zapytaj Novę",
-  "Back to the list": "Wróć do listy",
   "I followed up on “{what}”: {answer}": "Sprawdziłam „{what}”: {answer}",
   "I kept quiet about: {msg}": "Nic nie powiedziałam o: {msg}",
   "I looked into {change}.": "Sprawdziłam {change}.",
@@ -1344,9 +1342,7 @@
   "I sent to your phone: {msg}": "Wysłałam na Twój telefon: {msg}",
   "I told you: {msg}": "Powiedziałam Ci: {msg}",
   "I worked on your goal “{title}”: {result}": "Pracowałam nad Twoim celem „{title}”: {result}",
-  "More": "Więcej",
   "Open chat": "Otwórz czat",
-  "See everything": "Zobacz wszystko",
   "Midnight Signal": "Sygnał północy",
   "Plum Dusk": "Śliwkowy zmierzch",
   "Cocoa Bark": "Kakaowa kora",
@@ -1382,5 +1378,9 @@
   "Setup": "Konfiguracja",
   "Health & Diagnostics": "Stan i diagnostyka",
   "Menu": "Menu",
-  "Skip to content": "Przejdź do treści"
+  "Skip to content": "Przejdź do treści",
+  "Intrusion log": "Dziennik włamań",
+  "Open intrusion log": "Otwórz dziennik włamań",
+  "Nova feed": "Kanał Novy",
+  "Nothing is muted right now. When you ask Nova to stop announcing something, it is listed here so you can turn it back on.": "Nic nie jest teraz wyciszone. Gdy poprosisz Novę, by przestała coś ogłaszać, pojawi się to tutaj, abyś mógł to ponownie włączyć."
 }

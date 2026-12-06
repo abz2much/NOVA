@@ -168,7 +168,6 @@
   "Cog Escalated": "認知升級次數",
   "Cognition": "認知",
   "Cognitive Core": "認知核心",
-  "Command Center": "指揮中心",
   "Commands": "命令",
   "Compute coverage": "計算覆蓋範圍",
   "Confirm Frigate person with Nova vision before alarming": "報警前先用 Nova 視覺確認 Frigate 偵測到的人",
@@ -1330,7 +1329,6 @@
   "Who's home": "誰在家",
   "Indoor": "室內",
   "Ask Nova": "詢問 Nova",
-  "Back to the list": "返回清單",
   "I followed up on “{what}”: {answer}": "我跟進了「{what}」：{answer}",
   "I kept quiet about: {msg}": "我沒有提起：{msg}",
   "I looked into {change}.": "我查看了 {change}。",
@@ -1339,9 +1337,7 @@
   "I sent to your phone: {msg}": "我已傳送到你的手機：{msg}",
   "I told you: {msg}": "我告訴過你：{msg}",
   "I worked on your goal “{title}”: {result}": "我處理了你的目標「{title}」：{result}",
-  "More": "更多",
   "Open chat": "開啟聊天",
-  "See everything": "查看全部",
   "Midnight Signal": "午夜訊號",
   "Plum Dusk": "梅子暮色",
   "Cocoa Bark": "可可樹皮",
@@ -1377,5 +1373,9 @@
   "Setup": "設定與狀態",
   "Health & Diagnostics": "健康與診斷",
   "Menu": "選單",
-  "Skip to content": "跳至內容"
+  "Skip to content": "跳至內容",
+  "Intrusion log": "入侵日誌",
+  "Open intrusion log": "開啟入侵日誌",
+  "Nova feed": "Nova 動態",
+  "Nothing is muted right now. When you ask Nova to stop announcing something, it is listed here so you can turn it back on.": "目前沒有任何靜音項目。當你要求 Nova 停止播報某件事時，它會列在這裡，方便你重新開啟。"
 }
