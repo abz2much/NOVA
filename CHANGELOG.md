@@ -1,3 +1,8 @@
+## [8.91.1] Visitor still waiting names the area
+
+### Changed
+- **Visitor still waiting says where, not which camera.** It now names the camera's area in Home Assistant ("Alex is still at Front door") instead of the camera's own name ("Alex is still at Front Door Bell Main lens"). It uses the camera's own area, else its device's area; with no area it says the camera's name as before.
+
 ## [8.91.0] A ring is quiet; Nova speaks only if a visitor is still waiting
 
 ### Changed

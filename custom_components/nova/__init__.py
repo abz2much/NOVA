@@ -337,9 +337,9 @@ class _CameraWatch:
     async def _announce_waiting(self, visit: Any) -> None:
         try:
             from . import delivery, persona
-            from .camera import _camera_friendly_name
+            from .camera import camera_place
             hass, entry = self.hass, self.entry
-            place = _camera_friendly_name(hass, visit.camera)
+            place = camera_place(hass, visit.camera)
             who = visit.name or "someone"
             await delivery.async_deliver(hass, delivery.DeliveryRequest(
                 source="doorbell_waiting", entity_id=visit.camera,

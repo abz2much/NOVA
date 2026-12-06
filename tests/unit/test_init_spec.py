@@ -264,7 +264,8 @@ def _install(monkeypatch, load, world: World):
                                           lambda hass: [sync("unsub.camera")]),
             async_auto_analyze_on_event=asyn("auto_analyze"),
             _nest_device_to_camera=lambda hass, dev: world.nest_map.get(dev),
-            _camera_friendly_name=lambda hass, eid: "Porch"),
+            _camera_friendly_name=lambda hass, eid: "Porch",
+            camera_place=lambda hass, eid: "Front door"),
         "briefing": _mod("briefing", async_briefing=asyn("async_briefing")),
         "reminders": _mod("reminders", ReminderWatcher=Reminders),
         "recognition": _mod("recognition", register_recognition_listener=asyn(
@@ -1362,9 +1363,9 @@ async def test_a_camera_without_person_detection_never_speaks(env, monkeypatch):
 
 
 @pytest.mark.parametrize("press_name, seen_name, message", [
-    ("Alex", "", "boss: Alex is still at Porch."),
-    ("", "Alex", "boss: Alex is still at Porch."),
-    ("", "", "boss: someone is still at Porch."),
+    ("Alex", "", "boss: Alex is still at Front door."),
+    ("", "Alex", "boss: Alex is still at Front door."),
+    ("", "", "boss: someone is still at Front door."),
 ])
 async def test_wording(env, monkeypatch, press_name, seen_name, message):
     ring = await _ring_env(env, monkeypatch)

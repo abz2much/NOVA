@@ -456,6 +456,21 @@ def _camera_friendly_name(hass: HomeAssistant, entity_id: str) -> str:
     return entry.name or entry.original_name or entity_id
 
 
+def camera_place(hass: HomeAssistant, entity_id: str) -> str:
+    """The place a camera watches, for speech: the name of its area (its
+    own, else its device's), else the camera's name."""
+    try:
+        from homeassistant.helpers import area_registry as ar
+        from .audio_routing import entity_area
+        area_id = entity_area(hass, entity_id)
+        area = ar.async_get(hass).async_get_area(area_id) if area_id else None
+        if area is not None and area.name:
+            return area.name
+    except Exception as exc:
+        _LOGGER.debug("Nova: no area for %s: %s", entity_id, exc)
+    return _camera_friendly_name(hass, entity_id)
+
+
 def _frigate_camera_name(entity_id: str) -> str:
     """Frigate's name for a camera: the entity id without its domain."""
     return entity_id.split(".", 1)[-1]
