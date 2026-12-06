@@ -297,6 +297,19 @@
         await this._saveSetting("announcement_speakers", JSON.stringify(updated));
       });
     });
+    root.querySelectorAll(".new-doorbell-speaker-toggle").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        const spkId = btn.getAttribute("data-speaker-id");
+        if (!spkId) return;
+        let current = this._data()?.config?.doorbell_waiting_speakers || [];
+        if (typeof current === "string") {
+          try { current = JSON.parse(current); } catch (e) { current = []; } // quiet: a damaged saved list counts as none
+        }
+        if (!Array.isArray(current)) current = [];
+        const updated = current.includes(spkId) ? current.filter(id => id !== spkId) : [...current, spkId];
+        await this._saveSetting("doorbell_waiting_speakers", JSON.stringify(updated));
+      });
+    });
     root.querySelectorAll(".new-notify-service-toggle").forEach(btn => {
       btn.addEventListener("click", async () => {
         const service = btn.getAttribute("data-notify-service");

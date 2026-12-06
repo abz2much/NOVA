@@ -102,6 +102,26 @@
     return `<div class="toggle-list">${rows}</div>`;
   }
 
+  _doorbellSpeakersBody(cfg) {
+    const castDevs = cfg.cast_devices || [];
+    if (!castDevs.length) return "";
+    let selected = cfg.doorbell_waiting_speakers || [];
+    if (typeof selected === "string") {
+      try { selected = JSON.parse(selected); } catch (e) { selected = []; } // quiet: a damaged saved list counts as none
+    }
+    if (!Array.isArray(selected)) selected = [];
+    const rows = castDevs.map(cd => {
+      const on = selected.includes(cd.entity_id);
+      return `
+        <div class="toggle-row">
+          <span class="toggle-label">${this._esc(cd.name)}</span>
+          <span class="toggle-desc">${this._esc(cd.entity_id)}</span>
+          <button class="toggle-btn ${on ? "on" : "off"} new-doorbell-speaker-toggle" data-speaker-id="${this._esc(cd.entity_id)}">${on ? "ON" : "OFF"}</button>
+        </div>`;
+    }).join("");
+    return `<div class="stub-body">Speakers for Visitor still waiting. None chosen: Nova's announcement speakers.</div><div class="toggle-list">${rows}</div>`;
+  }
+
   _notificationsCardBody() {
     const cfg = this._data()?.config || {};
     const svcs = cfg.notify_services_available || [];
@@ -754,7 +774,7 @@
     return `
       <div class="stub-body">Names are Nova-only (HA untouched; blank reverts). Location governs intrusion + outdoor-event filtering — AUTO shows what the heuristics resolve.</div>
       <div class="cfg-row">
-        <label>Camera Watch — auto-analyze doorbell and person events</label>
+        <label>Camera Watch — react to camera detections</label>
         <button class="toggle-btn ${cfg.camera_auto_analyze !== false ? "on" : "off"}" data-cfg-key="camera_auto_analyze" data-cfg-val="${cfg.camera_auto_analyze !== false ? "false" : "true"}">${cfg.camera_auto_analyze !== false ? "ON" : "OFF"}</button>
       </div>
       <div class="cfg-row">
@@ -773,6 +793,11 @@
         <label>Visitor Learning — silently log strangers seen at the door</label>
         <button class="toggle-btn ${cfg.visitor_learning !== false ? "on" : "off"}" data-cfg-key="visitor_learning" data-cfg-val="${cfg.visitor_learning !== false ? "false" : "true"}">${cfg.visitor_learning !== false ? "ON" : "OFF"}</button>
       </div>
+      <div class="cfg-row">
+        <label>Visitor still waiting — speak if a person is still seen a minute after a ring, the door is shut and someone is home</label>
+        <button class="toggle-btn ${cfg.doorbell_waiting_alert === true ? "on" : "off"}" data-cfg-key="doorbell_waiting_alert" data-cfg-val="${cfg.doorbell_waiting_alert === true ? "false" : "true"}">${cfg.doorbell_waiting_alert === true ? "ON" : "OFF"}</button>
+      </div>
+      ${this._doorbellSpeakersBody(cfg)}
       <div class="cfg-row">
         <label>Face recognition source</label>
         <select class="cfg-field" data-cfg-key="recognition_source">${this._optSelect([["off", "Off"], ["both", "Both (Double Take + Frigate)"], ["frigate", "Frigate only (sub_label)"], ["doubletake", "Double Take only"]], cfg.recognition_source || "off")}</select>

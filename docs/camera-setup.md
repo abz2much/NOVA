@@ -30,9 +30,8 @@ Eufy Security is supported and needs no extra setup at all. With the
 [eufy_security HACS integration](https://github.com/fuatakgun/eufy_security)
 or the [Anker eufy Integration](https://github.com/abz2much/anker-eufy-integration)
 in place, Nova finds each Eufy camera and doorbell by itself. It uses the
-device's own sensors for doorbell presses, faces (eufy_security only), and
-packages. It needs no Frigate, no go2rtc and no vision model call for the
-routine cases, such as a known face or a normal delivery. Nova finds the
+device's own signals for doorbell presses, people and faces, and packages. It
+needs no Frigate, no go2rtc and no vision model call. Nova finds the
 device by its unique ID, so renaming it in Home Assistant never breaks it.
 
 Any other camera, such as a generic RTSP or local ONVIF camera, works through
@@ -57,13 +56,17 @@ it finds every Eufy camera and starts watching these sensors directly:
 detection, with no vision model cost for routine events.
 
 With the [Anker eufy Integration](https://github.com/abz2much/anker-eufy-integration)
-instead, Nova watches the doorbell's press event and the `vehicle_detected`,
-`pet_detected`, `package_delivered`, `package_stranded` and `package_taken`
-sensors (since 8.86.0). That integration has no face sensors: its
-`person_detected` fires for anyone, so Nova does not treat it as a known face,
-and Visitor Learning gets nothing from it. A press counts only
-when the event's time is new and under a minute old, so a restart, a reload
-or a rename never rings. A doorbell with two lenses is watched once, through
+instead, Nova watches the doorbell's press event, the detection event and the
+`vehicle_detected`, `pet_detected`, `package_delivered`, `package_stranded`
+and `package_taken` sensors. The detection event says what the camera saw (a
+person, a known face or a stranger) and the name it gave a known face; Nova
+uses both for Visitor Learning, recognition and Visitor still waiting (since
+8.91.0). A press or a detection counts only when the event's time is new and
+under a minute old, so a restart, a reload or a rename never rings.
+
+A doorbell press never makes Nova speak or call an AI. See **Visitor still
+waiting** in [Cameras and faces](cameras-and-faces.md) for the one case where
+Nova speaks after a ring. A doorbell with two lenses is watched once, through
 its main lens.
 
 If you add a camera to Eufy after Nova has started, reload Nova to pick it

@@ -3694,6 +3694,18 @@ if (require.main === module) setTimeout(async () => {
     && !!sRoot.querySelector('.toggle-btn[data-cfg-key="camera_auto_analyze_motion"]')
     && !!sRoot.querySelector('.toggle-btn[data-cfg-key="package_detection"]')
     && !!sRoot.querySelector('.toggle-btn[data-cfg-key="visitor_learning"]')]);
+  // 8.91.0: a ring is silent; "Visitor still waiting" is opt-in with its
+  // own speakers (none chosen: the announcement speakers).
+  checks.push(["settings tab: Visitor still waiting switch is off by default",
+    sRoot.querySelector('.toggle-btn[data-cfg-key="doorbell_waiting_alert"]')?.classList.contains("off") === true]);
+  const bellSpk = sRoot.querySelector('.new-doorbell-speaker-toggle[data-speaker-id="media_player.kitchen_speaker"]');
+  bellSpk?.click();
+  await new Promise(r => setTimeout(r, 20));
+  checks.push(["settings tab: a Visitor still waiting speaker saves doorbell_waiting_speakers",
+    !!bellSpk
+    && _updateConfigCalls.some(c => c.key === "doorbell_waiting_speakers"
+      && c.value === JSON.stringify(["media_player.kitchen_speaker"]))]);
+  sRoot = elNew.shadowRoot;
   const camWatchBtn = sRoot.querySelector('.toggle-btn[data-cfg-key="camera_auto_analyze"]');
   camWatchBtn.click();
   await new Promise(r => setTimeout(r, 20));

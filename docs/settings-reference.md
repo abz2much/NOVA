@@ -94,9 +94,11 @@ and the locks left out of lockdown, are described in
 
 | Setting | Where | What it does |
 | --- | --- | --- |
-| `visitor_learning` | Settings → Cameras | Quietly learns from people at the door. Never spoken. |
+| `visitor_learning` | Settings → Cameras | Quietly logs strangers and known faces the camera reports. Never spoken, and no AI call. |
+| `doorbell_waiting_alert` | Settings → Cameras | Visitor still waiting: speaks only when a person is still seen one to three minutes after a ring, the front door (`arrival_front_door_entity`) has stayed shut and someone is home. Off by default (since 8.91.0). |
+| `doorbell_waiting_speakers` | Settings → Cameras | The speakers for Visitor still waiting. Empty uses the announcement speakers. |
 | `package_detection` | Settings → Cameras | Watches for packages and mail at the door. Off until you turn it on (since 8.41.0). |
-| `vision_daily_limit` | `config.json` only | How many camera analyses Nova may start by itself in a day, over all cameras. 300 by default; 0 means no limit. A doorbell press, a request and the security alarm are never held back. |
+| `vision_daily_limit` | `config.json` only | How many camera analyses Nova may start by itself in a day, over all cameras. 300 by default; 0 means no limit. A request and the security alarm are never held back. A doorbell press makes no analysis. |
 | `ai_prices` | `config.json` only | What you pay for each AI model, so Provider Activity can show an estimated cost. Per million tokens, in your own currency: `{"openai/gpt-4o": {"input": 2.5, "output": 10}}`. The key is `provider/model`, or just the model name. Nova ships no prices, because they change. A model with no price shows no cost. |
 | `ai_price_currency` | `config.json` only | The symbol shown before an estimated cost, up to 8 characters. `$` by default. |
 | `proactive_question_listen` | `config.json` only | Off by default. When on, a spoken alert that ends in a question mark opens the microphone of the satellite in that room for your answer. Never for high or critical alerts. |
