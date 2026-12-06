@@ -35,19 +35,23 @@ def _no_op() -> None:
 class FakeState:
     """One entity's state as Nova reads it.
 
-    With no times given, last_changed and last_updated are the moment the
-    state was made, as when Home Assistant first sets a state. Tests about
+    With no times given, last_changed, last_updated and last_reported are the
+    moment the state was made, as when Home Assistant first sets a state.
+    last_reported moves on every report, even one with the same value, so a
+    steady sensor has an old last_updated and a new last_reported. Tests about
     staleness pass their own times."""
 
-    __slots__ = ("entity_id", "state", "attributes", "last_changed", "last_updated")
+    __slots__ = ("entity_id", "state", "attributes", "last_changed", "last_updated",
+                 "last_reported")
 
     def __init__(self, entity_id: str, state, attributes: dict | None = None,
-                 last_changed=None, last_updated=None):
+                 last_changed=None, last_updated=None, last_reported=None):
         made_at = _utc_now()
         self.entity_id, self.state = entity_id, state
         self.attributes = attributes or {}
         self.last_changed = last_changed or made_at
         self.last_updated = last_updated or last_changed or made_at
+        self.last_reported = last_reported or self.last_updated
 
     def __repr__(self):  # pragma: no cover - only for reading test failures
         return f"<FakeState {self.entity_id}={self.state!r} {self.attributes}>"
@@ -65,10 +69,11 @@ class FakeStates:
         return state
 
     def set(self, entity_id: str, state, last_changed=None, last_updated=None,
-            **attributes) -> FakeState:
+            last_reported=None, **attributes) -> FakeState:
         """Test helper: attributes as keyword arguments."""
         return self._store(FakeState(entity_id, state, attributes,
-                                     last_changed=last_changed, last_updated=last_updated))
+                                     last_changed=last_changed, last_updated=last_updated,
+                                     last_reported=last_reported))
 
     def async_set(self, entity_id: str, state, attributes: dict | None = None,
                   last_changed=None, last_updated=None) -> FakeState:

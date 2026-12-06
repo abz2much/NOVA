@@ -1,3 +1,8 @@
+## [8.90.1] Steady host readings are no longer stale
+
+### Fixed
+- **A host reading that holds steady is no longer marked stale.** Nova judged a reading's age by when its value last changed, so disk, swap and memory pressure, which rarely change, went stale after 10 minutes. Host health then said "partial" on a healthy host and stopped watching those readings, so a slowly filling disk would not raise an alert. Nova now uses when the sensor last reported, which moves on every report even with the same value.
+
 ## [8.90.0] Nothing stale: 90 days at most, handled items hidden
 
 ### Changed

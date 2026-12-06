@@ -303,6 +303,34 @@ def test_read_metric_stale_reading_rejected(hh, registry):
     assert sample.available is False and sample.reason == "stale"
 
 
+def test_a_steady_reading_that_still_reports_is_not_stale(hh, registry):
+    """A value that holds steady (disk, swap, pressure at 0.0) keeps an old
+    last_updated, but System Monitor still reports it every cycle, so
+    last_reported is new. Seen live on 6 Dec 2026: four readings marked stale."""
+    import datetime
+    registry.add(_sysmon_entry("sensor.disk", "disk_use_percent"))
+    hass = FakeHass()
+    now = datetime.datetime.now(datetime.timezone.utc)
+    hass.states.set("sensor.disk", 58.7, unit_of_measurement="%", state_class="measurement",
+                    last_updated=now - datetime.timedelta(minutes=38), last_reported=now)
+    mapping = hh.resolve_mappings(hass, {})["disk_percent"]
+    sample = hh.read_metric(hass, mapping, max_age_seconds=600.0)
+    assert sample.available is True and sample.reason == "ok"
+
+
+def test_without_last_reported_the_age_comes_from_last_updated(hh, registry):
+    import datetime
+    registry.add(_sysmon_entry("sensor.cpu", "processor_use"))
+    hass = FakeHass()
+    old = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=2)
+    state = hass.states.set("sensor.cpu", 50.0, unit_of_measurement="%",
+                            state_class="measurement", last_updated=old)
+    state.last_reported = None
+    mapping = hh.resolve_mappings(hass, {})["cpu_percent"]
+    sample = hh.read_metric(hass, mapping, max_age_seconds=600.0)
+    assert sample.available is False and sample.reason == "stale"
+
+
 def test_read_metric_fresh_reading_accepted(hh, registry):
     registry.add(_sysmon_entry("sensor.cpu", "processor_use"))
     hass = FakeHass()
