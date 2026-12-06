@@ -96,7 +96,7 @@
 
   _goalsHtml() {
     return `
-          <div class="panel">
+          <div class="panel" id="goalsPanel" tabindex="-1">
             <div class="panel-head"><div class="panel-title">Goals</div><div class="panel-meta" id="goalsMeta">—</div></div>
             <div class="goal-list" id="goalList"></div>
             <div class="goal-create">

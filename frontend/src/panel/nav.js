@@ -303,10 +303,24 @@
   _htmlActivity() {
     return this._novaFeedHtml() + this._htmlLogs() + ((this._logView || "system") === "intrusion" ? this._htmlIntrusionLog() : "");
   }
+  // Knowledge's top card (9.1.0): a chip for each part, which brings it into view.
+  _knowledgeJumpHtml() {
+    return `
+        <div class="panel" id="knowledgeJump">
+          <div class="panel-head"><div class="panel-title">Knowledge</div></div>
+          <div class="mode-grid">
+            <button class="mode-chip" data-jump="knowWhat">What Nova Knows</button>
+            <button class="mode-chip" data-jump="newRelationsPanel">Relations</button>
+            <button class="mode-chip" data-jump="knowRoutines">Person Routines</button>
+            <button class="mode-chip" data-jump="goalsPanel">Goals</button>
+            <button class="mode-chip" data-jump="knowAutomations">Automations</button>
+          </div>
+        </div>`;
+  }
   _htmlKnowledge() {
-    return `<div class="panel" id="knowledgeEmpty" hidden><div class="stub-body">Nova learns from what you tell it and from how your home runs. Teach it a fact below, or add a goal.</div></div>`
+    return this._knowledgeJumpHtml() + `<div class="panel" id="knowledgeEmpty" hidden><div class="stub-body">Nova learns from what you tell it and from how your home runs. Teach it a fact below, or add a goal.</div></div>`
       + this._htmlKnowledgeLists()
-      + `<div class="place-pair">${this._goalsHtml()}<div class="place-stack" id="knowAutomations">${this._htmlAutomationsSection()}</div></div>`;
+      + `<div class="place-pair">${this._goalsHtml()}<div class="place-stack" id="knowAutomations" tabindex="-1">${this._htmlAutomationsSection()}</div></div>`;
   }
 
   // True while Setup shows its Health & Diagnostics section.

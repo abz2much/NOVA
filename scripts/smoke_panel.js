@@ -4862,7 +4862,7 @@ if (require.main === module) setTimeout(async () => {
       geometry: "a836aa626ac3def0",
       floorHelpers: "923ab6caa41608ad",   // 8.74.0: an open lock pin takes the theme's red (8.85.2: structural fingerprint)
       editorMarkup: "bcc04281b3147567",   // 8.75.0: plan labels in the main font, sizes and corners on the scale (8.85.2: structural)
-      memoryMarkup: "b884388460cae52e",   // 8.75.1: button labels in normal case (8.85.2: structural; 8.89.4: routine forget button; 9.0.0: split between Needs you and Knowledge, links confirmed in Needs you)
+      memoryMarkup: "109549bf5303abda",   // 8.75.1: button labels in normal case (8.85.2: structural; 8.89.4: routine forget button; 9.0.0: split between Needs you and Knowledge, links confirmed in Needs you; 9.1.0: ids for Knowledge's jump chips)
       intrusionMarkup: "aaf40de222d722ea",   // 9.0.0: log moved to Activity, link inside the Intrusion card; pin covers both
       editorDrag: "eb48d5e0572a8041",   // 8.73.0: a press under 4px is a tap; zoom limits keep the plan's shape
     };

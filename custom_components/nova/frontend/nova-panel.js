@@ -820,10 +820,24 @@ class NovaPanel extends HTMLElement {
   _htmlActivity() {
     return this._novaFeedHtml() + this._htmlLogs() + ((this._logView || "system") === "intrusion" ? this._htmlIntrusionLog() : "");
   }
+  // Knowledge's top card (9.1.0): a chip for each part, which brings it into view.
+  _knowledgeJumpHtml() {
+    return `
+        <div class="panel" id="knowledgeJump">
+          <div class="panel-head"><div class="panel-title">Knowledge</div></div>
+          <div class="mode-grid">
+            <button class="mode-chip" data-jump="knowWhat">What Nova Knows</button>
+            <button class="mode-chip" data-jump="newRelationsPanel">Relations</button>
+            <button class="mode-chip" data-jump="knowRoutines">Person Routines</button>
+            <button class="mode-chip" data-jump="goalsPanel">Goals</button>
+            <button class="mode-chip" data-jump="knowAutomations">Automations</button>
+          </div>
+        </div>`;
+  }
   _htmlKnowledge() {
-    return `<div class="panel" id="knowledgeEmpty" hidden><div class="stub-body">Nova learns from what you tell it and from how your home runs. Teach it a fact below, or add a goal.</div></div>`
+    return this._knowledgeJumpHtml() + `<div class="panel" id="knowledgeEmpty" hidden><div class="stub-body">Nova learns from what you tell it and from how your home runs. Teach it a fact below, or add a goal.</div></div>`
       + this._htmlKnowledgeLists()
-      + `<div class="place-pair">${this._goalsHtml()}<div class="place-stack" id="knowAutomations">${this._htmlAutomationsSection()}</div></div>`;
+      + `<div class="place-pair">${this._goalsHtml()}<div class="place-stack" id="knowAutomations" tabindex="-1">${this._htmlAutomationsSection()}</div></div>`;
   }
 
   // True while Setup shows its Health & Diagnostics section.
@@ -1635,7 +1649,7 @@ class NovaPanel extends HTMLElement {
   // Knowledge (9.0.0): what Nova knows, confirmed relations, person routines.
   _htmlKnowledgeLists() {
     return `
-        <div class="panel">
+        <div class="panel" id="knowWhat" tabindex="-1">
           <div class="panel-head">
             <div class="panel-title">What Nova Knows</div>
             <div class="panel-meta" id="newMemCount">—</div>
@@ -1655,7 +1669,7 @@ class NovaPanel extends HTMLElement {
           <div id="newMemList" class="mem-body"><div class="stub-body">Loading…</div></div>
         </div>
 
-        <div class="panel" id="newRelationsPanel">
+        <div class="panel" id="newRelationsPanel" tabindex="-1">
           <div class="panel-head">
             <div class="panel-title">Relations</div>
             <div class="panel-meta" id="newRelationsCount">—</div>
@@ -1664,7 +1678,7 @@ class NovaPanel extends HTMLElement {
           <div id="newRelationsList" class="mem-body"><div class="stub-body">Loading…</div></div>
         </div>
 
-        <div class="panel">
+        <div class="panel" id="knowRoutines" tabindex="-1">
           <div class="panel-head">
             <div class="panel-title">Person Routines</div>
             <div class="panel-meta">Learned</div>
@@ -7475,6 +7489,14 @@ class NovaPanel extends HTMLElement {
       this._logView = "intrusion";
       this._goPlace("activity", { push: true, view: "intrusion" });
     });
+    // Knowledge's chips bring their part into view and move focus to it.
+    root.querySelectorAll("[data-jump]").forEach(btn => btn.addEventListener("click", () => {
+      const target = root.getElementById(btn.getAttribute("data-jump"));
+      if (!target) return;
+      const still = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      target.scrollIntoView?.({ behavior: still ? "auto" : "smooth", block: "start" });
+      target.focus({ preventScroll: true });
+    }));
     root.querySelector(".skip-link")?.addEventListener("click", e => {
       e.preventDefault();
       root.getElementById("placeMain")?.focus();
@@ -9107,7 +9129,7 @@ class NovaPanel extends HTMLElement {
 
   _goalsHtml() {
     return `
-          <div class="panel">
+          <div class="panel" id="goalsPanel" tabindex="-1">
             <div class="panel-head"><div class="panel-title">Goals</div><div class="panel-meta" id="goalsMeta">—</div></div>
             <div class="goal-list" id="goalList"></div>
             <div class="goal-create">

@@ -57,6 +57,14 @@
       this._logView = "intrusion";
       this._goPlace("activity", { push: true, view: "intrusion" });
     });
+    // Knowledge's chips bring their part into view and move focus to it.
+    root.querySelectorAll("[data-jump]").forEach(btn => btn.addEventListener("click", () => {
+      const target = root.getElementById(btn.getAttribute("data-jump"));
+      if (!target) return;
+      const still = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      target.scrollIntoView?.({ behavior: still ? "auto" : "smooth", block: "start" });
+      target.focus({ preventScroll: true });
+    }));
     root.querySelector(".skip-link")?.addEventListener("click", e => {
       e.preventDefault();
       root.getElementById("placeMain")?.focus();

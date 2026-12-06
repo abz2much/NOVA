@@ -6,7 +6,7 @@
   // Knowledge (9.0.0): what Nova knows, confirmed relations, person routines.
   _htmlKnowledgeLists() {
     return `
-        <div class="panel">
+        <div class="panel" id="knowWhat" tabindex="-1">
           <div class="panel-head">
             <div class="panel-title">What Nova Knows</div>
             <div class="panel-meta" id="newMemCount">—</div>
@@ -26,7 +26,7 @@
           <div id="newMemList" class="mem-body"><div class="stub-body">Loading…</div></div>
         </div>
 
-        <div class="panel" id="newRelationsPanel">
+        <div class="panel" id="newRelationsPanel" tabindex="-1">
           <div class="panel-head">
             <div class="panel-title">Relations</div>
             <div class="panel-meta" id="newRelationsCount">—</div>
@@ -35,7 +35,7 @@
           <div id="newRelationsList" class="mem-body"><div class="stub-body">Loading…</div></div>
         </div>
 
-        <div class="panel">
+        <div class="panel" id="knowRoutines" tabindex="-1">
           <div class="panel-head">
             <div class="panel-title">Person Routines</div>
             <div class="panel-meta">Learned</div>
