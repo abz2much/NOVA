@@ -339,3 +339,34 @@ def test_a_cut_welcome_home_is_spoken_in_whole_sentences(briefing_mod, load, mon
     import asyncio
     asyncio.run(briefing_mod._trigger_briefing("arrival", person_name="Alex"))
     assert [c["text"] for c in briefing_mod._async_announce_calls] == ["Welcome home, sir."]
+
+
+class _FailingProvider(_FakeProvider):
+    def chat(self, messages, tools=None, max_tokens=300, temperature=0.6):
+        self.chat_calls.append({"messages": messages, "tools": tools})
+        raise RuntimeError("HTTP 400 from the provider")
+
+
+@pytest.mark.parametrize("failure", ["empty", "raises"])
+def test_ai_failure_uses_deterministic_fallback(briefing_mod, monkeypatch, failure):
+    if failure == "empty":
+        _wire_provider(monkeypatch, briefing_mod, "")
+    else:
+        provider = _FailingProvider("")
+        _stub_module(
+            monkeypatch, "llm_provider",
+            create_tier_provider=lambda config, tier: provider,
+            create_provider=lambda *a, **k: provider,
+        )
+    hass = _FakeHass()
+    briefing_mod._STATE.hass = hass
+    briefing_mod._STATE.config = {"notify_service": "notify.mobile_app_alex_phone"}
+    briefing_mod._STATE.last_briefing_time = 0
+
+    import asyncio
+    asyncio.run(briefing_mod._trigger_briefing("arrival", person_name="Alex"))
+
+    spoken = briefing_mod._async_announce_calls
+    assert len(spoken) == 1
+    assert spoken[0]["text"].startswith("Welcome home")
+    assert "Twelve degrees and cloudy" in spoken[0]["text"]
