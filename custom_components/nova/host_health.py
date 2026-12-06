@@ -381,7 +381,9 @@ def read_metric(hass, mapping: MappingResult, max_age_seconds: float) -> MetricS
     last_iso = None
     try:
         from homeassistant.util import dt as dt_util
-        last = getattr(state, "last_updated", None)
+        # last_reported moves on every report, even with the same value;
+        # last_updated only on a change, so a steady reading would look stale.
+        last = getattr(state, "last_reported", None) or getattr(state, "last_updated", None)
         if last is not None:
             age = max(0.0, (dt_util.utcnow() - last).total_seconds())
             last_iso = last.isoformat()
