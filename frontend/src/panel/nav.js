@@ -174,11 +174,17 @@
     const groups = NovaPanel.PLACE_GROUPS.map(([g, label]) => `
           <div class="place-group">${this._esc(label)}</div>${places.filter(p => p.group === g).map(p => this._placeLinkHtml(p)).join("")}`).join("");
     const setup = places.find(p => p.id === "setup");
+    return `
+        <nav class="place-nav" aria-label="Nova">
+          <div class="rail-brand"><div class="brand-mark"></div><span class="brand-name">Nova</span></div>${groups}
+          ${this._placeLinkHtml(setup, " nav-tab-apart")}
+        </nav>`;
+  }
+
+  // The phone bar comes after the page, so it is read last.
+  _barHtml() {
     const bar = NovaPanel.BAR.map(id => this._placeLinkHtml(this._place(id), id === "menu" ? " nav-tab-menu" : "", true)).join("");
     return `
-        <nav class="place-nav" aria-label="Nova">${groups}
-          ${this._placeLinkHtml(setup, " nav-tab-apart")}
-        </nav>
         <nav class="place-bar" aria-label="Nova">${bar}</nav>`;
   }
 
@@ -195,8 +201,9 @@
         ${s}.place-bar .nav-tab{flex-direction:column;justify-content:center;gap:2px;min-height:52px;padding:6px 2px;font-size:var(--t-cap);text-align:center}
         ${s}.place-bar .nav-badge{position:absolute;top:2px;left:calc(50% + 4px);margin:0}
         ${s}.place-bar .nav-dot{position:absolute;top:6px;left:calc(50% + 8px);margin:0}
-        ${s}.place-main{padding-bottom:12px}
-        ${s}.footnote{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+        ${s}.place-main{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+        ${s}.place-col{padding:16px 14px 12px}
+        ${s}.topbar .brand-mark{display:block}
         ${s}.nova-notice{bottom:calc(80px + env(safe-area-inset-bottom))}`;
   }
 

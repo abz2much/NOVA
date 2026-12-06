@@ -24,8 +24,9 @@
         .vp-link{min-height:0}
       }
       .wrap{background:var(--page);background-color:var(--bg);color:var(--ink);font-family:var(--font-body);
-        padding:20px 16px 40px;min-height:100vh}
-      .topbar{display:flex;align-items:center;justify-content:space-between;gap:12px 24px;margin-bottom:22px;flex-wrap:wrap;max-width:1340px;margin-inline:auto}
+        padding:0;min-height:100vh}
+      .topbar{display:flex;align-items:center;justify-content:space-between;gap:12px 24px;margin-bottom:16px;flex-wrap:wrap}
+      .topbar .brand-mark{display:none}
       .brand{display:flex;align-items:center;gap:11px}
       .brand-mark{width:26px;height:26px;border-radius:50%;flex:none;
         background:radial-gradient(circle at 34% 30%, color-mix(in srgb,var(--ember) 45%,var(--on-dark)), var(--ember) 48%, var(--orb-deep) 100%);
@@ -299,7 +300,6 @@
       .nova-notice[hidden]{display:none}
       .danger{color:var(--bad-ink);border-color:color-mix(in srgb,var(--bad-strong) 40%,transparent)}
       .danger:hover{border-color:var(--bad);background:color-mix(in srgb,var(--bad-strong) 8%,transparent)}
-      .footnote{max-width:1100px;margin:20px auto 0;text-align:center;font-family:var(--font-body);font-size:var(--t-cap);color:var(--ink-faint)}
       .new-log-entries{max-height:65vh;overflow-y:auto;display:flex;flex-direction:column;gap:1px;margin-top:8px}
       .intr-snap{margin-bottom:10px}
       .intr-img{width:100%;max-width:320px;border-radius:var(--r-tile);border:1px solid var(--line-soft);display:block;margin-bottom:6px}
@@ -326,9 +326,13 @@
       /* Places (9.0.0): the side rail beside the page from 820px up. */
       .skip-link{position:absolute;left:12px;top:-60px;z-index:10;background:var(--surface);color:var(--ink);border:1px solid var(--gold);border-radius:var(--r-ctl);padding:10px 14px;font-size:var(--t-sm);font-weight:600;text-decoration:none}
       .skip-link:focus{top:12px}
-      .place-shell{display:grid;grid-template-columns:208px minmax(0,1fr);gap:20px;max-width:1340px;margin-inline:auto;align-items:start}
+      .place-shell{display:grid;grid-template-columns:220px minmax(0,1fr);align-items:start}
+      .place-col{min-width:0;padding:22px 28px 40px}
       .place-main{min-width:0}
-      .place-nav{position:sticky;top:12px;display:flex;flex-direction:column;gap:2px;background:color-mix(in srgb,var(--glass) 14%,transparent);border:1px solid color-mix(in srgb,var(--glass) 22%,transparent);border-radius:var(--r-card);padding:10px 8px}
+      .place-main :is(.hero,.grid,.onboarding-card,.dashboard-pair,.settings-toolbar,.settings-grid){max-width:none}
+      .place-nav{position:sticky;top:0;box-sizing:border-box;height:100vh;overflow-y:auto;display:flex;flex-direction:column;gap:2px;background:color-mix(in srgb,var(--glass) 8%,transparent);border-right:1px solid color-mix(in srgb,var(--glass) 22%,transparent);padding:22px 14px}
+      .rail-brand{display:flex;align-items:center;gap:11px;padding:0 10px 14px}
+      .rail-brand .brand-name{font-size:var(--t-title)}
       .place-group{font-size:var(--t-cap);font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-faint);padding:10px 10px 4px}
       .nav-tab{display:flex;align-items:center;gap:10px;font-family:var(--font-body);font-size:var(--t-sm);font-weight:600;padding:8px 10px;border-radius:var(--r-ctl);
         border:none;background:transparent;color:var(--ink-dim);cursor:pointer;text-decoration:none;position:relative;min-height:44px}
@@ -342,9 +346,10 @@
       .nav-badge[hidden],.nav-dot[hidden]{display:none}
       .nav-tab[aria-current="page"] .nav-dot{box-shadow:0 0 0 2px var(--on-accent)}
       #needsSuggestions .mode-chip,#newPendingList .mode-chip,#newRelationsPending .mode-chip{min-height:44px}
-      .nav-tab-apart{margin-top:14px;border-top:1px solid color-mix(in srgb,var(--glass) 22%,transparent);padding-top:12px}
+      .nav-tab-apart{margin-top:auto;border-top:1px solid color-mix(in srgb,var(--glass) 22%,transparent);padding-top:12px}
       .place-bar{display:none}
       .menu-list .nav-tab{min-height:48px}
+      .menu-list .nav-tab-apart{margin-top:14px}
       /* Below 820px of screen, or when Home Assistant says narrow, a bottom
          bar replaces the rail. It is fixed to the screen, so these use the
          screen width: a container query would contain the bar instead. */

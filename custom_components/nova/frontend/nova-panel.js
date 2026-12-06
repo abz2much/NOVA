@@ -418,24 +418,24 @@ class NovaPanel extends HTMLElement {
       <style>${this._css()}</style>
       <div class="wrap${this._narrow ? " narrow" : ""}">
         <a class="skip-link" href="#placeMain">Skip to content</a>
-        <div class="topbar">
-          <div class="brand">
-            <div class="brand-mark"></div>
-            <div>
-              <div class="brand-name">Nova</div>
-              <div class="brand-tag">${this._esc(this._place().label)}</div>
-            </div>
-          </div>
-          <button class="lockdown-control" id="lockdownControl" hidden></button>
-        </div>
         <div class="place-shell">${this._navHtml()}
-          <main class="place-main" id="placeMain" tabindex="-1">
-            <h1 class="place-title sr-only" tabindex="-1">${this._esc(this._place().label)}</h1>
-        ${this._placeBodyHtml()}
-          </main>
+          <div class="place-col">
+            <div class="topbar">
+              <div class="brand">
+                <div class="brand-mark"></div>
+                <div>
+                  <div class="brand-name">Nova</div>
+                  <div class="brand-tag">${this._esc(this._currentTab === "home" || !this._currentTab ? "Command Center" : this._place().label)}</div>
+                </div>
+              </div>
+              <button class="lockdown-control" id="lockdownControl" hidden></button>
+            </div>
+            <main class="place-main" id="placeMain" tabindex="-1">
+              <h1 class="place-title sr-only" tabindex="-1">${this._esc(this._place().label)}</h1>
+          ${this._placeBodyHtml()}
+            </main>
+          </div>${this._barHtml()}
         </div>
-
-        <div class="footnote">NOVA COMMAND CENTER</div>
         <div class="nova-notice" id="novaNotice" role="status" aria-live="polite" hidden></div>
       </div>
     `;
@@ -691,11 +691,17 @@ class NovaPanel extends HTMLElement {
     const groups = NovaPanel.PLACE_GROUPS.map(([g, label]) => `
           <div class="place-group">${this._esc(label)}</div>${places.filter(p => p.group === g).map(p => this._placeLinkHtml(p)).join("")}`).join("");
     const setup = places.find(p => p.id === "setup");
+    return `
+        <nav class="place-nav" aria-label="Nova">
+          <div class="rail-brand"><div class="brand-mark"></div><span class="brand-name">Nova</span></div>${groups}
+          ${this._placeLinkHtml(setup, " nav-tab-apart")}
+        </nav>`;
+  }
+
+  // The phone bar comes after the page, so it is read last.
+  _barHtml() {
     const bar = NovaPanel.BAR.map(id => this._placeLinkHtml(this._place(id), id === "menu" ? " nav-tab-menu" : "", true)).join("");
     return `
-        <nav class="place-nav" aria-label="Nova">${groups}
-          ${this._placeLinkHtml(setup, " nav-tab-apart")}
-        </nav>
         <nav class="place-bar" aria-label="Nova">${bar}</nav>`;
   }
 
@@ -712,8 +718,9 @@ class NovaPanel extends HTMLElement {
         ${s}.place-bar .nav-tab{flex-direction:column;justify-content:center;gap:2px;min-height:52px;padding:6px 2px;font-size:var(--t-cap);text-align:center}
         ${s}.place-bar .nav-badge{position:absolute;top:2px;left:calc(50% + 4px);margin:0}
         ${s}.place-bar .nav-dot{position:absolute;top:6px;left:calc(50% + 8px);margin:0}
-        ${s}.place-main{padding-bottom:12px}
-        ${s}.footnote{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+        ${s}.place-main{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+        ${s}.place-col{padding:16px 14px 12px}
+        ${s}.topbar .brand-mark{display:block}
         ${s}.nova-notice{bottom:calc(80px + env(safe-area-inset-bottom))}`;
   }
 
@@ -10920,8 +10927,9 @@ class NovaPanel extends HTMLElement {
         .vp-link{min-height:0}
       }
       .wrap{background:var(--page);background-color:var(--bg);color:var(--ink);font-family:var(--font-body);
-        padding:20px 16px 40px;min-height:100vh}
-      .topbar{display:flex;align-items:center;justify-content:space-between;gap:12px 24px;margin-bottom:22px;flex-wrap:wrap;max-width:1340px;margin-inline:auto}
+        padding:0;min-height:100vh}
+      .topbar{display:flex;align-items:center;justify-content:space-between;gap:12px 24px;margin-bottom:16px;flex-wrap:wrap}
+      .topbar .brand-mark{display:none}
       .brand{display:flex;align-items:center;gap:11px}
       .brand-mark{width:26px;height:26px;border-radius:50%;flex:none;
         background:radial-gradient(circle at 34% 30%, color-mix(in srgb,var(--ember) 45%,var(--on-dark)), var(--ember) 48%, var(--orb-deep) 100%);
@@ -11195,7 +11203,6 @@ class NovaPanel extends HTMLElement {
       .nova-notice[hidden]{display:none}
       .danger{color:var(--bad-ink);border-color:color-mix(in srgb,var(--bad-strong) 40%,transparent)}
       .danger:hover{border-color:var(--bad);background:color-mix(in srgb,var(--bad-strong) 8%,transparent)}
-      .footnote{max-width:1100px;margin:20px auto 0;text-align:center;font-family:var(--font-body);font-size:var(--t-cap);color:var(--ink-faint)}
       .new-log-entries{max-height:65vh;overflow-y:auto;display:flex;flex-direction:column;gap:1px;margin-top:8px}
       .intr-snap{margin-bottom:10px}
       .intr-img{width:100%;max-width:320px;border-radius:var(--r-tile);border:1px solid var(--line-soft);display:block;margin-bottom:6px}
@@ -11222,9 +11229,13 @@ class NovaPanel extends HTMLElement {
       /* Places (9.0.0): the side rail beside the page from 820px up. */
       .skip-link{position:absolute;left:12px;top:-60px;z-index:10;background:var(--surface);color:var(--ink);border:1px solid var(--gold);border-radius:var(--r-ctl);padding:10px 14px;font-size:var(--t-sm);font-weight:600;text-decoration:none}
       .skip-link:focus{top:12px}
-      .place-shell{display:grid;grid-template-columns:208px minmax(0,1fr);gap:20px;max-width:1340px;margin-inline:auto;align-items:start}
+      .place-shell{display:grid;grid-template-columns:220px minmax(0,1fr);align-items:start}
+      .place-col{min-width:0;padding:22px 28px 40px}
       .place-main{min-width:0}
-      .place-nav{position:sticky;top:12px;display:flex;flex-direction:column;gap:2px;background:color-mix(in srgb,var(--glass) 14%,transparent);border:1px solid color-mix(in srgb,var(--glass) 22%,transparent);border-radius:var(--r-card);padding:10px 8px}
+      .place-main :is(.hero,.grid,.onboarding-card,.dashboard-pair,.settings-toolbar,.settings-grid){max-width:none}
+      .place-nav{position:sticky;top:0;box-sizing:border-box;height:100vh;overflow-y:auto;display:flex;flex-direction:column;gap:2px;background:color-mix(in srgb,var(--glass) 8%,transparent);border-right:1px solid color-mix(in srgb,var(--glass) 22%,transparent);padding:22px 14px}
+      .rail-brand{display:flex;align-items:center;gap:11px;padding:0 10px 14px}
+      .rail-brand .brand-name{font-size:var(--t-title)}
       .place-group{font-size:var(--t-cap);font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-faint);padding:10px 10px 4px}
       .nav-tab{display:flex;align-items:center;gap:10px;font-family:var(--font-body);font-size:var(--t-sm);font-weight:600;padding:8px 10px;border-radius:var(--r-ctl);
         border:none;background:transparent;color:var(--ink-dim);cursor:pointer;text-decoration:none;position:relative;min-height:44px}
@@ -11238,9 +11249,10 @@ class NovaPanel extends HTMLElement {
       .nav-badge[hidden],.nav-dot[hidden]{display:none}
       .nav-tab[aria-current="page"] .nav-dot{box-shadow:0 0 0 2px var(--on-accent)}
       #needsSuggestions .mode-chip,#newPendingList .mode-chip,#newRelationsPending .mode-chip{min-height:44px}
-      .nav-tab-apart{margin-top:14px;border-top:1px solid color-mix(in srgb,var(--glass) 22%,transparent);padding-top:12px}
+      .nav-tab-apart{margin-top:auto;border-top:1px solid color-mix(in srgb,var(--glass) 22%,transparent);padding-top:12px}
       .place-bar{display:none}
       .menu-list .nav-tab{min-height:48px}
+      .menu-list .nav-tab-apart{margin-top:14px}
       /* Below 820px of screen, or when Home Assistant says narrow, a bottom
          bar replaces the rail. It is fixed to the screen, so these use the
          screen width: a container query would contain the bar instead. */

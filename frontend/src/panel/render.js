@@ -183,24 +183,24 @@
       <style>${this._css()}</style>
       <div class="wrap${this._narrow ? " narrow" : ""}">
         <a class="skip-link" href="#placeMain">Skip to content</a>
-        <div class="topbar">
-          <div class="brand">
-            <div class="brand-mark"></div>
-            <div>
-              <div class="brand-name">Nova</div>
-              <div class="brand-tag">${this._esc(this._place().label)}</div>
-            </div>
-          </div>
-          <button class="lockdown-control" id="lockdownControl" hidden></button>
-        </div>
         <div class="place-shell">${this._navHtml()}
-          <main class="place-main" id="placeMain" tabindex="-1">
-            <h1 class="place-title sr-only" tabindex="-1">${this._esc(this._place().label)}</h1>
-        ${this._placeBodyHtml()}
-          </main>
+          <div class="place-col">
+            <div class="topbar">
+              <div class="brand">
+                <div class="brand-mark"></div>
+                <div>
+                  <div class="brand-name">Nova</div>
+                  <div class="brand-tag">${this._esc(this._currentTab === "home" || !this._currentTab ? "Command Center" : this._place().label)}</div>
+                </div>
+              </div>
+              <button class="lockdown-control" id="lockdownControl" hidden></button>
+            </div>
+            <main class="place-main" id="placeMain" tabindex="-1">
+              <h1 class="place-title sr-only" tabindex="-1">${this._esc(this._place().label)}</h1>
+          ${this._placeBodyHtml()}
+            </main>
+          </div>${this._barHtml()}
         </div>
-
-        <div class="footnote">NOVA COMMAND CENTER</div>
         <div class="nova-notice" id="novaNotice" role="status" aria-live="polite" hidden></div>
       </div>
     `;
