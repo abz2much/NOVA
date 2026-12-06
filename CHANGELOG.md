@@ -1,3 +1,20 @@
+## [9.1.0] The panel matches the mockup
+
+### Changed
+- **The rail runs the full height of the page**, with Nova's mark and name at the top, and the page title sits beside it. Cards now fill the width beside the rail. On Home the title reads **Command Center**; on other places it names the place. The footer line is gone.
+- **Home**: Ask Nova is a plain row. **Operational Mode** has its own card beside Quick Actions.
+- **Cards on Home** no longer shows a card that is already orbiting Nova (security, who is home, energy, indoor, weather).
+- **Cards sit side by side** where the mockup pairs them: Faces and Residents in Security; Today and Battery, then Outlook and Appliances in Energy, with Energy Management last; Goals and your automations in Knowledge.
+- **Activity** has one card at the top with every view, Nova feed first. Activity now opens on the **Nova feed**; old links that name a log view still open that view.
+- **Knowledge** has a card at the top with a chip for each part. A chip scrolls to that part and moves focus to it.
+- **Phone bar**: the current place is shown as coloured text. **Menu** shows Energy's live figure and the number of Setup problems.
+
+### Added
+- **Needs you** has a summary card: how many things wait for your yes, a line on what they are, and filters for All, Suggestions, Facts and Links. Problems Setup Doctor found are listed there too, with **Open in Setup**. When you open Needs you and Setup Doctor has not run yet, Nova runs it once; it only reads.
+
+### Fixed
+- The Needs you badge in the rail now counts the same things as the Needs you summary.
+
 ## [9.0.0] Eight places, one menu
 
 ### Breaking

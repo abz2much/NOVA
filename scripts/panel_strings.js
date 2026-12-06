@@ -148,8 +148,14 @@ async function renderStrings(window, hass, isLiteral) {
   el._render();
   await new Promise(r => setTimeout(r, 150));
   collect(el.shadowRoot);
-  el._logView = "intrusion";
+  // Activity opens on Nova's feed (9.1.0), so its System log view and its
+  // intrusion log view are opened here.
+  el._logView = "system";
   el._goPlace("activity");
+  await new Promise(r => setTimeout(r, 150));
+  collect(el.shadowRoot);
+  el._logView = "intrusion";
+  el._render();
   await new Promise(r => setTimeout(r, 150));
   collect(el.shadowRoot);
   el.remove();

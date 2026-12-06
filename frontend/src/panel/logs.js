@@ -43,10 +43,34 @@
     return `<svg class="log-ico" viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
   }
 
+  // The Activity view showing now (9.1.0): Nova's feed unless one is picked.
+  _logViewNow() {
+    return this._logView || "feed";
+  }
+
+  // Activity's top card (9.1.0): every view, Nova's feed first.
+  _activityHeadHtml() {
+    const view = this._logViewNow();
+    const chip = (id, label) => `<button class="mode-chip new-logview${view === id ? " mode-chip-on" : ""}" data-view="${id}">${label}</button>`;
+    return `
+        <div class="panel" id="activityHead">
+          <div class="panel-head"><div class="panel-title">Activity</div></div>
+          <div class="mode-grid">
+            ${chip("feed", "Nova feed")}
+            ${chip("decisions", "Decisions")}
+            ${chip("spoken_history", "Spoken history")}
+            ${chip("actions", "Actions")}
+            ${chip("intrusion", "Intrusion log")}
+            ${chip("system", "System log")}
+            ${chip("shadow", "Shadow")}
+          </div>
+        </div>`;
+  }
+
   _htmlLogs() {
     const filterChips = NovaPanel.LOG_FILTERS.map(f =>
       `<button class="mode-chip new-log-filter${(this._logFilter || "all") === f ? " mode-chip-on" : ""}" data-filter="${f}">${f.toUpperCase()}</button>`).join("");
-    const view = this._logView || "system";
+    const view = this._logViewNow();
     const title = view === "decisions" ? "Decisions" : view === "spoken_history" ? "Spoken History"
       : view === "actions" ? "Actions" : view === "intrusion" ? "Intrusion log" : view === "shadow" ? "New path (shadow)" : "System Log";
     return `
@@ -54,14 +78,6 @@
           <div class="panel-head">
             <div class="panel-title">${title}</div>
             <div class="panel-meta">Nova internal</div>
-          </div>
-          <div class="mode-grid">
-            <button class="mode-chip new-logview${view === "system" ? " mode-chip-on" : ""}" data-view="system">System log</button>
-            <button class="mode-chip new-logview${view === "decisions" ? " mode-chip-on" : ""}" data-view="decisions">Decisions</button>
-            <button class="mode-chip new-logview${view === "spoken_history" ? " mode-chip-on" : ""}" data-view="spoken_history">Spoken history</button>
-            <button class="mode-chip new-logview${view === "actions" ? " mode-chip-on" : ""}" data-view="actions">Actions</button>
-            <button class="mode-chip new-logview${view === "shadow" ? " mode-chip-on" : ""}" data-view="shadow">Shadow</button>
-            <button class="mode-chip new-logview${view === "intrusion" ? " mode-chip-on" : ""}" data-view="intrusion">Intrusion log</button>
           </div>
           ${view === "decisions" ? this._htmlDecisionsView() : view === "spoken_history" ? this._htmlSpokenHistoryView()
             : view === "actions" ? this._htmlActionsView() : view === "shadow" ? this._htmlShadowView() : view === "intrusion" ? "" : `
@@ -621,14 +637,14 @@
         this._logView = btn.getAttribute("data-view");
         // The address keeps the view, so a refresh or a shared link opens it.
         try {
-          const href = this._placeHref("activity", this._logView === "system" ? null : this._logView);
+          const href = this._placeHref("activity", this._logView === "feed" ? null : this._logView);
           window.history.replaceState(null, "", href);
           window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: true } }));
         } catch (err) { this._fail(err, "change address"); }
         this._render();
       });
     });
-    if ((this._logView || "system") === "decisions") {
+    if (this._logViewNow() === "decisions") {
       const unjudgedBtn = root.getElementById("newDecUnjudged");
       if (unjudgedBtn) {
         unjudgedBtn.addEventListener("click", () => {
@@ -640,9 +656,9 @@
       if (loadMoreBtn) loadMoreBtn.addEventListener("click", () => this._fetchDecisions(false));
       return;
     }
-    if ((this._logView || "system") === "spoken_history") return;
-    if ((this._logView || "system") === "shadow") return;
-    if ((this._logView || "system") === "actions") {
+    if (this._logViewNow() === "spoken_history") return;
+    if (this._logViewNow() === "shadow") return;
+    if (this._logViewNow() === "actions") {
       const loadMoreBtn = root.getElementById("newActionLoadMore");
       if (loadMoreBtn) loadMoreBtn.addEventListener("click", () => this._fetchActions(false));
       return;

@@ -2,7 +2,7 @@
  * frontend/src/. Edit the sources there, then run the build. */
 /*
  * Nova Command Center Panel.
- * v9.0.0
+ * v9.1.0
  *
  * Started life as "Command Center" — a genuinely separate implementation
  * from the original Classic UI, built with full creative freedom over
@@ -83,7 +83,7 @@ class NovaPanel extends HTMLElement {
   connectedCallback() {
     if (!window.__novaBannerLogged) {
       window.__novaBannerLogged = true;
-      console.log("%c Nova Panel %c v9.0.0 ",
+      console.log("%c Nova Panel %c v9.1.0 ",
         "color: #f4b860; background: #1e0d06; padding: 2px 6px;",   // colour-ok: the browser console banner, not the panel
         "color: #e2542f; background: #050403; padding: 2px 6px;");   // colour-ok: the browser console banner, not the panel
     }
@@ -418,24 +418,24 @@ class NovaPanel extends HTMLElement {
       <style>${this._css()}</style>
       <div class="wrap${this._narrow ? " narrow" : ""}">
         <a class="skip-link" href="#placeMain">Skip to content</a>
-        <div class="topbar">
-          <div class="brand">
-            <div class="brand-mark"></div>
-            <div>
-              <div class="brand-name">Nova</div>
-              <div class="brand-tag">${this._esc(this._place().label)}</div>
-            </div>
-          </div>
-          <button class="lockdown-control" id="lockdownControl" hidden></button>
-        </div>
         <div class="place-shell">${this._navHtml()}
-          <main class="place-main" id="placeMain" tabindex="-1">
-            <h1 class="place-title sr-only" tabindex="-1">${this._esc(this._place().label)}</h1>
-        ${this._placeBodyHtml()}
-          </main>
+          <div class="place-col">
+            <div class="topbar">
+              <div class="brand">
+                <div class="brand-mark"></div>
+                <div>
+                  <div class="brand-name">Nova</div>
+                  <div class="brand-tag">${this._esc(this._currentTab === "home" || !this._currentTab ? "Command Center" : this._place().label)}</div>
+                </div>
+              </div>
+              <button class="lockdown-control" id="lockdownControl" hidden></button>
+            </div>
+            <main class="place-main" id="placeMain" tabindex="-1">
+              <h1 class="place-title sr-only" tabindex="-1">${this._esc(this._place().label)}</h1>
+          ${this._placeBodyHtml()}
+            </main>
+          </div>${this._barHtml()}
         </div>
-
-        <div class="footnote">NOVA COMMAND CENTER</div>
         <div class="nova-notice" id="novaNotice" role="status" aria-live="polite" hidden></div>
       </div>
     `;
@@ -531,7 +531,7 @@ class NovaPanel extends HTMLElement {
     { id: "activity", label: "Activity", group: "nova", path: "activity", parts: ["logs", "feed"] },
     { id: "knowledge", label: "Knowledge", group: "nova", path: "knowledge", parts: ["memory", "automations", "goals"] },
     { id: "setup", label: "Setup", group: "setup", path: "setup", parts: ["settings", "diagnostics"] },
-    { id: "menu", label: "Menu", group: "menu", path: "menu", parts: [] },
+    { id: "menu", label: "Menu", group: "menu", path: "menu", parts: ["menu"] },
   ];
   static PLACE_GROUPS = [["home", "Home"], ["nova", "Nova"]];
   static PLACE_ICONS = {
@@ -576,9 +576,9 @@ class NovaPanel extends HTMLElement {
   // including Back, Forward and a refresh.
   _routeChanged() {
     const { id, view } = this._placeFromRoute(this._route);
-    // Activity's log view lives in the address; none means System.
-    const viewChanged = id === "activity" && (view || "system") !== (this._logView || "system");
-    if (id === "activity") this._logView = view || "system";
+    // Activity's view lives in the address; none means Nova's feed (9.1.0).
+    const viewChanged = id === "activity" && (view || "feed") !== this._logViewNow();
+    if (id === "activity") this._logView = view || "feed";
     if (!this._renderedOnce) { this._currentTab = id; return; }
     if (id !== this._currentTab) this._goPlace(id);
     else if (viewChanged) this._render();
@@ -620,32 +620,27 @@ class NovaPanel extends HTMLElement {
     return `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NovaPanel.PLACE_ICONS[id] || ""}</svg>`;
   }
 
-  _placeLinkHtml(p, extra = "", bar = false) {
+  _placeLinkHtml(p, extra = "", bar = false, value = false) {
     const on = p.id === this._currentTab;
     const mark = p.id === "needs" ? '<span class="nav-badge" aria-hidden="true" hidden></span>'
       : NovaPanel.DOT_PLACES.includes(p.id) ? '<span class="nav-dot" aria-hidden="true" hidden></span>' : "";
-    return `<a class="nav-tab${extra}" data-tab="${p.id}"${bar ? ' data-bar="1"' : ""} href="${this._esc(this._placeHref(p.id))}"${on ? ' aria-current="page"' : ""}>${this._placeIcon(p.id)}<span class="nav-label">${this._esc(p.label)}</span>${mark}</a>`;
+    return `<a class="nav-tab${extra}" data-tab="${p.id}"${bar ? ' data-bar="1"' : ""} href="${this._esc(this._placeHref(p.id))}"${on ? ' aria-current="page"' : ""}>${this._placeIcon(p.id)}<span class="nav-label">${this._esc(p.label)}</span>${value ? '<span class="nav-value"></span>' : mark}</a>`;
   }
 
   // ─── Badges (9.0.0) ───────────────────────────────────────────────────
   // Needs you shows how many things wait for a yes. Security, Setup and the
   // phone's Menu show a dot when they need a look. All from the panel data
-  // the page already polls; Setup's dot only from a Setup Doctor result
-  // already fetched, since that check makes a real LLM/TTS probe.
+  // the page already polls; Setup's dot from a Setup Doctor result once
+  // one is fetched (by the welcome card, Needs you or Setup's Health).
   static DOT_PLACES = ["security", "setup", "menu"];
   static MENU_PLACES = ["energy", "activity", "knowledge", "setup"];
-
-  _needsCount(d) {
-    const n = v => Number(v) || 0;
-    return n(d?.suggestions?.length) + n(d?.knowledge?.pending) + n(d?.knowledge?.relations?.pending);
-  }
 
   _placeDots(d) {
     const states = this._hass?.states || {};
     const alarm = (d?.config?.alarm_panels || []).some(p => states[p?.entity_id]?.state === "triggered");
     const dots = {
       security: d?.intrusion?.active === true || alarm,
-      setup: (this._setupHealth?.checks || []).some(c => c?.status === "warn" || c?.status === "down"),
+      setup: this._setupProblems().length > 0,
     };
     dots.menu = NovaPanel.MENU_PLACES.some(id => dots[id] === true);
     return dots;
@@ -654,7 +649,7 @@ class NovaPanel extends HTMLElement {
   _badgeUpdate() {
     const root = this.shadowRoot;
     const d = this._liveData || {};
-    const count = this._needsCount(d);
+    const count = this._needsCounts().all;   // the same count as Needs you's summary (9.1.0)
     const dots = this._placeDots(d);
     root?.querySelectorAll(".nav-tab[data-tab]").forEach(a => {
       const id = a.getAttribute("data-tab");
@@ -673,6 +668,13 @@ class NovaPanel extends HTMLElement {
       }
       if (label) a.setAttribute("aria-label", label); else a.removeAttribute("aria-label");   // i18n-ok: built with _t above
     });
+    // The phone's Menu (9.1.0): Energy's figure as it orbits Nova, and
+    // Setup Doctor's problems.
+    const energyValue = root?.querySelector('.menu-list .nav-tab[data-tab="energy"] .nav-value');
+    if (energyValue) this._setText(energyValue, this._orbitEnergy ? ((this._orbitValues(this._orbitEnergy).energy || [])[0] || "") : "");
+    const setupValue = root?.querySelector('.menu-list .nav-tab[data-tab="setup"] .nav-value');
+    const problems = this._setupProblems().length;
+    if (setupValue) this._setText(setupValue, problems ? this._t(problems === 1 ? "{count} problem" : "{count} problems", { count: problems }) : "");
     // Say so once each time the count goes up, not on every poll, and not
     // for what was already waiting when the page opened.
     if (this._needsSeen !== undefined && count > this._needsSeen) {
@@ -691,11 +693,17 @@ class NovaPanel extends HTMLElement {
     const groups = NovaPanel.PLACE_GROUPS.map(([g, label]) => `
           <div class="place-group">${this._esc(label)}</div>${places.filter(p => p.group === g).map(p => this._placeLinkHtml(p)).join("")}`).join("");
     const setup = places.find(p => p.id === "setup");
+    return `
+        <nav class="place-nav" aria-label="Nova">
+          <div class="rail-brand"><div class="brand-mark"></div><span class="brand-name">Nova</span></div>${groups}
+          ${this._placeLinkHtml(setup, " nav-tab-apart")}
+        </nav>`;
+  }
+
+  // The phone bar comes after the page, so it is read last.
+  _barHtml() {
     const bar = NovaPanel.BAR.map(id => this._placeLinkHtml(this._place(id), id === "menu" ? " nav-tab-menu" : "", true)).join("");
     return `
-        <nav class="place-nav" aria-label="Nova">${groups}
-          ${this._placeLinkHtml(setup, " nav-tab-apart")}
-        </nav>
         <nav class="place-bar" aria-label="Nova">${bar}</nav>`;
   }
 
@@ -707,30 +715,41 @@ class NovaPanel extends HTMLElement {
         ${s}.place-shell{grid-template-columns:minmax(0,1fr)}
         ${s}.place-nav{display:none}
         ${s}.place-bar{position:fixed;left:0;right:0;bottom:0;z-index:15;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;
-          padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--bg) 94%,transparent);
+          padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:var(--surface);
           border-top:1px solid color-mix(in srgb,var(--glass) 22%,transparent);box-shadow:0 -8px 24px color-mix(in srgb,var(--shadow) 30%,transparent)}
         ${s}.place-bar .nav-tab{flex-direction:column;justify-content:center;gap:2px;min-height:52px;padding:6px 2px;font-size:var(--t-cap);text-align:center}
+        ${s}.place-bar .nav-tab[aria-current="page"]{background:none;box-shadow:none;color:var(--gold)}
         ${s}.place-bar .nav-badge{position:absolute;top:2px;left:calc(50% + 4px);margin:0}
         ${s}.place-bar .nav-dot{position:absolute;top:6px;left:calc(50% + 8px);margin:0}
-        ${s}.place-main{padding-bottom:12px}
-        ${s}.footnote{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+        ${s}.place-main{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+        ${s}.place-col{padding:16px 14px 12px}
+        ${s}.topbar .brand-mark{display:block}
         ${s}.nova-notice{bottom:calc(80px + env(safe-area-inset-bottom))}`;
   }
 
   // Menu: on a phone, the places that are not in the bar, grouped as in
   // the rail. A full page, so it also works from its address on a wide
   // screen.
+  // Menu's Energy figure: read when Menu opens, at most once a minute.
+  async _menuEnergyRead() {
+    if (this._orbitEnergy && this._orbitEnergyAt && Date.now() - this._orbitEnergyAt < 60000) { this._badgeUpdate(); return; }
+    this._orbitEnergyAt = Date.now();
+    try { this._orbitEnergy = await this._presentEnergyData(); }
+    catch (_) { this._orbitEnergy = null; }   // quiet: no figure, the row shows its name only
+    this._badgeUpdate();
+  }
+
   _htmlMenu() {
     const inMenu = NovaPanel.MENU_PLACES;
     const groups = NovaPanel.PLACE_GROUPS.map(([g, label]) => {
       const items = NovaPanel.PLACES.filter(p => p.group === g && inMenu.includes(p.id));
       return items.length ? `
-          <div class="place-group">${this._esc(label)}</div>${items.map(p => this._placeLinkHtml(p)).join("")}` : "";
+          <div class="place-group">${this._esc(label)}</div>${items.map(p => this._placeLinkHtml(p, "", false, p.id === "energy")).join("")}` : "";
     }).join("");
     return `
         <div class="panel menu-list">
           <div class="panel-head"><div class="panel-title">Menu</div></div>${groups}
-          ${this._placeLinkHtml(this._place("setup"), " nav-tab-apart")}
+          ${this._placeLinkHtml(this._place("setup"), " nav-tab-apart", false, true)}
         </div>`;
   }
 
@@ -778,16 +797,101 @@ class NovaPanel extends HTMLElement {
     const show = (id, on) => { const el = root.getElementById(id); if (el) el.hidden = !on; };
     const cfg = live.config || {};
     show("securityEmpty", !(cfg.alarm_panels || []).length && !(cfg.cameras || []).length);
+    show("needsEmpty", !this._needsCounts().all && !this._setupProblems().length);
+    this._needsHeadUpdate();
     const n = v => Number(v) || 0;
-    const facts = this._knowledgeLoaded ? n(this._knowledge?.pending?.length) : n(live.knowledge?.pending);
-    const links = this._relationsLoaded ? n(this._relations?.pending?.length) : n(live.knowledge?.relations?.pending);
-    show("needsEmpty", !n(live.suggestions?.length) && !facts && !links);
     show("knowledgeEmpty", this._knowledgeLoaded && !n(this._knowledge?.facts?.length) && !n(live.goals?.length));
   }
+  // Needs you (9.1.0): a summary card with a filter per kind, then each
+  // kind in its own box so a filter can hide the others, then Setup
+  // Doctor's problems.
   _htmlNeeds() {
-    return `<div class="panel" id="needsEmpty" hidden><div class="stub-body">Nothing needs you right now.</div></div>`
-      + `<div id="needsSuggestions" style="display:contents">${this._htmlLearnedOpportunities()}</div>`
-      + this._htmlPendingFacts() + this._htmlPendingRelations();
+    return `
+        <div class="panel" id="needsHead" hidden>
+          <div class="panel-head"><div class="panel-title">Needs you</div><div class="panel-meta" id="needsHeadCount"></div></div>
+          <div class="stub-body">Everything waiting for your yes: automation suggestions, facts Nova wants to remember, and links between things. Nothing here is used until you say so.</div>
+          <div class="mode-grid" id="needsFilters"></div>
+        </div>`
+      + `<div class="panel" id="needsEmpty" hidden><div class="stub-body">Nothing needs you right now.</div></div>`
+      + `<div class="needs-kind" data-needs-kind="suggestions" id="needsSuggestions">${this._htmlLearnedOpportunities()}</div>`
+      + `<div class="needs-kind" data-needs-kind="facts">${this._htmlPendingFacts()}</div>`
+      + `<div class="needs-kind" data-needs-kind="links">${this._htmlPendingRelations()}</div>`
+      + `<div class="needs-kind" data-needs-kind="doctor"><div class="panel" id="needsDoctor" hidden></div></div>`;
+  }
+
+  // Setup Doctor's checks that need a look: the same ones that light Setup's dot.
+  _setupProblems() {
+    return (this._setupHealth?.checks || []).filter(c => c?.status === "warn" || c?.status === "down");
+  }
+
+  // How many of each kind wait: from the lists once fetched, else the poll.
+  _needsCounts() {
+    const live = this._liveData || {};
+    const n = v => Number(v) || 0;
+    const suggestions = n(live.suggestions?.length);
+    const facts = this._knowledgeLoaded ? n(this._knowledge?.pending?.length) : n(live.knowledge?.pending);
+    const links = this._relationsLoaded ? n(this._relations?.pending?.length) : n(live.knowledge?.relations?.pending);
+    return { suggestions, facts, links, all: suggestions + facts + links };
+  }
+
+  // The summary card, its filters and the Setup Doctor card, after each poll.
+  _needsHeadUpdate() {
+    const root = this.shadowRoot;
+    const head = root?.getElementById("needsHead");
+    if (!head || !this._liveData) return;
+    const c = this._needsCounts();
+    head.hidden = c.all < 1;
+    this._setText(root.getElementById("needsHeadCount"), this._t("{count} to review", { count: c.all }));
+    if (this._needsFilter && this._needsFilter !== "all" && !c[this._needsFilter]) this._needsFilter = "all";
+    const f = this._needsFilter || "all";
+    const label = {
+      all: this._t("All {count}", { count: c.all }),
+      suggestions: this._t("Suggestions {count}", { count: c.suggestions }),
+      facts: this._t("Facts {count}", { count: c.facts }),
+      links: this._t("Links {count}", { count: c.links }),
+    };
+    const chips = ["all", "suggestions", "facts", "links"].filter(k => k === "all" || c[k] > 0)
+      .map(k => `<button class="mode-chip${k === f ? " mode-chip-on" : ""}" data-needs-filter="${k}">${this._esc(label[k])}</button>`).join("");
+    this._setHtml(root.getElementById("needsFilters"), chips);
+    root.querySelectorAll(".needs-kind").forEach(k => { k.hidden = f !== "all" && k.getAttribute("data-needs-kind") !== f; });
+    const doc = root.getElementById("needsDoctor");
+    const problems = this._setupProblems();
+    if (doc) {
+      doc.hidden = !problems.length;
+      if (problems.length) {
+        const rows = problems.map(p => `<div class="stub-body"><b>${this._esc(p.name || p.key || "")}</b>: ${this._esc(p.detail || "")}${
+          p.suggested_fix ? ` — ${this._esc(p.suggested_fix)}` : ""}</div>`).join("");
+        this._setHtml(doc, `
+          <div class="panel-head"><div class="panel-title">Setup Doctor</div><div class="panel-meta">${this._tHtml(problems.length === 1 ? "{count} problem" : "{count} problems", { count: problems.length })}</div></div>
+          ${rows}
+          <div class="mode-grid"><button class="mode-chip" id="needsDoctorOpen">Open in Setup</button></div>`);
+      }
+    }
+  }
+
+  // Needs you's filters and its Setup Doctor button, wired once per render.
+  _wireNeeds() {
+    const root = this.shadowRoot;
+    root.getElementById("needsFilters")?.addEventListener("click", e => {
+      const b = e.target.closest("[data-needs-filter]");
+      if (!b) return;
+      this._needsFilter = b.getAttribute("data-needs-filter");
+      this._needsHeadUpdate();
+    });
+    root.getElementById("needsDoctor")?.addEventListener("click", e => {
+      if (!e.target.closest("#needsDoctorOpen")) return;
+      this._settingsSection = "health";
+      this._settingsSearch = "";
+      this._goPlace("setup", { push: true });
+    });
+    // Setup Doctor runs once if nothing has run it yet; it only reads.
+    if (this._hass && !this._setupHealth && !this._needsHealthPending) {
+      this._needsHealthPending = true;
+      this._hass.callWS({ type: "nova/get_setup_health" })
+        .then(res => { this._setupHealth = res; },
+              err => { this._setupHealth = { error: true, unauthorized: err?.code === "unauthorized" }; })
+        .finally(() => { this._needsHealthPending = false; this._emptyStatesUpdate(); this._badgeUpdate(); });
+    }
   }
   // Only the suggestions box: the rest of Needs you keeps what is typed in it.
   _redrawSuggestions() {
@@ -811,11 +915,28 @@ class NovaPanel extends HTMLElement {
     if (this._relationsLoaded) this._fetchRelations();
   }
   _htmlActivity() {
-    return this._novaFeedHtml() + this._htmlLogs() + ((this._logView || "system") === "intrusion" ? this._htmlIntrusionLog() : "");
+    const view = this._logViewNow();
+    return this._activityHeadHtml() + (view === "feed" ? this._novaFeedHtml()
+      : view === "intrusion" ? this._htmlIntrusionLog() : this._htmlLogs());
+  }
+  // Knowledge's top card (9.1.0): a chip for each part, which brings it into view.
+  _knowledgeJumpHtml() {
+    return `
+        <div class="panel" id="knowledgeJump">
+          <div class="panel-head"><div class="panel-title">Knowledge</div></div>
+          <div class="mode-grid">
+            <button class="mode-chip" data-jump="knowWhat">What Nova Knows</button>
+            <button class="mode-chip" data-jump="newRelationsPanel">Relations</button>
+            <button class="mode-chip" data-jump="knowRoutines">Person Routines</button>
+            <button class="mode-chip" data-jump="goalsPanel">Goals</button>
+            <button class="mode-chip" data-jump="knowAutomations">Automations</button>
+          </div>
+        </div>`;
   }
   _htmlKnowledge() {
-    return `<div class="panel" id="knowledgeEmpty" hidden><div class="stub-body">Nova learns from what you tell it and from how your home runs. Teach it a fact below, or add a goal.</div></div>`
-      + this._htmlKnowledgeLists() + this._goalsHtml() + this._htmlAutomationsSection();
+    return this._knowledgeJumpHtml() + `<div class="panel" id="knowledgeEmpty" hidden><div class="stub-body">Nova learns from what you tell it and from how your home runs. Teach it a fact below, or add a goal.</div></div>`
+      + this._htmlKnowledgeLists()
+      + `<div class="place-pair">${this._goalsHtml()}<div class="place-stack" id="knowAutomations" tabindex="-1">${this._htmlAutomationsSection()}</div></div>`;
   }
 
   // True while Setup shows its Health & Diagnostics section.
@@ -995,10 +1116,34 @@ class NovaPanel extends HTMLElement {
     return `<svg class="log-ico" viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
   }
 
+  // The Activity view showing now (9.1.0): Nova's feed unless one is picked.
+  _logViewNow() {
+    return this._logView || "feed";
+  }
+
+  // Activity's top card (9.1.0): every view, Nova's feed first.
+  _activityHeadHtml() {
+    const view = this._logViewNow();
+    const chip = (id, label) => `<button class="mode-chip new-logview${view === id ? " mode-chip-on" : ""}" data-view="${id}">${label}</button>`;
+    return `
+        <div class="panel" id="activityHead">
+          <div class="panel-head"><div class="panel-title">Activity</div></div>
+          <div class="mode-grid">
+            ${chip("feed", "Nova feed")}
+            ${chip("decisions", "Decisions")}
+            ${chip("spoken_history", "Spoken history")}
+            ${chip("actions", "Actions")}
+            ${chip("intrusion", "Intrusion log")}
+            ${chip("system", "System log")}
+            ${chip("shadow", "Shadow")}
+          </div>
+        </div>`;
+  }
+
   _htmlLogs() {
     const filterChips = NovaPanel.LOG_FILTERS.map(f =>
       `<button class="mode-chip new-log-filter${(this._logFilter || "all") === f ? " mode-chip-on" : ""}" data-filter="${f}">${f.toUpperCase()}</button>`).join("");
-    const view = this._logView || "system";
+    const view = this._logViewNow();
     const title = view === "decisions" ? "Decisions" : view === "spoken_history" ? "Spoken History"
       : view === "actions" ? "Actions" : view === "intrusion" ? "Intrusion log" : view === "shadow" ? "New path (shadow)" : "System Log";
     return `
@@ -1006,14 +1151,6 @@ class NovaPanel extends HTMLElement {
           <div class="panel-head">
             <div class="panel-title">${title}</div>
             <div class="panel-meta">Nova internal</div>
-          </div>
-          <div class="mode-grid">
-            <button class="mode-chip new-logview${view === "system" ? " mode-chip-on" : ""}" data-view="system">System log</button>
-            <button class="mode-chip new-logview${view === "decisions" ? " mode-chip-on" : ""}" data-view="decisions">Decisions</button>
-            <button class="mode-chip new-logview${view === "spoken_history" ? " mode-chip-on" : ""}" data-view="spoken_history">Spoken history</button>
-            <button class="mode-chip new-logview${view === "actions" ? " mode-chip-on" : ""}" data-view="actions">Actions</button>
-            <button class="mode-chip new-logview${view === "shadow" ? " mode-chip-on" : ""}" data-view="shadow">Shadow</button>
-            <button class="mode-chip new-logview${view === "intrusion" ? " mode-chip-on" : ""}" data-view="intrusion">Intrusion log</button>
           </div>
           ${view === "decisions" ? this._htmlDecisionsView() : view === "spoken_history" ? this._htmlSpokenHistoryView()
             : view === "actions" ? this._htmlActionsView() : view === "shadow" ? this._htmlShadowView() : view === "intrusion" ? "" : `
@@ -1573,14 +1710,14 @@ class NovaPanel extends HTMLElement {
         this._logView = btn.getAttribute("data-view");
         // The address keeps the view, so a refresh or a shared link opens it.
         try {
-          const href = this._placeHref("activity", this._logView === "system" ? null : this._logView);
+          const href = this._placeHref("activity", this._logView === "feed" ? null : this._logView);
           window.history.replaceState(null, "", href);
           window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: true } }));
         } catch (err) { this._fail(err, "change address"); }
         this._render();
       });
     });
-    if ((this._logView || "system") === "decisions") {
+    if (this._logViewNow() === "decisions") {
       const unjudgedBtn = root.getElementById("newDecUnjudged");
       if (unjudgedBtn) {
         unjudgedBtn.addEventListener("click", () => {
@@ -1592,9 +1729,9 @@ class NovaPanel extends HTMLElement {
       if (loadMoreBtn) loadMoreBtn.addEventListener("click", () => this._fetchDecisions(false));
       return;
     }
-    if ((this._logView || "system") === "spoken_history") return;
-    if ((this._logView || "system") === "shadow") return;
-    if ((this._logView || "system") === "actions") {
+    if (this._logViewNow() === "spoken_history") return;
+    if (this._logViewNow() === "shadow") return;
+    if (this._logViewNow() === "actions") {
       const loadMoreBtn = root.getElementById("newActionLoadMore");
       if (loadMoreBtn) loadMoreBtn.addEventListener("click", () => this._fetchActions(false));
       return;
@@ -1627,7 +1764,7 @@ class NovaPanel extends HTMLElement {
   // Knowledge (9.0.0): what Nova knows, confirmed relations, person routines.
   _htmlKnowledgeLists() {
     return `
-        <div class="panel">
+        <div class="panel" id="knowWhat" tabindex="-1">
           <div class="panel-head">
             <div class="panel-title">What Nova Knows</div>
             <div class="panel-meta" id="newMemCount">—</div>
@@ -1647,7 +1784,7 @@ class NovaPanel extends HTMLElement {
           <div id="newMemList" class="mem-body"><div class="stub-body">Loading…</div></div>
         </div>
 
-        <div class="panel" id="newRelationsPanel">
+        <div class="panel" id="newRelationsPanel" tabindex="-1">
           <div class="panel-head">
             <div class="panel-title">Relations</div>
             <div class="panel-meta" id="newRelationsCount">—</div>
@@ -1656,7 +1793,7 @@ class NovaPanel extends HTMLElement {
           <div id="newRelationsList" class="mem-body"><div class="stub-body">Loading…</div></div>
         </div>
 
-        <div class="panel">
+        <div class="panel" id="knowRoutines" tabindex="-1">
           <div class="panel-head">
             <div class="panel-title">Person Routines</div>
             <div class="panel-meta">Learned</div>
@@ -2362,6 +2499,7 @@ class NovaPanel extends HTMLElement {
   _htmlFaces() {
     const on = this._liveData?.config?.face_stand_down === true;
     return `
+        <div class="place-pair">
         <div class="panel">
           <div class="panel-head">
             <div class="panel-title">Faces</div>
@@ -2385,6 +2523,7 @@ class NovaPanel extends HTMLElement {
           </div>
           <div class="toggle-desc" id="facesMsg"></div>
           <div id="facesResidents"></div>
+        </div>
         </div>
     `;
   }
@@ -2522,6 +2661,7 @@ class NovaPanel extends HTMLElement {
               <dd class="energy-tile-w">—</dd>
               <dd class="energy-tile-state"></dd>
             </div>`;
+    // 9.1.0: Today beside Battery, Outlook beside Appliances, the settings last.
     return `
         <div class="panel" id="energyLivePanel">
           <div class="panel-head">
@@ -2542,6 +2682,45 @@ class NovaPanel extends HTMLElement {
           <div class="sr-only" id="energyLiveAnnounce" role="status" aria-live="polite"></div>
         </div>
 
+        <div class="place-pair">
+        <div class="panel" id="energyTodayPanel" hidden>
+          <div class="panel-head">
+            <div class="panel-title">Today</div>
+          </div>
+          <div class="stub-body" id="energyTodayMsg" hidden></div>
+          <dl class="energy-live energy-today" id="energyToday">${[
+            ["solar_kwh", "Solar made"], ["home_kwh", "Home used"],
+            ["grid_import_kwh", "Bought from grid"], ["grid_export_kwh", "Sold to grid"],
+            ["battery_charged_kwh", "Battery charged"], ["battery_discharged_kwh", "Battery discharged"],
+            ["self_sufficiency_pct", "Self sufficiency today"],
+          ].map(([key, label]) => `
+            <div class="energy-tile" data-today="${key}">
+              <dt>${label}</dt>
+              <dd class="energy-tile-w">—</dd>
+            </div>`).join("")}
+          </dl>
+        </div>
+        <div class="panel" id="energyBatteryPanel" hidden>
+          <div class="panel-head">
+            <div class="panel-title">Battery</div>
+          </div>
+          <div class="energy-battery">
+            <svg class="battery-tank" id="batteryTank" viewBox="0 0 80 140" role="img" aria-label="Battery: no reading.">
+              <rect class="tank-outline" x="4" y="12" width="72" height="124" rx="12"/>
+              <rect class="tank-cap" x="28" y="3" width="24" height="9" rx="3"/>
+              <rect class="tank-fill" x="10" y="18" width="60" height="112" rx="7" style="--tank-pct:0"/>
+            </svg>
+            <div class="battery-copy">
+              <div class="battery-pct" id="batteryPct">—</div>
+              <div class="battery-state" id="batteryState"></div>
+              <div class="battery-line" id="batteryStored" hidden></div>
+              <div class="battery-line" id="batteryEta" hidden></div>
+            </div>
+          </div>
+        </div>
+        </div>
+
+        <div class="place-pair">
         <div class="panel" id="energyOutlookPanel" hidden>
           <div class="panel-head">
             <div class="panel-title">Outlook</div>
@@ -2568,42 +2747,12 @@ class NovaPanel extends HTMLElement {
           <div class="outlook-line" id="outlookWindow" hidden></div>
           <div class="outlook-learned" id="outlookLearned" hidden></div>
         </div>
-
-        <div class="panel" id="energyTodayPanel" hidden>
+        <div class="panel">
           <div class="panel-head">
-            <div class="panel-title">Today</div>
+            <div class="panel-title">Appliances</div>
           </div>
-          <div class="stub-body" id="energyTodayMsg" hidden></div>
-          <dl class="energy-live energy-today" id="energyToday">${[
-            ["solar_kwh", "Solar made"], ["home_kwh", "Home used"],
-            ["grid_import_kwh", "Bought from grid"], ["grid_export_kwh", "Sold to grid"],
-            ["battery_charged_kwh", "Battery charged"], ["battery_discharged_kwh", "Battery discharged"],
-            ["self_sufficiency_pct", "Self sufficiency today"],
-          ].map(([key, label]) => `
-            <div class="energy-tile" data-today="${key}">
-              <dt>${label}</dt>
-              <dd class="energy-tile-w">—</dd>
-            </div>`).join("")}
-          </dl>
+          ${this._appliancesCardBody()}
         </div>
-
-        <div class="panel" id="energyBatteryPanel" hidden>
-          <div class="panel-head">
-            <div class="panel-title">Battery</div>
-          </div>
-          <div class="energy-battery">
-            <svg class="battery-tank" id="batteryTank" viewBox="0 0 80 140" role="img" aria-label="Battery: no reading.">
-              <rect class="tank-outline" x="4" y="12" width="72" height="124" rx="12"/>
-              <rect class="tank-cap" x="28" y="3" width="24" height="9" rx="3"/>
-              <rect class="tank-fill" x="10" y="18" width="60" height="112" rx="7" style="--tank-pct:0"/>
-            </svg>
-            <div class="battery-copy">
-              <div class="battery-pct" id="batteryPct">—</div>
-              <div class="battery-state" id="batteryState"></div>
-              <div class="battery-line" id="batteryStored" hidden></div>
-              <div class="battery-line" id="batteryEta" hidden></div>
-            </div>
-          </div>
         </div>
 
         <div class="panel">
@@ -2625,13 +2774,6 @@ class NovaPanel extends HTMLElement {
           <div class="stub-body">Daily solar report cost (optional): if you already track exact electricity cost, point Nova at your own sensor instead of its price × kWh estimate.</div>
           ${this._costFieldHtml("Cost today entity", "energy_cost_today_entity", cfg.energy_cost_today_entity || "")}
           ${this._costFieldHtml("Net cost today entity (optional)", "energy_cost_net_entity", cfg.energy_cost_net_entity || "")}
-        </div>
-
-        <div class="panel">
-          <div class="panel-head">
-            <div class="panel-title">Appliances</div>
-          </div>
-          ${this._appliancesCardBody()}
         </div>
     `;
   }
@@ -7000,7 +7142,7 @@ class NovaPanel extends HTMLElement {
       lockdownBtn.title = this._tx(lockdown.reason || "Nova formal lockdown");
     }
 
-    // Nova's feed, at the top of Activity (dock.js)
+    // Nova's feed, Activity's first view (dock.js)
     this._novaRender();
 
     // areas
@@ -7462,16 +7604,27 @@ class NovaPanel extends HTMLElement {
       this._logView = "intrusion";
       this._goPlace("activity", { push: true, view: "intrusion" });
     });
+    // Knowledge's chips bring their part into view and move focus to it.
+    root.querySelectorAll("[data-jump]").forEach(btn => btn.addEventListener("click", () => {
+      const target = root.getElementById(btn.getAttribute("data-jump"));
+      if (!target) return;
+      const still = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      target.scrollIntoView?.({ behavior: still ? "auto" : "smooth", block: "start" });
+      target.focus({ preventScroll: true });
+    }));
     root.querySelector(".skip-link")?.addEventListener("click", e => {
       e.preventDefault();
       root.getElementById("placeMain")?.focus();
     });
 
+    if (this._shows("suggestions")) this._wireNeeds();
+    if (this._shows("menu")) this._menuEnergyRead();
     if (this._shows("settings")) this._wireSettings();
     if (this._shows("logs")) {
       this._wireLogs();
-      const logView = this._logView || "system";
-      if (logView === "decisions") this._fetchDecisions();
+      const logView = this._logViewNow();
+      if (logView === "feed") { /* drawn from the live data, like Home's latest line */ }
+      else if (logView === "decisions") this._fetchDecisions();
       else if (logView === "spoken_history") this._fetchSpokenHistory();
       else if (logView === "actions") this._fetchActions();
       else if (logView === "shadow") this._fetchShadow();
@@ -8672,6 +8825,7 @@ class NovaPanel extends HTMLElement {
     for (let i = 0; i < steps.length; i++) {
       const at = ((this._presentTurn || 0) + i) % steps.length;
       const [kind, def] = steps[at];
+      if (kind !== "greeting" && this._presentRepeats(kind)) continue;
       if (kind === "greeting") {
         this._presentTurn = at + 1;
         this._heroGreeting = this._pickGreeting();
@@ -8690,6 +8844,12 @@ class NovaPanel extends HTMLElement {
       this._onPresentCard({ v: 1, kind, id: `ambient-${kind}-${Date.now()}`, created: now, expires: now + 8, data });
       return;
     }
+  }
+
+  // True when a card would repeat a figure already orbiting Nova (9.1.0):
+  // the rotation skips it. A tap on the orbit still shows it.
+  _presentRepeats(kind) {
+    return NovaPanel.ORBIT_KINDS.includes(kind) && !!this.shadowRoot?.getElementById("orbit");
   }
 
   _presentStop() {
@@ -8993,14 +9153,13 @@ class NovaPanel extends HTMLElement {
   // ─── The cards the dock used to hold (9.0.0) ───────────────────────────
   // The Command Center dock (8.77.0) is gone: each of its cards now sits in
   // a place, with its ids unchanged so _renderData fills it as before.
-  // Home: Ask Nova, Quick Actions (with Operational Mode) and Areas.
+  // Home: Ask Nova, Operational Mode beside Quick Actions, and Areas.
   // Security: Camera Watch. Activity: Nova's feed. Knowledge: Goals.
   // Setup: Cognitive Core (Health & Diagnostics) and Muted.
 
   _askNovaHtml() {
     return `
-          <div class="panel">
-            <div class="panel-head"><div class="panel-title">Ask Nova</div></div>
+          <div class="ask-row">
             <div class="ask-nova">
               <input class="cfg-field" id="askNovaInput" maxlength="1000" placeholder="Ask Nova something" aria-label="Ask Nova">
               <button class="mode-chip" id="askNovaSend">Send</button>
@@ -9009,14 +9168,16 @@ class NovaPanel extends HTMLElement {
           </div>`;
   }
 
+  // Operational Mode beside Quick Actions (9.1.0), Quick Actions the wider.
   _quickActionsHtml() {
     return `
+          <div class="place-pair place-pair-wide">
+          <div class="panel" id="operationalModePanel">
+            <div class="panel-head"><div class="panel-title">Operational Mode</div></div>
+            <div id="operationalModeBody"></div>
+          </div>
           <div class="panel">
             <div class="panel-head"><div class="panel-title">Quick Actions</div></div>
-            <div id="operationalModePanel">
-              <div class="mode-bind-head">Operational Mode</div>
-              <div id="operationalModeBody"></div>
-            </div>
             <div class="mode-grid">
               <button class="mode-chip" data-svc="nova.briefing">Briefing</button>
               <button class="mode-chip" data-svc="nova.nap" data-svc-data='{"duration_minutes":30}'>Nap 30m</button>
@@ -9026,6 +9187,7 @@ class NovaPanel extends HTMLElement {
               <button class="mode-chip" id="qaRunAnalysis">Analyze Now</button>
             </div>
             <div class="toggle-desc" id="qaAnalysisResult" style="margin-top:8px"></div>
+          </div>
           </div>`;
   }
 
@@ -9085,7 +9247,7 @@ class NovaPanel extends HTMLElement {
 
   _goalsHtml() {
     return `
-          <div class="panel">
+          <div class="panel" id="goalsPanel" tabindex="-1">
             <div class="panel-head"><div class="panel-title">Goals</div><div class="panel-meta" id="goalsMeta">—</div></div>
             <div class="goal-list" id="goalList"></div>
             <div class="goal-create">
@@ -10920,8 +11082,9 @@ class NovaPanel extends HTMLElement {
         .vp-link{min-height:0}
       }
       .wrap{background:var(--page);background-color:var(--bg);color:var(--ink);font-family:var(--font-body);
-        padding:20px 16px 40px;min-height:100vh}
-      .topbar{display:flex;align-items:center;justify-content:space-between;gap:12px 24px;margin-bottom:22px;flex-wrap:wrap;max-width:1340px;margin-inline:auto}
+        padding:0;min-height:100vh}
+      .topbar{display:flex;align-items:center;justify-content:space-between;gap:12px 24px;margin-bottom:16px;flex-wrap:wrap}
+      .topbar .brand-mark{display:none}
       .brand{display:flex;align-items:center;gap:11px}
       .brand-mark{width:26px;height:26px;border-radius:50%;flex:none;
         background:radial-gradient(circle at 34% 30%, color-mix(in srgb,var(--ember) 45%,var(--on-dark)), var(--ember) 48%, var(--orb-deep) 100%);
@@ -11003,7 +11166,13 @@ class NovaPanel extends HTMLElement {
       .nova-dot-goal,.nova-dot-followup{background:var(--good)}
       .nova-dot-passed{background:var(--line-soft)}
       .nova-quiet .nova-text{color:var(--ink-faint)}
-      .ask-nova{display:flex;gap:8px;margin-top:12px}
+      .ask-nova{display:flex;gap:8px}
+      .place-pair{display:flex;flex-wrap:wrap;gap:16px;align-items:stretch}
+      .place-pair > *{flex:1 1 380px;min-width:0}
+      .place-pair-wide > :first-child{flex:1 1 320px}
+      .place-pair-wide > :last-child{flex:2 1 460px}
+      .place-pair:not(:has(> :not([hidden]))){display:none}
+      .place-stack{display:flex;flex-direction:column;gap:16px}
       .ask-nova .cfg-field{flex:1;min-width:0}
       .ask-reply:not(:empty){margin-top:8px;padding:10px 12px;background:var(--surface-2);border-radius:var(--r-tile);font-size:var(--t-sm)}
       .ask-q{color:var(--ink-dim);margin-bottom:4px}
@@ -11195,7 +11364,6 @@ class NovaPanel extends HTMLElement {
       .nova-notice[hidden]{display:none}
       .danger{color:var(--bad-ink);border-color:color-mix(in srgb,var(--bad-strong) 40%,transparent)}
       .danger:hover{border-color:var(--bad);background:color-mix(in srgb,var(--bad-strong) 8%,transparent)}
-      .footnote{max-width:1100px;margin:20px auto 0;text-align:center;font-family:var(--font-body);font-size:var(--t-cap);color:var(--ink-faint)}
       .new-log-entries{max-height:65vh;overflow-y:auto;display:flex;flex-direction:column;gap:1px;margin-top:8px}
       .intr-snap{margin-bottom:10px}
       .intr-img{width:100%;max-width:320px;border-radius:var(--r-tile);border:1px solid var(--line-soft);display:block;margin-bottom:6px}
@@ -11222,9 +11390,13 @@ class NovaPanel extends HTMLElement {
       /* Places (9.0.0): the side rail beside the page from 820px up. */
       .skip-link{position:absolute;left:12px;top:-60px;z-index:10;background:var(--surface);color:var(--ink);border:1px solid var(--gold);border-radius:var(--r-ctl);padding:10px 14px;font-size:var(--t-sm);font-weight:600;text-decoration:none}
       .skip-link:focus{top:12px}
-      .place-shell{display:grid;grid-template-columns:208px minmax(0,1fr);gap:20px;max-width:1340px;margin-inline:auto;align-items:start}
+      .place-shell{display:grid;grid-template-columns:220px minmax(0,1fr);align-items:start}
+      .place-col{min-width:0;padding:22px 28px 40px}
       .place-main{min-width:0}
-      .place-nav{position:sticky;top:12px;display:flex;flex-direction:column;gap:2px;background:color-mix(in srgb,var(--glass) 14%,transparent);border:1px solid color-mix(in srgb,var(--glass) 22%,transparent);border-radius:var(--r-card);padding:10px 8px}
+      .place-main :is(.hero,.grid,.onboarding-card,.dashboard-pair,.settings-toolbar,.settings-grid){max-width:none}
+      .place-nav{position:sticky;top:0;box-sizing:border-box;height:100vh;overflow-y:auto;display:flex;flex-direction:column;gap:2px;background:color-mix(in srgb,var(--glass) 8%,transparent);border-right:1px solid color-mix(in srgb,var(--glass) 22%,transparent);padding:22px 14px}
+      .rail-brand{display:flex;align-items:center;gap:11px;padding:0 10px 14px}
+      .rail-brand .brand-name{font-size:var(--t-title)}
       .place-group{font-size:var(--t-cap);font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-faint);padding:10px 10px 4px}
       .nav-tab{display:flex;align-items:center;gap:10px;font-family:var(--font-body);font-size:var(--t-sm);font-weight:600;padding:8px 10px;border-radius:var(--r-ctl);
         border:none;background:transparent;color:var(--ink-dim);cursor:pointer;text-decoration:none;position:relative;min-height:44px}
@@ -11238,9 +11410,14 @@ class NovaPanel extends HTMLElement {
       .nav-badge[hidden],.nav-dot[hidden]{display:none}
       .nav-tab[aria-current="page"] .nav-dot{box-shadow:0 0 0 2px var(--on-accent)}
       #needsSuggestions .mode-chip,#newPendingList .mode-chip,#newRelationsPending .mode-chip{min-height:44px}
-      .nav-tab-apart{margin-top:14px;border-top:1px solid color-mix(in srgb,var(--glass) 22%,transparent);padding-top:12px}
+      .nav-tab-apart{margin-top:auto;border-top:1px solid color-mix(in srgb,var(--glass) 22%,transparent);padding-top:12px}
       .place-bar{display:none}
       .menu-list .nav-tab{min-height:48px}
+      .menu-list .nav-tab-apart{margin-top:14px}
+      .nav-value{margin-left:auto;font-size:var(--t-cap);font-weight:600;color:var(--ink-dim)}
+      .nav-tab[data-tab="setup"] .nav-value{color:var(--bad-ink)}
+      .needs-kind{display:contents}
+      .needs-kind[hidden]{display:none}
       /* Below 820px of screen, or when Home Assistant says narrow, a bottom
          bar replaces the rail. It is fixed to the screen, so these use the
          screen width: a container query would contain the bar instead. */

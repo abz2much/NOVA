@@ -881,7 +881,6 @@
   "Muted": "Sessize alındı",
   "NASA disasters": "NASA afetleri",
   "NO SNAPSHOT": "GÖRÜNTÜ YOK",
-  "NOVA COMMAND CENTER": "NOVA KOMUTA MERKEZİ",
   "NWS": "NWS",
   "Name (e.g. Washer)": "Ad (ör. Çamaşır makinesi)",
   "Names are Nova-only (HA untouched; blank reverts). Location governs intrusion + outdoor-event filtering — AUTO shows what the heuristics resolve.": "Adlar yalnızca Nova'ya özeldir (HA'ya dokunulmaz; boş bırakmak geri alır). Konum, izinsiz girişi ve dış mekân olaylarının filtrelenmesini belirler – OTO, buluşsal yöntemlerin ne bulduğunu gösterir.",
@@ -1386,5 +1385,16 @@
   "Nova learns from what you tell it and from how your home runs. Teach it a fact below, or add a goal.": "Nova, ona söylediklerinizden ve evinizin nasıl işlediğinden öğrenir. Aşağıda ona bir bilgi öğretin veya bir hedef ekleyin.",
   "Set up an alarm": "Alarm kur",
   "Links between things, such as \"house member owns bike\" or \"child's room adjacent_to hallway\". Nova proposes them when you tell it how things relate. A new link waits in Needs you and is not used until you confirm it. Only confirmed links are shown to Nova. Removing one is permanent: Nova will not add it back on its own.": "Şeyler arasındaki bağlantılar, örneğin \"house member owns bike\" veya \"child's room adjacent_to hallway\". Nova, şeylerin nasıl ilişkili olduğunu anlattığında bunları önerir. Yeni bir bağlantı \"Sizi bekliyor\" bölümünde bekler ve sen onaylayana kadar kullanılmaz. Nova'ya yalnızca onaylanmış bağlantılar gösterilir. Birini kaldırmak kalıcıdır: Nova onu kendiliğinden geri eklemez.",
-  "None yet. Tell Nova how things relate, for example \"House member owns the bike\", then confirm it in Needs you. Only you can confirm a link, Nova cannot.": "Henüz yok. Nova'ya şeylerin nasıl ilişkili olduğunu anlat, örneğin \"Ev üyesinin bisikleti var\", sonra \"Sizi bekliyor\" bölümünde onayla. Bir bağlantıyı yalnızca sen onaylayabilirsin, Nova onaylayamaz."
+  "None yet. Tell Nova how things relate, for example \"House member owns the bike\", then confirm it in Needs you. Only you can confirm a link, Nova cannot.": "Henüz yok. Nova'ya şeylerin nasıl ilişkili olduğunu anlat, örneğin \"Ev üyesinin bisikleti var\", sonra \"Sizi bekliyor\" bölümünde onayla. Bir bağlantıyı yalnızca sen onaylayabilirsin, Nova onaylayamaz.",
+  "All {count}": "Tümü {count}",
+  "Automations": "Otomasyonlar",
+  "Command Center": "Komuta Merkezi",
+  "Everything waiting for your yes: automation suggestions, facts Nova wants to remember, and links between things. Nothing here is used until you say so.": "Onayınızı bekleyen her şey: otomasyon önerileri, Nova'nın hatırlamak istediği bilgiler ve şeyler arasındaki bağlantılar. Siz onaylamadan hiçbiri kullanılmaz.",
+  "Facts {count}": "Bilgiler {count}",
+  "Links {count}": "Bağlantılar {count}",
+  "Open in Setup": "Kurulumda aç",
+  "Suggestions {count}": "Öneriler {count}",
+  "{count} problem": "{count} sorun",
+  "{count} problems": "{count} sorun",
+  "{count} to review": "{count} incelenecek"
 }

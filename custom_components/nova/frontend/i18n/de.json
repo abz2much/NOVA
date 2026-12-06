@@ -527,7 +527,6 @@
   "Muted": "Stumm",
   "NASA disasters": "NASA-Katastrophen",
   "NO SNAPSHOT": "KEIN SCHNAPPSCHUSS",
-  "NOVA COMMAND CENTER": "NOVA KOMMANDOZENTRALE",
   "NWS": "NWS",
   "Name (e.g. Washer)": "Name (z. B. Waschmaschine)",
   "Names are Nova-only (HA untouched; blank reverts). Location governs intrusion + outdoor-event filtering — AUTO shows what the heuristics resolve.": "Namen gelten nur für Nova (HA bleibt unberührt; leer setzt zurück). Der Standort steuert Einbruchs- und Außenereignis-Filter — AUTO zeigt, was die Heuristik ermittelt.",
@@ -1386,5 +1385,16 @@
   "Nova learns from what you tell it and from how your home runs. Teach it a fact below, or add a goal.": "Nova lernt aus dem, was du ihr sagst, und daraus, wie dein Zuhause läuft. Bring ihr unten etwas bei oder füge ein Ziel hinzu.",
   "Set up an alarm": "Alarmanlage einrichten",
   "Links between things, such as \"house member owns bike\" or \"child's room adjacent_to hallway\". Nova proposes them when you tell it how things relate. A new link waits in Needs you and is not used until you confirm it. Only confirmed links are shown to Nova. Removing one is permanent: Nova will not add it back on its own.": "Verknüpfungen zwischen Dingen, etwa „house member owns bike“ oder „child's room adjacent_to hallway“. Nova schlägt sie vor, wenn du ihr erzählst, wie Dinge zusammenhängen. Eine neue Verknüpfung wartet unter „Wartet auf dich“ und wird erst genutzt, wenn du sie bestätigst. Nur bestätigte Verknüpfungen sieht Nova. Entfernen ist endgültig: Nova fügt sie nicht von selbst wieder hinzu.",
-  "None yet. Tell Nova how things relate, for example \"House member owns the bike\", then confirm it in Needs you. Only you can confirm a link, Nova cannot.": "Noch keine. Erzähl Nova, wie Dinge zusammenhängen, zum Beispiel „Haushaltsmitglied besitzt das Fahrrad“, und bestätige es dann unter „Wartet auf dich“. Nur du kannst eine Verknüpfung bestätigen, Nova nicht."
+  "None yet. Tell Nova how things relate, for example \"House member owns the bike\", then confirm it in Needs you. Only you can confirm a link, Nova cannot.": "Noch keine. Erzähl Nova, wie Dinge zusammenhängen, zum Beispiel „Haushaltsmitglied besitzt das Fahrrad“, und bestätige es dann unter „Wartet auf dich“. Nur du kannst eine Verknüpfung bestätigen, Nova nicht.",
+  "All {count}": "Alle {count}",
+  "Automations": "Automationen",
+  "Command Center": "Kommandozentrale",
+  "Everything waiting for your yes: automation suggestions, facts Nova wants to remember, and links between things. Nothing here is used until you say so.": "Alles, was auf dein Ja wartet: Vorschläge für Automationen, Fakten, die Nova sich merken möchte, und Verknüpfungen zwischen Dingen. Nichts davon wird genutzt, bevor du zustimmst.",
+  "Facts {count}": "Fakten {count}",
+  "Links {count}": "Verknüpfungen {count}",
+  "Open in Setup": "In der Einrichtung öffnen",
+  "Suggestions {count}": "Vorschläge {count}",
+  "{count} problem": "{count} Problem",
+  "{count} problems": "{count} Probleme",
+  "{count} to review": "{count} zu prüfen"
 }

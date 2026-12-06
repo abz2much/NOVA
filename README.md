@@ -97,7 +97,7 @@ Nova also shows its reasoning. Activity lists every decision it made, why, and h
 <div align="center">
 <table border="0">
 <tr>
-<td width="50%"><img src="docs/media/nova-panel.webp" alt="The Activity place: the Nova feed, listing what Nova did in plain sentences, above the system log with its views and filters" width="100%"></td>
+<td width="50%"><img src="docs/media/nova-panel.webp" alt="The Activity place: a card of views at the top, then the Nova feed listing what Nova did in plain sentences" width="100%"></td>
 <td width="50%"><img src="docs/media/themes.webp" alt="Nova's Home in the twelve colour themes: six dark (Deep Teal, Midnight Signal, Plum Dusk, Cocoa Bark, Forest Mint, Slate Harbour) and six light (Classic, Violet Mist, Berry Sky, Quantum Ice, Pine Mist, Ember)" width="100%"></td>
 </tr>
 <tr>

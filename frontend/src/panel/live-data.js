@@ -89,7 +89,7 @@
       lockdownBtn.title = this._tx(lockdown.reason || "Nova formal lockdown");
     }
 
-    // Nova's feed, at the top of Activity (dock.js)
+    // Nova's feed, Activity's first view (dock.js)
     this._novaRender();
 
     // areas

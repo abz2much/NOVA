@@ -527,7 +527,6 @@
   "Muted": "Tystad",
   "NASA disasters": "NASA-katastrofer",
   "NO SNAPSHOT": "INGEN ÖGONBLICKSBILD",
-  "NOVA COMMAND CENTER": "NOVA KOMMANDOCENTRAL",
   "NWS": "NWS",
   "Name (e.g. Washer)": "Namn (t.ex. tvättmaskin)",
   "Names are Nova-only (HA untouched; blank reverts). Location governs intrusion + outdoor-event filtering — AUTO shows what the heuristics resolve.": "Namnen gäller bara Nova (HA påverkas inte; tomt återställer). Platsen styr filtreringen av inbrott och utomhushändelser — AUTO visar vad heuristiken kommer fram till.",
@@ -1386,5 +1385,16 @@
   "Nova learns from what you tell it and from how your home runs. Teach it a fact below, or add a goal.": "Nova lär sig av det du berättar och av hur ditt hem fungerar. Lär den ett faktum nedan eller lägg till ett mål.",
   "Set up an alarm": "Konfigurera ett larm",
   "Links between things, such as \"house member owns bike\" or \"child's room adjacent_to hallway\". Nova proposes them when you tell it how things relate. A new link waits in Needs you and is not used until you confirm it. Only confirmed links are shown to Nova. Removing one is permanent: Nova will not add it back on its own.": "Länkar mellan saker, som \"house member owns bike\" eller \"child's room adjacent_to hallway\". Nova föreslår dem när du berättar hur saker hänger ihop. En ny länk väntar under ”Väntar på dig” och används inte förrän du bekräftar den. Bara bekräftade länkar visas för Nova. Att ta bort en är permanent: Nova lägger inte tillbaka den på egen hand.",
-  "None yet. Tell Nova how things relate, for example \"House member owns the bike\", then confirm it in Needs you. Only you can confirm a link, Nova cannot.": "Inga ännu. Berätta för Nova hur saker hänger ihop, till exempel \"Hushållsmedlem äger cykeln\", och bekräfta det sedan under ”Väntar på dig”. Bara du kan bekräfta en länk, inte Nova."
+  "None yet. Tell Nova how things relate, for example \"House member owns the bike\", then confirm it in Needs you. Only you can confirm a link, Nova cannot.": "Inga ännu. Berätta för Nova hur saker hänger ihop, till exempel \"Hushållsmedlem äger cykeln\", och bekräfta det sedan under ”Väntar på dig”. Bara du kan bekräfta en länk, inte Nova.",
+  "All {count}": "Alla {count}",
+  "Automations": "Automatiseringar",
+  "Command Center": "Kommandocentral",
+  "Everything waiting for your yes: automation suggestions, facts Nova wants to remember, and links between things. Nothing here is used until you say so.": "Allt som väntar på ditt ja: förslag på automatiseringar, fakta som Nova vill komma ihåg och kopplingar mellan saker. Inget här används förrän du säger ja.",
+  "Facts {count}": "Fakta {count}",
+  "Links {count}": "Kopplingar {count}",
+  "Open in Setup": "Öppna i Inställningar",
+  "Suggestions {count}": "Förslag {count}",
+  "{count} problem": "{count} problem",
+  "{count} problems": "{count} problem",
+  "{count} to review": "{count} att granska"
 }

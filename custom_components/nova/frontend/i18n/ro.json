@@ -881,7 +881,6 @@
   "Muted": "Dezactivat sunetul",
   "NASA disasters": "Dezastre NASA",
   "NO SNAPSHOT": "FĂRĂ IMAGINE",
-  "NOVA COMMAND CENTER": "CENTRUL DE COMANDĂ NOVA",
   "NWS": "NWS",
   "Name (e.g. Washer)": "Nume (ex. Mașină de spălat)",
   "Names are Nova-only (HA untouched; blank reverts). Location governs intrusion + outdoor-event filtering — AUTO shows what the heuristics resolve.": "Numele sunt doar pentru Nova (HA nu este atins; gol revine la original). Locația guvernează intruziunea și filtrarea evenimentelor exterioare – AUTO arată ce rezolvă euristica.",
@@ -1386,5 +1385,16 @@
   "Nova learns from what you tell it and from how your home runs. Teach it a fact below, or add a goal.": "Nova învață din ce îi spui și din felul în care funcționează casa ta. Învaț-o un fapt mai jos sau adaugă un obiectiv.",
   "Set up an alarm": "Configurează o alarmă",
   "Links between things, such as \"house member owns bike\" or \"child's room adjacent_to hallway\". Nova proposes them when you tell it how things relate. A new link waits in Needs you and is not used until you confirm it. Only confirmed links are shown to Nova. Removing one is permanent: Nova will not add it back on its own.": "Legături între lucruri, de exemplu \"house member owns bike\" sau \"child's room adjacent_to hallway\". Nova le propune când îi spui cum se leagă lucrurile. O legătură nouă așteaptă în „Te așteaptă” și nu este folosită până nu o confirmi. Nova vede doar legăturile confirmate. Eliminarea uneia este definitivă: Nova nu o va adăuga din nou singură.",
-  "None yet. Tell Nova how things relate, for example \"House member owns the bike\", then confirm it in Needs you. Only you can confirm a link, Nova cannot.": "Niciuna încă. Spune-i Novei cum se leagă lucrurile, de exemplu \"Membrul casei deține bicicleta\", apoi confirmă în „Te așteaptă”. Doar tu poți confirma o legătură, nu Nova."
+  "None yet. Tell Nova how things relate, for example \"House member owns the bike\", then confirm it in Needs you. Only you can confirm a link, Nova cannot.": "Niciuna încă. Spune-i Novei cum se leagă lucrurile, de exemplu \"Membrul casei deține bicicleta\", apoi confirmă în „Te așteaptă”. Doar tu poți confirma o legătură, nu Nova.",
+  "All {count}": "Toate {count}",
+  "Automations": "Automatizări",
+  "Command Center": "Centrul de comandă",
+  "Everything waiting for your yes: automation suggestions, facts Nova wants to remember, and links between things. Nothing here is used until you say so.": "Tot ce așteaptă acordul tău: sugestii de automatizări, fapte pe care Nova vrea să le rețină și legături între lucruri. Nimic de aici nu este folosit până nu spui da.",
+  "Facts {count}": "Fapte {count}",
+  "Links {count}": "Legături {count}",
+  "Open in Setup": "Deschide în Configurare",
+  "Suggestions {count}": "Sugestii {count}",
+  "{count} problem": "{count} problemă",
+  "{count} problems": "{count} probleme",
+  "{count} to review": "{count} de revizuit"
 }

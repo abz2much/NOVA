@@ -527,7 +527,6 @@
   "Muted": "En sourdine",
   "NASA disasters": "Catastrophes NASA",
   "NO SNAPSHOT": "PAS D'INSTANTANÉ",
-  "NOVA COMMAND CENTER": "CENTRE DE COMMANDE NOVA",
   "NWS": "NWS",
   "Name (e.g. Washer)": "Nom (ex. Lave-linge)",
   "Names are Nova-only (HA untouched; blank reverts). Location governs intrusion + outdoor-event filtering — AUTO shows what the heuristics resolve.": "Les noms ne valent que pour Nova (HA inchangé ; vide pour rétablir). L'emplacement régit le filtrage des intrusions et des événements extérieurs — AUTO montre ce que les règles automatiques déterminent.",
@@ -1386,5 +1385,16 @@
   "Nova learns from what you tell it and from how your home runs. Teach it a fact below, or add a goal.": "Nova apprend de ce que vous lui dites et du fonctionnement de votre maison. Apprenez-lui un fait ci-dessous ou ajoutez un objectif.",
   "Set up an alarm": "Configurer une alarme",
   "Links between things, such as \"house member owns bike\" or \"child's room adjacent_to hallway\". Nova proposes them when you tell it how things relate. A new link waits in Needs you and is not used until you confirm it. Only confirmed links are shown to Nova. Removing one is permanent: Nova will not add it back on its own.": "Liens entre éléments, comme « house member owns bike » ou « child's room adjacent_to hallway ». Nova les propose quand vous lui dites comment les choses sont liées. Un nouveau lien attend dans « À traiter » et n'est pas utilisé avant votre confirmation. Seuls les liens confirmés sont montrés à Nova. Supprimer un lien est définitif : Nova ne le rajoutera pas d'elle-même.",
-  "None yet. Tell Nova how things relate, for example \"House member owns the bike\", then confirm it in Needs you. Only you can confirm a link, Nova cannot.": "Aucun pour l'instant. Dites à Nova comment les choses sont liées, par exemple « Membre du foyer possède le vélo », puis confirmez dans « À traiter ». Vous seul pouvez confirmer un lien, pas Nova."
+  "None yet. Tell Nova how things relate, for example \"House member owns the bike\", then confirm it in Needs you. Only you can confirm a link, Nova cannot.": "Aucun pour l'instant. Dites à Nova comment les choses sont liées, par exemple « Membre du foyer possède le vélo », puis confirmez dans « À traiter ». Vous seul pouvez confirmer un lien, pas Nova.",
+  "All {count}": "Tout {count}",
+  "Automations": "Automatisations",
+  "Command Center": "Centre de commande",
+  "Everything waiting for your yes: automation suggestions, facts Nova wants to remember, and links between things. Nothing here is used until you say so.": "Tout ce qui attend votre accord : suggestions d'automatisation, faits que Nova veut retenir et liens entre les choses. Rien n'est utilisé tant que vous n'avez pas dit oui.",
+  "Facts {count}": "Faits {count}",
+  "Links {count}": "Liens {count}",
+  "Open in Setup": "Ouvrir dans Configuration",
+  "Suggestions {count}": "Suggestions {count}",
+  "{count} problem": "{count} problème",
+  "{count} problems": "{count} problèmes",
+  "{count} to review": "{count} à examiner"
 }

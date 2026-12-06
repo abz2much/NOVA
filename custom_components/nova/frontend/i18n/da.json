@@ -881,7 +881,6 @@
   "Muted": "Dæmpet",
   "NASA disasters": "NASA-katastrofer",
   "NO SNAPSHOT": "INTET BILLEDE",
-  "NOVA COMMAND CENTER": "NOVA KOMMANDOCENTRAL",
   "NWS": "NWS",
   "Name (e.g. Washer)": "Navn (f.eks. Vaskemaskine)",
   "Names are Nova-only (HA untouched; blank reverts). Location governs intrusion + outdoor-event filtering — AUTO shows what the heuristics resolve.": "Navne gælder kun i Nova (HA berøres ikke; tomt gendanner). Placeringen styrer indbrud og filtrering af udendørshændelser – AUTO viser, hvad heuristikken når frem til.",
@@ -1386,5 +1385,16 @@
   "Nova learns from what you tell it and from how your home runs. Teach it a fact below, or add a goal.": "Nova lærer af det, du fortæller den, og af hvordan dit hjem kører. Lær den en kendsgerning nedenfor, eller tilføj et mål.",
   "Set up an alarm": "Sæt en alarm op",
   "Links between things, such as \"house member owns bike\" or \"child's room adjacent_to hallway\". Nova proposes them when you tell it how things relate. A new link waits in Needs you and is not used until you confirm it. Only confirmed links are shown to Nova. Removing one is permanent: Nova will not add it back on its own.": "Forbindelser mellem ting, fx \"house member owns bike\" eller \"child's room adjacent_to hallway\". Nova foreslår dem, når du fortæller, hvordan ting hænger sammen. En ny forbindelse venter i „Kræver dig“ og bruges ikke, før du bekræfter den. Kun bekræftede forbindelser vises for Nova. At fjerne en er permanent: Nova tilføjer den ikke igen af sig selv.",
-  "None yet. Tell Nova how things relate, for example \"House member owns the bike\", then confirm it in Needs you. Only you can confirm a link, Nova cannot.": "Ingen endnu. Fortæl Nova, hvordan ting hænger sammen, fx \"Husstandsmedlem ejer cyklen\", og bekræft det så i „Kræver dig“. Kun du kan bekræfte en forbindelse, ikke Nova."
+  "None yet. Tell Nova how things relate, for example \"House member owns the bike\", then confirm it in Needs you. Only you can confirm a link, Nova cannot.": "Ingen endnu. Fortæl Nova, hvordan ting hænger sammen, fx \"Husstandsmedlem ejer cyklen\", og bekræft det så i „Kræver dig“. Kun du kan bekræfte en forbindelse, ikke Nova.",
+  "All {count}": "Alle {count}",
+  "Automations": "Automatiseringer",
+  "Command Center": "Kommandocentral",
+  "Everything waiting for your yes: automation suggestions, facts Nova wants to remember, and links between things. Nothing here is used until you say so.": "Alt, der venter på dit ja: forslag til automatiseringer, fakta Nova vil huske, og forbindelser mellem ting. Intet her bruges, før du siger ja.",
+  "Facts {count}": "Fakta {count}",
+  "Links {count}": "Forbindelser {count}",
+  "Open in Setup": "Åbn i Opsætning",
+  "Suggestions {count}": "Forslag {count}",
+  "{count} problem": "{count} problem",
+  "{count} problems": "{count} problemer",
+  "{count} to review": "{count} til gennemgang"
 }

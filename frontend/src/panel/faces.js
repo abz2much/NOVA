@@ -6,6 +6,7 @@
   _htmlFaces() {
     const on = this._liveData?.config?.face_stand_down === true;
     return `
+        <div class="place-pair">
         <div class="panel">
           <div class="panel-head">
             <div class="panel-title">Faces</div>
@@ -29,6 +30,7 @@
           </div>
           <div class="toggle-desc" id="facesMsg"></div>
           <div id="facesResidents"></div>
+        </div>
         </div>
     `;
   }

@@ -57,16 +57,27 @@
       this._logView = "intrusion";
       this._goPlace("activity", { push: true, view: "intrusion" });
     });
+    // Knowledge's chips bring their part into view and move focus to it.
+    root.querySelectorAll("[data-jump]").forEach(btn => btn.addEventListener("click", () => {
+      const target = root.getElementById(btn.getAttribute("data-jump"));
+      if (!target) return;
+      const still = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      target.scrollIntoView?.({ behavior: still ? "auto" : "smooth", block: "start" });
+      target.focus({ preventScroll: true });
+    }));
     root.querySelector(".skip-link")?.addEventListener("click", e => {
       e.preventDefault();
       root.getElementById("placeMain")?.focus();
     });
 
+    if (this._shows("suggestions")) this._wireNeeds();
+    if (this._shows("menu")) this._menuEnergyRead();
     if (this._shows("settings")) this._wireSettings();
     if (this._shows("logs")) {
       this._wireLogs();
-      const logView = this._logView || "system";
-      if (logView === "decisions") this._fetchDecisions();
+      const logView = this._logViewNow();
+      if (logView === "feed") { /* drawn from the live data, like Home's latest line */ }
+      else if (logView === "decisions") this._fetchDecisions();
       else if (logView === "spoken_history") this._fetchSpokenHistory();
       else if (logView === "actions") this._fetchActions();
       else if (logView === "shadow") this._fetchShadow();

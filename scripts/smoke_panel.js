@@ -965,6 +965,10 @@ if (require.main === module) setTimeout(async () => {
       // Only the kinds a test is about take part in the rotation.
       const allKinds = elNew._presentKinds.bind(elNew);
       const only = (...names) => () => { const k = allKinds(); return Object.fromEntries(names.map(n => [n, k[n]])); };
+      // These checks use the Energy and Security cards to test the rotation
+      // itself. Since 9.1.0 Home skips them because they orbit Nova; that
+      // rule has its own checks.
+      elNew._presentRepeats = () => false;
       elNew._presentKinds = only("energy");
       elNew._presentGreetEvery = 0;   // the greeting step has its own checks below
       let energyCalls = 0, fixture = {
@@ -1293,6 +1297,7 @@ if (require.main === module) setTimeout(async () => {
       elNew._presentCycleMs = 0; elNew._presentFirstMs = 0;
       delete elNew._presentKinds;
       delete elNew._presentGreetEvery;
+      delete elNew._presentRepeats;
       elNew._hass.callWS = realWS;
     }
     elNew._liveData.status.sleep = sleepWas;
@@ -1308,14 +1313,14 @@ if (require.main === module) setTimeout(async () => {
     && /\.new-decision-row \.new-log-cat\{white-space:normal/.test(elNew._css())]);
 
   // ── 9.0.0: the dock is gone. Under the hello: the welcome card, then
-  // Ask Nova, Quick Actions (with Operational Mode) and Areas, in a grid.
+  // Ask Nova, Operational Mode beside Quick Actions (9.1.0) and Areas, in a grid.
   const modePanel = newRoot.getElementById("operationalModePanel");
   const heroEl = newRoot.querySelector(".hero");
   checks.push(
-    ["command center: the welcome card, then the cards, come straight after the hello; Operational Mode is in Quick Actions",
+    ["command center: the welcome card, then the cards, come straight after the hello; Operational Mode has its own card",
       !!modePanel && !!heroEl && heroEl.nextElementSibling?.id === "onboardingMount"
       && heroEl.nextElementSibling.nextElementSibling?.classList.contains("grid")
-      && !!modePanel.closest(".panel")?.querySelector("#qaRunAnalysis")
+      && !modePanel.querySelector("#qaRunAnalysis")
       && /Operational Mode/.test(modePanel.textContent || "")],
     ["command center: the old Activity list is gone; Nova's feed is in Activity",
       !newRoot.getElementById("feed") && !newRoot.getElementById("novaFeed")],
@@ -3234,8 +3239,8 @@ if (require.main === module) setTimeout(async () => {
     // at most once a minute on the same single timer.
     {
       const titles = Array.from(sRoot.querySelectorAll(".panel > .panel-head .panel-title")).map(t => t.textContent);
-      checks.push(["energy tab: panel order is Live, Outlook, Today, Battery, Energy Management, Appliances",
-        titles.join(",") === "Live,Outlook,Today,Battery,Energy Management,Appliances"]);
+      checks.push(["energy tab: panel order is Live, Today, Battery, Outlook, Appliances, Energy Management (9.1.0)",
+        titles.join(",") === "Live,Today,Battery,Outlook,Appliances,Energy Management"]);
     }
     const todayText = (k) => sRoot.querySelector(`#energyToday .energy-tile[data-today="${k}"] .energy-tile-w`)?.textContent;
     _todayResp = _todayFull;
@@ -3307,13 +3312,13 @@ if (require.main === module) setTimeout(async () => {
       todayAfterEntry === todayBefore + 1 && todayAfterTicks === todayAfterEntry && _todayCalls === todayAfterEntry + 1]);
     checks.push(["energy tab: still exactly one timer with Today and Battery added", flowTimers.size === 1]);
 
-    // Outlook (8.12.0): after Live, before Today; fetched on entry and then
+    // Outlook (8.12.0): after Today and Battery since 9.1.0; fetched on entry and then
     // at most every 5 minutes from the same Live timer; drawn in place.
     {
       const panels = Array.from(sRoot.querySelectorAll(".panel")).map(p => p.id);
-      checks.push(["energy tab: Outlook sits after Live and before Today",
-        panels.indexOf("energyOutlookPanel") === panels.indexOf("energyLivePanel") + 1
-        && panels.indexOf("energyTodayPanel") === panels.indexOf("energyOutlookPanel") + 1]);
+      checks.push(["energy tab: Outlook sits after Today and Battery (9.1.0)",
+        panels.indexOf("energyTodayPanel") === panels.indexOf("energyLivePanel") + 1
+        && panels.indexOf("energyOutlookPanel") === panels.indexOf("energyBatteryPanel") + 1]);
       const ob = (id) => sRoot.getElementById(id);
       const osvg = ob("outlookSvg");
       checks.push(["energy tab: Outlook renders the ok outlook: strip, two advice items, best window, learned line",
@@ -3876,6 +3881,7 @@ if (require.main === module) setTimeout(async () => {
 
   // ── New look: Logs tab (ported from Classic's own System Log) ──
   const logsTabBtn = Array.from(newRoot.querySelectorAll(".nav-tab")).find(b => b.getAttribute("data-tab") === "activity");
+  elNew._logView = "system";   // 9.1.0: Activity opens on Nova's feed; these checks are about the System log
   logsTabBtn.click();
   await new Promise(r => setTimeout(r, 20));
   sRoot = elNew.shadowRoot;
@@ -4857,7 +4863,7 @@ if (require.main === module) setTimeout(async () => {
       geometry: "a836aa626ac3def0",
       floorHelpers: "923ab6caa41608ad",   // 8.74.0: an open lock pin takes the theme's red (8.85.2: structural fingerprint)
       editorMarkup: "bcc04281b3147567",   // 8.75.0: plan labels in the main font, sizes and corners on the scale (8.85.2: structural)
-      memoryMarkup: "b884388460cae52e",   // 8.75.1: button labels in normal case (8.85.2: structural; 8.89.4: routine forget button; 9.0.0: split between Needs you and Knowledge, links confirmed in Needs you)
+      memoryMarkup: "109549bf5303abda",   // 8.75.1: button labels in normal case (8.85.2: structural; 8.89.4: routine forget button; 9.0.0: split between Needs you and Knowledge, links confirmed in Needs you; 9.1.0: ids for Knowledge's jump chips)
       intrusionMarkup: "aaf40de222d722ea",   // 9.0.0: log moved to Activity, link inside the Intrusion card; pin covers both
       editorDrag: "eb48d5e0572a8041",   // 8.73.0: a press under 4px is a tap; zoom limits keep the plan's shape
     };
@@ -6597,7 +6603,7 @@ if (require.main === module) setTimeout(async () => {
       checks.push(["places: the current place is marked", cur.length === 1 && cur[0].dataset.tab === "energy"]);
       const want = {
         home: ["heroStage"], security: ["newIntrBody", "facesBody"], energy: ["energyLivePanel"],
-        needs: ["sugRunAnalysis|.new-sug"], chat: ["chatInput"], activity: ["newLogEntries"],
+        needs: ["sugRunAnalysis|.new-sug"], chat: ["chatInput"], activity: ["activityHead", "novaFeed"],
         knowledge: ["newMemList"], setup: ["settingsGrid"],
       };
       for (const [id, need] of Object.entries(want)) {
@@ -6797,6 +6803,7 @@ if (require.main === module) setTimeout(async () => {
       E._liveData = { ...base, suggestions: [], knowledge: { pending: 0, relations: { pending: 0 } } };
       E._goPlace("needs");
       await new Promise(r => setTimeout(r, 30));
+      E._setupHealth = { checks: [] };   // 9.1.0: a Setup Doctor problem also needs you
       E._knowledge = { facts: [], pending: [], stats: {} }; E._knowledgeLoaded = true;
       E._relations = { pending: [], confirmed: [], cap: 500 }; E._relationsLoaded = true;
       E._renderPendingFacts(); E._renderRelations(); E._renderData();
@@ -6927,17 +6934,17 @@ if (require.main === module) setTimeout(async () => {
       checks.push(["minor: ctrl/cmd-click on a rail link opens a new tab (left to the browser)",
         !ev.defaultPrevented && !ev2.defaultPrevented && M._currentTab === "home"]);
 
-      // The address follows the log view; an address without one is System.
+      // The address follows the log view; an address without one is Nova's feed (9.1.0).
       window.history.replaceState(null, "", M._placeHref("activity"));
       M._goPlace("activity");
       R.querySelector('.new-logview[data-view="decisions"]')?.click();
       const withView = window.location.search;
-      R.querySelector('.new-logview[data-view="system"]')?.click();
+      R.querySelector('.new-logview[data-view="feed"]')?.click();
       const noView = window.location.search;
       M._logView = "intrusion";
       M.route = { prefix: "/nova", path: "/activity" };
       checks.push([`minor: the address follows the log view (${withView} / ${noView || "none"} / ${M._logView})`,
-        withView === "?view=decisions" && noView === "" && M._logView === "system"]);
+        withView === "?view=decisions" && noView === "" && M._logView === "feed"]);
       window.history.replaceState(null, "", "/");
 
       // A settings jump from Health goes straight to the card's section.
@@ -6964,11 +6971,267 @@ if (require.main === module) setTimeout(async () => {
       checks.push(["minor: the dot has a ring on the current place",
         /\.nav-tab\[aria-current="page"\] \.nav-dot\{[^}]*box-shadow:0 0 0 2px var\(--on-accent\)/.test(css)]);
 
-      // On a phone the footnote clears the bar.
-      checks.push(["minor: on a phone the footnote sits above the bar",
-        /\.footnote\{[^}]*padding-bottom:calc\(/.test(M._phoneBarCss(""))]);
+      // On a phone the page clears the bar (9.1.0: there is no footer line).
+      checks.push(["minor: on a phone the page ends above the bar",
+        /\.place-main\{[^}]*padding-bottom:calc\(/.test(M._phoneBarCss(""))]);
     } catch (err) { checks.push([`minor: the checks ran to the end (${err.message})`, false]); }
     M.remove();
+  }
+
+  // Nova 9.1 (9.1.0): the places look like the v9 mockup. A full-height
+  // rail with Nova's mark at the top, the header beside it, cards that fill
+  // the width, and cards side by side where the mockup pairs them.
+  {
+    const E = document.createElement("nova-panel");
+    E._presentFirstMs = 60000;
+    document.body.appendChild(E);
+    E.hass = hass;
+    await new Promise(r => setTimeout(r, 200));
+    const R = E.shadowRoot;
+    const css = E._css().replace(/\/\*[\s\S]*?\*\//g, "");
+    const titles = () => Array.from(R.querySelectorAll("#placeMain .panel-title")).map(t => t.textContent.trim());
+    const pairOf = el => el?.closest(".place-pair");
+    const panelByTitle = t => Array.from(R.querySelectorAll("#placeMain .panel")).find(p => p.querySelector(".panel-title")?.textContent.trim() === t);
+    try {
+      // 1. Layout.
+      const nav = R.querySelector(".place-nav");
+      const brand = nav?.firstElementChild;
+      checks.push(["9.1 layout: the rail starts with Nova's mark and name",
+        !!brand && brand.classList.contains("rail-brand") && !!brand.querySelector(".brand-mark") && /Nova/.test(brand.textContent)]);
+      const col = R.querySelector(".place-col");
+      checks.push(["9.1 layout: the header and the page sit in one column beside the rail",
+        !!col && col.previousElementSibling === nav && col.querySelector(".topbar") && col.querySelector("#placeMain")
+        && col.querySelector(".topbar").nextElementSibling?.id === "placeMain"]);
+      checks.push(["9.1 layout: the rail runs the full height, with a line on its right, and Setup sits at its foot",
+        /\.place-nav\{position:sticky;top:0;[^}]*height:100vh/.test(css) && /\.place-nav\{[^}]*border-right:1px solid/.test(css)
+        && /\.nav-tab-apart\{margin-top:auto/.test(css)]);
+      checks.push(["9.1 layout: the cards fill the page's width",
+        /\.place-main :is\([^)]*\.hero[^)]*\)\{max-width:none/.test(css) && /\.place-main :is\([^)]*\.grid[^)]*\)\{max-width:none/.test(css)]);
+      checks.push(["9.1 layout: the header's own mark shows only on a phone",
+        /\.topbar \.brand-mark\{display:none\}/.test(css) && /\.topbar \.brand-mark\{display:block\}/.test(E._phoneBarCss(""))]);
+
+      // I. Home's header says Command Center; no footer line.
+      E._goPlace("home", { force: true });
+      const tagHome = R.querySelector(".topbar .brand-tag")?.textContent.trim();
+      E._goPlace("energy");
+      const tagEnergy = R.querySelector(".topbar .brand-tag")?.textContent.trim();
+      checks.push([`9.1 header: Home says Command Center, other places their name (${tagHome} / ${tagEnergy})`,
+        tagHome === "Command Center" && tagEnergy === "Energy"]);
+      checks.push(["9.1 header: no footer line", !R.querySelector(".footnote")
+        && /\.place-main\{padding-bottom:calc\(76px \+ env\(safe-area-inset-bottom\)\)/.test(E._phoneBarCss(""))]);
+
+      // 2 and 3. Home: a plain Ask Nova row, then Operational Mode beside Quick Actions.
+      E._goPlace("home");
+      const ask = R.getElementById("askNovaInput");
+      checks.push(["9.1 home: Ask Nova is a plain row, not a card",
+        !!ask && !ask.closest(".panel") && !!ask.closest(".ask-row") && ask.getAttribute("aria-label") === "Ask Nova"
+        && !titles().includes("Ask Nova")]);
+      const mode = R.getElementById("operationalModePanel");
+      const qa = R.getElementById("qaRunAnalysis")?.closest(".panel");
+      checks.push(["9.1 home: Operational Mode is its own card, first, beside Quick Actions",
+        !!mode && mode.classList.contains("panel") && mode.querySelector(".panel-title")?.textContent.trim() === "Operational Mode"
+        && !!qa && qa !== mode && !qa.contains(mode) && !!pairOf(mode) && pairOf(mode) === pairOf(qa)
+        && pairOf(mode).firstElementChild === mode && pairOf(mode).classList.contains("place-pair-wide")]);
+      checks.push(["9.1 home: in a pair the second card may grow twice as wide",
+        /\.place-pair-wide > :first-child\{flex:1 1 320px\}/.test(css) && /\.place-pair-wide > :last-child\{flex:2 1 460px\}/.test(css)
+        && /\.place-pair\{display:flex;flex-wrap:wrap;gap:16px/.test(css) && /\.place-pair > \*\{flex:1 1 380px;min-width:0\}/.test(css)
+        && /\.place-pair:not\(:has\(> :not\(\[hidden\]\)\)\)\{display:none\}/.test(css)]);
+
+      // 4. Cards on Home never repeat a card that already orbits Nova.
+      {
+        const realKinds = E._presentKinds;
+        const shown = [];
+        const def = k => ({ html: () => `<b>${k}</b>`, ambient: async () => ({ k }) });
+        E._presentKinds = () => ({ weather: def("weather"), energy: def("energy"), datetime: def("datetime") });
+        const realShow = E._onPresentCard.bind(E);
+        E._onPresentCard = c => { shown.push(c.kind); };
+        E._presentGreetEvery = 0;
+        E._presentTurn = 0;
+        E._presenting = false;
+        E._liveData.config = Object.assign({}, E._liveData.config, { hero_card_cycle: true });
+        E._liveData.status = Object.assign({}, E._liveData.status, { sleep: { state: "AWAKE" } });
+        E._renderData();
+        for (let i = 0; i < 3; i++) { await E._presentAmbient(); }
+        checks.push([`9.1 home: the rotation skips cards already orbiting Nova (${shown.join(",")})`,
+          shown.length === 3 && shown.every(k => k === "datetime")]);
+        E._presentKinds = () => ({ weather: def("weather") });
+        shown.length = 0;
+        await E._presentAmbient();
+        checks.push(["9.1 home: with only orbit cards, the rotation shows nothing", shown.length === 0]);
+        E._presentKinds = realKinds; E._onPresentCard = realShow; delete E._presentGreetEvery;
+      }
+
+      // A. Cards side by side; B. Energy's order.
+      E._goPlace("security");
+      checks.push(["9.1 security: Faces and Residents side by side",
+        !!pairOf(panelByTitle("Faces")) && pairOf(panelByTitle("Faces")) === pairOf(panelByTitle("Residents"))]);
+      E._goPlace("energy");
+      const energyOrder = titles().filter(t => ["Live", "Today", "Battery", "Outlook", "Appliances", "Energy Management"].includes(t));
+      checks.push([`9.1 energy: Live, Today, Battery, Outlook, Appliances, then Energy Management (${energyOrder.join(",")})`,
+        energyOrder.join() === "Live,Today,Battery,Outlook,Appliances,Energy Management"]);
+      checks.push(["9.1 energy: Today beside Battery, Outlook beside Appliances",
+        !!pairOf(panelByTitle("Today")) && pairOf(panelByTitle("Today")) === pairOf(panelByTitle("Battery"))
+        && !!pairOf(panelByTitle("Outlook")) && pairOf(panelByTitle("Outlook")) === pairOf(panelByTitle("Appliances"))]);
+      E._goPlace("knowledge");
+      const auto = R.getElementById("knowAutomations");
+      checks.push(["9.1 knowledge: Goals beside the automation lists",
+        !!auto && !!pairOf(panelByTitle("Goals")) && pairOf(panelByTitle("Goals")) === pairOf(auto)
+        && !!auto.querySelector(".panel")]);
+
+      // F. Knowledge: chips that jump to each part.
+      const jump = R.getElementById("knowledgeJump");
+      const jumps = Array.from(jump?.querySelectorAll("button[data-jump]") || []);
+      checks.push([`9.1 knowledge: a top card with a chip for each part (${jumps.map(b => b.textContent.trim()).join(",")})`,
+        !!jump && jump.querySelector(".panel-title")?.textContent.trim() === "Knowledge"
+        && jumps.map(b => b.textContent.trim()).join() === "What Nova Knows,Relations,Person Routines,Goals,Automations"
+        && jumps.every(b => !!R.getElementById(b.getAttribute("data-jump")))]);
+      {
+        let scrolled = null;
+        const proto = window.HTMLElement.prototype;
+        const had = proto.scrollIntoView;
+        proto.scrollIntoView = function () { scrolled = this.id; };
+        jumps.find(b => b.textContent.trim() === "Goals")?.click();
+        proto.scrollIntoView = had;
+        const target = R.getElementById(jumps.find(b => b.textContent.trim() === "Goals")?.getAttribute("data-jump"));
+        checks.push([`9.1 knowledge: a chip brings its part into view and moves focus to it (${scrolled})`,
+          !!target && scrolled === target.id && R.activeElement === target]);
+      }
+
+      // E. Activity: one card of views, Nova's feed first and the default.
+      E._logView = undefined;
+      E._goPlace("activity", { force: true });
+      const head = R.querySelector("#placeMain .grid > .panel");
+      const views = Array.from(head?.querySelectorAll(".new-logview") || []).map(b => b.dataset.view);
+      checks.push([`9.1 activity: a top card holds the views, Nova's feed first (${views.join(",")})`,
+        head?.querySelector(".panel-title")?.textContent.trim() === "Activity"
+        && views.join() === "feed,decisions,spoken_history,actions,intrusion,system,shadow"
+        && head.querySelector('.new-logview[data-view="feed"]')?.classList.contains("mode-chip-on")]);
+      checks.push(["9.1 activity: the feed is the view shown first",
+        !!R.getElementById("novaFeed") && !R.getElementById("newLogEntries")]);
+      window.history.replaceState(null, "", "/nova/activity");
+      R.querySelector('.new-logview[data-view="system"]')?.click();
+      const sysAddr = window.location.search;
+      checks.push([`9.1 activity: System log is a view like the others (${sysAddr})`,
+        !!R.getElementById("newLogEntries") && !R.getElementById("novaFeed") && sysAddr === "?view=system"]);
+      R.querySelector('.new-logview[data-view="feed"]')?.click();
+      checks.push([`9.1 activity: back to the feed, the address has no view (${window.location.search || "none"})`,
+        !!R.getElementById("novaFeed") && window.location.search === ""]);
+      checks.push(["9.1 activity: an address with no view opens the feed",
+        E._placeFromRoute({ path: "/activity" }).view === null && (() => { E._route = { prefix: "/nova", path: "/activity" }; E._logView = "system"; E._routeChanged(); return E._logView === "feed"; })()]);
+
+      // C. Needs you: a summary card with filters. D. Setup Doctor's problems.
+      const base = E._liveData;
+      E._setupHealth = { checks: [{ name: "Vision", key: "vision", status: "down", detail: "Vision calls are failing" },
+        { name: "Language model", key: "llm", status: "ok", detail: "" }] };
+      E._liveData = { ...base, suggestions: [{ id: 1, description: "Hall light at sunset" }], knowledge: { pending: 2, relations: { pending: 1 } } };
+      E._goPlace("needs", { force: true });
+      await new Promise(r => setTimeout(r, 30));
+      E._knowledge = { facts: [], pending: [{ id: 7, subject: "household", key: "a", value: "b" }, { id: 8, subject: "household", key: "c", value: "d" }], stats: {} };
+      E._knowledgeLoaded = true;
+      E._relations = { pending: [{ id: 3, subject: "Sam", predicate: "owns", object: "bike" }], confirmed: [], cap: 500 };
+      E._relationsLoaded = true;
+      E._renderPendingFacts(); E._renderRelations(); E._renderData();
+      const nh = R.getElementById("needsHead");
+      const chips = () => Array.from(nh?.querySelectorAll("[data-needs-filter]") || []);
+      checks.push([`9.1 needs: a summary card first (${nh?.querySelector(".panel-meta")?.textContent.trim()})`,
+        !!nh && !nh.hidden && R.querySelector("#placeMain .grid")?.firstElementChild === nh
+        && nh.querySelector(".panel-title")?.textContent.trim() === "Needs you"
+        && nh.querySelector(".panel-meta")?.textContent.trim() === "4 to review"
+        && /Nothing here is used until you say so\./.test(nh.textContent)]);
+      {
+        // The rail's badge counts what the summary counts, even when the
+        // poll's numbers are behind the lists already fetched.
+        E._liveData = { ...E._liveData, knowledge: { pending: 0, relations: { pending: 0 } } };
+        E._renderData();
+        const badge = R.querySelector('.place-nav .nav-tab[data-tab="needs"] .nav-badge')?.textContent.trim();
+        checks.push([`9.1 needs: the badge and the summary agree (${badge} / ${nh?.querySelector(".panel-meta")?.textContent.trim()})`,
+          badge === "4" && nh?.querySelector(".panel-meta")?.textContent.trim() === "4 to review"]);
+        E._liveData = { ...E._liveData, knowledge: { pending: 2, relations: { pending: 1 } } };
+        E._renderData();
+      }
+      checks.push([`9.1 needs: one filter per kind waiting (${chips().map(c => c.textContent.trim()).join(",")})`,
+        chips().map(c => c.textContent.trim()).join() === "All 4,Suggestions 1,Facts 2,Links 1"
+        && chips()[0].classList.contains("mode-chip-on")]);
+      const kind = k => R.querySelector(`.needs-kind[data-needs-kind="${k}"]`);
+      chips().find(c => c.dataset.needsFilter === "facts")?.click();
+      checks.push(["9.1 needs: a filter shows only its kind",
+        kind("facts")?.hidden === false && kind("suggestions")?.hidden === true && kind("links")?.hidden === true
+        && kind("doctor")?.hidden === true && chips().find(c => c.dataset.needsFilter === "facts")?.classList.contains("mode-chip-on")]);
+      chips().find(c => c.dataset.needsFilter === "all")?.click();
+      checks.push(["9.1 needs: All shows every kind again",
+        ["facts", "suggestions", "links", "doctor"].every(k => kind(k)?.hidden === false)]);
+      const doc = R.getElementById("needsDoctor");
+      checks.push([`9.1 needs: Setup Doctor's problems are a card here (${doc?.querySelector(".panel-meta")?.textContent.trim()})`,
+        !!doc && !doc.hidden && doc.querySelector(".panel-title")?.textContent.trim() === "Setup Doctor"
+        && doc.querySelector(".panel-meta")?.textContent.trim() === "1 problem" && /Vision calls are failing/.test(doc.textContent)
+        && !/Language model/.test(doc.textContent)]);
+      doc?.querySelector("#needsDoctorOpen")?.click();
+      await new Promise(r => setTimeout(r, 20));
+      checks.push(["9.1 needs: Open in Setup goes to Health & Diagnostics",
+        E._currentTab === "setup" && E._settingsSection === "health"]);
+      E._settingsSection = "general";
+      E._setupHealth = { checks: [{ name: "Vision", key: "vision", status: "ok", detail: "" }] };
+      E._goPlace("needs");
+      E._renderData();
+      checks.push(["9.1 needs: no card when Setup Doctor finds nothing", R.getElementById("needsDoctor")?.hidden === true]);
+      // Opening Needs you runs Setup Doctor once if no one has yet.
+      {
+        const realWS = E._hass.callWS;
+        let runs = 0;
+        E._hass.callWS = async m => { if (m.type === "nova/get_setup_health") runs++; return realWS(m); };
+        E._setupHealth = undefined;
+        E._goPlace("home");
+        E._goPlace("needs");
+        await new Promise(r => setTimeout(r, 30));
+        E._goPlace("home");
+        E._goPlace("needs");
+        await new Promise(r => setTimeout(r, 30));
+        E._hass.callWS = realWS;
+        checks.push([`9.1 needs: Setup Doctor runs once when Needs you opens (${runs})`, runs === 1]);
+      }
+      E._liveData = { ...base, suggestions: [], knowledge: { pending: 0, relations: { pending: 0 } } };
+      E._knowledge = { facts: [], pending: [], stats: {} };
+      E._relations = { pending: [], confirmed: [], cap: 500 };
+      E._setupHealth = { checks: [] };
+      E._renderPendingFacts(); E._renderRelations(); E._renderData();
+      checks.push(["9.1 needs: no summary card when nothing waits", R.getElementById("needsHead")?.hidden === true
+        && R.getElementById("needsEmpty")?.hidden === false]);
+      E._liveData = base;
+
+      // G. The phone's Menu shows a live figure beside Energy and Setup.
+      E._setupHealth = { checks: [{ name: "Vision", key: "vision", status: "warn", detail: "" }, { name: "TTS", key: "tts", status: "down", detail: "" }] };
+      const realEnergy = E._presentEnergyData;
+      E._presentEnergyData = async () => ({ solar_w: 640 });
+      E._orbitEnergy = null; E._orbitEnergyAt = 0;
+      E._goPlace("menu");
+      await new Promise(r => setTimeout(r, 30));
+      E._renderData();
+      const val = id => R.querySelector(`.menu-list .nav-tab[data-tab="${id}"] .nav-value`)?.textContent.trim();
+      const wantW = (E._orbitValues({ solar_w: 640 }).energy || [])[0];
+      checks.push([`9.1 menu: Energy shows its figure, Setup its problems (${val("energy")} / ${val("setup")})`,
+        !!wantW && wantW !== "—" && val("energy") === wantW && val("setup") === "2 problems"
+        && !R.querySelector('.place-nav .nav-value')]);
+      E._presentEnergyData = realEnergy;
+      E._setupHealth = { checks: [] };
+
+      // H. On the phone bar the current place is coloured text, not a filled pill.
+      const bar = E._phoneBarCss("");
+      const rule = (bar.match(/\.place-bar \.nav-tab\[aria-current="page"\]\{[^}]*\}/) || [""])[0];
+      const fg = (rule.match(/[;{]color:var\(--([a-z0-9-]+)\)/) || [])[1];
+      const barBg = ((bar.match(/\.place-bar\{[^}]*\}/) || [""])[0].match(/background:var\(--([a-z0-9-]+)\)/) || [])[1];
+      const lum = h => { const c = h.replace("#", "").match(/../g).map(x => parseInt(x, 16) / 255).map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+      const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => m - n); return (y + 0.05) / (x + 0.05); };
+      const TH = window.customElements.get("nova-panel").THEMES || {};
+      const poor = Object.keys(TH).filter(k => {
+        const t = TH[k].tokens || {};
+        return !fg || !barBg || !t[fg] || !t[barBg] || ratio(t[fg], t[barBg]) < 4.5;
+      });
+      checks.push([`9.1 phone: the current place on the bar is coloured text that reads at 4.5:1 (${fg} on ${barBg}; ${poor.join(",") || "all"})`,
+        /background:none/.test(rule) && /box-shadow:none/.test(rule) && !!fg && poor.length === 0]);
+    } catch (err) { checks.push([`9.1: the checks ran to the end (${err.message})`, false]); }
+    window.history.replaceState(null, "", "/");
+    E.remove();
   }
 
   // Nova 9: every place has an address. Home Assistant's route picks the

@@ -95,6 +95,7 @@
    "Zone {number}",
    "garage",
    "normal",
+   "{count} problem",
    "{count} sensor"
   ],
   "de": [
@@ -171,6 +172,7 @@
    "Script",
    "Source",
    "Suggestions",
+   "Suggestions {count}",
    "Vision",
    "Zone {number}",
    "briefings",
@@ -214,6 +216,7 @@
    "Status",
    "Thai",
    "normal",
+   "{count} problem",
    "{count} sensor"
   ],
   "nl": [
@@ -330,6 +333,7 @@
    "Status",
    "garage",
    "normal",
+   "{count} problem",
    "{count} sensor"
   ],
   "fi": [

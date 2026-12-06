@@ -527,7 +527,6 @@
   "Muted": "Silenciado",
   "NASA disasters": "Desastres NASA",
   "NO SNAPSHOT": "SIN INSTANTÁNEA",
-  "NOVA COMMAND CENTER": "CENTRO DE MANDO NOVA",
   "NWS": "NWS",
   "Name (e.g. Washer)": "Nombre (p. ej. lavadora)",
   "Names are Nova-only (HA untouched; blank reverts). Location governs intrusion + outdoor-event filtering — AUTO shows what the heuristics resolve.": "Los nombres solo valen para Nova (HA no cambia; vacío para restablecer). La ubicación rige el filtrado de intrusiones y de eventos exteriores — AUTO muestra lo que determinan las reglas automáticas.",
@@ -1386,5 +1385,16 @@
   "Nova learns from what you tell it and from how your home runs. Teach it a fact below, or add a goal.": "Nova aprende de lo que le cuentas y de cómo funciona tu hogar. Enséñale un dato abajo o añade un objetivo.",
   "Set up an alarm": "Configurar una alarma",
   "Links between things, such as \"house member owns bike\" or \"child's room adjacent_to hallway\". Nova proposes them when you tell it how things relate. A new link waits in Needs you and is not used until you confirm it. Only confirmed links are shown to Nova. Removing one is permanent: Nova will not add it back on its own.": "Vínculos entre elementos, como «house member owns bike» o «child's room adjacent_to hallway». Nova los propone cuando le cuentas cómo se relacionan las cosas. Un vínculo nuevo espera en «Te necesita» y no se usa hasta que lo confirmes. Nova solo ve los vínculos confirmados. Eliminar uno es definitivo: Nova no lo volverá a añadir por su cuenta.",
-  "None yet. Tell Nova how things relate, for example \"House member owns the bike\", then confirm it in Needs you. Only you can confirm a link, Nova cannot.": "Aún ninguno. Cuéntale a Nova cómo se relacionan las cosas, por ejemplo «Miembro de la casa tiene la bici», y confírmalo en «Te necesita». Solo tú puedes confirmar un vínculo, Nova no."
+  "None yet. Tell Nova how things relate, for example \"House member owns the bike\", then confirm it in Needs you. Only you can confirm a link, Nova cannot.": "Aún ninguno. Cuéntale a Nova cómo se relacionan las cosas, por ejemplo «Miembro de la casa tiene la bici», y confírmalo en «Te necesita». Solo tú puedes confirmar un vínculo, Nova no.",
+  "All {count}": "Todo {count}",
+  "Automations": "Automatizaciones",
+  "Command Center": "Centro de mando",
+  "Everything waiting for your yes: automation suggestions, facts Nova wants to remember, and links between things. Nothing here is used until you say so.": "Todo lo que espera tu sí: sugerencias de automatización, datos que Nova quiere recordar y vínculos entre cosas. Nada de esto se usa hasta que lo apruebes.",
+  "Facts {count}": "Datos {count}",
+  "Links {count}": "Vínculos {count}",
+  "Open in Setup": "Abrir en Configuración",
+  "Suggestions {count}": "Sugerencias {count}",
+  "{count} problem": "{count} problema",
+  "{count} problems": "{count} problemas",
+  "{count} to review": "{count} por revisar"
 }
