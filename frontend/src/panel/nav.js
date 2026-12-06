@@ -59,10 +59,12 @@
   // including Back, Forward and a refresh.
   _routeChanged() {
     const { id, view } = this._placeFromRoute(this._route);
-    if (id === "activity" && view) this._logView = view;
+    // Activity's log view lives in the address; none means System.
+    const viewChanged = id === "activity" && (view || "system") !== (this._logView || "system");
+    if (id === "activity") this._logView = view || "system";
     if (!this._renderedOnce) { this._currentTab = id; return; }
     if (id !== this._currentTab) this._goPlace(id);
-    else if (id === "activity" && view) this._render();
+    else if (viewChanged) this._render();
   }
 
   // The one way to change place. `push` is for a user's tap: the new
@@ -157,7 +159,7 @@
     // Say so once each time the count goes up, not on every poll, and not
     // for what was already waiting when the page opened.
     if (this._needsSeen !== undefined && count > this._needsSeen) {
-      this._notice(this._t("{count} things need you", { count }));
+      this._notice(this._t(count === 1 ? "{count} thing needs you" : "{count} things need you", { count }));
     }
     this._needsSeen = count;
   }
@@ -193,7 +195,8 @@
         ${s}.place-bar .nav-tab{flex-direction:column;justify-content:center;gap:2px;min-height:52px;padding:6px 2px;font-size:var(--t-cap);text-align:center}
         ${s}.place-bar .nav-badge{position:absolute;top:2px;left:calc(50% + 4px);margin:0}
         ${s}.place-bar .nav-dot{position:absolute;top:6px;left:calc(50% + 8px);margin:0}
-        ${s}.place-main{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+        ${s}.place-main{padding-bottom:12px}
+        ${s}.footnote{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
         ${s}.nova-notice{bottom:calc(80px + env(safe-area-inset-bottom))}`;
   }
 

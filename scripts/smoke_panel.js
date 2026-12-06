@@ -3358,7 +3358,7 @@ if (require.main === module) setTimeout(async () => {
       global.setInterval = wrapped;
       checks.push(["energy tab: outlook fetched on entry, not on each 5 s tick, again after 5 minutes",
         afterEntry === before + 1 && afterTicks === afterEntry && _outlookCalls === afterEntry + 1]);
-      checks.push(["energy tab: no second poll timer: only the 5 s Live timer exists",
+      checks.push([`energy tab: no second poll timer: only the 5 s Live timer exists (live ${flowTimers.size}, new ${allMs.join(",") || "none"}, outlook ${!!elNew._outlookTimer})`,
         flowTimers.size === 1 && allMs.every(ms => ms === 5000) && !elNew._outlookTimer]);
 
       // The in place path: new advice text, same nodes, no _render().
@@ -6885,6 +6885,87 @@ if (require.main === module) setTimeout(async () => {
         sameTap === 0 && toSetup === 1 && jump === 1]);
     } catch (err) { checks.push([`review fixes: the checks ran to the end (${err.message})`, false]); }
     N.remove();
+  }
+
+  // Nova 9 (9.0.0) deferred minors from the final review.
+  {
+    const M = document.createElement("nova-panel");
+    M._presentFirstMs = 60000;
+    const asked = [];
+    M.hass = { ...hass, callWS: async (m) => { asked.push(m.type); return hass.callWS(m); } };
+    document.body.appendChild(M);
+    await new Promise(r => setTimeout(r, 200));
+    const R = M.shadowRoot;
+    const css = M._css();
+    try {
+      // The setting names Home, not the retired Command Center.
+      M._goPlace("setup", { force: true });
+      const setupText = R.getElementById("placeMain")?.textContent || "";
+      checks.push(["minor: the live-cards setting says Cards on Home",
+        /Cards on Home/.test(setupText) && !/Command Center/.test(setupText)]);
+
+      // Residents point at Setup, not Settings.
+      M._goPlace("security");
+      const sec = R.getElementById("placeMain")?.textContent || "";
+      checks.push(["minor: residents text points to Setup → Security alarm",
+        /Setup → Security alarm/.test(sec) && !/Settings → Security alarm/.test(sec)]);
+
+      // Needs you buttons are a finger's size.
+      checks.push(["minor: Needs you card buttons are at least 44px",
+        /#needsSuggestions \.mode-chip,#newPendingList \.mode-chip,#newRelationsPending \.mode-chip\{[^}]*min-height:44px/.test(css)]);
+
+      // Ctrl, Cmd, Shift and middle-click leave a rail link to the browser.
+      M._goPlace("home");
+      const link = R.querySelector('.place-nav .nav-tab[data-tab="energy"]');
+      const ev = new window.MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true });
+      link.dispatchEvent(ev);
+      const ev2 = new window.MouseEvent("click", { bubbles: true, cancelable: true, metaKey: true });
+      link.dispatchEvent(ev2);
+      checks.push(["minor: ctrl/cmd-click on a rail link opens a new tab (left to the browser)",
+        !ev.defaultPrevented && !ev2.defaultPrevented && M._currentTab === "home"]);
+
+      // The address follows the log view; an address without one is System.
+      window.history.replaceState(null, "", M._placeHref("activity"));
+      M._goPlace("activity");
+      R.querySelector('.new-logview[data-view="decisions"]')?.click();
+      const withView = window.location.search;
+      R.querySelector('.new-logview[data-view="system"]')?.click();
+      const noView = window.location.search;
+      M._logView = "intrusion";
+      M.route = { prefix: "/nova", path: "/activity" };
+      checks.push([`minor: the address follows the log view (${withView} / ${noView || "none"} / ${M._logView})`,
+        withView === "?view=decisions" && noView === "" && M._logView === "system"]);
+      window.history.replaceState(null, "", "/");
+
+      // A settings jump from Health goes straight to the card's section.
+      M._goPlace("setup", { force: true });
+      M._settingsSection = "health";
+      M._diagFetchedOnce = false;
+      asked.length = 0;
+      M._openSettingsCard("Cameras");
+      await new Promise(r => setTimeout(r, 30));
+      checks.push([`minor: a settings jump from Health does not load Health (${asked.join(",") || "none"})`,
+        !asked.includes("nova/diagnostics") && M._settingsSection !== "health"]);
+
+      // One thing, not "1 things".
+      const said = [];
+      const realNotice = M._notice.bind(M);
+      M._notice = (t, k) => { said.push(t); return realNotice(t, k); };
+      const base = M._liveData;
+      M._liveData = { ...base, suggestions: [], knowledge: { pending: 0, relations: { pending: 0 } } }; M._renderData();
+      M._liveData = { ...base, suggestions: [{ id: 1, description: "x" }], knowledge: { pending: 0, relations: { pending: 0 } } }; M._renderData();
+      M._liveData = base;
+      checks.push([`minor: the notice says "1 thing needs you" (${said.join(" | ")})`, said.includes("1 thing needs you")]);
+
+      // The dot shows on the lit (current) item too.
+      checks.push(["minor: the dot has a ring on the current place",
+        /\.nav-tab\[aria-current="page"\] \.nav-dot\{[^}]*box-shadow:0 0 0 2px var\(--on-accent\)/.test(css)]);
+
+      // On a phone the footnote clears the bar.
+      checks.push(["minor: on a phone the footnote sits above the bar",
+        /\.footnote\{[^}]*padding-bottom:calc\(/.test(M._phoneBarCss(""))]);
+    } catch (err) { checks.push([`minor: the checks ran to the end (${err.message})`, false]); }
+    M.remove();
   }
 
   // Nova 9: every place has an address. Home Assistant's route picks the

@@ -45,11 +45,14 @@
       this._openSettingsCard(btn.getAttribute("data-settings-title"))));
     root.querySelectorAll(".nav-tab[data-tab]").forEach(link => {
       link.addEventListener("click", e => {
+        // Ctrl, Cmd, Shift or a middle click: the browser opens a new tab.
+        if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
         e.preventDefault();
         this._goPlace(link.getAttribute("data-tab"), { push: true });
       });
     });
     root.querySelector(".intrusion-log-link")?.addEventListener("click", e => {
+      if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
       e.preventDefault();
       this._logView = "intrusion";
       this._goPlace("activity", { push: true, view: "intrusion" });
@@ -167,6 +170,8 @@
   }
 
   _openSettingsCard(title) {
+    // Not via Health: drawing it would fetch the diagnostics for nothing.
+    if (this._settingsSection === "health") this._settingsSection = "general";
     this._goPlace("setup", { force: true, push: true });
     const cards = Array.from(this.shadowRoot.querySelectorAll(".settings-card"));
     const needle = String(title || "").toLowerCase();

@@ -576,10 +576,12 @@ class NovaPanel extends HTMLElement {
   // including Back, Forward and a refresh.
   _routeChanged() {
     const { id, view } = this._placeFromRoute(this._route);
-    if (id === "activity" && view) this._logView = view;
+    // Activity's log view lives in the address; none means System.
+    const viewChanged = id === "activity" && (view || "system") !== (this._logView || "system");
+    if (id === "activity") this._logView = view || "system";
     if (!this._renderedOnce) { this._currentTab = id; return; }
     if (id !== this._currentTab) this._goPlace(id);
-    else if (id === "activity" && view) this._render();
+    else if (viewChanged) this._render();
   }
 
   // The one way to change place. `push` is for a user's tap: the new
@@ -674,7 +676,7 @@ class NovaPanel extends HTMLElement {
     // Say so once each time the count goes up, not on every poll, and not
     // for what was already waiting when the page opened.
     if (this._needsSeen !== undefined && count > this._needsSeen) {
-      this._notice(this._t("{count} things need you", { count }));
+      this._notice(this._t(count === 1 ? "{count} thing needs you" : "{count} things need you", { count }));
     }
     this._needsSeen = count;
   }
@@ -710,7 +712,8 @@ class NovaPanel extends HTMLElement {
         ${s}.place-bar .nav-tab{flex-direction:column;justify-content:center;gap:2px;min-height:52px;padding:6px 2px;font-size:var(--t-cap);text-align:center}
         ${s}.place-bar .nav-badge{position:absolute;top:2px;left:calc(50% + 4px);margin:0}
         ${s}.place-bar .nav-dot{position:absolute;top:6px;left:calc(50% + 8px);margin:0}
-        ${s}.place-main{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+        ${s}.place-main{padding-bottom:12px}
+        ${s}.footnote{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
         ${s}.nova-notice{bottom:calc(80px + env(safe-area-inset-bottom))}`;
   }
 
@@ -1568,6 +1571,12 @@ class NovaPanel extends HTMLElement {
     root.querySelectorAll(".new-logview").forEach(btn => {
       btn.addEventListener("click", () => {
         this._logView = btn.getAttribute("data-view");
+        // The address keeps the view, so a refresh or a shared link opens it.
+        try {
+          const href = this._placeHref("activity", this._logView === "system" ? null : this._logView);
+          window.history.replaceState(null, "", href);
+          window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: true } }));
+        } catch (err) { this._fail(err, "change address"); }
         this._render();
       });
     });
@@ -2368,7 +2377,7 @@ class NovaPanel extends HTMLElement {
             <div class="panel-title">Residents</div>
             <div class="panel-meta" id="facesResidentsMeta">—</div>
           </div>
-          <div class="stub-body">Use the name exactly as Frigate or Double Take reports it. Case and spacing do not matter. Intrusion stand down is <b>${on ? "ON" : "OFF"}</b>${on ? "; change it under Settings → Security alarm." : " (the default); change it under Settings → Security alarm."}</div>
+          <div class="stub-body">Use the name exactly as Frigate or Double Take reports it. Case and spacing do not matter. Intrusion stand down is <b>${on ? "ON" : "OFF"}</b>${on ? "; change it under Setup → Security alarm." : " (the default); change it under Setup → Security alarm."}</div>
           <div class="cfg-row">
             <label class="field" for="facesAddName"><span>Resident name</span>
               <input class="cfg-field" id="facesAddName" maxlength="60"></label>
@@ -4850,7 +4859,7 @@ class NovaPanel extends HTMLElement {
       </div>
       <div class="toggle-desc cfg-help">The language Nova speaks and writes in. The panel's own language is set above and is not affected. Safety notifications are translated for English, French, German, Spanish, Italian, Dutch, Portuguese, Polish, Russian and Ukrainian only; in any other language they stay in English, while text Nova generates follows this setting.</div>
       <div class="toggle-list">
-        ${onOff("hero_card_cycle", "Cards on the Command Center", "Now and then, show a card of live figures beside Nova while the house is awake")}
+        ${onOff("hero_card_cycle", "Cards on Home", "Now and then, show a card of live figures beside Nova while the house is awake")}
         ${onOff("announcements_enabled", "Announcements", "Master switch — all proactive speech")}
         ${onOff("announce_notify_only", "Notifications only", "Send proactive alerts to your phone instead of speaking them. Critical safety alerts still speak")}
         ${onOff("sentinel_enabled", "Sentinel", "Doors, windows and locks left open")}
@@ -7441,11 +7450,14 @@ class NovaPanel extends HTMLElement {
       this._openSettingsCard(btn.getAttribute("data-settings-title"))));
     root.querySelectorAll(".nav-tab[data-tab]").forEach(link => {
       link.addEventListener("click", e => {
+        // Ctrl, Cmd, Shift or a middle click: the browser opens a new tab.
+        if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
         e.preventDefault();
         this._goPlace(link.getAttribute("data-tab"), { push: true });
       });
     });
     root.querySelector(".intrusion-log-link")?.addEventListener("click", e => {
+      if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
       e.preventDefault();
       this._logView = "intrusion";
       this._goPlace("activity", { push: true, view: "intrusion" });
@@ -7563,6 +7575,8 @@ class NovaPanel extends HTMLElement {
   }
 
   _openSettingsCard(title) {
+    // Not via Health: drawing it would fetch the diagnostics for nothing.
+    if (this._settingsSection === "health") this._settingsSection = "general";
     this._goPlace("setup", { force: true, push: true });
     const cards = Array.from(this.shadowRoot.querySelectorAll(".settings-card"));
     const needle = String(title || "").toLowerCase();
@@ -11222,6 +11236,8 @@ class NovaPanel extends HTMLElement {
         font-size:var(--t-cap);font-weight:700;line-height:20px;text-align:center}
       .nav-dot{margin-left:auto;width:8px;height:8px;border-radius:50%;background:var(--bad);flex:none}
       .nav-badge[hidden],.nav-dot[hidden]{display:none}
+      .nav-tab[aria-current="page"] .nav-dot{box-shadow:0 0 0 2px var(--on-accent)}
+      #needsSuggestions .mode-chip,#newPendingList .mode-chip,#newRelationsPending .mode-chip{min-height:44px}
       .nav-tab-apart{margin-top:14px;border-top:1px solid color-mix(in srgb,var(--glass) 22%,transparent);padding-top:12px}
       .place-bar{display:none}
       .menu-list .nav-tab{min-height:48px}

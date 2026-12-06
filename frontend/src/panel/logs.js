@@ -619,6 +619,12 @@
     root.querySelectorAll(".new-logview").forEach(btn => {
       btn.addEventListener("click", () => {
         this._logView = btn.getAttribute("data-view");
+        // The address keeps the view, so a refresh or a shared link opens it.
+        try {
+          const href = this._placeHref("activity", this._logView === "system" ? null : this._logView);
+          window.history.replaceState(null, "", href);
+          window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: true } }));
+        } catch (err) { this._fail(err, "change address"); }
         this._render();
       });
     });
