@@ -315,7 +315,6 @@
   "Cognitive Core": "Rdzeń poznawczy",
   "Commands": "Polecenia",
   "Confirmation": "Potwierdzenie",
-  "Confirmed": "Potwierdzone",
   "Connected. {count} model found.": "Połączono. Znaleziono {count} model.",
   "Connected. {count} models found.": "Połączono. Znalezione modele: {count}.",
   "Cooldown (minutes)": "Odstęp między alertami (minuty)",
@@ -775,7 +774,6 @@
   "WARN": "OSTRZEŻENIE",
   "WARNING": "WARNING",
   "Waiting for Nova…": "Czekam na Novę…",
-  "Waiting for confirmation": "Oczekuje na potwierdzenie",
   "Warnings now": "Aktualne ostrzeżenia",
   "Watch folders": "Obserwowane foldery",
   "Watch for intruders only while a lockdown is on or the alarm is armed. Off keeps the automatic away and asleep behaviour": "Wypatruj intruzów tylko podczas blokady albo gdy alarm jest uzbrojony. Wyłączenie zachowuje automatyczne zachowanie podczas nieobecności i snu",
@@ -900,9 +898,7 @@
   "{count} facts": "fakty: {count}",
   "{count} false alarm called off in the last 24h": "{count} fałszywy alarm odwołany w ciągu ostatnich 24 h",
   "{count} false alarms called off in the last 24h": "fałszywe alarmy odwołane w ciągu ostatnich 24 h: {count}",
-  "{count} loaded": "wczytane: {count}",
   "{count} need attention:": "wymaga uwagi: {count}",
-  "{count} not suggested": "niezasugerowane: {count}",
   "{count} sensor": "{count} czujnik",
   "{count} suggestion to review": "{count} sugestia do przejrzenia",
   "{count} suggestions to review": "sugestie do przejrzenia: {count}",
@@ -1382,5 +1378,6 @@
   "Intrusion log": "Dziennik włamań",
   "Open intrusion log": "Otwórz dziennik włamań",
   "Nova feed": "Kanał Novy",
-  "Nothing is muted right now. When you ask Nova to stop announcing something, it is listed here so you can turn it back on.": "Nic nie jest teraz wyciszone. Gdy poprosisz Novę, by przestała coś ogłaszać, pojawi się to tutaj, abyś mógł to ponownie włączyć."
+  "Nothing is muted right now. When you ask Nova to stop announcing something, it is listed here so you can turn it back on.": "Nic nie jest teraz wyciszone. Gdy poprosisz Novę, by przestała coś ogłaszać, pojawi się to tutaj, abyś mógł to ponownie włączyć.",
+  "Relations waiting for a yes": "Relacje czekające na zgodę"
 }

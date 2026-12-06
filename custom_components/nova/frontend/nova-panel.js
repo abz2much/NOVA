@@ -175,6 +175,15 @@ class NovaPanel extends HTMLElement {
       } catch (_) { this._cognitive = null; }
     }
     if (this._shows("logs")) this._fetchDebugLog();
+    // Suggestion cards are drawn with the page, not by _renderData, so when
+    // the set of suggestions changes (or arrives after the page opened on
+    // Needs you), the page is drawn again. Unchanged polls leave it alone.
+    const sugSig = (this._liveData?.suggestions || []).map(x => x.id).join();
+    if (sugSig !== this._sugSig) {
+      const had = this._sugSig !== undefined;
+      this._sugSig = sugSig;
+      if (this._shows("suggestions") && (had || sugSig)) this._render();
+    }
     this._loadUiStrings();
     this._applyTheme();
     this._detectFlare();
@@ -513,7 +522,7 @@ class NovaPanel extends HTMLElement {
     { id: "needs", label: "Needs you", group: "nova", path: "needs-you", parts: ["suggestions", "memory"] },
     { id: "chat", label: "Chat", group: "nova", path: "chat", parts: ["chat"] },
     { id: "activity", label: "Activity", group: "nova", path: "activity", parts: ["logs", "feed"] },
-    { id: "knowledge", label: "Knowledge", group: "nova", path: "knowledge", parts: ["memory", "suggestions", "goals"] },
+    { id: "knowledge", label: "Knowledge", group: "nova", path: "knowledge", parts: ["memory", "automations", "goals"] },
     { id: "setup", label: "Setup", group: "setup", path: "setup", parts: ["settings", "diagnostics"] },
     { id: "menu", label: "Menu", group: "menu", path: "menu", parts: [] },
   ];
@@ -629,11 +638,11 @@ class NovaPanel extends HTMLElement {
   }
 
   _htmlSecurity() { return this._htmlIntrusion() + this._cameraWatchHtml() + this._htmlFaces(); }
-  _htmlNeeds() { return this._htmlSuggestions(); }
+  _htmlNeeds() { return this._htmlLearnedOpportunities() + this._htmlPendingFacts() + this._htmlPendingRelations(); }
   _htmlActivity() {
     return this._novaFeedHtml() + this._htmlLogs() + ((this._logView || "system") === "intrusion" ? this._htmlIntrusionLog() : "");
   }
-  _htmlKnowledge() { return this._htmlMemory() + this._goalsHtml(); }
+  _htmlKnowledge() { return this._htmlKnowledgeLists() + this._goalsHtml() + this._htmlAutomationsSection(); }
 
   // True while Setup shows its Health & Diagnostics section.
   _setupHealthOpen() {
@@ -1435,7 +1444,8 @@ class NovaPanel extends HTMLElement {
   // a yes, relations between things, and habits tied to one person. Each
   // section redraws only its own box after a fetch or an action, so text
   // half typed into TEACH is never wiped by a full render.
-  _htmlMemory() {
+  // Knowledge (9.0.0): what Nova knows, confirmed relations, person routines.
+  _htmlKnowledgeLists() {
     return `
         <div class="panel">
           <div class="panel-head">
@@ -1457,24 +1467,12 @@ class NovaPanel extends HTMLElement {
           <div id="newMemList" class="mem-body"><div class="stub-body">Loading…</div></div>
         </div>
 
-        <div class="panel" id="newPendingPanel" hidden>
-          <div class="panel-head">
-            <div class="panel-title">Pending Confirmation</div>
-            <div class="panel-meta" id="newPendingCount">—</div>
-          </div>
-          <div class="stub-body">Nova proposed these while talking with you — from "remember that…" — but nobody confirmed them yet, so they aren't trusted or used in conversation until you approve, edit, or reject them here.</div>
-          <div id="newPendingList" class="mem-body"></div>
-        </div>
-
         <div class="panel" id="newRelationsPanel">
           <div class="panel-head">
             <div class="panel-title">Relations</div>
             <div class="panel-meta" id="newRelationsCount">—</div>
           </div>
           <div class="stub-body">Links between things, such as "house member owns bike" or "child's room adjacent_to hallway". Nova proposes them when you tell it how things relate. A new link waits here and is not used until you confirm it. Only confirmed links are shown to Nova. Removing one is permanent: Nova will not add it back on its own.</div>
-          <div class="toggle-desc" id="newRelationsMsg"></div>
-          <div id="newRelationsPending" class="mem-body"></div>
-          <div class="mode-bind-head">Confirmed</div>
           <div id="newRelationsList" class="mem-body"><div class="stub-body">Loading…</div></div>
         </div>
 
@@ -1487,6 +1485,31 @@ class NovaPanel extends HTMLElement {
           <div id="newProutineList" class="mem-body"><div class="stub-body">Loading…</div></div>
         </div>
     `;
+  }
+
+  // Needs you (9.0.0): facts Nova was told but nobody confirmed yet.
+  _htmlPendingFacts() {
+    return `
+        <div class="panel" id="newPendingPanel" hidden>
+          <div class="panel-head">
+            <div class="panel-title">Pending Confirmation</div>
+            <div class="panel-meta" id="newPendingCount">—</div>
+          </div>
+          <div class="stub-body">Nova proposed these while talking with you — from "remember that…" — but nobody confirmed them yet, so they aren't trusted or used in conversation until you approve, edit, or reject them here.</div>
+          <div id="newPendingList" class="mem-body"></div>
+        </div>`;
+  }
+
+  // Needs you (9.0.0): links between things waiting for a yes.
+  _htmlPendingRelations() {
+    return `
+        <div class="panel" id="newRelationsPendingPanel" hidden>
+          <div class="panel-head">
+            <div class="panel-title">Relations waiting for a yes</div>
+          </div>
+          <div class="toggle-desc" id="newRelationsMsg"></div>
+          <div id="newRelationsPending" class="mem-body"></div>
+        </div>`;
   }
 
   // One call to Nova: { reply } on success, { failed } with the error text.
@@ -1720,19 +1743,23 @@ class NovaPanel extends HTMLElement {
 
   _renderRelations() {
     const root = this.shadowRoot;
+    // 9.0.0: the pending box sits in Needs you and the confirmed list in
+    // Knowledge, so each is drawn when it is on the page.
     const pendingBox = root?.getElementById("newRelationsPending");
     const list = root?.getElementById("newRelationsList");
-    if (!pendingBox || !list) return;
+    if (!pendingBox && !list) return;
     const rel = this._relations || { pending: [], confirmed: [], cap: 500 };
     const countEl = root.getElementById("newRelationsCount");
     if (countEl) this._setText(countEl, this._t("{confirmed} confirmed · {waiting} waiting", { confirmed: rel.confirmed.length, waiting: rel.pending.length }));
+    const pendingPanel = root.getElementById("newRelationsPendingPanel");
+    if (pendingPanel) pendingPanel.hidden = !rel.pending.length && !rel.error;
     if (rel.error) {
-      this._setHtml(pendingBox, "");
-      this._setHtml(list, `<div class="stub-body">${this._tHtml("Couldn't load relations — {error}", { error: this._esc(rel.error) })}</div>`);
+      const failed = `<div class="stub-body">${this._tHtml("Couldn't load relations — {error}", { error: this._esc(rel.error) })}</div>`;
+      if (pendingBox) this._setHtml(pendingBox, list ? "" : failed);
+      if (list) this._setHtml(list, failed);
       return;
     }
-    this._setHtml(pendingBox, rel.pending.length ? `
-      <div class="mode-bind-head">Waiting for confirmation</div>` + rel.pending.map(r => `
+    if (pendingBox) this._setHtml(pendingBox, rel.pending.map(r => `
       <div class="cfg-row cfg-row-wrap rel-row" data-id="${r.id}">
         <input class="cfg-field rel-subject" style="flex:1" maxlength="80" value="${this._esc(r.subject)}" aria-label="First thing">
         <input class="cfg-field rel-predicate" style="flex:1" maxlength="40" value="${this._esc(r.predicate)}" aria-label="Link">
@@ -1742,8 +1769,8 @@ class NovaPanel extends HTMLElement {
         <button class="mode-chip rel-confirm" data-id="${r.id}">✓ Confirm</button>
         <button class="mode-chip rel-save" data-id="${r.id}">💾 Save edit</button>
         <button class="mode-chip rel-reject" data-id="${r.id}">✕ Reject</button>
-      </div>`).join("") : "");
-    this._setHtml(list, rel.confirmed.length ? rel.confirmed.map(r => `
+      </div>`).join(""));
+    if (list) this._setHtml(list, rel.confirmed.length ? rel.confirmed.map(r => `
       <div class="cfg-row" data-id="${r.id}">
         <label>${this._esc(r.subject)} <b>${this._esc(r.predicate)}</b> ${this._esc(r.object)}</label>
         <button class="new-rel-remove danger" data-id="${r.id}" title="Remove this relation" aria-label="Remove">✕ Remove</button>
@@ -1752,18 +1779,20 @@ class NovaPanel extends HTMLElement {
         ? `<div class="stub-body">None yet. Tell Nova how things relate, for example "House member owns the bike", then confirm it here. Only you can confirm a link, Nova cannot.</div>`
         : `<div class="stub-body">Loading…</div>`));
     const idOf = (el) => parseInt(el.getAttribute("data-id"), 10);
-    pendingBox.querySelectorAll(".rel-confirm").forEach(b => b.addEventListener("click", e => this._relationAction(idOf(e.currentTarget), "confirm")));
-    pendingBox.querySelectorAll(".rel-reject").forEach(b => b.addEventListener("click", e => this._relationAction(idOf(e.currentTarget), "reject")));
-    pendingBox.querySelectorAll(".rel-save").forEach(b => b.addEventListener("click", e => {
-      const id = idOf(e.currentTarget);
-      const row = pendingBox.querySelector(`.rel-row[data-id="${id}"]`);
-      if (!isNaN(id) && row) this._editRelation(id, {
-        subject: row.querySelector(".rel-subject").value,
-        predicate: row.querySelector(".rel-predicate").value,
-        object: row.querySelector(".rel-object").value,
-      });
-    }));
-    list.querySelectorAll(".new-rel-remove").forEach(b => b.addEventListener("click", e => {
+    if (pendingBox) {
+      pendingBox.querySelectorAll(".rel-confirm").forEach(b => b.addEventListener("click", e => this._relationAction(idOf(e.currentTarget), "confirm")));
+      pendingBox.querySelectorAll(".rel-reject").forEach(b => b.addEventListener("click", e => this._relationAction(idOf(e.currentTarget), "reject")));
+      pendingBox.querySelectorAll(".rel-save").forEach(b => b.addEventListener("click", e => {
+        const id = idOf(e.currentTarget);
+        const row = pendingBox.querySelector(`.rel-row[data-id="${id}"]`);
+        if (!isNaN(id) && row) this._editRelation(id, {
+          subject: row.querySelector(".rel-subject").value,
+          predicate: row.querySelector(".rel-predicate").value,
+          object: row.querySelector(".rel-object").value,
+        });
+      }));
+    }
+    if (list) list.querySelectorAll(".new-rel-remove").forEach(b => b.addEventListener("click", e => {
       const id = idOf(e.currentTarget);
       if (window.confirm(this._tx("Remove this link? Nova will not add it back on its own."))) this._relationAction(id, "remove");
     }));
@@ -3282,7 +3311,9 @@ class NovaPanel extends HTMLElement {
     presence: "Presence", numeric_trigger: "Sensor threshold",
   };
 
-  _htmlSuggestions() {
+  // Needs you (9.0.0): today's suggestions, or the empty state with
+  // Analyze Now. The automation lists live in Knowledge.
+  _htmlLearnedOpportunities() {
     const sugs = this._data()?.suggestions || [];
     if (!sugs.length) {
       return `
@@ -3291,10 +3322,7 @@ class NovaPanel extends HTMLElement {
           <div class="stub-body">No suggestions right now. Nova proposes automations as it notices routines repeat — a light you turn on each evening, a scene after a button press, the heat when it's cold. As patterns build up, they'll appear here for you to review and approve. Nothing is ever created without your say-so.</div>
           <div class="mode-grid"><button class="mode-chip" id="sugRunAnalysis">Analyze Now</button></div>
           <div class="toggle-desc" id="sugAnalysisResult" style="margin-top:8px">See why nothing has qualified yet, or force a fresh pass over your history.</div>
-        </div>
-        ${this._htmlFilteredSuggestions()}
-        ${this._htmlAutomationTrials()}
-        ${this._htmlAutomationInventory()}`;
+        </div>`;
     }
     const rows = sugs.map(s => {
       const pct = Math.round((s.confidence || 0) * 100);
@@ -3345,10 +3373,39 @@ class NovaPanel extends HTMLElement {
         </div>
         <div class="stub-body">Automations Nova has learned from watching your routines. Review each — approve to create it in Home Assistant, or dismiss it. Nothing runs until you approve, and you can see the exact automation before deciding.</div>
       </div>
-      ${rows}
+      ${rows}`;
+  }
+
+  // Knowledge (9.0.0): what Nova created, then the two long lists, folded.
+  _htmlAutomationsSection() {
+    return `${this._htmlAutomationTrials()}
       ${this._htmlFilteredSuggestions()}
-      ${this._htmlAutomationTrials()}
       ${this._htmlAutomationInventory()}`;
+  }
+
+  // A list that starts closed: a button with the title and the item count,
+  // and a body. Open state lasts for the page's life, so redraws keep it.
+  _foldHtml(id, title, count, body) {
+    const open = !!(this._folds && this._folds[id]);
+    return `
+      <div class="panel fold">
+        <button type="button" class="fold-head" data-fold="${id}" aria-expanded="${open}" aria-controls="fold-${id}">
+          <span class="panel-title">${this._esc(title)}</span> <span class="panel-meta">(${count})</span>
+          <svg class="fold-chev" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+        <div class="fold-body" id="fold-${id}"${open ? "" : " hidden"}>${body}</div>
+      </div>`;
+  }
+
+  _wireFolds() {
+    this.shadowRoot.querySelectorAll(".fold-head[data-fold]").forEach(head => head.addEventListener("click", () => {
+      const id = head.getAttribute("data-fold");
+      this._folds = this._folds || {};
+      this._folds[id] = !this._folds[id];
+      head.setAttribute("aria-expanded", String(this._folds[id]));
+      const body = this.shadowRoot.getElementById(`fold-${id}`);
+      if (body) body.hidden = !this._folds[id];
+    }));
   }
 
   // Suggestions the AI review turned down (v7.126.0). They are never
@@ -3364,15 +3421,9 @@ class NovaPanel extends HTMLElement {
         </div>
         <button class="mode-chip new-sug-restore">Suggest anyway</button>
       </div>`).join("");
-    return `
-      <details class="panel">
-        <summary class="panel-head" style="cursor:pointer">
-          <div class="panel-title">Filtered by AI review</div>
-          <div class="panel-meta">${this._tHtml("{count} not suggested", { count: items.length })}</div>
-        </summary>
+    return this._foldHtml("automations-filtered", "Filtered by AI review", items.length, `
         <div class="stub-body">These learned patterns were checked by the Suggestion Review model and turned down, so Nova won't suggest them again. Bring one back if you think the review got it wrong.</div>
-        ${rows}
-      </details>`;
+        ${rows}`);
   }
 
   _htmlAutomationInventory() {
@@ -3420,15 +3471,9 @@ class NovaPanel extends HTMLElement {
           <span class="toggle-desc">${this._tHtml("{status} · {origin} · {scope} · last triggered {when}", { status: this._esc(status), origin: this._esc(origin), scope: this._esc(scope), when: this._esc(triggered) })}</span>
         </div>`;
     }).join("");
-    return `
-      <div class="panel">
-        <div class="panel-head">
-          <div class="panel-title">Existing Home Assistant Automations</div>
-          <div class="panel-meta">${this._tHtml("{count} loaded", { count: automations.length })}</div>
-        </div>
+    return this._foldHtml("automations-existing", "Existing Home Assistant Automations", automations.length, `
         <div class="stub-body">Nova uses this read-only inventory to avoid relearning routines Home Assistant already handles. It refreshes at startup and whenever automations are reloaded.</div>
-        ${rows}
-      </div>`;
+        ${rows}`);
   }
 
   // ─── Automation probation (Phase 3) ──────────────────────────────────────
@@ -3490,7 +3535,7 @@ class NovaPanel extends HTMLElement {
       const result = await this._hass.callWS({ type: "nova/list_automation_trials" });
       this._automationTrials = result.trials || [];
     } catch (_) { this._automationTrials = null; }
-    if (this._shows("suggestions")) this._render();
+    if (this._shows("automations")) this._render();
   }
 
   async _fetchAutomationInventory() {
@@ -3500,7 +3545,7 @@ class NovaPanel extends HTMLElement {
         type: "nova/list_automation_inventory",
       });
     } catch (_) { this._automationInventory = null; }
-    if (this._shows("suggestions")) this._render();
+    if (this._shows("automations")) this._render();
   }
 
   async _submitAutomationTrialFeedback(trialId, verdict) {
@@ -7270,9 +7315,10 @@ class NovaPanel extends HTMLElement {
     if (this._shows("faces")) this._wireFaces();
     if (this._shows("chat")) this._wireChat();
     if (this._shows("energy")) this._wireEnergy();
-    if (this._shows("suggestions")) {
-      this._wireSuggestions();
-      this._wireAnalyzeButton("sugRunAnalysis", "sugAnalysisResult");
+    if (this._shows("suggestions") || this._shows("automations")) this._wireSuggestions();
+    if (this._shows("suggestions")) this._wireAnalyzeButton("sugRunAnalysis", "sugAnalysisResult");
+    if (this._shows("automations")) {
+      this._wireFolds();
       if (this._automationInventory === undefined) this._fetchAutomationInventory();
       if (this._automationTrials === undefined) this._fetchAutomationTrials();
     }
@@ -10789,6 +10835,11 @@ class NovaPanel extends HTMLElement {
       .panel-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px}
       .panel-title{font-family:var(--font-display);font-size:var(--t-body);font-weight:600}
       .panel-meta{font-family:var(--font-body);font-size:var(--t-cap);color:var(--ink-faint)}
+      .fold-head{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0;border:0;background:none;color:var(--ink);cursor:pointer;text-align:left;font:inherit}
+      .fold-chev{margin-left:auto;flex:none;color:var(--ink-faint);transition:transform .18s ease}
+      .fold-head[aria-expanded="true"] .fold-chev{transform:rotate(180deg)}
+      .fold-body{margin-top:12px}
+      @media (prefers-reduced-motion: reduce){.fold-chev{transition:none}}
       .lockdown-control{margin-left:auto;order:2;font-family:var(--font-body);font-size:var(--t-sm);font-weight:600;
         padding:8px 12px;border-radius:var(--r-ctl);border:1px solid var(--line-soft);background:var(--surface);color:var(--ink-faint);cursor:pointer}
       .lockdown-control.active{color:var(--alarm-ink);background:var(--alarm-bg);border-color:var(--alarm-line);box-shadow:0 0 16px color-mix(in srgb,var(--alarm-line) 20%,transparent)}

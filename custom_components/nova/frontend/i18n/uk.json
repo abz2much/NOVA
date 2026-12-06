@@ -665,7 +665,6 @@
   "Cognitive Core": "Когнітивне ядро",
   "Commands": "Команди",
   "Confirmation": "Підтвердження",
-  "Confirmed": "Підтверджено",
   "Connected. {count} model found.": "Підключено. Знайдено моделей: {count}.",
   "Connected. {count} models found.": "Підключено. Знайдено моделей: {count}.",
   "Cooldown (minutes)": "Час очікування (хвилини)",
@@ -1134,7 +1133,6 @@
   "WARN": "ПОПЕРЕДЖЕННЯ",
   "WARNING": "УВАГА",
   "Waiting for Nova…": "Очікування Nova…",
-  "Waiting for confirmation": "Очікує підтвердження",
   "Warnings now": "Попередження зараз",
   "Watch folders": "Відстежувані папки",
   "Watch for intruders only while a lockdown is on or the alarm is armed. Off keeps the automatic away and asleep behaviour": "Стежити за зловмисниками лише поки ввімкнено блокування або сигналізацію поставлено на охорону. Вимкнено зберігає автоматичну поведінку під час відсутності та сну",
@@ -1262,9 +1260,7 @@
   "{count} facts": "фактів: {count}",
   "{count} false alarm called off in the last 24h": "Хибних тривог скасовано за останні 24 год: {count}",
   "{count} false alarms called off in the last 24h": "Хибних тривог скасовано за останні 24 год: {count}",
-  "{count} loaded": "завантажено: {count}",
   "{count} need attention:": "потребують уваги: {count}",
-  "{count} not suggested": "не запропоновано: {count}",
   "{count} sensor": "датчиків: {count}",
   "{count} suggestion to review": "пропозицій на перевірку: {count}",
   "{count} suggestions to review": "пропозицій на перевірку: {count}",
@@ -1382,5 +1378,6 @@
   "Intrusion log": "Журнал вторгнень",
   "Open intrusion log": "Відкрити журнал вторгнень",
   "Nova feed": "Стрічка Nova",
-  "Nothing is muted right now. When you ask Nova to stop announcing something, it is listed here so you can turn it back on.": "Зараз нічого не вимкнено. Коли ви просите Nova припинити щось оголошувати, це з'являється тут, щоб ви могли знову ввімкнути."
+  "Nothing is muted right now. When you ask Nova to stop announcing something, it is listed here so you can turn it back on.": "Зараз нічого не вимкнено. Коли ви просите Nova припинити щось оголошувати, це з'являється тут, щоб ви могли знову ввімкнути.",
+  "Relations waiting for a yes": "Зв'язки, що чекають на підтвердження"
 }

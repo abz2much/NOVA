@@ -665,7 +665,6 @@
   "Cognitive Core": "Nucleul cognitiv",
   "Commands": "Comenzi",
   "Confirmation": "Confirmare",
-  "Confirmed": "Confirmat",
   "Connected. {count} model found.": "Conectat. {count} model găsit.",
   "Connected. {count} models found.": "Conectat. {count} modele găsite.",
   "Cooldown (minutes)": "Timp de răcire (minute)",
@@ -1134,7 +1133,6 @@
   "WARN": "AVERTISMENT",
   "WARNING": "ATENȚIE",
   "Waiting for Nova…": "Se așteaptă Nova…",
-  "Waiting for confirmation": "Se așteaptă confirmarea",
   "Warnings now": "Avertismente acum",
   "Watch folders": "Dosare urmărite",
   "Watch for intruders only while a lockdown is on or the alarm is armed. Off keeps the automatic away and asleep behaviour": "Supraveghează intrușii doar cât timp o blocare este activă sau alarma este armată. Oprit păstrează comportamentul automat de plecat și adormit",
@@ -1262,9 +1260,7 @@
   "{count} facts": "{count} fapte",
   "{count} false alarm called off in the last 24h": "{count} alarmă falsă anulată în ultimele 24 h",
   "{count} false alarms called off in the last 24h": "{count} alarme false anulate în ultimele 24 h",
-  "{count} loaded": "{count} încărcate",
   "{count} need attention:": "{count} necesită atenție:",
-  "{count} not suggested": "{count} nesugerate",
   "{count} sensor": "{count} senzor",
   "{count} suggestion to review": "{count} sugestie de revizuit",
   "{count} suggestions to review": "{count} sugestii de revizuit",
@@ -1382,5 +1378,6 @@
   "Intrusion log": "Jurnal intruziuni",
   "Open intrusion log": "Deschide jurnalul intruziunilor",
   "Nova feed": "Fluxul Nova",
-  "Nothing is muted right now. When you ask Nova to stop announcing something, it is listed here so you can turn it back on.": "Nimic nu este dezactivat acum. Când îi ceri Novei să nu mai anunțe ceva, apare aici ca să îl poți reactiva."
+  "Nothing is muted right now. When you ask Nova to stop announcing something, it is listed here so you can turn it back on.": "Nimic nu este dezactivat acum. Când îi ceri Novei să nu mai anunțe ceva, apare aici ca să îl poți reactiva.",
+  "Relations waiting for a yes": "Relații care așteaptă un da"
 }

@@ -173,6 +173,15 @@ class NovaPanel extends HTMLElement {
       } catch (_) { this._cognitive = null; }
     }
     if (this._shows("logs")) this._fetchDebugLog();
+    // Suggestion cards are drawn with the page, not by _renderData, so when
+    // the set of suggestions changes (or arrives after the page opened on
+    // Needs you), the page is drawn again. Unchanged polls leave it alone.
+    const sugSig = (this._liveData?.suggestions || []).map(x => x.id).join();
+    if (sugSig !== this._sugSig) {
+      const had = this._sugSig !== undefined;
+      this._sugSig = sugSig;
+      if (this._shows("suggestions") && (had || sugSig)) this._render();
+    }
     this._loadUiStrings();
     this._applyTheme();
     this._detectFlare();

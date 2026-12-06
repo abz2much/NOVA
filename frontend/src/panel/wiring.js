@@ -89,9 +89,10 @@
     if (this._shows("faces")) this._wireFaces();
     if (this._shows("chat")) this._wireChat();
     if (this._shows("energy")) this._wireEnergy();
-    if (this._shows("suggestions")) {
-      this._wireSuggestions();
-      this._wireAnalyzeButton("sugRunAnalysis", "sugAnalysisResult");
+    if (this._shows("suggestions") || this._shows("automations")) this._wireSuggestions();
+    if (this._shows("suggestions")) this._wireAnalyzeButton("sugRunAnalysis", "sugAnalysisResult");
+    if (this._shows("automations")) {
+      this._wireFolds();
       if (this._automationInventory === undefined) this._fetchAutomationInventory();
       if (this._automationTrials === undefined) this._fetchAutomationTrials();
     }

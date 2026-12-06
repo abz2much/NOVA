@@ -665,7 +665,6 @@
   "Cognitive Core": "Kognitiivinen ydin",
   "Commands": "Komennot",
   "Confirmation": "Vahvistus",
-  "Confirmed": "Vahvistettu",
   "Connected. {count} model found.": "Yhdistetty. {count} malli löytyi.",
   "Connected. {count} models found.": "Yhdistetty. {count} mallia löytyi.",
   "Cooldown (minutes)": "Jäähtymisaika (minuuttia)",
@@ -1134,7 +1133,6 @@
   "WARN": "VAROITUS",
   "WARNING": "VAROITUS",
   "Waiting for Nova…": "Odotetaan Novaa…",
-  "Waiting for confirmation": "Odottaa vahvistusta",
   "Warnings now": "Varoitukset nyt",
   "Watch folders": "Valvotut kansiot",
   "Watch for intruders only while a lockdown is on or the alarm is armed. Off keeps the automatic away and asleep behaviour": "Valvo tunkeilijoita vain, kun lukitustila on päällä tai hälytin on viritetty. Pois päältä säilyttää automaattisen poissa- ja nukkumistilan",
@@ -1262,9 +1260,7 @@
   "{count} facts": "{count} tietoa",
   "{count} false alarm called off in the last 24h": "{count} väärä hälytys peruttu viimeisten 24 tunnin aikana",
   "{count} false alarms called off in the last 24h": "{count} väärää hälytystä peruttu viimeisten 24 tunnin aikana",
-  "{count} loaded": "{count} ladattu",
   "{count} need attention:": "{count} vaatii huomiota:",
-  "{count} not suggested": "{count} ei ehdotettu",
   "{count} sensor": "{count} anturi",
   "{count} suggestion to review": "{count} ehdotus tarkistettavana",
   "{count} suggestions to review": "{count} ehdotusta tarkistettavana",
@@ -1382,5 +1378,6 @@
   "Intrusion log": "Murtoloki",
   "Open intrusion log": "Avaa murtoloki",
   "Nova feed": "Novan syöte",
-  "Nothing is muted right now. When you ask Nova to stop announcing something, it is listed here so you can turn it back on.": "Mitään ei ole nyt mykistetty. Kun pyydät Novaa lopettamaan jonkin ilmoittamisen, se näkyy tässä, jotta voit ottaa sen taas käyttöön."
+  "Nothing is muted right now. When you ask Nova to stop announcing something, it is listed here so you can turn it back on.": "Mitään ei ole nyt mykistetty. Kun pyydät Novaa lopettamaan jonkin ilmoittamisen, se näkyy tässä, jotta voit ottaa sen taas käyttöön.",
+  "Relations waiting for a yes": "Suhteet, jotka odottavat hyväksyntää"
 }

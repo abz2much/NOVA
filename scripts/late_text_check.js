@@ -12,7 +12,7 @@ const { window, hass } = require("./smoke_panel.js");
 const FAKE = {
   "Chat": "XX Chat",   // control: a place name drawn at the first render, so it works already
   "No spoken messages recorded yet.": "XX no spoken messages",
-  "Waiting for confirmation": "XX waiting",
+  "✓ Confirm": "XX confirm",   // late drawn in the waiting facts and links (9.0.0)
   "No residents yet. Add the people who live here.": "XX no residents",
   "✕ Call off (false alarm)": "✕ XX call off",
   "Could not add that name.": "XX could not add",
@@ -52,8 +52,9 @@ const text = root => root.textContent || "";
   checks.push(["logs: late drawn list text is translated",
     text(root.getElementById("spokenHistoryEntries")).includes("XX no spoken messages")]);
 
-  await tab("memory");
-  checks.push(["memory: late drawn pending facts are translated", text(root).includes("XX waiting")]);
+  // Facts waiting for a yes are in Needs you (9.0.0).
+  await tab("needs");
+  checks.push(["memory: late drawn pending facts are translated", text(root).includes("XX confirm")]);
 
   await tab("faces");
   checks.push(["faces: late drawn resident list is translated", text(root).includes("XX no residents")]);

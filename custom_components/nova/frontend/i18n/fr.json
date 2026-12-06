@@ -315,7 +315,6 @@
   "Cognitive Core": "Noyau cognitif",
   "Commands": "Commandes",
   "Confirmation": "Confirmation",
-  "Confirmed": "Confirmé",
   "Connected. {count} model found.": "Connecté. {count} modèle trouvé.",
   "Connected. {count} models found.": "Connecté. {count} modèles trouvés.",
   "Cooldown (minutes)": "Délai de répit (minutes)",
@@ -775,7 +774,6 @@
   "WARN": "AVERT.",
   "WARNING": "WARNING",
   "Waiting for Nova…": "En attente de Nova…",
-  "Waiting for confirmation": "En attente de confirmation",
   "Warnings now": "Alertes en cours",
   "Watch folders": "Dossiers surveillés",
   "Watch for intruders only while a lockdown is on or the alarm is armed. Off keeps the automatic away and asleep behaviour": "Surveiller les intrus uniquement pendant un confinement ou quand l'alarme est armée. Désactivé garde le comportement automatique en absence et pendant le sommeil",
@@ -900,9 +898,7 @@
   "{count} facts": "{count} faits",
   "{count} false alarm called off in the last 24h": "{count} fausse alerte annulée ces dernières 24 h",
   "{count} false alarms called off in the last 24h": "{count} fausses alertes annulées ces dernières 24 h",
-  "{count} loaded": "{count} chargées",
   "{count} need attention:": "{count} à vérifier :",
-  "{count} not suggested": "{count} non suggérées",
   "{count} sensor": "{count} capteur",
   "{count} suggestion to review": "{count} suggestion à examiner",
   "{count} suggestions to review": "{count} suggestions à examiner",
@@ -1382,5 +1378,6 @@
   "Intrusion log": "Journal des intrusions",
   "Open intrusion log": "Ouvrir le journal des intrusions",
   "Nova feed": "Fil de Nova",
-  "Nothing is muted right now. When you ask Nova to stop announcing something, it is listed here so you can turn it back on.": "Rien n'est en sourdine pour le moment. Quand vous demandez à Nova de ne plus annoncer quelque chose, cela apparaît ici pour que vous puissiez le réactiver."
+  "Nothing is muted right now. When you ask Nova to stop announcing something, it is listed here so you can turn it back on.": "Rien n'est en sourdine pour le moment. Quand vous demandez à Nova de ne plus annoncer quelque chose, cela apparaît ici pour que vous puissiez le réactiver.",
+  "Relations waiting for a yes": "Relations en attente d'un oui"
 }

@@ -172,7 +172,6 @@
   "Compute coverage": "計算覆蓋範圍",
   "Confirm Frigate person with Nova vision before alarming": "報警前先用 Nova 視覺確認 Frigate 偵測到的人",
   "Confirmation": "確認",
-  "Confirmed": "已確認",
   "Connect cameras (optional)": "連接攝影機（選用）",
   "Connected. {count} model found.": "已連線。找到 {count} 個模型。",
   "Connected. {count} models found.": "已連線。找到 {count} 個模型。",
@@ -794,7 +793,6 @@
   "WEATHER": "天氣",
   "WELLBEING CONTEXT": "健康狀況參考",
   "Waiting for Nova…": "正在等待 Nova…",
-  "Waiting for confirmation": "待確認",
   "Warnings now": "當前預警",
   "Watch folders": "監視的資料夾",
   "Watch for intruders only while a lockdown is on or the alarm is armed. Off keeps the automatic away and asleep behaviour": "僅在封鎖期間或警報佈防時監視入侵者。關閉則保留離家和睡眠時的自動行為",
@@ -939,9 +937,7 @@
   "{count} facts": "{count} 個事實",
   "{count} false alarm called off in the last 24h": "過去 24 小時撤銷了 {count} 次誤報",
   "{count} false alarms called off in the last 24h": "過去 24 小時撤銷了 {count} 次誤報",
-  "{count} loaded": "已載入 {count} 個",
   "{count} need attention:": "{count} 項需要注意：",
-  "{count} not suggested": "{count} 個未建議",
   "{count} sensor": "{count} 個感測器",
   "{count} suggestion to review": "{count} 條建議待檢視",
   "{count} suggestions to review": "{count} 條建議待檢視",
@@ -1377,5 +1373,6 @@
   "Intrusion log": "入侵日誌",
   "Open intrusion log": "開啟入侵日誌",
   "Nova feed": "Nova 動態",
-  "Nothing is muted right now. When you ask Nova to stop announcing something, it is listed here so you can turn it back on.": "目前沒有任何靜音項目。當你要求 Nova 停止播報某件事時，它會列在這裡，方便你重新開啟。"
+  "Nothing is muted right now. When you ask Nova to stop announcing something, it is listed here so you can turn it back on.": "目前沒有任何靜音項目。當你要求 Nova 停止播報某件事時，它會列在這裡，方便你重新開啟。",
+  "Relations waiting for a yes": "等待確認的關聯"
 }

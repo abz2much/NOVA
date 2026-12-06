@@ -665,7 +665,6 @@
   "Cognitive Core": "Nucleo cognitivo",
   "Commands": "Comandi",
   "Confirmation": "Conferma",
-  "Confirmed": "Confermato",
   "Connected. {count} model found.": "Connesso. {count} modello trovato.",
   "Connected. {count} models found.": "Connesso. {count} modelli trovati.",
   "Cooldown (minutes)": "Tempo di attesa (minuti)",
@@ -1134,7 +1133,6 @@
   "WARN": "AVVISO",
   "WARNING": "AVVERTENZA",
   "Waiting for Nova…": "In attesa di Nova…",
-  "Waiting for confirmation": "In attesa di conferma",
   "Warnings now": "Allerte attive ora",
   "Watch folders": "Cartelle monitorate",
   "Watch for intruders only while a lockdown is on or the alarm is armed. Off keeps the automatic away and asleep behaviour": "Sorveglia gli intrusi solo mentre è attivo un blocco o l'allarme è inserito. Disattivato mantiene il comportamento automatico di assenza e riposo",
@@ -1262,9 +1260,7 @@
   "{count} facts": "{count} fatti",
   "{count} false alarm called off in the last 24h": "{count} falso allarme annullato nelle ultime 24 ore",
   "{count} false alarms called off in the last 24h": "{count} falsi allarmi annullati nelle ultime 24 ore",
-  "{count} loaded": "{count} caricati",
   "{count} need attention:": "{count} richiedono attenzione:",
-  "{count} not suggested": "{count} non suggeriti",
   "{count} sensor": "{count} sensore",
   "{count} suggestion to review": "{count} suggerimento da esaminare",
   "{count} suggestions to review": "{count} suggerimenti da esaminare",
@@ -1382,5 +1378,6 @@
   "Intrusion log": "Registro intrusioni",
   "Open intrusion log": "Apri registro intrusioni",
   "Nova feed": "Feed di Nova",
-  "Nothing is muted right now. When you ask Nova to stop announcing something, it is listed here so you can turn it back on.": "Al momento non c'è nulla di silenziato. Quando chiedi a Nova di smettere di annunciare qualcosa, compare qui così puoi riattivarlo."
+  "Nothing is muted right now. When you ask Nova to stop announcing something, it is listed here so you can turn it back on.": "Al momento non c'è nulla di silenziato. Quando chiedi a Nova di smettere di annunciare qualcosa, compare qui così puoi riattivarlo.",
+  "Relations waiting for a yes": "Relazioni in attesa di un sì"
 }

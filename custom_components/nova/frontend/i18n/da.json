@@ -665,7 +665,6 @@
   "Cognitive Core": "Kognitiv kerne",
   "Commands": "Kommandoer",
   "Confirmation": "Bekræftelse",
-  "Confirmed": "Bekræftet",
   "Connected. {count} model found.": "Forbundet. {count} model fundet.",
   "Connected. {count} models found.": "Forbundet. {count} modeller fundet.",
   "Cooldown (minutes)": "Nedkøling (minutter)",
@@ -1134,7 +1133,6 @@
   "WARN": "ADVARSEL",
   "WARNING": "ADVARSEL",
   "Waiting for Nova…": "Venter på Nova…",
-  "Waiting for confirmation": "Venter på bekræftelse",
   "Warnings now": "Advarsler nu",
   "Watch folders": "Overvågede mapper",
   "Watch for intruders only while a lockdown is on or the alarm is armed. Off keeps the automatic away and asleep behaviour": "Overvåg kun for ubudne gæster, mens en lockdown er slået til, eller alarmen er aktiveret. Fra beholder den automatiske ude- og sovetilstand",
@@ -1262,9 +1260,7 @@
   "{count} facts": "{count} fakta",
   "{count} false alarm called off in the last 24h": "{count} falsk alarm afblæst inden for de seneste 24 timer",
   "{count} false alarms called off in the last 24h": "{count} falske alarmer afblæst inden for de seneste 24 timer",
-  "{count} loaded": "{count} indlæst",
   "{count} need attention:": "{count} kræver opmærksomhed:",
-  "{count} not suggested": "{count} ikke foreslået",
   "{count} sensor": "{count} sensor",
   "{count} suggestion to review": "{count} forslag til gennemgang",
   "{count} suggestions to review": "{count} forslag til gennemgang",
@@ -1382,5 +1378,6 @@
   "Intrusion log": "Indbrudslog",
   "Open intrusion log": "Åbn indbrudslog",
   "Nova feed": "Novas feed",
-  "Nothing is muted right now. When you ask Nova to stop announcing something, it is listed here so you can turn it back on.": "Intet er slået fra lige nu. Når du beder Nova om at stoppe med at annoncere noget, vises det her, så du kan slå det til igen."
+  "Nothing is muted right now. When you ask Nova to stop announcing something, it is listed here so you can turn it back on.": "Intet er slået fra lige nu. Når du beder Nova om at stoppe med at annoncere noget, vises det her, så du kan slå det til igen.",
+  "Relations waiting for a yes": "Relationer der venter på et ja"
 }

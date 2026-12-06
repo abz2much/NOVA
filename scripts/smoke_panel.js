@@ -4307,9 +4307,9 @@ if (require.main === module) setTimeout(async () => {
       /Username/.test(sRoot.getElementById("newProutineList")?.textContent || "")
       && /office light turns on/.test(sRoot.getElementById("newProutineList")?.textContent || "")
       && /82%/.test(sRoot.getElementById("newProutineList")?.textContent || "")],
-    // _pendingFacts was forced empty above, so the panel should be hidden.
-    ["memory tab hides the pending-confirmation panel once nothing is waiting",
-      sRoot.getElementById("newPendingPanel")?.hidden === true],
+    // 9.0.0: facts waiting for a yes are in Needs you, not among the lists.
+    ["knowledge: the pending-confirmation panel is not among the lists",
+      !sRoot.getElementById("newPendingPanel")],
   );
 
   // Teach a new fact — exercises nova/add_knowledge and confirms the
@@ -4341,20 +4341,28 @@ if (require.main === module) setTimeout(async () => {
 
   // Relations: pending ones can be confirmed, edited or rejected, confirmed
   // ones can be removed. Nothing pending is presented as known.
+  // 9.0.0: confirmed links are listed in Knowledge; the ones waiting for a
+  // yes are in Needs you.
   sRoot = elNew.shadowRoot;
   const relPanel = sRoot.getElementById("newRelationsPanel");
-  checks.push(["memory tab: a Relations section lists pending and confirmed relations with their controls",
+  checks.push(["memory tab: a Relations section lists confirmed relations, with nothing pending among them",
     !!relPanel && /Relations/.test(relPanel.textContent)
-    && /Waiting for confirmation/.test(sRoot.getElementById("newRelationsPending")?.textContent || "")
-    && sRoot.querySelector('#newRelationsPending .rel-row[data-id="7"] .rel-predicate')?.value === "owns"
-    && !!sRoot.querySelector("#newRelationsPending .rel-confirm") && !!sRoot.querySelector("#newRelationsPending .rel-save")
-    && !!sRoot.querySelector("#newRelationsPending .rel-reject")
+    && !sRoot.getElementById("newRelationsPending")
     && /kitchen/.test(sRoot.getElementById("newRelationsList")?.textContent || "")
     && /adjacent_to/.test(sRoot.getElementById("newRelationsList")?.textContent || "")
     && !!sRoot.querySelector('#newRelationsList .new-rel-remove[data-id="3"]')
     && !/car\.jeep/.test(sRoot.getElementById("newRelationsList")?.textContent || "")
     && /1 confirmed · 1 waiting/.test(sRoot.getElementById("newRelationsCount")?.textContent || "")
     && /not used until you confirm/.test(relPanel.textContent)]);
+  elNew._goPlace("needs");
+  await new Promise(r => setTimeout(r, 30));
+  sRoot = elNew.shadowRoot;
+  checks.push(["needs: relations waiting for a yes have their controls",
+    sRoot.getElementById("newRelationsPendingPanel")?.hidden === false
+    && /Relations waiting for a yes/.test(sRoot.getElementById("newRelationsPendingPanel")?.textContent || "")
+    && sRoot.querySelector('#newRelationsPending .rel-row[data-id="7"] .rel-predicate')?.value === "owns"
+    && !!sRoot.querySelector("#newRelationsPending .rel-confirm") && !!sRoot.querySelector("#newRelationsPending .rel-save")
+    && !!sRoot.querySelector("#newRelationsPending .rel-reject")]);
   sRoot.querySelector('#newRelationsPending .rel-row[data-id="7"] .rel-predicate').value = "Owns It";
   sRoot.querySelector('#newRelationsPending .rel-save[data-id="7"]').click();
   await new Promise(r => setTimeout(r, 20));
@@ -4374,8 +4382,14 @@ if (require.main === module) setTimeout(async () => {
   sRoot = elNew.shadowRoot;
   checks.push(["memory tab: Confirm moves a relation into the confirmed list",
     _relationCalls.some(c => c.type === "nova/relation_action" && c.action === "confirm" && c.relation_id === 7)
-    && /belongs_to/.test(sRoot.getElementById("newRelationsList")?.textContent || "")
-    && (sRoot.getElementById("newRelationsPending")?.textContent || "").trim() === ""]);
+    && (elNew._relations?.confirmed || []).some(r => r.predicate === "belongs_to")
+    && (sRoot.getElementById("newRelationsPending")?.textContent || "").trim() === ""
+    && sRoot.getElementById("newRelationsPendingPanel")?.hidden === true]);
+  elNew._goPlace("knowledge");
+  await new Promise(r => setTimeout(r, 30));
+  sRoot = elNew.shadowRoot;
+  checks.push(["knowledge: a confirmed relation shows in the list",
+    /belongs_to/.test(sRoot.getElementById("newRelationsList")?.textContent || "")]);
   sRoot.querySelector('#newRelationsList .new-rel-remove[data-id="3"]').click();
   await new Promise(r => setTimeout(r, 20));
   sRoot = elNew.shadowRoot;
@@ -4386,6 +4400,7 @@ if (require.main === module) setTimeout(async () => {
   // Pending Confirmation: inject a fresh pending fact directly (independent
   // of the _pendingFacts fixture, which was forced empty above) to
   // exercise confirm/reject/edit for real.
+  elNew._goPlace("needs");
   const memoryCallWS = hass.callWS;
   hass.callWS = async (m) => (m.type === "nova/get_knowledge"
     ? { facts: _knownFacts, pending: [{ id: 99, key: "quiet hours", value: "10pm-7am", subject: "household" }], stats: {} }
@@ -4640,10 +4655,6 @@ if (require.main === module) setTimeout(async () => {
   await new Promise(r => setTimeout(r, 20));
   sRoot = elNew.shadowRoot;
   checks.push(
-    ["suggestions tab: existing HA automations are visible with bounded status metadata",
-      /Existing Home Assistant Automations/.test(sRoot.textContent)
-      && /Porch evening/.test(sRoot.textContent)
-      && /enabled · existing · fully understood/.test(sRoot.textContent)],
     ["suggestions tab: real card shows the pattern type, confidence, and evidence",
       (() => {
         const card = sRoot.querySelector(".new-sug");
@@ -4662,6 +4673,16 @@ if (require.main === module) setTimeout(async () => {
     _sugCalls.some(c => c.id === 11 && c.action === "approve")
     && sRoot.querySelector(".new-sug")?.style.opacity === "0.35"
     && Array.from(sRoot.querySelectorAll(".new-sug button")).every(b => b.disabled)]);
+
+  // 9.0.0: the automation lists are in Knowledge, folded. Open both.
+  elNew._goPlace("knowledge");
+  await new Promise(r => setTimeout(r, 30));
+  sRoot = elNew.shadowRoot;
+  sRoot.querySelectorAll(".fold-head").forEach(h => h.click());
+  checks.push(["suggestions tab: existing HA automations are visible with bounded status metadata",
+    /Existing Home Assistant Automations/.test(sRoot.textContent)
+    && /Porch evening/.test(sRoot.getElementById("fold-automations-existing")?.textContent || "")
+    && /enabled · existing · fully understood/.test(sRoot.textContent)]);
 
   // v7.126.0: suggestions the AI review rejected are listed with the reason,
   // escaped, and can be brought back.
@@ -4833,7 +4854,7 @@ if (require.main === module) setTimeout(async () => {
       geometry: "a836aa626ac3def0",
       floorHelpers: "923ab6caa41608ad",   // 8.74.0: an open lock pin takes the theme's red (8.85.2: structural fingerprint)
       editorMarkup: "bcc04281b3147567",   // 8.75.0: plan labels in the main font, sizes and corners on the scale (8.85.2: structural)
-      memoryMarkup: "6746c5995d276438",   // 8.75.1: button labels in normal case (8.85.2: structural; 8.89.4: routine forget button)
+      memoryMarkup: "6d2e50d294bfb5ca",   // 8.75.1: button labels in normal case (8.85.2: structural; 8.89.4: routine forget button; 9.0.0: split between Needs you and Knowledge)
       intrusionMarkup: "5bec929cb7177565",   // 9.0.0: log moved to Activity, link added; pin covers both
       editorDrag: "eb48d5e0572a8041",   // 8.73.0: a press under 4px is a tap; zoom limits keep the plan's shape
     };
@@ -5031,7 +5052,12 @@ if (require.main === module) setTimeout(async () => {
     tabBtn("memory").click();
     await new Promise(r => setTimeout(r, 20));
     const mr = elNew.shadowRoot, m = {};
-    m.page = flat(elNew._htmlMemory());
+    // 9.0.0: the pending boxes moved to Needs you. Draw them beside the
+    // Knowledge lists so one root holds every box these pins read.
+    const needsBoxes = document.createElement("div");
+    needsBoxes.innerHTML = elNew._htmlPendingFacts() + elNew._htmlPendingRelations();
+    mr.getElementById("placeMain").appendChild(needsBoxes);
+    m.page = flat(elNew._htmlKnowledgeLists() + elNew._htmlPendingFacts() + elNew._htmlPendingRelations());
     elNew._knowledge = { facts: [
       { id: 1, subject: "household", key: "trash day", value: "Tuesday", source: "stated", confidence: 1 },
       { id: 2, subject: "primary", key: "coffee", value: "black <no sugar>", source: "inferred", confidence: 0.61 },
@@ -5793,13 +5819,16 @@ if (require.main === module) setTimeout(async () => {
         || (m.type === "nova/relation_action" && m.action === "remove"))]);
 
     // Destructive buttons look it.
-    M._knowledge = { ...(M._knowledge || {}), pending: [{ id: 99, key: "bin day", value: "Monday" }] };
-    M._renderPendingFacts();
     const dangerIn = (root, sels) => sels.filter(s => { const b = root.querySelector(s); return !b || !b.classList.contains("danger"); });
     const missing = [
       ...dangerIn(I.shadowRoot, [".new-intr-dismiss"]),
-      ...dangerIn(M.shadowRoot, [".new-mem-forget", ".new-rel-remove", ".new-pending-reject"]),
+      ...dangerIn(M.shadowRoot, [".new-mem-forget", ".new-rel-remove"]),
     ];
+    // Facts waiting for a yes are in Needs you (9.0.0).
+    M._goPlace("needs");
+    M._knowledge = { ...(M._knowledge || {}), pending: [{ id: 99, key: "bin day", value: "Monday" }] };
+    M._renderPendingFacts();
+    missing.push(...dangerIn(M.shadowRoot, [".new-pending-reject"]));
     I.remove(); M.remove();
     const S2 = await open("settings");
     missing.push(...dangerIn(S2.shadowRoot, ["#sceneMemoryClear", ".cred-clear", "#newCamDisableAll", "#fpnReset"]));
@@ -6565,6 +6594,48 @@ if (require.main === module) setTimeout(async () => {
         !!diag && !diag.closest("[hidden]")]);
     } catch (err) { checks.push([`places: the checks ran to the end (${err.message})`, false]); }
     P.remove();
+  }
+
+  // Nova 9 (9.0.0): Needs you holds the three queues waiting for a yes;
+  // Knowledge holds the lists. The automation lists start folded.
+  {
+    const N = document.createElement("nova-panel");
+    N._presentFirstMs = 60000;
+    N._currentTab = "needs";
+    document.body.appendChild(N);
+    N.hass = { ...hass, callWS: async (m) => {
+      if (m.type === "nova/list_relations") return { pending: [
+        { id: 1, subject: "Alex", predicate: "owns", object: "bike" },
+        { id: 2, subject: "Den", predicate: "adjacent_to", object: "Hall" }], confirmed: [], cap: 500 };
+      return hass.callWS(m);
+    } };
+    await new Promise(r => setTimeout(r, 200));
+    const R = N.shadowRoot;
+    try {
+      checks.push([`needs: holds the three queues (${[".new-sug", "#newPendingPanel", "#newRelationsPending", "#newMemList", "#newRelationsList", "#facesBody"].map(q => R.querySelectorAll(q).length).join(",")})`,
+        R.querySelectorAll(".new-sug").length === 1 && !!R.getElementById("newPendingPanel") && !!R.getElementById("newRelationsPending")
+        && !R.getElementById("newMemList") && !R.getElementById("newRelationsList") && !R.getElementById("facesBody")]);
+      checks.push(["relations: pending draws without the list",
+        R.getElementById("newRelationsPending")?.querySelectorAll(".rel-row").length === 2]);
+      N._goPlace("knowledge");
+      await new Promise(r => setTimeout(r, 100));
+      checks.push(["knowledge: holds the lists",
+        ["newMemList", "newRelationsList", "newProutineList", "goalList"].every(id => R.getElementById(id))
+        && Array.from(R.querySelectorAll(".panel-title")).some(t => t.textContent.trim() === "Created by Nova")
+        && !R.querySelector(".new-sug")]);
+      const heads = ["automations-existing", "automations-filtered"].map(id => R.querySelector(`.fold-head[data-fold="${id}"]`));
+      checks.push([`fold: closed by default (${heads.map(h => h ? h.textContent.trim().replace(/\s+/g, " ") : "none").join(" | ")})`,
+        heads.every(h => h && h.getAttribute("aria-expanded") === "false"
+          && R.getElementById(h.getAttribute("aria-controls"))?.hidden === true)
+        && /\(2\)/.test(heads[0].textContent) && /\(1\)/.test(heads[1].textContent)]);
+      heads[0]?.click();
+      N._render();
+      await new Promise(r => setTimeout(r, 30));
+      const again = R.querySelector('.fold-head[data-fold="automations-existing"]');
+      checks.push(["fold: opens and survives a redraw",
+        again?.getAttribute("aria-expanded") === "true" && R.getElementById("fold-automations-existing")?.hidden === false]);
+    } catch (err) { checks.push([`needs: the checks ran to the end (${err.message})`, false]); }
+    N.remove();
   }
 
   // Nova 9: every place has an address. Home Assistant's route picks the

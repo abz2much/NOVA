@@ -665,7 +665,6 @@
   "Cognitive Core": "Núcleo cognitivo",
   "Commands": "Comandos",
   "Confirmation": "Confirmação",
-  "Confirmed": "Confirmado",
   "Connected. {count} model found.": "Ligado. {count} modelo encontrado.",
   "Connected. {count} models found.": "Ligado. {count} modelos encontrados.",
   "Cooldown (minutes)": "Tempo de espera (minutos)",
@@ -1134,7 +1133,6 @@
   "WARN": "AVISO",
   "WARNING": "ATENÇÃO",
   "Waiting for Nova…": "A aguardar pela Nova…",
-  "Waiting for confirmation": "A aguardar confirmação",
   "Warnings now": "Avisos agora",
   "Watch folders": "Pastas vigiadas",
   "Watch for intruders only while a lockdown is on or the alarm is armed. Off keeps the automatic away and asleep behaviour": "Vigiar intrusos apenas enquanto um bloqueio estiver ativo ou o alarme estiver armado. Desligado mantém o comportamento automático de ausência e de sono",
@@ -1262,9 +1260,7 @@
   "{count} facts": "{count} factos",
   "{count} false alarm called off in the last 24h": "{count} falso alarme anulado nas últimas 24 h",
   "{count} false alarms called off in the last 24h": "{count} falsos alarmes anulados nas últimas 24 h",
-  "{count} loaded": "{count} carregados",
   "{count} need attention:": "{count} precisam de atenção:",
-  "{count} not suggested": "{count} não sugeridos",
   "{count} sensor": "{count} sensor",
   "{count} suggestion to review": "{count} sugestão para rever",
   "{count} suggestions to review": "{count} sugestões para rever",
@@ -1382,5 +1378,6 @@
   "Intrusion log": "Registo de intrusões",
   "Open intrusion log": "Abrir registo de intrusões",
   "Nova feed": "Feed da Nova",
-  "Nothing is muted right now. When you ask Nova to stop announcing something, it is listed here so you can turn it back on.": "Nada está silenciado de momento. Quando pede à Nova para deixar de anunciar algo, aparece aqui para o poder reativar."
+  "Nothing is muted right now. When you ask Nova to stop announcing something, it is listed here so you can turn it back on.": "Nada está silenciado de momento. Quando pede à Nova para deixar de anunciar algo, aparece aqui para o poder reativar.",
+  "Relations waiting for a yes": "Relações à espera de um sim"
 }

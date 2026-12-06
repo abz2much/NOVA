@@ -12,7 +12,7 @@
     { id: "needs", label: "Needs you", group: "nova", path: "needs-you", parts: ["suggestions", "memory"] },
     { id: "chat", label: "Chat", group: "nova", path: "chat", parts: ["chat"] },
     { id: "activity", label: "Activity", group: "nova", path: "activity", parts: ["logs", "feed"] },
-    { id: "knowledge", label: "Knowledge", group: "nova", path: "knowledge", parts: ["memory", "suggestions", "goals"] },
+    { id: "knowledge", label: "Knowledge", group: "nova", path: "knowledge", parts: ["memory", "automations", "goals"] },
     { id: "setup", label: "Setup", group: "setup", path: "setup", parts: ["settings", "diagnostics"] },
     { id: "menu", label: "Menu", group: "menu", path: "menu", parts: [] },
   ];
@@ -128,11 +128,11 @@
   }
 
   _htmlSecurity() { return this._htmlIntrusion() + this._cameraWatchHtml() + this._htmlFaces(); }
-  _htmlNeeds() { return this._htmlSuggestions(); }
+  _htmlNeeds() { return this._htmlLearnedOpportunities() + this._htmlPendingFacts() + this._htmlPendingRelations(); }
   _htmlActivity() {
     return this._novaFeedHtml() + this._htmlLogs() + ((this._logView || "system") === "intrusion" ? this._htmlIntrusionLog() : "");
   }
-  _htmlKnowledge() { return this._htmlMemory() + this._goalsHtml(); }
+  _htmlKnowledge() { return this._htmlKnowledgeLists() + this._goalsHtml() + this._htmlAutomationsSection(); }
 
   // True while Setup shows its Health & Diagnostics section.
   _setupHealthOpen() {

@@ -665,7 +665,6 @@
   "Cognitive Core": "Bilişsel Çekirdek",
   "Commands": "Komutlar",
   "Confirmation": "Onay",
-  "Confirmed": "Onaylandı",
   "Connected. {count} model found.": "Bağlandı. {count} model bulundu.",
   "Connected. {count} models found.": "Bağlandı. {count} model bulundu.",
   "Cooldown (minutes)": "Bekleme süresi (dakika)",
@@ -1134,7 +1133,6 @@
   "WARN": "UYARI",
   "WARNING": "DİKKAT",
   "Waiting for Nova…": "Nova bekleniyor…",
-  "Waiting for confirmation": "Onay bekleniyor",
   "Warnings now": "Şu anki uyarılar",
   "Watch folders": "İzlenen klasörler",
   "Watch for intruders only while a lockdown is on or the alarm is armed. Off keeps the automatic away and asleep behaviour": "Yalnızca bir kilitleme açıkken veya alarm kuruluyken davetsiz misafirlere karşı gözet. Kapalıyken otomatik uzakta ve uyku davranışı korunur",
@@ -1262,9 +1260,7 @@
   "{count} facts": "{count} bilgi",
   "{count} false alarm called off in the last 24h": "Son 24 saatte {count} yanlış alarm geri çekildi",
   "{count} false alarms called off in the last 24h": "Son 24 saatte {count} yanlış alarm geri çekildi",
-  "{count} loaded": "{count} yüklendi",
   "{count} need attention:": "{count} dikkat gerektiriyor:",
-  "{count} not suggested": "{count} önerilmedi",
   "{count} sensor": "{count} sensör",
   "{count} suggestion to review": "{count} öneri incelenecek",
   "{count} suggestions to review": "{count} öneri incelenecek",
@@ -1382,5 +1378,6 @@
   "Intrusion log": "İzinsiz giriş günlüğü",
   "Open intrusion log": "İzinsiz giriş günlüğünü aç",
   "Nova feed": "Nova akışı",
-  "Nothing is muted right now. When you ask Nova to stop announcing something, it is listed here so you can turn it back on.": "Şu anda sessize alınmış bir şey yok. Nova'dan bir şeyi duyurmayı bırakmasını istediğinizde, yeniden açabilmeniz için burada listelenir."
+  "Nothing is muted right now. When you ask Nova to stop announcing something, it is listed here so you can turn it back on.": "Şu anda sessize alınmış bir şey yok. Nova'dan bir şeyi duyurmayı bırakmasını istediğinizde, yeniden açabilmeniz için burada listelenir.",
+  "Relations waiting for a yes": "Onay bekleyen ilişkiler"
 }

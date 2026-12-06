@@ -315,7 +315,6 @@
   "Cognitive Core": "Cognitieve kern",
   "Commands": "Opdrachten",
   "Confirmation": "Bevestiging",
-  "Confirmed": "Bevestigd",
   "Connected. {count} model found.": "Verbonden. {count} model gevonden.",
   "Connected. {count} models found.": "Verbonden. {count} modellen gevonden.",
   "Cooldown (minutes)": "Afkoeltijd (minuten)",
@@ -775,7 +774,6 @@
   "WARN": "WAARSCHUWING",
   "WARNING": "WARNING",
   "Waiting for Nova…": "Wachten op Nova…",
-  "Waiting for confirmation": "Wacht op bevestiging",
   "Warnings now": "Huidige waarschuwingen",
   "Watch folders": "Bewaakte mappen",
   "Watch for intruders only while a lockdown is on or the alarm is armed. Off keeps the automatic away and asleep behaviour": "Alleen op indringers letten terwijl een vergrendeling actief is of het alarm is ingeschakeld. Uit houdt het automatische gedrag bij afwezigheid en slaap",
@@ -900,9 +898,7 @@
   "{count} facts": "{count} feiten",
   "{count} false alarm called off in the last 24h": "{count} vals alarm afgeblazen in de laatste 24 u",
   "{count} false alarms called off in the last 24h": "{count} valse alarmen afgeblazen in de laatste 24 u",
-  "{count} loaded": "{count} geladen",
   "{count} need attention:": "{count} vragen aandacht:",
-  "{count} not suggested": "{count} niet voorgesteld",
   "{count} sensor": "{count} sensor",
   "{count} suggestion to review": "{count} suggestie om te beoordelen",
   "{count} suggestions to review": "{count} suggesties om te beoordelen",
@@ -1382,5 +1378,6 @@
   "Intrusion log": "Inbraaklogboek",
   "Open intrusion log": "Inbraaklogboek openen",
   "Nova feed": "Nova-feed",
-  "Nothing is muted right now. When you ask Nova to stop announcing something, it is listed here so you can turn it back on.": "Er is nu niets gedempt. Als je Nova vraagt iets niet meer te melden, staat het hier zodat je het weer kunt aanzetten."
+  "Nothing is muted right now. When you ask Nova to stop announcing something, it is listed here so you can turn it back on.": "Er is nu niets gedempt. Als je Nova vraagt iets niet meer te melden, staat het hier zodat je het weer kunt aanzetten.",
+  "Relations waiting for a yes": "Relaties die op een ja wachten"
 }

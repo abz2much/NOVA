@@ -315,7 +315,6 @@
   "Cognitive Core": "Kognitiv kärna",
   "Commands": "Kommandon",
   "Confirmation": "Bekräftelse",
-  "Confirmed": "Bekräftad",
   "Connected. {count} model found.": "Ansluten. {count} modell hittades.",
   "Connected. {count} models found.": "Ansluten. {count} modeller hittades.",
   "Cooldown (minutes)": "Vilotid (minuter)",
@@ -775,7 +774,6 @@
   "WARN": "VARNING",
   "WARNING": "WARNING",
   "Waiting for Nova…": "Väntar på Nova…",
-  "Waiting for confirmation": "Väntar på bekräftelse",
   "Warnings now": "Aktuella varningar",
   "Watch folders": "Bevakade mappar",
   "Watch for intruders only while a lockdown is on or the alarm is armed. Off keeps the automatic away and asleep behaviour": "Håll utkik efter inkräktare bara medan låsläget är på eller larmet är aktiverat. Av behåller det automatiska beteendet vid frånvaro och sömn",
@@ -900,9 +898,7 @@
   "{count} facts": "{count} fakta",
   "{count} false alarm called off in the last 24h": "{count} falsklarm avbrutet de senaste 24 h",
   "{count} false alarms called off in the last 24h": "{count} falsklarm avbrutna de senaste 24 h",
-  "{count} loaded": "{count} inlästa",
   "{count} need attention:": "{count} behöver åtgärdas:",
-  "{count} not suggested": "{count} inte föreslagna",
   "{count} sensor": "{count} sensor",
   "{count} suggestion to review": "{count} förslag att granska",
   "{count} suggestions to review": "{count} förslag att granska",
@@ -1382,5 +1378,6 @@
   "Intrusion log": "Intrångslogg",
   "Open intrusion log": "Öppna intrångslogg",
   "Nova feed": "Novas flöde",
-  "Nothing is muted right now. When you ask Nova to stop announcing something, it is listed here so you can turn it back on.": "Inget är avstängt just nu. När du ber Nova sluta meddela något visas det här så att du kan slå på det igen."
+  "Nothing is muted right now. When you ask Nova to stop announcing something, it is listed here so you can turn it back on.": "Inget är avstängt just nu. När du ber Nova sluta meddela något visas det här så att du kan slå på det igen.",
+  "Relations waiting for a yes": "Relationer som väntar på ett ja"
 }

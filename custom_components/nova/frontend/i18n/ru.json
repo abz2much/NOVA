@@ -315,7 +315,6 @@
   "Cognitive Core": "Когнитивное ядро",
   "Commands": "Команды",
   "Confirmation": "Подтверждение",
-  "Confirmed": "Подтверждено",
   "Connected. {count} model found.": "Подключено. Найдена {count} модель.",
   "Connected. {count} models found.": "Подключено. Найдено моделей: {count}.",
   "Cooldown (minutes)": "Пауза (минуты)",
@@ -775,7 +774,6 @@
   "WARN": "ПРЕДУПРЕЖДЕНИЕ",
   "WARNING": "WARNING",
   "Waiting for Nova…": "Ожидание Nova…",
-  "Waiting for confirmation": "Ожидает подтверждения",
   "Warnings now": "Текущие предупреждения",
   "Watch folders": "Отслеживаемые папки",
   "Watch for intruders only while a lockdown is on or the alarm is armed. Off keeps the automatic away and asleep behaviour": "Следить за нарушителями только во время блокировки или когда сигнализация на охране. Выключено сохраняет автоматическое поведение при отсутствии и во сне",
@@ -900,9 +898,7 @@
   "{count} facts": "фактов: {count}",
   "{count} false alarm called off in the last 24h": "{count} ложная тревога отменена за последние 24 ч",
   "{count} false alarms called off in the last 24h": "ложных тревог отменено за последние 24 ч: {count}",
-  "{count} loaded": "загружено: {count}",
   "{count} need attention:": "требуют внимания ({count}):",
-  "{count} not suggested": "не предложено: {count}",
   "{count} sensor": "{count} датчик",
   "{count} suggestion to review": "{count} предложение на проверку",
   "{count} suggestions to review": "предложений на проверку: {count}",
@@ -1382,5 +1378,6 @@
   "Intrusion log": "Журнал вторжений",
   "Open intrusion log": "Открыть журнал вторжений",
   "Nova feed": "Лента Nova",
-  "Nothing is muted right now. When you ask Nova to stop announcing something, it is listed here so you can turn it back on.": "Сейчас ничего не заглушено. Когда вы просите Nova перестать что-то объявлять, это появляется здесь, чтобы вы могли снова включить."
+  "Nothing is muted right now. When you ask Nova to stop announcing something, it is listed here so you can turn it back on.": "Сейчас ничего не заглушено. Когда вы просите Nova перестать что-то объявлять, это появляется здесь, чтобы вы могли снова включить.",
+  "Relations waiting for a yes": "Связи, ожидающие подтверждения"
 }

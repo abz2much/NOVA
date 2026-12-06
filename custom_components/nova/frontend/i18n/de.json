@@ -315,7 +315,6 @@
   "Cognitive Core": "Kognitiver Kern",
   "Commands": "Befehle",
   "Confirmation": "Bestätigung",
-  "Confirmed": "Bestätigt",
   "Connected. {count} model found.": "Verbunden. {count} Modell gefunden.",
   "Connected. {count} models found.": "Verbunden. {count} Modelle gefunden.",
   "Cooldown (minutes)": "Abklingzeit (Minuten)",
@@ -775,7 +774,6 @@
   "WARN": "WARNUNG",
   "WARNING": "WARNING",
   "Waiting for Nova…": "Warte auf Nova…",
-  "Waiting for confirmation": "Wartet auf Bestätigung",
   "Warnings now": "Aktuelle Warnungen",
   "Watch folders": "Überwachte Ordner",
   "Watch for intruders only while a lockdown is on or the alarm is armed. Off keeps the automatic away and asleep behaviour": "Nur auf Eindringlinge achten, solange eine Abriegelung läuft oder der Alarm scharf ist. Aus behält das automatische Verhalten bei Abwesenheit und Schlaf",
@@ -900,9 +898,7 @@
   "{count} facts": "{count} Fakten",
   "{count} false alarm called off in the last 24h": "{count} Fehlalarm in den letzten 24 Std. abgebrochen",
   "{count} false alarms called off in the last 24h": "{count} Fehlalarme in den letzten 24 Std. abgebrochen",
-  "{count} loaded": "{count} geladen",
   "{count} need attention:": "{count} brauchen Aufmerksamkeit:",
-  "{count} not suggested": "{count} nicht vorgeschlagen",
   "{count} sensor": "{count} Sensor",
   "{count} suggestion to review": "{count} Vorschlag zu prüfen",
   "{count} suggestions to review": "{count} Vorschläge zu prüfen",
@@ -1382,5 +1378,6 @@
   "Intrusion log": "Einbruchprotokoll",
   "Open intrusion log": "Einbruchprotokoll öffnen",
   "Nova feed": "Nova-Feed",
-  "Nothing is muted right now. When you ask Nova to stop announcing something, it is listed here so you can turn it back on.": "Gerade ist nichts stummgeschaltet. Wenn du Nova bittest, etwas nicht mehr anzusagen, erscheint es hier, damit du es wieder einschalten kannst."
+  "Nothing is muted right now. When you ask Nova to stop announcing something, it is listed here so you can turn it back on.": "Gerade ist nichts stummgeschaltet. Wenn du Nova bittest, etwas nicht mehr anzusagen, erscheint es hier, damit du es wieder einschalten kannst.",
+  "Relations waiting for a yes": "Beziehungen, die auf ein Ja warten"
 }

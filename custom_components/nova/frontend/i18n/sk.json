@@ -665,7 +665,6 @@
   "Cognitive Core": "Kognitívne jadro",
   "Commands": "Príkazy",
   "Confirmation": "Potvrdenie",
-  "Confirmed": "Potvrdené",
   "Connected. {count} model found.": "Pripojené. Nájdený {count} model.",
   "Connected. {count} models found.": "Pripojené. Nájdené modely: {count}.",
   "Cooldown (minutes)": "Doba odstupu (minúty)",
@@ -1134,7 +1133,6 @@
   "WARN": "VAROVANIE",
   "WARNING": "POZOR",
   "Waiting for Nova…": "Čaká sa na Novu…",
-  "Waiting for confirmation": "Čaká sa na potvrdenie",
   "Warnings now": "Výstrahy teraz",
   "Watch folders": "Sledované priečinky",
   "Watch for intruders only while a lockdown is on or the alarm is armed. Off keeps the automatic away and asleep behaviour": "Strážiť pred votrelcami, iba kým je zapnuté uzamknutie alebo je alarm zapnutý. Vypnuté zachová automatické správanie pri neprítomnosti a spánku",
@@ -1262,9 +1260,7 @@
   "{count} facts": "{count} faktov",
   "{count} false alarm called off in the last 24h": "{count} falošný poplach odvolaný za posledných 24 h",
   "{count} false alarms called off in the last 24h": "{count} falošných poplachov odvolaných za posledných 24 h",
-  "{count} loaded": "{count} načítaných",
   "{count} need attention:": "{count} vyžaduje pozornosť:",
-  "{count} not suggested": "{count} nenavrhnutých",
   "{count} sensor": "{count} senzor",
   "{count} suggestion to review": "{count} návrh na kontrolu",
   "{count} suggestions to review": "{count} návrhov na kontrolu",
@@ -1382,5 +1378,6 @@
   "Intrusion log": "Protokol vniknutí",
   "Open intrusion log": "Otvoriť protokol vniknutí",
   "Nova feed": "Kanál Novy",
-  "Nothing is muted right now. When you ask Nova to stop announcing something, it is listed here so you can turn it back on.": "Momentálne nie je nič stlmené. Keď Novu požiadate, aby niečo prestala oznamovať, zobrazí sa to tu, aby ste to mohli znova zapnúť."
+  "Nothing is muted right now. When you ask Nova to stop announcing something, it is listed here so you can turn it back on.": "Momentálne nie je nič stlmené. Keď Novu požiadate, aby niečo prestala oznamovať, zobrazí sa to tu, aby ste to mohli znova zapnúť.",
+  "Relations waiting for a yes": "Vzťahy čakajúce na potvrdenie"
 }

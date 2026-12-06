@@ -9,7 +9,9 @@
     presence: "Presence", numeric_trigger: "Sensor threshold",
   };
 
-  _htmlSuggestions() {
+  // Needs you (9.0.0): today's suggestions, or the empty state with
+  // Analyze Now. The automation lists live in Knowledge.
+  _htmlLearnedOpportunities() {
     const sugs = this._data()?.suggestions || [];
     if (!sugs.length) {
       return `
@@ -18,10 +20,7 @@
           <div class="stub-body">No suggestions right now. Nova proposes automations as it notices routines repeat — a light you turn on each evening, a scene after a button press, the heat when it's cold. As patterns build up, they'll appear here for you to review and approve. Nothing is ever created without your say-so.</div>
           <div class="mode-grid"><button class="mode-chip" id="sugRunAnalysis">Analyze Now</button></div>
           <div class="toggle-desc" id="sugAnalysisResult" style="margin-top:8px">See why nothing has qualified yet, or force a fresh pass over your history.</div>
-        </div>
-        ${this._htmlFilteredSuggestions()}
-        ${this._htmlAutomationTrials()}
-        ${this._htmlAutomationInventory()}`;
+        </div>`;
     }
     const rows = sugs.map(s => {
       const pct = Math.round((s.confidence || 0) * 100);
@@ -72,10 +71,39 @@
         </div>
         <div class="stub-body">Automations Nova has learned from watching your routines. Review each — approve to create it in Home Assistant, or dismiss it. Nothing runs until you approve, and you can see the exact automation before deciding.</div>
       </div>
-      ${rows}
+      ${rows}`;
+  }
+
+  // Knowledge (9.0.0): what Nova created, then the two long lists, folded.
+  _htmlAutomationsSection() {
+    return `${this._htmlAutomationTrials()}
       ${this._htmlFilteredSuggestions()}
-      ${this._htmlAutomationTrials()}
       ${this._htmlAutomationInventory()}`;
+  }
+
+  // A list that starts closed: a button with the title and the item count,
+  // and a body. Open state lasts for the page's life, so redraws keep it.
+  _foldHtml(id, title, count, body) {
+    const open = !!(this._folds && this._folds[id]);
+    return `
+      <div class="panel fold">
+        <button type="button" class="fold-head" data-fold="${id}" aria-expanded="${open}" aria-controls="fold-${id}">
+          <span class="panel-title">${this._esc(title)}</span> <span class="panel-meta">(${count})</span>
+          <svg class="fold-chev" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+        <div class="fold-body" id="fold-${id}"${open ? "" : " hidden"}>${body}</div>
+      </div>`;
+  }
+
+  _wireFolds() {
+    this.shadowRoot.querySelectorAll(".fold-head[data-fold]").forEach(head => head.addEventListener("click", () => {
+      const id = head.getAttribute("data-fold");
+      this._folds = this._folds || {};
+      this._folds[id] = !this._folds[id];
+      head.setAttribute("aria-expanded", String(this._folds[id]));
+      const body = this.shadowRoot.getElementById(`fold-${id}`);
+      if (body) body.hidden = !this._folds[id];
+    }));
   }
 
   // Suggestions the AI review turned down (v7.126.0). They are never
@@ -91,15 +119,9 @@
         </div>
         <button class="mode-chip new-sug-restore">Suggest anyway</button>
       </div>`).join("");
-    return `
-      <details class="panel">
-        <summary class="panel-head" style="cursor:pointer">
-          <div class="panel-title">Filtered by AI review</div>
-          <div class="panel-meta">${this._tHtml("{count} not suggested", { count: items.length })}</div>
-        </summary>
+    return this._foldHtml("automations-filtered", "Filtered by AI review", items.length, `
         <div class="stub-body">These learned patterns were checked by the Suggestion Review model and turned down, so Nova won't suggest them again. Bring one back if you think the review got it wrong.</div>
-        ${rows}
-      </details>`;
+        ${rows}`);
   }
 
   _htmlAutomationInventory() {
@@ -147,15 +169,9 @@
           <span class="toggle-desc">${this._tHtml("{status} · {origin} · {scope} · last triggered {when}", { status: this._esc(status), origin: this._esc(origin), scope: this._esc(scope), when: this._esc(triggered) })}</span>
         </div>`;
     }).join("");
-    return `
-      <div class="panel">
-        <div class="panel-head">
-          <div class="panel-title">Existing Home Assistant Automations</div>
-          <div class="panel-meta">${this._tHtml("{count} loaded", { count: automations.length })}</div>
-        </div>
+    return this._foldHtml("automations-existing", "Existing Home Assistant Automations", automations.length, `
         <div class="stub-body">Nova uses this read-only inventory to avoid relearning routines Home Assistant already handles. It refreshes at startup and whenever automations are reloaded.</div>
-        ${rows}
-      </div>`;
+        ${rows}`);
   }
 
   // ─── Automation probation (Phase 3) ──────────────────────────────────────
@@ -217,7 +233,7 @@
       const result = await this._hass.callWS({ type: "nova/list_automation_trials" });
       this._automationTrials = result.trials || [];
     } catch (_) { this._automationTrials = null; }
-    if (this._shows("suggestions")) this._render();
+    if (this._shows("automations")) this._render();
   }
 
   async _fetchAutomationInventory() {
@@ -227,7 +243,7 @@
         type: "nova/list_automation_inventory",
       });
     } catch (_) { this._automationInventory = null; }
-    if (this._shows("suggestions")) this._render();
+    if (this._shows("automations")) this._render();
   }
 
   async _submitAutomationTrialFeedback(trialId, verdict) {

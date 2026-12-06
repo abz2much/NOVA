@@ -315,7 +315,6 @@
   "Cognitive Core": "Kognitivní jádro",
   "Commands": "Příkazy",
   "Confirmation": "Potvrzení",
-  "Confirmed": "Potvrzeno",
   "Connected. {count} model found.": "Připojeno. Nalezen {count} model.",
   "Connected. {count} models found.": "Připojeno. Nalezené modely: {count}.",
   "Cooldown (minutes)": "Odstup mezi upozorněními (minuty)",
@@ -775,7 +774,6 @@
   "WARN": "VAROVÁNÍ",
   "WARNING": "WARNING",
   "Waiting for Nova…": "Čekám na Novu…",
-  "Waiting for confirmation": "Čeká na potvrzení",
   "Warnings now": "Aktuální varování",
   "Watch folders": "Sledované složky",
   "Watch for intruders only while a lockdown is on or the alarm is armed. Off keeps the automatic away and asleep behaviour": "Hlídat vetřelce jen během uzamčení nebo když je alarm zapnutý. Vypnuto zachová automatické chování při nepřítomnosti a spánku",
@@ -900,9 +898,7 @@
   "{count} facts": "fakta: {count}",
   "{count} false alarm called off in the last 24h": "{count} falešný poplach odvolán za posledních 24 h",
   "{count} false alarms called off in the last 24h": "falešné poplachy odvolané za posledních 24 h: {count}",
-  "{count} loaded": "načteno: {count}",
   "{count} need attention:": "vyžaduje pozornost: {count}",
-  "{count} not suggested": "nenavrženo: {count}",
   "{count} sensor": "{count} senzor",
   "{count} suggestion to review": "{count} návrh ke kontrole",
   "{count} suggestions to review": "návrhy ke kontrole: {count}",
@@ -1382,5 +1378,6 @@
   "Intrusion log": "Protokol vniknutí",
   "Open intrusion log": "Otevřít protokol vniknutí",
   "Nova feed": "Kanál Novy",
-  "Nothing is muted right now. When you ask Nova to stop announcing something, it is listed here so you can turn it back on.": "Nic není ztlumeno. Když Novu požádáte, aby něco přestala hlásit, objeví se to zde, abyste to mohli znovu zapnout."
+  "Nothing is muted right now. When you ask Nova to stop announcing something, it is listed here so you can turn it back on.": "Nic není ztlumeno. Když Novu požádáte, aby něco přestala hlásit, objeví se to zde, abyste to mohli znovu zapnout.",
+  "Relations waiting for a yes": "Vazby čekající na potvrzení"
 }
