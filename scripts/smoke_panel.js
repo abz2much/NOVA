@@ -3239,8 +3239,8 @@ if (require.main === module) setTimeout(async () => {
     // at most once a minute on the same single timer.
     {
       const titles = Array.from(sRoot.querySelectorAll(".panel > .panel-head .panel-title")).map(t => t.textContent);
-      checks.push(["energy tab: panel order is Live, Outlook, Today, Battery, Energy Management, Appliances",
-        titles.join(",") === "Live,Outlook,Today,Battery,Energy Management,Appliances"]);
+      checks.push(["energy tab: panel order is Live, Today, Battery, Outlook, Appliances, Energy Management (9.1.0)",
+        titles.join(",") === "Live,Today,Battery,Outlook,Appliances,Energy Management"]);
     }
     const todayText = (k) => sRoot.querySelector(`#energyToday .energy-tile[data-today="${k}"] .energy-tile-w`)?.textContent;
     _todayResp = _todayFull;
@@ -3312,13 +3312,13 @@ if (require.main === module) setTimeout(async () => {
       todayAfterEntry === todayBefore + 1 && todayAfterTicks === todayAfterEntry && _todayCalls === todayAfterEntry + 1]);
     checks.push(["energy tab: still exactly one timer with Today and Battery added", flowTimers.size === 1]);
 
-    // Outlook (8.12.0): after Live, before Today; fetched on entry and then
+    // Outlook (8.12.0): after Today and Battery since 9.1.0; fetched on entry and then
     // at most every 5 minutes from the same Live timer; drawn in place.
     {
       const panels = Array.from(sRoot.querySelectorAll(".panel")).map(p => p.id);
-      checks.push(["energy tab: Outlook sits after Live and before Today",
-        panels.indexOf("energyOutlookPanel") === panels.indexOf("energyLivePanel") + 1
-        && panels.indexOf("energyTodayPanel") === panels.indexOf("energyOutlookPanel") + 1]);
+      checks.push(["energy tab: Outlook sits after Today and Battery (9.1.0)",
+        panels.indexOf("energyTodayPanel") === panels.indexOf("energyLivePanel") + 1
+        && panels.indexOf("energyOutlookPanel") === panels.indexOf("energyBatteryPanel") + 1]);
       const ob = (id) => sRoot.getElementById(id);
       const osvg = ob("outlookSvg");
       checks.push(["energy tab: Outlook renders the ok outlook: strip, two advice items, best window, learned line",

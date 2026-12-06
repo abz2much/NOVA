@@ -114,6 +114,7 @@
       .place-pair-wide > :first-child{flex:1 1 320px}
       .place-pair-wide > :last-child{flex:2 1 460px}
       .place-pair:not(:has(> :not([hidden]))){display:none}
+      .place-stack{display:flex;flex-direction:column;gap:16px}
       .ask-nova .cfg-field{flex:1;min-width:0}
       .ask-reply:not(:empty){margin-top:8px;padding:10px 12px;background:var(--surface-2);border-radius:var(--r-tile);font-size:var(--t-sm)}
       .ask-q{color:var(--ink-dim);margin-bottom:4px}

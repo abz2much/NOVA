@@ -305,7 +305,8 @@
   }
   _htmlKnowledge() {
     return `<div class="panel" id="knowledgeEmpty" hidden><div class="stub-body">Nova learns from what you tell it and from how your home runs. Teach it a fact below, or add a goal.</div></div>`
-      + this._htmlKnowledgeLists() + this._goalsHtml() + this._htmlAutomationsSection();
+      + this._htmlKnowledgeLists()
+      + `<div class="place-pair">${this._goalsHtml()}<div class="place-stack" id="knowAutomations">${this._htmlAutomationsSection()}</div></div>`;
   }
 
   // True while Setup shows its Health & Diagnostics section.

@@ -822,7 +822,8 @@ class NovaPanel extends HTMLElement {
   }
   _htmlKnowledge() {
     return `<div class="panel" id="knowledgeEmpty" hidden><div class="stub-body">Nova learns from what you tell it and from how your home runs. Teach it a fact below, or add a goal.</div></div>`
-      + this._htmlKnowledgeLists() + this._goalsHtml() + this._htmlAutomationsSection();
+      + this._htmlKnowledgeLists()
+      + `<div class="place-pair">${this._goalsHtml()}<div class="place-stack" id="knowAutomations">${this._htmlAutomationsSection()}</div></div>`;
   }
 
   // True while Setup shows its Health & Diagnostics section.
@@ -2369,6 +2370,7 @@ class NovaPanel extends HTMLElement {
   _htmlFaces() {
     const on = this._liveData?.config?.face_stand_down === true;
     return `
+        <div class="place-pair">
         <div class="panel">
           <div class="panel-head">
             <div class="panel-title">Faces</div>
@@ -2392,6 +2394,7 @@ class NovaPanel extends HTMLElement {
           </div>
           <div class="toggle-desc" id="facesMsg"></div>
           <div id="facesResidents"></div>
+        </div>
         </div>
     `;
   }
@@ -2529,6 +2532,7 @@ class NovaPanel extends HTMLElement {
               <dd class="energy-tile-w">—</dd>
               <dd class="energy-tile-state"></dd>
             </div>`;
+    // 9.1.0: Today beside Battery, Outlook beside Appliances, the settings last.
     return `
         <div class="panel" id="energyLivePanel">
           <div class="panel-head">
@@ -2549,6 +2553,45 @@ class NovaPanel extends HTMLElement {
           <div class="sr-only" id="energyLiveAnnounce" role="status" aria-live="polite"></div>
         </div>
 
+        <div class="place-pair">
+        <div class="panel" id="energyTodayPanel" hidden>
+          <div class="panel-head">
+            <div class="panel-title">Today</div>
+          </div>
+          <div class="stub-body" id="energyTodayMsg" hidden></div>
+          <dl class="energy-live energy-today" id="energyToday">${[
+            ["solar_kwh", "Solar made"], ["home_kwh", "Home used"],
+            ["grid_import_kwh", "Bought from grid"], ["grid_export_kwh", "Sold to grid"],
+            ["battery_charged_kwh", "Battery charged"], ["battery_discharged_kwh", "Battery discharged"],
+            ["self_sufficiency_pct", "Self sufficiency today"],
+          ].map(([key, label]) => `
+            <div class="energy-tile" data-today="${key}">
+              <dt>${label}</dt>
+              <dd class="energy-tile-w">—</dd>
+            </div>`).join("")}
+          </dl>
+        </div>
+        <div class="panel" id="energyBatteryPanel" hidden>
+          <div class="panel-head">
+            <div class="panel-title">Battery</div>
+          </div>
+          <div class="energy-battery">
+            <svg class="battery-tank" id="batteryTank" viewBox="0 0 80 140" role="img" aria-label="Battery: no reading.">
+              <rect class="tank-outline" x="4" y="12" width="72" height="124" rx="12"/>
+              <rect class="tank-cap" x="28" y="3" width="24" height="9" rx="3"/>
+              <rect class="tank-fill" x="10" y="18" width="60" height="112" rx="7" style="--tank-pct:0"/>
+            </svg>
+            <div class="battery-copy">
+              <div class="battery-pct" id="batteryPct">—</div>
+              <div class="battery-state" id="batteryState"></div>
+              <div class="battery-line" id="batteryStored" hidden></div>
+              <div class="battery-line" id="batteryEta" hidden></div>
+            </div>
+          </div>
+        </div>
+        </div>
+
+        <div class="place-pair">
         <div class="panel" id="energyOutlookPanel" hidden>
           <div class="panel-head">
             <div class="panel-title">Outlook</div>
@@ -2575,42 +2618,12 @@ class NovaPanel extends HTMLElement {
           <div class="outlook-line" id="outlookWindow" hidden></div>
           <div class="outlook-learned" id="outlookLearned" hidden></div>
         </div>
-
-        <div class="panel" id="energyTodayPanel" hidden>
+        <div class="panel">
           <div class="panel-head">
-            <div class="panel-title">Today</div>
+            <div class="panel-title">Appliances</div>
           </div>
-          <div class="stub-body" id="energyTodayMsg" hidden></div>
-          <dl class="energy-live energy-today" id="energyToday">${[
-            ["solar_kwh", "Solar made"], ["home_kwh", "Home used"],
-            ["grid_import_kwh", "Bought from grid"], ["grid_export_kwh", "Sold to grid"],
-            ["battery_charged_kwh", "Battery charged"], ["battery_discharged_kwh", "Battery discharged"],
-            ["self_sufficiency_pct", "Self sufficiency today"],
-          ].map(([key, label]) => `
-            <div class="energy-tile" data-today="${key}">
-              <dt>${label}</dt>
-              <dd class="energy-tile-w">—</dd>
-            </div>`).join("")}
-          </dl>
+          ${this._appliancesCardBody()}
         </div>
-
-        <div class="panel" id="energyBatteryPanel" hidden>
-          <div class="panel-head">
-            <div class="panel-title">Battery</div>
-          </div>
-          <div class="energy-battery">
-            <svg class="battery-tank" id="batteryTank" viewBox="0 0 80 140" role="img" aria-label="Battery: no reading.">
-              <rect class="tank-outline" x="4" y="12" width="72" height="124" rx="12"/>
-              <rect class="tank-cap" x="28" y="3" width="24" height="9" rx="3"/>
-              <rect class="tank-fill" x="10" y="18" width="60" height="112" rx="7" style="--tank-pct:0"/>
-            </svg>
-            <div class="battery-copy">
-              <div class="battery-pct" id="batteryPct">—</div>
-              <div class="battery-state" id="batteryState"></div>
-              <div class="battery-line" id="batteryStored" hidden></div>
-              <div class="battery-line" id="batteryEta" hidden></div>
-            </div>
-          </div>
         </div>
 
         <div class="panel">
@@ -2632,13 +2645,6 @@ class NovaPanel extends HTMLElement {
           <div class="stub-body">Daily solar report cost (optional): if you already track exact electricity cost, point Nova at your own sensor instead of its price × kWh estimate.</div>
           ${this._costFieldHtml("Cost today entity", "energy_cost_today_entity", cfg.energy_cost_today_entity || "")}
           ${this._costFieldHtml("Net cost today entity (optional)", "energy_cost_net_entity", cfg.energy_cost_net_entity || "")}
-        </div>
-
-        <div class="panel">
-          <div class="panel-head">
-            <div class="panel-title">Appliances</div>
-          </div>
-          ${this._appliancesCardBody()}
         </div>
     `;
   }
@@ -11026,6 +11032,7 @@ class NovaPanel extends HTMLElement {
       .place-pair-wide > :first-child{flex:1 1 320px}
       .place-pair-wide > :last-child{flex:2 1 460px}
       .place-pair:not(:has(> :not([hidden]))){display:none}
+      .place-stack{display:flex;flex-direction:column;gap:16px}
       .ask-nova .cfg-field{flex:1;min-width:0}
       .ask-reply:not(:empty){margin-top:8px;padding:10px 12px;background:var(--surface-2);border-radius:var(--r-tile);font-size:var(--t-sm)}
       .ask-q{color:var(--ink-dim);margin-bottom:4px}
