@@ -6690,6 +6690,53 @@ if (require.main === module) setTimeout(async () => {
     B.remove();
   }
 
+  // Nova 9 (9.0.0): on a phone a bottom bar holds Home, Needs you, Chat,
+  // Security and Menu; Menu is a page listing the other four places.
+  {
+    const Ph = document.createElement("nova-panel");
+    Ph._presentFirstMs = 60000;
+    Ph.route = { prefix: "/nova", path: "/menu" };
+    document.body.appendChild(Ph);
+    Ph.hass = hass;
+    await new Promise(r => setTimeout(r, 200));
+    const R = Ph.shadowRoot;
+    try {
+      const barIds = Array.from(R.querySelectorAll('.nav-tab[data-bar="1"]')).map(a => a.dataset.tab);
+      checks.push([`phone: bar items (${barIds.join(",")})`,
+        barIds.join() === "home,needs,chat,security,menu"
+        && R.querySelector(".place-bar")?.tagName === "NAV" && !!R.querySelector(".place-bar").getAttribute("aria-label")
+        && !!R.querySelector('.place-bar .nav-tab[data-tab="menu"].nav-tab-menu')]);
+      // The bar comes in below 820px of screen, or when Home Assistant says
+      // narrow; its rules come after the rail's, so they win.
+      const css = Ph._css().replace(/\/\*[\s\S]*?\*\//g, "");
+      const rail = css.indexOf(".place-nav{position:sticky");
+      const narrowAt = css.indexOf("@media (max-width:819px){", rail);
+      const narrowBlock = narrowAt >= 0 ? css.slice(narrowAt, css.indexOf("\n      }", narrowAt)) : "";
+      checks.push(["phone: narrow css",
+        rail >= 0 && narrowAt > rail
+        && /\.place-nav\{display:none/.test(narrowBlock) && /\.place-bar\{[^}]*display:grid/.test(narrowBlock)
+        && /env\(safe-area-inset-bottom\)/.test(narrowBlock)
+        && css.indexOf(".wrap.narrow .place-nav{display:none") > rail
+        && /\.place-bar\{display:none/.test(css.slice(rail, narrowAt))]);
+      Ph.narrow = true;
+      const set1 = R.querySelector(".wrap")?.classList.contains("narrow");
+      Ph._render();
+      checks.push(["phone: narrow property", set1 && R.querySelector(".wrap")?.classList.contains("narrow")]);
+      Ph.narrow = false;
+      checks.push(["phone: narrow property clears", !R.querySelector(".wrap")?.classList.contains("narrow")]);
+      const menuIds = Array.from(R.querySelectorAll(".menu-list .nav-tab")).map(a => a.dataset.tab);
+      const groups = Array.from(R.querySelectorAll(".menu-list .place-group")).map(g => g.textContent.trim());
+      checks.push([`menu: lists the rest (${menuIds.join(",")} / ${groups.join(",")})`,
+        menuIds.join() === "energy,activity,knowledge,setup" && groups.join() === "Home,Nova"
+        && R.querySelector('.menu-list .nav-tab[data-tab="setup"]')?.classList.contains("nav-tab-apart")]);
+      checks.push(["menu: address", Ph._currentTab === "menu" && !!R.querySelector(".menu-list")
+        && !!R.querySelector(".place-nav") && !!R.getElementById("placeMain")]);
+      R.querySelector('.menu-list .nav-tab[data-tab="energy"]')?.click();
+      checks.push(["menu: an item opens its place", Ph._currentTab === "energy"]);
+    } catch (err) { checks.push([`phone: the checks ran to the end (${err.message})`, false]); }
+    Ph.remove();
+  }
+
   // Nova 9: every place has an address. Home Assistant's route picks the
   // place; a click pushes the new address; Back and refresh follow it.
   {

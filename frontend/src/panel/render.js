@@ -181,7 +181,7 @@
   _html() {
     return `
       <style>${this._css()}</style>
-      <div class="wrap">
+      <div class="wrap${this._narrow ? " narrow" : ""}">
         <a class="skip-link" href="#placeMain">Skip to content</a>
         <div class="topbar">
           <div class="brand">

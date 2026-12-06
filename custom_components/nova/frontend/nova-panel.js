@@ -72,7 +72,12 @@ class NovaPanel extends HTMLElement {
   }
   get hass() { return this._hass; }
   set panel(panel) { this._config = panel?.config || {}; }
-  set narrow(narrow) { this._narrow = narrow; }
+  // Home Assistant says when its layout is narrow; the phone bar then
+  // shows whatever the screen width (9.0.0).
+  set narrow(narrow) {
+    this._narrow = !!narrow;
+    this.shadowRoot?.querySelector(".wrap")?.classList.toggle("narrow", this._narrow);
+  }
   set route(route) { this._route = route; this._routeChanged(); }
 
   connectedCallback() {
@@ -409,7 +414,7 @@ class NovaPanel extends HTMLElement {
   _html() {
     return `
       <style>${this._css()}</style>
-      <div class="wrap">
+      <div class="wrap${this._narrow ? " narrow" : ""}">
         <a class="skip-link" href="#placeMain">Skip to content</a>
         <div class="topbar">
           <div class="brand">
@@ -608,11 +613,11 @@ class NovaPanel extends HTMLElement {
     return `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NovaPanel.PLACE_ICONS[id] || ""}</svg>`;
   }
 
-  _placeLinkHtml(p, extra = "") {
+  _placeLinkHtml(p, extra = "", bar = false) {
     const on = p.id === this._currentTab;
     const mark = p.id === "needs" ? '<span class="nav-badge" aria-hidden="true" hidden></span>'
       : NovaPanel.DOT_PLACES.includes(p.id) ? '<span class="nav-dot" aria-hidden="true" hidden></span>' : "";
-    return `<a class="nav-tab${extra}" data-tab="${p.id}" href="${this._esc(this._placeHref(p.id))}"${on ? ' aria-current="page"' : ""}>${this._placeIcon(p.id)}<span class="nav-label">${this._esc(p.label)}</span>${mark}</a>`;
+    return `<a class="nav-tab${extra}" data-tab="${p.id}"${bar ? ' data-bar="1"' : ""} href="${this._esc(this._placeHref(p.id))}"${on ? ' aria-current="page"' : ""}>${this._placeIcon(p.id)}<span class="nav-label">${this._esc(p.label)}</span>${mark}</a>`;
   }
 
   // ─── Badges (9.0.0) ───────────────────────────────────────────────────
@@ -669,15 +674,56 @@ class NovaPanel extends HTMLElement {
     this._needsSeen = count;
   }
 
+  // The phone's bottom bar, in its own order (9.0.0). It is a second
+  // <nav> rather than the rail restyled, so the order a screen reader or a
+  // keyboard follows is the order on screen. CSS shows one of the two.
+  static BAR = ["home", "needs", "chat", "security", "menu"];
+
   _navHtml() {
     const places = NovaPanel.PLACES;
     const groups = NovaPanel.PLACE_GROUPS.map(([g, label]) => `
           <div class="place-group">${this._esc(label)}</div>${places.filter(p => p.group === g).map(p => this._placeLinkHtml(p)).join("")}`).join("");
     const setup = places.find(p => p.id === "setup");
+    const bar = NovaPanel.BAR.map(id => this._placeLinkHtml(this._place(id), id === "menu" ? " nav-tab-menu" : "", true)).join("");
     return `
         <nav class="place-nav" aria-label="Nova">${groups}
           ${this._placeLinkHtml(setup, " nav-tab-apart")}
-        </nav>`;
+        </nav>
+        <nav class="place-bar" aria-label="Nova">${bar}</nav>`;
+  }
+
+  // The phone bar's rules, once inside the narrow-screen media query and
+  // once under .wrap.narrow (Home Assistant's own narrow flag). `s` scopes
+  // every selector.
+  _phoneBarCss(s) {
+    return `
+        ${s}.place-shell{grid-template-columns:minmax(0,1fr)}
+        ${s}.place-nav{display:none}
+        ${s}.place-bar{position:fixed;left:0;right:0;bottom:0;z-index:15;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;
+          padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--bg) 94%,transparent);
+          border-top:1px solid color-mix(in srgb,var(--glass) 22%,transparent);box-shadow:0 -8px 24px color-mix(in srgb,var(--shadow) 30%,transparent)}
+        ${s}.place-bar .nav-tab{flex-direction:column;justify-content:center;gap:2px;min-height:52px;padding:6px 2px;font-size:var(--t-cap);text-align:center}
+        ${s}.place-bar .nav-badge{position:absolute;top:2px;left:calc(50% + 4px);margin:0}
+        ${s}.place-bar .nav-dot{position:absolute;top:6px;left:calc(50% + 8px);margin:0}
+        ${s}.place-main{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+        ${s}.nova-notice{bottom:calc(80px + env(safe-area-inset-bottom))}`;
+  }
+
+  // Menu: on a phone, the places that are not in the bar, grouped as in
+  // the rail. A full page, so it also works from its address on a wide
+  // screen.
+  _htmlMenu() {
+    const inMenu = NovaPanel.MENU_PLACES;
+    const groups = NovaPanel.PLACE_GROUPS.map(([g, label]) => {
+      const items = NovaPanel.PLACES.filter(p => p.group === g && inMenu.includes(p.id));
+      return items.length ? `
+          <div class="place-group">${this._esc(label)}</div>${items.map(p => this._placeLinkHtml(p)).join("")}` : "";
+    }).join("");
+    return `
+        <div class="grid"><div class="panel menu-list">
+          <div class="panel-head"><div class="panel-title">Menu</div></div>${groups}
+          ${this._placeLinkHtml(this._place("setup"), " nav-tab-apart")}
+        </div></div>`;
   }
 
   _placeBodyHtml() {
@@ -689,6 +735,7 @@ class NovaPanel extends HTMLElement {
       case "activity": return this._htmlActivity();
       case "knowledge": return this._htmlKnowledge();
       case "setup": return this._htmlSetup();
+      case "menu": return this._htmlMenu();
       default: return this._htmlDashboard();
     }
   }
@@ -7324,7 +7371,7 @@ class NovaPanel extends HTMLElement {
       this._renderData();
     });
     // The places: the rail, and on a phone the bottom bar.
-    root.querySelectorAll(".place-nav .nav-tab").forEach(link => {
+    root.querySelectorAll(".nav-tab[data-tab]").forEach(link => {
       link.addEventListener("click", e => {
         e.preventDefault();
         this._goPlace(link.getAttribute("data-tab"), { push: true });
@@ -11098,7 +11145,7 @@ class NovaPanel extends HTMLElement {
       .place-nav{position:sticky;top:12px;display:flex;flex-direction:column;gap:2px;background:color-mix(in srgb,var(--glass) 14%,transparent);border:1px solid color-mix(in srgb,var(--glass) 22%,transparent);border-radius:var(--r-card);padding:10px 8px}
       .place-group{font-size:var(--t-cap);font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-faint);padding:10px 10px 4px}
       .nav-tab{display:flex;align-items:center;gap:10px;font-family:var(--font-body);font-size:var(--t-sm);font-weight:600;padding:8px 10px;border-radius:var(--r-ctl);
-        border:none;background:transparent;color:var(--ink-dim);cursor:pointer;text-decoration:none;position:relative}
+        border:none;background:transparent;color:var(--ink-dim);cursor:pointer;text-decoration:none;position:relative;min-height:44px}
       .nav-tab svg{flex:none}
       .nav-tab[aria-current="page"]{background:var(--ember);background-image:linear-gradient(180deg,color-mix(in srgb,var(--ember) 78%,var(--gold-pale)),var(--ember));color:var(--on-accent);box-shadow:0 4px 14px color-mix(in srgb,var(--ember) 30%,transparent)}
       .nav-tab:not([aria-current="page"]):hover{color:var(--ink);background:color-mix(in srgb,var(--glass) 16%,transparent)}
@@ -11108,15 +11155,15 @@ class NovaPanel extends HTMLElement {
       .nav-dot{margin-left:auto;width:8px;height:8px;border-radius:50%;background:var(--bad);flex:none}
       .nav-badge[hidden],.nav-dot[hidden]{display:none}
       .nav-tab-apart{margin-top:14px;border-top:1px solid color-mix(in srgb,var(--glass) 22%,transparent);padding-top:12px}
-      /* Below 820px the rail becomes one row above the page (the phone bar
-         replaces it in a later step). */
+      .place-bar{display:none}
+      .menu-list .nav-tab{min-height:48px}
+      /* Below 820px of screen, or when Home Assistant says narrow, a bottom
+         bar replaces the rail. It is fixed to the screen, so these use the
+         screen width: a container query would contain the bar instead. */
       @media (max-width:819px){
-        .place-shell{grid-template-columns:minmax(0,1fr)}
-        .place-nav{position:static;flex-direction:row;overflow-x:auto;scrollbar-width:none}
-        .place-group{display:none}
-        .nav-tab{flex:none;white-space:nowrap}
-        .nav-tab-apart{margin-top:0;border-top:none;padding-top:8px}
+${this._phoneBarCss("")}
       }
+${this._phoneBarCss(".wrap.narrow ")}
 
       /* Settings (v7.94.0) */
       .settings-toolbar{max-width:1100px;margin:0 auto 16px;display:flex;flex-direction:column;gap:10px}

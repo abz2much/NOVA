@@ -70,7 +70,12 @@ class NovaPanel extends HTMLElement {
   }
   get hass() { return this._hass; }
   set panel(panel) { this._config = panel?.config || {}; }
-  set narrow(narrow) { this._narrow = narrow; }
+  // Home Assistant says when its layout is narrow; the phone bar then
+  // shows whatever the screen width (9.0.0).
+  set narrow(narrow) {
+    this._narrow = !!narrow;
+    this.shadowRoot?.querySelector(".wrap")?.classList.toggle("narrow", this._narrow);
+  }
   set route(route) { this._route = route; this._routeChanged(); }
 
   connectedCallback() {

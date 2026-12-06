@@ -41,7 +41,7 @@
       this._renderData();
     });
     // The places: the rail, and on a phone the bottom bar.
-    root.querySelectorAll(".place-nav .nav-tab").forEach(link => {
+    root.querySelectorAll(".nav-tab[data-tab]").forEach(link => {
       link.addEventListener("click", e => {
         e.preventDefault();
         this._goPlace(link.getAttribute("data-tab"), { push: true });

@@ -132,7 +132,7 @@ async function renderStrings(window, hass, isLiteral) {
       if (wanted(k) && isLiteral(k)) found.add(k);
     }));
   };
-  const tabs = Array.from(el.shadowRoot.querySelectorAll(".nav-tab")).map(b => b.getAttribute("data-tab"));
+  const tabs = [...new Set(Array.from(el.shadowRoot.querySelectorAll(".nav-tab")).map(b => b.getAttribute("data-tab")))];
   for (const tab of tabs) {
     Array.from(el.shadowRoot.querySelectorAll(".nav-tab")).find(b => b.getAttribute("data-tab") === tab).click();
     await new Promise(r => setTimeout(r, 150));
@@ -140,7 +140,7 @@ async function renderStrings(window, hass, isLiteral) {
   }
   // Setup's Health & Diagnostics section is drawn only when chosen.
   el._settingsSection = "health";
-  el._render();
+  el._goPlace("setup", { force: true });
   await new Promise(r => setTimeout(r, 150));
   collect(el.shadowRoot);
   // So is its Muted section, and Activity's intrusion log view (9.0.0).

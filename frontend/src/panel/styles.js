@@ -331,7 +331,7 @@
       .place-nav{position:sticky;top:12px;display:flex;flex-direction:column;gap:2px;background:color-mix(in srgb,var(--glass) 14%,transparent);border:1px solid color-mix(in srgb,var(--glass) 22%,transparent);border-radius:var(--r-card);padding:10px 8px}
       .place-group{font-size:var(--t-cap);font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-faint);padding:10px 10px 4px}
       .nav-tab{display:flex;align-items:center;gap:10px;font-family:var(--font-body);font-size:var(--t-sm);font-weight:600;padding:8px 10px;border-radius:var(--r-ctl);
-        border:none;background:transparent;color:var(--ink-dim);cursor:pointer;text-decoration:none;position:relative}
+        border:none;background:transparent;color:var(--ink-dim);cursor:pointer;text-decoration:none;position:relative;min-height:44px}
       .nav-tab svg{flex:none}
       .nav-tab[aria-current="page"]{background:var(--ember);background-image:linear-gradient(180deg,color-mix(in srgb,var(--ember) 78%,var(--gold-pale)),var(--ember));color:var(--on-accent);box-shadow:0 4px 14px color-mix(in srgb,var(--ember) 30%,transparent)}
       .nav-tab:not([aria-current="page"]):hover{color:var(--ink);background:color-mix(in srgb,var(--glass) 16%,transparent)}
@@ -341,15 +341,15 @@
       .nav-dot{margin-left:auto;width:8px;height:8px;border-radius:50%;background:var(--bad);flex:none}
       .nav-badge[hidden],.nav-dot[hidden]{display:none}
       .nav-tab-apart{margin-top:14px;border-top:1px solid color-mix(in srgb,var(--glass) 22%,transparent);padding-top:12px}
-      /* Below 820px the rail becomes one row above the page (the phone bar
-         replaces it in a later step). */
+      .place-bar{display:none}
+      .menu-list .nav-tab{min-height:48px}
+      /* Below 820px of screen, or when Home Assistant says narrow, a bottom
+         bar replaces the rail. It is fixed to the screen, so these use the
+         screen width: a container query would contain the bar instead. */
       @media (max-width:819px){
-        .place-shell{grid-template-columns:minmax(0,1fr)}
-        .place-nav{position:static;flex-direction:row;overflow-x:auto;scrollbar-width:none}
-        .place-group{display:none}
-        .nav-tab{flex:none;white-space:nowrap}
-        .nav-tab-apart{margin-top:0;border-top:none;padding-top:8px}
+${this._phoneBarCss("")}
       }
+${this._phoneBarCss(".wrap.narrow ")}
 
       /* Settings (v7.94.0) */
       .settings-toolbar{max-width:1100px;margin:0 auto 16px;display:flex;flex-direction:column;gap:10px}
