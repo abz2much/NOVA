@@ -152,3 +152,14 @@ async def test_a_named_noisy_entity_is_imported_once_listed(asked, fake_hass):
     assert await asked() == []
     asked.settings["pattern_include_entities"] = ["sensor.hall_temperature"]
     assert await asked() == ["sensor.hall_temperature"]
+
+
+async def test_an_excluded_entity_is_never_imported(asked, fake_hass, nova_runtime):
+    """Excluded means never learned: live logging skips it, so the history
+    import must too, by id, by domain and by label alike."""
+    fake_hass.states.set("light.hall", "on")
+    fake_hass.states.set("light.porch", "on")
+    fake_hass.states.set("scene.evening", "on")
+    nova_runtime(fake_hass, {"excluded_entities": ["light.porch"],
+                             "excluded_domains": ["scene"]})
+    assert await asked() == ["light.hall"]

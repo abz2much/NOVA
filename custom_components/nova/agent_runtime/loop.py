@@ -297,6 +297,30 @@ _ACT_NOW = (
     "asked a question, answer it and do not claim any change.")
 _NOT_DONE = ("I couldn't carry that out, so nothing was changed. "
              "Please try again or name the device.")
+_UNREADABLE_CALL = "I couldn't carry that out. Please ask again."
+_CALL_PROPERLY = ("That reply was a tool call written as text, so nothing ran. "
+                  "Call the tool properly, or answer in plain words.")
+
+
+def _written_call(result, tools: list):
+    """(result, None) with a tool call the model wrote as text made a real
+    call, when it names a tool the request offered; (result, None) unchanged
+    when the reply is not a call; (None, reply) when it is shaped like a
+    call that cannot be run, so the raw call is never spoken."""
+    from dataclasses import replace
+    from ..providers.models import ToolCall
+    from .text_calls import looks_like_call, written_call
+    found = written_call(result.text)
+    offered = {t.get("function", {}).get("name") for t in tools or ()}
+    if found is not None and found[0] in offered:
+        _LOGGER.info("Agent: running the %s call the model wrote as text", found[0])
+        import uuid
+        call = ToolCall(id=f"written-{uuid.uuid4().hex[:12]}", name=found[0], args=found[1])
+        return replace(result, text="", tool_calls=(call,)), None
+    if found is not None or looks_like_call(result.text):
+        _LOGGER.warning("Agent: the model wrote a tool call as text that cannot be run")
+        return None, _UNREADABLE_CALL
+    return result, None
 _LEAD_IN = re.compile(
     r"^(?:hey |ok |okay )?(?:nova|please|kindly|go ahead and|and|then|now|just"
     r"|can you|could you|would you|will you|i want you to|i'd like you to)\s+")
@@ -463,10 +487,12 @@ class _Exchange:
         self.slimmed = False   # the one slim retry after a 413 has been used
         self.tools_used: set[str] = set()   # tools that ran without error this turn
         self.tools_called = False           # any tool call was made this turn, even a failed one
+        self.offered = None                 # the tools the latest request offered
 
     async def ask(self, tools, max_tokens: int = 1024):
         """One provider round trip, recorded as activity."""
         from ..providers.activity import execute_chat
+        self.offered = tools
         return await execute_chat(
             self.hass, self.client, self.working,
             role="llm", data_category="text", tools=tools,
@@ -671,12 +697,25 @@ async def _run_agent_turn(
     # (a held voice phrase).
     said = _person_words(user_input, messages) if depth == 0 and retry_unrun else ""
     asked_to_act = False
+    asked_to_rewrite = False
     for iteration in range(rounds):
         result, final = await exchange.respond(iteration)
         if final is not None:
             return final
         if result is None:
             continue
+        if not result.tool_calls:
+            written, unreadable = _written_call(result, exchange.offered)
+            if unreadable is not None:
+                # One more go to call it properly, as for a device command
+                # answered in words; then a short failure, never the raw call.
+                if asked_to_rewrite:
+                    return unreadable
+                asked_to_rewrite = True
+                exchange.working.append({"role": "assistant", "content": result.text})
+                exchange.working.append({"role": "user", "content": _CALL_PROPERLY})
+                continue
+            result = written
         tool_calls = list(result.tool_calls)
         if not tool_calls and not exchange.tools_called and _unrun_command(said, result.text):
             # A device command answered with words alone: nothing happened.

@@ -61,6 +61,27 @@ _PERSON_LOG: deque = deque(maxlen=100)
 UNKNOWN_NAMES = ("unknown", "unknown person", "unknown_face", "unrecognized",
                  "unrecognised")
 _BLANK_NAMES = ("", "none", "null")
+# The naming last announced for each Frigate tracked object, by its event
+# id: (name, confident). Frigate repeats a name on every event update and
+# after every recognition attempt, on two topics; a person is announced once
+# per name, and once more when an unsure naming becomes confident. Bounded.
+_FACE_NAMED: dict[str, tuple[str, bool]] = {}
+_FACE_NAMED_MAX = 500
+
+
+def _first_naming(event_id: str, name: str, confidence: float) -> bool:
+    """True the first time this tracked object gets this name, or the first
+    time it gets it confidently. A message with no event id always passes."""
+    if not event_id:
+        return True
+    confident = confidence >= CONFIDENCE_THRESHOLD
+    before = _FACE_NAMED.get(event_id)
+    if before is not None and before[0] == name and (before[1] or not confident):
+        return False
+    if len(_FACE_NAMED) >= _FACE_NAMED_MAX:
+        _FACE_NAMED.clear()
+    _FACE_NAMED[event_id] = (name, confident)
+    return True
 
 # Sensor states meaning "no recognised person".
 _FACE_SENSOR_EMPTY = ("none", "unknown", "unavailable", "unknown_face", "")
@@ -628,22 +649,26 @@ async def register_recognition_listener(hass: HomeAssistant) -> list:
             label = after.get("label", "")
             camera = after.get("camera", "")
             score = after.get("top_score", 0)
-            if body.get("type") != "new" or label != "person" or score < 0.7:
+            kind = body.get("type")
+            if kind not in ("new", "update", "end") or label != "person" or score < 0.7:
                 return
             camera_entity = _camera_entity_from_name(camera)
             event_id = after.get("id", "")
-            _LOGGER.info("Nova: Frigate saw a person on %s (%.1f%%, event %s)",
-                         camera, score * 100, event_id[:8])
-            note_person_detected(camera)
-            _RECENT_EVENTS[camera_entity] = {"event_id": event_id, "source": "frigate",
-                                             "ts": datetime.now()}
-            hass.bus.async_fire("nova_person_detected", {
-                "camera": camera, "camera_entity": camera_entity, "label": label,
-                "score": score, "event_id": event_id})
+            if kind == "new":
+                _LOGGER.info("Nova: Frigate saw a person on %s (%.1f%%, event %s)",
+                             camera, score * 100, event_id[:8])
+                note_person_detected(camera)
+                _RECENT_EVENTS[camera_entity] = {"event_id": event_id, "source": "frigate",
+                                                 "ts": datetime.now()}
+                hass.bus.async_fire("nova_person_detected", {
+                    "camera": camera, "camera_entity": camera_entity, "label": label,
+                    "score": score, "event_id": event_id})
             if not frigate_ids_on:
                 return
+            # Frigate names a face during tracking, so the name usually
+            # arrives on an "update" or "end" event, not on "new".
             name, confidence = _parse_sub_label(after.get("sub_label"))
-            if not name:
+            if not name or not _first_naming(event_id, name, confidence):
                 return
             remember_recognition(camera, name, confidence, source="frigate")
             event = _face_event(camera, camera_entity, name, confidence,
@@ -665,6 +690,8 @@ async def register_recognition_listener(hass: HomeAssistant) -> list:
                 return
             camera = str(body.get("camera") or "").strip()
             confidence = _normalize_score(body.get("score"))
+            if not _first_naming(str(body.get("id") or ""), name, confidence):
+                return
             unknown = name.lower() in ("unknown", "unknown person")
             if camera:
                 remember_recognition(camera, name, confidence, source="frigate_tracked")

@@ -1,3 +1,13 @@
+## [8.89.2] Settings clear, learning respects exclusions, local models act
+
+### Fixed
+- **A field you clear in Configure is now cleared.** Home Assistant's form leaves out a field you empty, so Nova kept the old value, for example a notify service or a custom directive. A field left out now goes back to its default: empty for most text boxes, Nova's default for a model, quiet hours or the email folder.
+- **"Run analysis now" no longer learns from excluded entities.** Live learning already skipped them, but the history import that runs first brought them back in.
+- **The learning window is 30 days, not 31.** The cutoff was written in a different time format from the stored times, so the whole cutoff day counted.
+- **A document is indexed once.** A file from a watch folder or a panel upload was indexed as it arrived and then again by the next library scan, doubling the work and any embedding calls. Re-indexing the whole library from the panel had the same effect on the next scan.
+- **Frigate face names are heard.** Frigate names a face while it tracks a person, so the name arrives on later event updates, which Nova ignored. Each tracked person is now announced once per name, and once more when an unsure naming becomes confident, where before Frigate 0.16's face updates could announce the same person after every recognition attempt.
+- **A local model that writes a tool call as text now has it run, not spoken.** When the whole reply is one call to a tool Nova offered, it runs through the same permission and confirmation checks as any call. A reply shaped like a call that cannot be run gets one more go, then a short "I couldn't carry that out" instead of the raw text. Ordinary replies such as "Done (3 lights off)" are left alone.
+
 ## [8.89.1] Excluded sensors stay quiet, arrivals are not break-ins
 
 ### Fixed

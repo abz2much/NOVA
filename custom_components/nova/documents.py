@@ -250,6 +250,10 @@ def ingest_directory(directory: Optional[str] = None) -> dict:
     except Exception as err:  # noqa: BLE001
         return {"ok": False, "error": f"cannot access {folder}: {err}",
                 "files": [], "total_chunks": 0}
+    # Files indexed in the library are marked seen, so the next library scan
+    # does not index them again. Another folder may be a watch folder, whose
+    # files must still be copied in, so it is not marked.
+    library = Path(folder).resolve() == Path(_documents_dir()).resolve()
     results = []
     for path in sorted(Path(folder).iterdir()):
         if not (path.is_file() and _supported(path)):
@@ -261,7 +265,10 @@ def ingest_directory(directory: Optional[str] = None) -> dict:
         if oversized:
             results.append(_failed(path.name, f"larger than {_MAX_FILE_MB}MB — skipped"))
             continue
-        results.append(ingest_file(str(path)))
+        result = ingest_file(str(path))
+        if library and result.get("ok"):
+            _mark_placed_seen(str(path))
+        results.append(result)
     return {"ok": True, "files": results,
             "files_ingested": sum(1 for r in results if r.get("ok")),
             "files_seen": len(results),
@@ -385,6 +392,7 @@ async def save_and_ingest_upload(hass, filename: str, b64_content: str) -> dict:
     outcome, result = await _index_placed_file(hass, saved["path"], saved["filename"])
     if not outcome["ok"]:
         return outcome
+    await hass.async_add_executor_job(_mark_placed_seen, saved["path"])
     try:
         from . import embeddings
         if embeddings.is_enabled() and result.get("chunk_texts"):
@@ -532,11 +540,22 @@ def _read_seen() -> dict:
 def _mark_seen(key: str, mtime: float) -> None:
     try:
         with closing(_open_db()) as conn:
+            _store.ensure(conn, "document_watch_seen")
             conn.execute("INSERT OR REPLACE INTO document_watch_seen "
                          "(path, mtime, ingested) VALUES (?, ?, ?)",
                          (key, mtime, _now_iso()))
             conn.commit()
     except Exception:  # noqa: BLE001
+        pass
+
+
+def _mark_placed_seen(path: str) -> None:
+    """Mark a file Nova itself put in the library and indexed (a watch
+    folder copy or an upload) as seen, so the library scan does not index
+    it a second time."""
+    try:
+        _mark_seen(path, os.stat(path).st_mtime)
+    except OSError:
         pass
 
 
@@ -644,6 +663,7 @@ async def scan_watch_folders(hass) -> dict:
                 results.append({"source": name, **outcome})
                 if outcome.get("ok"):
                     await hass.async_add_executor_job(_mark_seen, key, mtime)
+                    await hass.async_add_executor_job(_mark_placed_seen, copied["path"])
         except Exception as err:  # noqa: BLE001
             _LOGGER.debug("watch scan of %s failed: %s", folder, err)
     return {"ok": True, "watched": len(folders),
