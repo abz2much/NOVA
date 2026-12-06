@@ -527,7 +527,6 @@
   "Muted": "Gedempt",
   "NASA disasters": "NASA-rampen",
   "NO SNAPSHOT": "GEEN SNAPSHOT",
-  "NOVA COMMAND CENTER": "NOVA COMMANDOCENTRUM",
   "NWS": "NWS",
   "Name (e.g. Washer)": "Naam (bijv. wasmachine)",
   "Names are Nova-only (HA untouched; blank reverts). Location governs intrusion + outdoor-event filtering — AUTO shows what the heuristics resolve.": "Namen gelden alleen voor Nova (HA blijft ongewijzigd; leeg zet terug). De locatie bepaalt de filtering van inbraak- en buitengebeurtenissen — AUTO toont wat de heuristiek bepaalt.",
@@ -1386,5 +1385,16 @@
   "Nova learns from what you tell it and from how your home runs. Teach it a fact below, or add a goal.": "Nova leert van wat je haar vertelt en van hoe je huis draait. Leer haar hieronder een feit of voeg een doel toe.",
   "Set up an alarm": "Een alarm instellen",
   "Links between things, such as \"house member owns bike\" or \"child's room adjacent_to hallway\". Nova proposes them when you tell it how things relate. A new link waits in Needs you and is not used until you confirm it. Only confirmed links are shown to Nova. Removing one is permanent: Nova will not add it back on its own.": "Koppelingen tussen dingen, zoals \"house member owns bike\" of \"child's room adjacent_to hallway\". Nova stelt ze voor als je vertelt hoe dingen samenhangen. Een nieuwe koppeling wacht in ‘Wacht op jou’ en wordt pas gebruikt als je hem bevestigt. Alleen bevestigde koppelingen ziet Nova. Verwijderen is definitief: Nova voegt hem niet zelf terug.",
-  "None yet. Tell Nova how things relate, for example \"House member owns the bike\", then confirm it in Needs you. Only you can confirm a link, Nova cannot.": "Nog geen. Vertel Nova hoe dingen samenhangen, bijvoorbeeld \"Huisgenoot heeft de fiets\", en bevestig het dan in ‘Wacht op jou’. Alleen jij kunt een koppeling bevestigen, Nova niet."
+  "None yet. Tell Nova how things relate, for example \"House member owns the bike\", then confirm it in Needs you. Only you can confirm a link, Nova cannot.": "Nog geen. Vertel Nova hoe dingen samenhangen, bijvoorbeeld \"Huisgenoot heeft de fiets\", en bevestig het dan in ‘Wacht op jou’. Alleen jij kunt een koppeling bevestigen, Nova niet.",
+  "All {count}": "Alles {count}",
+  "Automations": "Automatiseringen",
+  "Command Center": "Commandocentrum",
+  "Everything waiting for your yes: automation suggestions, facts Nova wants to remember, and links between things. Nothing here is used until you say so.": "Alles wat op je ja wacht: suggesties voor automatiseringen, feiten die Nova wil onthouden en verbanden tussen dingen. Niets hiervan wordt gebruikt voordat je akkoord gaat.",
+  "Facts {count}": "Feiten {count}",
+  "Links {count}": "Verbanden {count}",
+  "Open in Setup": "Openen in Instellingen",
+  "Suggestions {count}": "Suggesties {count}",
+  "{count} problem": "{count} probleem",
+  "{count} problems": "{count} problemen",
+  "{count} to review": "{count} te beoordelen"
 }

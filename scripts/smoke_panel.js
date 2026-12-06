@@ -7207,15 +7207,16 @@ if (require.main === module) setTimeout(async () => {
       const bar = E._phoneBarCss("");
       const rule = (bar.match(/\.place-bar \.nav-tab\[aria-current="page"\]\{[^}]*\}/) || [""])[0];
       const fg = (rule.match(/[;{]color:var\(--([a-z0-9-]+)\)/) || [])[1];
+      const barBg = ((bar.match(/\.place-bar\{[^}]*\}/) || [""])[0].match(/background:var\(--([a-z0-9-]+)\)/) || [])[1];
       const lum = h => { const c = h.replace("#", "").match(/../g).map(x => parseInt(x, 16) / 255).map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
         return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
       const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => m - n); return (y + 0.05) / (x + 0.05); };
       const TH = window.customElements.get("nova-panel").THEMES || {};
       const poor = Object.keys(TH).filter(k => {
         const t = TH[k].tokens || {};
-        return !fg || !t[fg] || !t.bg || ratio(t[fg], t.bg) < 4.5;
+        return !fg || !barBg || !t[fg] || !t[barBg] || ratio(t[fg], t[barBg]) < 4.5;
       });
-      checks.push([`9.1 phone: the current place on the bar is coloured text that reads at 4.5:1 (${fg}; ${poor.join(",") || "all"})`,
+      checks.push([`9.1 phone: the current place on the bar is coloured text that reads at 4.5:1 (${fg} on ${barBg}; ${poor.join(",") || "all"})`,
         /background:none/.test(rule) && /box-shadow:none/.test(rule) && !!fg && poor.length === 0]);
     } catch (err) { checks.push([`9.1: the checks ran to the end (${err.message})`, false]); }
     window.history.replaceState(null, "", "/");

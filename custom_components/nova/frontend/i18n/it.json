@@ -881,7 +881,6 @@
   "Muted": "Silenziato",
   "NASA disasters": "Disastri NASA",
   "NO SNAPSHOT": "NESSUNA IMMAGINE",
-  "NOVA COMMAND CENTER": "CENTRO DI CONTROLLO NOVA",
   "NWS": "NWS",
   "Name (e.g. Washer)": "Nome (es. Lavatrice)",
   "Names are Nova-only (HA untouched; blank reverts). Location governs intrusion + outdoor-event filtering — AUTO shows what the heuristics resolve.": "I nomi valgono solo per Nova (HA non viene toccato; vuoto ripristina). La posizione regola intrusioni e filtro degli eventi esterni: AUTO mostra ciò che le euristiche stabiliscono.",
@@ -1386,5 +1385,16 @@
   "Nova learns from what you tell it and from how your home runs. Teach it a fact below, or add a goal.": "Nova impara da ciò che le dici e da come funziona la tua casa. Insegnale un fatto qui sotto o aggiungi un obiettivo.",
   "Set up an alarm": "Configura un allarme",
   "Links between things, such as \"house member owns bike\" or \"child's room adjacent_to hallway\". Nova proposes them when you tell it how things relate. A new link waits in Needs you and is not used until you confirm it. Only confirmed links are shown to Nova. Removing one is permanent: Nova will not add it back on its own.": "Collegamenti tra cose, come \"house member owns bike\" o \"child's room adjacent_to hallway\". Nova li propone quando le dici come le cose sono collegate. Un nuovo collegamento attende in \"Ti aspetta\" e non viene usato finché non lo confermi. Solo i collegamenti confermati sono mostrati a Nova. Rimuoverne uno è definitivo: Nova non lo aggiungerà di nuovo da sola.",
-  "None yet. Tell Nova how things relate, for example \"House member owns the bike\", then confirm it in Needs you. Only you can confirm a link, Nova cannot.": "Ancora nessuno. Di' a Nova come sono collegate le cose, per esempio \"Membro della casa possiede la bici\", poi confermalo in \"Ti aspetta\". Solo tu puoi confermare un collegamento, Nova no."
+  "None yet. Tell Nova how things relate, for example \"House member owns the bike\", then confirm it in Needs you. Only you can confirm a link, Nova cannot.": "Ancora nessuno. Di' a Nova come sono collegate le cose, per esempio \"Membro della casa possiede la bici\", poi confermalo in \"Ti aspetta\". Solo tu puoi confermare un collegamento, Nova no.",
+  "All {count}": "Tutti {count}",
+  "Automations": "Automazioni",
+  "Command Center": "Centro di controllo",
+  "Everything waiting for your yes: automation suggestions, facts Nova wants to remember, and links between things. Nothing here is used until you say so.": "Tutto ciò che attende il tuo sì: suggerimenti di automazione, fatti che Nova vuole ricordare e collegamenti tra le cose. Niente viene usato finché non dai il tuo consenso.",
+  "Facts {count}": "Fatti {count}",
+  "Links {count}": "Collegamenti {count}",
+  "Open in Setup": "Apri in Configurazione",
+  "Suggestions {count}": "Suggerimenti {count}",
+  "{count} problem": "{count} problema",
+  "{count} problems": "{count} problemi",
+  "{count} to review": "{count} da esaminare"
 }

@@ -465,7 +465,6 @@
   "NO SNAPSHOT": "无快照",
   "NOT SET UP": "尚未设置",
   "NOTIFICATIONS": "通知",
-  "NOVA COMMAND CENTER": "NOVA 指挥中心",
   "NWS": "NWS",
   "Name (e.g. Washer)": "名称（例如 洗衣机）",
   "Names are Nova-only (HA untouched; blank reverts). Location governs intrusion + outdoor-event filtering — AUTO shows what the heuristics resolve.": "名称仅在 Nova 中使用（不改动 HA；留空即恢复）。位置决定入侵和户外事件的过滤——AUTO 显示启发式判断的结果。",
@@ -1381,5 +1380,16 @@
   "Nova learns from what you tell it and from how your home runs. Teach it a fact below, or add a goal.": "Nova 会从你告诉它的内容以及家中的运行方式中学习。在下方教它一件事，或添加一个目标。",
   "Set up an alarm": "设置警报",
   "Links between things, such as \"house member owns bike\" or \"child's room adjacent_to hallway\". Nova proposes them when you tell it how things relate. A new link waits in Needs you and is not used until you confirm it. Only confirmed links are shown to Nova. Removing one is permanent: Nova will not add it back on its own.": "事物之间的关联，例如“house member owns bike”或“child's room adjacent_to hallway”。当您告诉 Nova 事物之间的关系时，它会提出关联。新关联会在“待你处理”中等待，在您确认前不会使用。Nova 只能看到已确认的关联。移除是永久的：Nova 不会自行重新添加。",
-  "None yet. Tell Nova how things relate, for example \"House member owns the bike\", then confirm it in Needs you. Only you can confirm a link, Nova cannot.": "暂无。告诉 Nova 事物之间的关系，例如“家庭成员拥有那辆自行车”，然后在“待你处理”中确认。只有您可以确认关联，Nova 不能。"
+  "None yet. Tell Nova how things relate, for example \"House member owns the bike\", then confirm it in Needs you. Only you can confirm a link, Nova cannot.": "暂无。告诉 Nova 事物之间的关系，例如“家庭成员拥有那辆自行车”，然后在“待你处理”中确认。只有您可以确认关联，Nova 不能。",
+  "All {count}": "全部 {count}",
+  "Automations": "自动化",
+  "Command Center": "指挥中心",
+  "Everything waiting for your yes: automation suggestions, facts Nova wants to remember, and links between things. Nothing here is used until you say so.": "所有等待你同意的项目：自动化建议、Nova 想记住的事实，以及事物之间的关联。在你同意之前，这里的内容都不会被使用。",
+  "Facts {count}": "事实 {count}",
+  "Links {count}": "关联 {count}",
+  "Open in Setup": "在设置中打开",
+  "Suggestions {count}": "建议 {count}",
+  "{count} problem": "{count} 个问题",
+  "{count} problems": "{count} 个问题",
+  "{count} to review": "{count} 项待查看"
 }

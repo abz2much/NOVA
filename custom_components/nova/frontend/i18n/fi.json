@@ -881,7 +881,6 @@
   "Muted": "Mykistetty",
   "NASA disasters": "NASAn katastrofit",
   "NO SNAPSHOT": "EI KUVAA",
-  "NOVA COMMAND CENTER": "NOVAN KOMENTOKESKUS",
   "NWS": "NWS",
   "Name (e.g. Washer)": "Nimi (esim. Pesukone)",
   "Names are Nova-only (HA untouched; blank reverts). Location governs intrusion + outdoor-event filtering — AUTO shows what the heuristics resolve.": "Nimet ovat vain Novan käytössä (HA ei muutu; tyhjä palauttaa). Sijainti ohjaa murron ja ulkotapahtumien suodatusta – AUTO näyttää, mihin heuristiikka päätyy.",
@@ -1386,5 +1385,16 @@
   "Nova learns from what you tell it and from how your home runs. Teach it a fact below, or add a goal.": "Nova oppii siitä, mitä kerrot sille, ja siitä, miten kotisi toimii. Opeta sille tieto alla tai lisää tavoite.",
   "Set up an alarm": "Määritä hälytin",
   "Links between things, such as \"house member owns bike\" or \"child's room adjacent_to hallway\". Nova proposes them when you tell it how things relate. A new link waits in Needs you and is not used until you confirm it. Only confirmed links are shown to Nova. Removing one is permanent: Nova will not add it back on its own.": "Asioiden väliset yhteydet, esimerkiksi \"house member owns bike\" tai \"child's room adjacent_to hallway\". Nova ehdottaa niitä, kun kerrot, miten asiat liittyvät toisiinsa. Uusi yhteys odottaa kohdassa ”Odottaa sinua” eikä sitä käytetä ennen kuin vahvistat sen. Novalle näytetään vain vahvistetut yhteydet. Poistaminen on pysyvää: Nova ei lisää sitä takaisin itse.",
-  "None yet. Tell Nova how things relate, for example \"House member owns the bike\", then confirm it in Needs you. Only you can confirm a link, Nova cannot.": "Ei vielä yhtään. Kerro Novalle, miten asiat liittyvät toisiinsa, esimerkiksi \"Talouden jäsen omistaa pyörän\", ja vahvista se sitten kohdassa ”Odottaa sinua”. Vain sinä voit vahvistaa yhteyden, ei Nova."
+  "None yet. Tell Nova how things relate, for example \"House member owns the bike\", then confirm it in Needs you. Only you can confirm a link, Nova cannot.": "Ei vielä yhtään. Kerro Novalle, miten asiat liittyvät toisiinsa, esimerkiksi \"Talouden jäsen omistaa pyörän\", ja vahvista se sitten kohdassa ”Odottaa sinua”. Vain sinä voit vahvistaa yhteyden, ei Nova.",
+  "All {count}": "Kaikki {count}",
+  "Automations": "Automaatiot",
+  "Command Center": "Komentokeskus",
+  "Everything waiting for your yes: automation suggestions, facts Nova wants to remember, and links between things. Nothing here is used until you say so.": "Kaikki, mikä odottaa hyväksyntääsi: automaatioehdotukset, asiat, jotka Nova haluaa muistaa, ja asioiden väliset yhteydet. Mitään näistä ei käytetä ennen kuin hyväksyt.",
+  "Facts {count}": "Tiedot {count}",
+  "Links {count}": "Yhteydet {count}",
+  "Open in Setup": "Avaa asetuksissa",
+  "Suggestions {count}": "Ehdotukset {count}",
+  "{count} problem": "{count} ongelma",
+  "{count} problems": "{count} ongelmaa",
+  "{count} to review": "{count} tarkistettavana"
 }

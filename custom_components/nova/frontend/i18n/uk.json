@@ -881,7 +881,6 @@
   "Muted": "Заглушено",
   "NASA disasters": "Катастрофи NASA",
   "NO SNAPSHOT": "НЕМАЄ ЗНІМКА",
-  "NOVA COMMAND CENTER": "КОМАНДНИЙ ЦЕНТР NOVA",
   "NWS": "NWS",
   "Name (e.g. Washer)": "Назва (напр. Пральна машина)",
   "Names are Nova-only (HA untouched; blank reverts). Location governs intrusion + outdoor-event filtering — AUTO shows what the heuristics resolve.": "Назви діють лише в Nova (HA не змінюється; порожнє повертає початкове). Розташування керує вторгненням і фільтрацією зовнішніх подій – АВТО показує, що визначає евристика.",
@@ -1386,5 +1385,16 @@
   "Nova learns from what you tell it and from how your home runs. Teach it a fact below, or add a goal.": "Nova вчиться з того, що ви їй кажете, і з того, як працює ваш дім. Навчіть її факту нижче або додайте ціль.",
   "Set up an alarm": "Налаштувати сигналізацію",
   "Links between things, such as \"house member owns bike\" or \"child's room adjacent_to hallway\". Nova proposes them when you tell it how things relate. A new link waits in Needs you and is not used until you confirm it. Only confirmed links are shown to Nova. Removing one is permanent: Nova will not add it back on its own.": "Зв'язки між речами, наприклад \"house member owns bike\" або \"child's room adjacent_to hallway\". Nova пропонує їх, коли ви розповідаєте, як речі пов'язані. Новий зв'язок чекає в розділі «Чекає на вас» і не використовується, доки ви його не підтвердите. Nova бачить лише підтверджені зв'язки. Видалення остаточне: Nova сама не додасть зв'язок знову.",
-  "None yet. Tell Nova how things relate, for example \"House member owns the bike\", then confirm it in Needs you. Only you can confirm a link, Nova cannot.": "Поки немає. Розкажіть Nova, як пов'язані речі, наприклад «у члена родини є велосипед», а потім підтвердіть у розділі «Чекає на вас». Підтвердити зв'язок можете лише ви, не Nova."
+  "None yet. Tell Nova how things relate, for example \"House member owns the bike\", then confirm it in Needs you. Only you can confirm a link, Nova cannot.": "Поки немає. Розкажіть Nova, як пов'язані речі, наприклад «у члена родини є велосипед», а потім підтвердіть у розділі «Чекає на вас». Підтвердити зв'язок можете лише ви, не Nova.",
+  "All {count}": "Усе {count}",
+  "Automations": "Автоматизації",
+  "Command Center": "Командний центр",
+  "Everything waiting for your yes: automation suggestions, facts Nova wants to remember, and links between things. Nothing here is used until you say so.": "Усе, що чекає на вашу згоду: пропозиції автоматизацій, факти, які Nova хоче запам'ятати, і зв'язки між речами. Нічого звідси не використовується, доки ви не погодитеся.",
+  "Facts {count}": "Факти {count}",
+  "Links {count}": "Зв'язки {count}",
+  "Open in Setup": "Відкрити в налаштуванні",
+  "Suggestions {count}": "Пропозиції {count}",
+  "{count} problem": "проблем: {count}",
+  "{count} problems": "проблем: {count}",
+  "{count} to review": "на перевірку: {count}"
 }

@@ -465,7 +465,6 @@
   "NO SNAPSHOT": "無快照",
   "NOT SET UP": "尚未設定",
   "NOTIFICATIONS": "通知",
-  "NOVA COMMAND CENTER": "NOVA 指揮中心",
   "NWS": "NWS",
   "Name (e.g. Washer)": "名稱（例如 洗衣機）",
   "Names are Nova-only (HA untouched; blank reverts). Location governs intrusion + outdoor-event filtering — AUTO shows what the heuristics resolve.": "名稱僅在 Nova 中使用（不改動 HA；留空即恢復）。位置決定入侵和戶外事件的過濾——AUTO 顯示啟發式判斷的結果。",
@@ -1381,5 +1380,16 @@
   "Nova learns from what you tell it and from how your home runs. Teach it a fact below, or add a goal.": "Nova 會從你告訴它的內容以及家中的運作方式中學習。在下方教它一件事，或新增一個目標。",
   "Set up an alarm": "設定警報",
   "Links between things, such as \"house member owns bike\" or \"child's room adjacent_to hallway\". Nova proposes them when you tell it how things relate. A new link waits in Needs you and is not used until you confirm it. Only confirmed links are shown to Nova. Removing one is permanent: Nova will not add it back on its own.": "事物之間的關聯，例如「house member owns bike」或「child's room adjacent_to hallway」。當您告訴 Nova 事物之間的關係時，它會提出關聯。新關聯會在「待你處理」中等待，在您確認前不會使用。Nova 只能看到已確認的關聯。移除是永久的：Nova 不會自行重新新增。",
-  "None yet. Tell Nova how things relate, for example \"House member owns the bike\", then confirm it in Needs you. Only you can confirm a link, Nova cannot.": "暫無。告訴 Nova 事物之間的關係，例如「家庭成員擁有那輛自行車」，然後在「待你處理」中確認。只有您可以確認關聯，Nova 不能。"
+  "None yet. Tell Nova how things relate, for example \"House member owns the bike\", then confirm it in Needs you. Only you can confirm a link, Nova cannot.": "暫無。告訴 Nova 事物之間的關係，例如「家庭成員擁有那輛自行車」，然後在「待你處理」中確認。只有您可以確認關聯，Nova 不能。",
+  "All {count}": "全部 {count}",
+  "Automations": "自動化",
+  "Command Center": "指揮中心",
+  "Everything waiting for your yes: automation suggestions, facts Nova wants to remember, and links between things. Nothing here is used until you say so.": "所有等待你同意的項目：自動化建議、Nova 想記住的事實，以及事物之間的關聯。在你同意之前，這裡的內容都不會被使用。",
+  "Facts {count}": "事實 {count}",
+  "Links {count}": "關聯 {count}",
+  "Open in Setup": "在設定中開啟",
+  "Suggestions {count}": "建議 {count}",
+  "{count} problem": "{count} 個問題",
+  "{count} problems": "{count} 個問題",
+  "{count} to review": "{count} 項待檢視"
 }

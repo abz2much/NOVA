@@ -881,7 +881,6 @@
   "Muted": "Silenciado",
   "NASA disasters": "Desastres da NASA",
   "NO SNAPSHOT": "SEM IMAGEM",
-  "NOVA COMMAND CENTER": "CENTRO DE COMANDO NOVA",
   "NWS": "NWS",
   "Name (e.g. Washer)": "Nome (por ex. Máquina de lavar)",
   "Names are Nova-only (HA untouched; blank reverts). Location governs intrusion + outdoor-event filtering — AUTO shows what the heuristics resolve.": "Os nomes são só da Nova (o HA não é alterado; em branco repõe). A localização controla intrusões e a filtragem de eventos exteriores — AUTO mostra o que a heurística resolve.",
@@ -1386,5 +1385,16 @@
   "Nova learns from what you tell it and from how your home runs. Teach it a fact below, or add a goal.": "A Nova aprende com o que lhe diz e com o funcionamento da sua casa. Ensine-lhe um facto abaixo ou adicione um objetivo.",
   "Set up an alarm": "Configurar um alarme",
   "Links between things, such as \"house member owns bike\" or \"child's room adjacent_to hallway\". Nova proposes them when you tell it how things relate. A new link waits in Needs you and is not used until you confirm it. Only confirmed links are shown to Nova. Removing one is permanent: Nova will not add it back on its own.": "Ligações entre coisas, como \"house member owns bike\" ou \"child's room adjacent_to hallway\". A Nova propõe-nas quando lhe diz como as coisas se relacionam. Uma ligação nova espera em \"Precisa de si\" e só é usada depois de a confirmar. A Nova só vê ligações confirmadas. Remover uma é permanente: a Nova não a volta a adicionar sozinha.",
-  "None yet. Tell Nova how things relate, for example \"House member owns the bike\", then confirm it in Needs you. Only you can confirm a link, Nova cannot.": "Nenhum ainda. Diga à Nova como as coisas se relacionam, por exemplo \"Membro da casa tem a bicicleta\", e confirme em \"Precisa de si\". Só você pode confirmar uma ligação, a Nova não."
+  "None yet. Tell Nova how things relate, for example \"House member owns the bike\", then confirm it in Needs you. Only you can confirm a link, Nova cannot.": "Nenhum ainda. Diga à Nova como as coisas se relacionam, por exemplo \"Membro da casa tem a bicicleta\", e confirme em \"Precisa de si\". Só você pode confirmar uma ligação, a Nova não.",
+  "All {count}": "Tudo {count}",
+  "Automations": "Automatizações",
+  "Command Center": "Centro de comando",
+  "Everything waiting for your yes: automation suggestions, facts Nova wants to remember, and links between things. Nothing here is used until you say so.": "Tudo o que aguarda o seu sim: sugestões de automatização, factos que a Nova quer recordar e ligações entre coisas. Nada aqui é usado até aprovar.",
+  "Facts {count}": "Factos {count}",
+  "Links {count}": "Ligações {count}",
+  "Open in Setup": "Abrir na Configuração",
+  "Suggestions {count}": "Sugestões {count}",
+  "{count} problem": "{count} problema",
+  "{count} problems": "{count} problemas",
+  "{count} to review": "{count} para rever"
 }

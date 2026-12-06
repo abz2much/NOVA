@@ -527,7 +527,6 @@
   "Muted": "Wyciszone",
   "NASA disasters": "Katastrofy NASA",
   "NO SNAPSHOT": "BRAK ZRZUTU",
-  "NOVA COMMAND CENTER": "CENTRUM DOWODZENIA NOVA",
   "NWS": "NWS",
   "Name (e.g. Washer)": "Nazwa (np. pralka)",
   "Names are Nova-only (HA untouched; blank reverts). Location governs intrusion + outdoor-event filtering — AUTO shows what the heuristics resolve.": "Nazwy dotyczą tylko Novy (HA bez zmian; puste przywraca). Lokalizacja steruje filtrowaniem włamań i zdarzeń na zewnątrz — AUTO pokazuje, co ustaliła heurystyka.",
@@ -1386,5 +1385,16 @@
   "Nova learns from what you tell it and from how your home runs. Teach it a fact below, or add a goal.": "Nova uczy się z tego, co jej mówisz, i z tego, jak działa Twój dom. Naucz ją faktu poniżej lub dodaj cel.",
   "Set up an alarm": "Skonfiguruj alarm",
   "Links between things, such as \"house member owns bike\" or \"child's room adjacent_to hallway\". Nova proposes them when you tell it how things relate. A new link waits in Needs you and is not used until you confirm it. Only confirmed links are shown to Nova. Removing one is permanent: Nova will not add it back on its own.": "Powiązania między rzeczami, takie jak „house member owns bike” albo „child's room adjacent_to hallway”. Nova je proponuje, gdy mówisz jej, jak rzeczy są ze sobą powiązane. Nowe powiązanie czeka w sekcji „Czeka na ciebie” i nie jest używane, dopóki go nie potwierdzisz. Nova widzi tylko potwierdzone powiązania. Usunięcie jest trwałe: Nova nie doda go z powrotem sama.",
-  "None yet. Tell Nova how things relate, for example \"House member owns the bike\", then confirm it in Needs you. Only you can confirm a link, Nova cannot.": "Na razie brak. Powiedz Novie, jak rzeczy są powiązane, na przykład „Domownik ma rower”, a potem potwierdź to w sekcji „Czeka na ciebie”. Tylko ty możesz potwierdzić powiązanie, Nova nie."
+  "None yet. Tell Nova how things relate, for example \"House member owns the bike\", then confirm it in Needs you. Only you can confirm a link, Nova cannot.": "Na razie brak. Powiedz Novie, jak rzeczy są powiązane, na przykład „Domownik ma rower”, a potem potwierdź to w sekcji „Czeka na ciebie”. Tylko ty możesz potwierdzić powiązanie, Nova nie.",
+  "All {count}": "Wszystko {count}",
+  "Automations": "Automatyzacje",
+  "Command Center": "Centrum dowodzenia",
+  "Everything waiting for your yes: automation suggestions, facts Nova wants to remember, and links between things. Nothing here is used until you say so.": "Wszystko, co czeka na Twoją zgodę: sugestie automatyzacji, fakty, które Nova chce zapamiętać, i powiązania między rzeczami. Nic z tego nie zostanie użyte bez Twojej zgody.",
+  "Facts {count}": "Fakty {count}",
+  "Links {count}": "Powiązania {count}",
+  "Open in Setup": "Otwórz w Konfiguracji",
+  "Suggestions {count}": "Sugestie {count}",
+  "{count} problem": "problemy: {count}",
+  "{count} problems": "problemy: {count}",
+  "{count} to review": "do przejrzenia: {count}"
 }

@@ -881,7 +881,6 @@
   "Muted": "Stlmené",
   "NASA disasters": "Katastrofy NASA",
   "NO SNAPSHOT": "ŽIADNA SNÍMKA",
-  "NOVA COMMAND CENTER": "VELITEĽSKÉ CENTRUM NOVA",
   "NWS": "NWS",
   "Name (e.g. Washer)": "Názov (napr. Práčka)",
   "Names are Nova-only (HA untouched; blank reverts). Location governs intrusion + outdoor-event filtering — AUTO shows what the heuristics resolve.": "Názvy platia len v Nove (HA sa nemení; prázdne vráti pôvodné). Poloha riadi vniknutie a filtrovanie vonkajších udalostí – AUTO ukazuje, čo určí heuristika.",
@@ -1386,5 +1385,16 @@
   "Nova learns from what you tell it and from how your home runs. Teach it a fact below, or add a goal.": "Nova sa učí z toho, čo jej poviete, a z toho, ako funguje váš domov. Nižšie ju naučte fakt alebo pridajte cieľ.",
   "Set up an alarm": "Nastaviť alarm",
   "Links between things, such as \"house member owns bike\" or \"child's room adjacent_to hallway\". Nova proposes them when you tell it how things relate. A new link waits in Needs you and is not used until you confirm it. Only confirmed links are shown to Nova. Removing one is permanent: Nova will not add it back on its own.": "Prepojenia medzi vecami, napríklad \"house member owns bike\" alebo \"child's room adjacent_to hallway\". Nova ich navrhuje, keď jej poviete, ako spolu veci súvisia. Nové prepojenie čaká v sekcii „Čaká na vás“ a nepoužije sa, kým ho nepotvrdíte. Nova vidí len potvrdené prepojenia. Odstránenie je trvalé: Nova ho sama znovu nepridá.",
-  "None yet. Tell Nova how things relate, for example \"House member owns the bike\", then confirm it in Needs you. Only you can confirm a link, Nova cannot.": "Zatiaľ žiadne. Povedzte Nove, ako spolu veci súvisia, napríklad „Člen domácnosti vlastní bicykel“, a potom to potvrďte v sekcii „Čaká na vás“. Prepojenie môžete potvrdiť len vy, nie Nova."
+  "None yet. Tell Nova how things relate, for example \"House member owns the bike\", then confirm it in Needs you. Only you can confirm a link, Nova cannot.": "Zatiaľ žiadne. Povedzte Nove, ako spolu veci súvisia, napríklad „Člen domácnosti vlastní bicykel“, a potom to potvrďte v sekcii „Čaká na vás“. Prepojenie môžete potvrdiť len vy, nie Nova.",
+  "All {count}": "Všetko {count}",
+  "Automations": "Automatizácie",
+  "Command Center": "Veliteľské centrum",
+  "Everything waiting for your yes: automation suggestions, facts Nova wants to remember, and links between things. Nothing here is used until you say so.": "Všetko, čo čaká na vaše áno: návrhy automatizácií, fakty, ktoré si chce Nova zapamätať, a väzby medzi vecami. Nič z toho sa nepoužije, kým to neschválite.",
+  "Facts {count}": "Fakty {count}",
+  "Links {count}": "Väzby {count}",
+  "Open in Setup": "Otvoriť v Nastavení",
+  "Suggestions {count}": "Návrhy {count}",
+  "{count} problem": "problémy: {count}",
+  "{count} problems": "problémy: {count}",
+  "{count} to review": "na kontrolu: {count}"
 }
