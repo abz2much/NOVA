@@ -38,10 +38,49 @@
     return this._place().parts.includes(part);
   }
 
-  // The one way to change place.
+  // The place an address names: the first part of the path after the
+  // panel's own address. Unknown or empty opens Home. `view` comes from
+  // ?view= and picks Activity's log view.
+  _placeFromRoute(route) {
+    const seg = String(route?.path || "").replace(/^\/+/, "").split(/[/?#]/)[0];
+    const place = NovaPanel.PLACES.find(p => p.path === seg && seg) || NovaPanel.PLACES[0];
+    let view = null;
+    try { view = new URLSearchParams(window.location.search).get("view"); } catch (_) { view = null; }
+    return { id: place.id, view };
+  }
+
+  _placeHref(id, view) {
+    const prefix = String(this._route?.prefix || "/nova").replace(/\/+$/, "");
+    const path = (NovaPanel.PLACES.find(p => p.id === id) || NovaPanel.PLACES[0]).path;
+    return (path ? `${prefix}/${path}` : prefix) + (view ? `?view=${encodeURIComponent(view)}` : "");
+  }
+
+  // Home Assistant tells the panel its address on every navigation,
+  // including Back, Forward and a refresh.
+  _routeChanged() {
+    const { id, view } = this._placeFromRoute(this._route);
+    if (id === "activity" && view) this._logView = view;
+    if (!this._renderedOnce) { this._currentTab = id; return; }
+    if (id !== this._currentTab) this._goPlace(id);
+    else if (id === "activity" && view) this._render();
+  }
+
+  // The one way to change place. `push` is for a user's tap: the new
+  // address goes into the browser history and focus moves to the new
+  // place's heading.
   _goPlace(id, opts = {}) {
     const place = NovaPanel.PLACES.find(p => p.id === id) || NovaPanel.PLACES[0];
+    if (opts.push) {
+      try {
+        window.history.pushState(null, "", this._placeHref(place.id, opts.view));
+        window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
+      } catch (err) { this._fail(err, "change address"); }
+    }
     if (place.id === this._currentTab && !opts.force) return;
+    if (this._currentTab) {
+      this._placeScroll = this._placeScroll || {};
+      this._placeScroll[this._currentTab] = window.scrollY || window.pageYOffset || 0;
+    }
     if (this._cameraInterval) { clearInterval(this._cameraInterval); this._cameraInterval = null; }
     this._stopEnergyFlowPoll();
     this._flowPrevStates = null;
@@ -50,6 +89,9 @@
     this._camOpen = false;
     this._currentTab = place.id;
     this._render();
+    const y = (this._placeScroll || {})[place.id] || 0;
+    try { window.scrollTo(0, y); } catch (_) { /* no scrolling here (tests) */ }
+    if (opts.push) this.shadowRoot?.querySelector("h1.place-title")?.focus();
   }
 
   _placeIcon(id) {
@@ -58,7 +100,7 @@
 
   _placeLinkHtml(p, extra = "") {
     const on = p.id === this._currentTab;
-    return `<a class="nav-tab${extra}" data-tab="${p.id}" href="#${p.path}"${on ? ' aria-current="page"' : ""}>${this._placeIcon(p.id)}<span class="nav-label">${this._esc(p.label)}</span></a>`;
+    return `<a class="nav-tab${extra}" data-tab="${p.id}" href="${this._esc(this._placeHref(p.id))}"${on ? ' aria-current="page"' : ""}>${this._placeIcon(p.id)}<span class="nav-label">${this._esc(p.label)}</span></a>`;
   }
 
   _navHtml() {

@@ -73,7 +73,7 @@ class NovaPanel extends HTMLElement {
   get hass() { return this._hass; }
   set panel(panel) { this._config = panel?.config || {}; }
   set narrow(narrow) { this._narrow = narrow; }
-  set route(route) { this._route = route; }
+  set route(route) { this._route = route; this._routeChanged(); }
 
   connectedCallback() {
     if (!window.__novaBannerLogged) {
@@ -401,6 +401,7 @@ class NovaPanel extends HTMLElement {
     return `
       <style>${this._css()}</style>
       <div class="wrap">
+        <a class="skip-link" href="#placeMain">Skip to content</a>
         <div class="topbar">
           <div class="brand">
             <div class="brand-mark"></div>
@@ -412,7 +413,8 @@ class NovaPanel extends HTMLElement {
           <button class="lockdown-control" id="lockdownControl" hidden></button>
         </div>
         <div class="place-shell">${this._navHtml()}
-          <main class="place-main" id="placeMain">
+          <main class="place-main" id="placeMain" tabindex="-1">
+            <h1 class="place-title sr-only" tabindex="-1">${this._esc(this._place().label)}</h1>
         ${this._placeBodyHtml()}
           </main>
         </div>
@@ -537,10 +539,49 @@ ${this._dockHtml()}`;
     return this._place().parts.includes(part);
   }
 
-  // The one way to change place.
+  // The place an address names: the first part of the path after the
+  // panel's own address. Unknown or empty opens Home. `view` comes from
+  // ?view= and picks Activity's log view.
+  _placeFromRoute(route) {
+    const seg = String(route?.path || "").replace(/^\/+/, "").split(/[/?#]/)[0];
+    const place = NovaPanel.PLACES.find(p => p.path === seg && seg) || NovaPanel.PLACES[0];
+    let view = null;
+    try { view = new URLSearchParams(window.location.search).get("view"); } catch (_) { view = null; }
+    return { id: place.id, view };
+  }
+
+  _placeHref(id, view) {
+    const prefix = String(this._route?.prefix || "/nova").replace(/\/+$/, "");
+    const path = (NovaPanel.PLACES.find(p => p.id === id) || NovaPanel.PLACES[0]).path;
+    return (path ? `${prefix}/${path}` : prefix) + (view ? `?view=${encodeURIComponent(view)}` : "");
+  }
+
+  // Home Assistant tells the panel its address on every navigation,
+  // including Back, Forward and a refresh.
+  _routeChanged() {
+    const { id, view } = this._placeFromRoute(this._route);
+    if (id === "activity" && view) this._logView = view;
+    if (!this._renderedOnce) { this._currentTab = id; return; }
+    if (id !== this._currentTab) this._goPlace(id);
+    else if (id === "activity" && view) this._render();
+  }
+
+  // The one way to change place. `push` is for a user's tap: the new
+  // address goes into the browser history and focus moves to the new
+  // place's heading.
   _goPlace(id, opts = {}) {
     const place = NovaPanel.PLACES.find(p => p.id === id) || NovaPanel.PLACES[0];
+    if (opts.push) {
+      try {
+        window.history.pushState(null, "", this._placeHref(place.id, opts.view));
+        window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
+      } catch (err) { this._fail(err, "change address"); }
+    }
     if (place.id === this._currentTab && !opts.force) return;
+    if (this._currentTab) {
+      this._placeScroll = this._placeScroll || {};
+      this._placeScroll[this._currentTab] = window.scrollY || window.pageYOffset || 0;
+    }
     if (this._cameraInterval) { clearInterval(this._cameraInterval); this._cameraInterval = null; }
     this._stopEnergyFlowPoll();
     this._flowPrevStates = null;
@@ -549,6 +590,9 @@ ${this._dockHtml()}`;
     this._camOpen = false;
     this._currentTab = place.id;
     this._render();
+    const y = (this._placeScroll || {})[place.id] || 0;
+    try { window.scrollTo(0, y); } catch (_) { /* no scrolling here (tests) */ }
+    if (opts.push) this.shadowRoot?.querySelector("h1.place-title")?.focus();
   }
 
   _placeIcon(id) {
@@ -557,7 +601,7 @@ ${this._dockHtml()}`;
 
   _placeLinkHtml(p, extra = "") {
     const on = p.id === this._currentTab;
-    return `<a class="nav-tab${extra}" data-tab="${p.id}" href="#${p.path}"${on ? ' aria-current="page"' : ""}>${this._placeIcon(p.id)}<span class="nav-label">${this._esc(p.label)}</span></a>`;
+    return `<a class="nav-tab${extra}" data-tab="${p.id}" href="${this._esc(this._placeHref(p.id))}"${on ? ' aria-current="page"' : ""}>${this._placeIcon(p.id)}<span class="nav-label">${this._esc(p.label)}</span></a>`;
   }
 
   _navHtml() {
@@ -7161,8 +7205,12 @@ ${this._dockHtml()}`;
     root.querySelectorAll(".place-nav .nav-tab").forEach(link => {
       link.addEventListener("click", e => {
         e.preventDefault();
-        this._goPlace(link.getAttribute("data-tab"));
+        this._goPlace(link.getAttribute("data-tab"), { push: true });
       });
+    });
+    root.querySelector(".skip-link")?.addEventListener("click", e => {
+      e.preventDefault();
+      root.getElementById("placeMain")?.focus();
     });
 
     if (this._shows("settings")) this._wireSettings();
@@ -7257,13 +7305,13 @@ ${this._dockHtml()}`;
       }
       this._renderData();
     });
-    root.querySelector(".onboarding-settings")?.addEventListener("click", () => this._goPlace("setup"));
+    root.querySelector(".onboarding-settings")?.addEventListener("click", () => this._goPlace("setup", { push: true }));
     root.querySelectorAll(".onboarding-jump").forEach(btn => btn.addEventListener("click", () =>
       this._openSettingsCard(btn.getAttribute("data-settings-title"))));
   }
 
   _openSettingsCard(title) {
-    this._goPlace("setup", { force: true });
+    this._goPlace("setup", { force: true, push: true });
     const cards = Array.from(this.shadowRoot.querySelectorAll(".settings-card"));
     const needle = String(title || "").toLowerCase();
     const card = cards.find(c => (c.getAttribute("data-search") || "").includes(needle));
@@ -8803,7 +8851,7 @@ ${this._dockHtml()}`;
     root.querySelectorAll(".more-back").forEach(b => b.addEventListener("click", () => this._dockMore(null)));
     root.getElementById("askNovaSend")?.addEventListener("click", () => this._askNova());
     root.getElementById("askNovaInput")?.addEventListener("keydown", e => { if (e.key === "Enter") this._askNova(); });
-    root.getElementById("novaSeeAll")?.addEventListener("click", () => this._goPlace("activity"));
+    root.getElementById("novaSeeAll")?.addEventListener("click", () => this._goPlace("activity", { push: true }));
     this._askNovaDraw();
     if (this._dockOpen) this._dockOpenSheet(this._dockOpen, false);
     this._dockMore(this._dockMoreSec || null);
@@ -8951,7 +8999,7 @@ ${this._dockHtml()}`;
             <div class="ask-q">${this._esc(last.q)}</div>
             <div class="ask-a${last.a?.error ? " chat-error" : ""}">${last.a ? this._esc(last.a.text) : this._esc(this._t("Nova is thinking…"))}</div>
             ${last.a ? `<button class="mode-chip" id="askNovaChat">Open chat</button>` : ""}`);
-    el.querySelector("#askNovaChat")?.addEventListener("click", () => this._goPlace("chat"));
+    el.querySelector("#askNovaChat")?.addEventListener("click", () => this._goPlace("chat", { push: true }));
   }
   // ─── Floor plan: stored layout, working copies and shared helpers ──────
   // The plan is kept in config as floor_plan_rooms (rooms and outdoor zones
@@ -11022,6 +11070,8 @@ ${this._dockHtml()}`;
       }
 
       /* Places (9.0.0): the side rail beside the page from 820px up. */
+      .skip-link{position:absolute;left:12px;top:-60px;z-index:10;background:var(--surface);color:var(--ink);border:1px solid var(--gold);border-radius:var(--r-ctl);padding:10px 14px;font-size:var(--t-sm);font-weight:600;text-decoration:none}
+      .skip-link:focus{top:12px}
       .place-shell{display:grid;grid-template-columns:208px minmax(0,1fr);gap:20px;max-width:1340px;margin-inline:auto;align-items:start}
       .place-main{min-width:0}
       .place-nav{position:sticky;top:12px;display:flex;flex-direction:column;gap:2px;background:color-mix(in srgb,var(--glass) 14%,transparent);border:1px solid color-mix(in srgb,var(--glass) 22%,transparent);border-radius:var(--r-card);padding:10px 8px}

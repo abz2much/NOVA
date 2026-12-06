@@ -5410,13 +5410,14 @@ if (require.main === module) setTimeout(async () => {
     await new Promise(r => setTimeout(r, 60));
     checks.push(["focus: a settings menu keeps focus after it saves", focusedKey() === "sleep_override"]);
 
-    // A tab switch redraws everything; focus stays on the tab you chose.
+    // A place switch redraws everything; focus goes to the new place's
+    // heading, so a screen reader says where you landed (9.0.0).
     const tabBtn = R.querySelector('.nav-tab[data-tab="activity"]');
     tabBtn.focus();
     tabBtn.click();
     await new Promise(r => setTimeout(r, 60));
-    checks.push(["focus: switching tab keeps focus on the tab you chose",
-      R.activeElement?.getAttribute("data-tab") === "activity"]);
+    checks.push(["focus: switching place moves focus to the new place's heading",
+      R.activeElement?.matches("h1.place-title") && /Activity/.test(R.activeElement.textContent)]);
 
     // Typing in the search box when a redraw lands: same box, same caret.
     panel._currentTab = "setup";
@@ -6592,6 +6593,73 @@ if (require.main === module) setTimeout(async () => {
         !!diag && !diag.closest("[hidden]")]);
     } catch (err) { checks.push([`places: the checks ran to the end (${err.message})`, false]); }
     P.remove();
+  }
+
+  // Nova 9: every place has an address. Home Assistant's route picks the
+  // place; a click pushes the new address; Back and refresh follow it.
+  {
+    const pushed = [], events = [];
+    const realPush = window.history.pushState.bind(window.history);
+    window.history.pushState = (s, t, url) => { pushed.push(String(url)); };
+    const onLoc = () => events.push("location-changed");
+    window.addEventListener("location-changed", onLoc);
+    const realScrollTo = window.scrollTo;
+    let scrollY = 0;
+    window.scrollTo = (x, y) => { scrollY = typeof x === "object" ? x.top : y; };
+    const P = document.createElement("nova-panel");
+    P._presentFirstMs = 60000;
+    P.route = { prefix: "/nova", path: "/foo" };
+    document.body.appendChild(P);
+    P.hass = hass;
+    await new Promise(r => setTimeout(r, 200));
+    const R = P.shadowRoot;
+    try {
+      checks.push(["route: an unknown address opens Home", P._currentTab === "home"]);
+      P.route = { prefix: "/nova", path: "/needs-you" };
+      const a = P._currentTab;
+      P.route = { prefix: "/nova", path: "/setup" };
+      checks.push([`route: the address picks the place (${a}, ${P._currentTab})`, a === "needs" && P._currentTab === "setup"]);
+      P.route = { prefix: "/assistant", path: "/energy" };
+      checks.push([`route: a panel served elsewhere still works (${R.querySelector('.nav-tab[data-tab="security"]')?.getAttribute("href")})`,
+        P._currentTab === "energy" && R.querySelector('.nav-tab[data-tab="security"]')?.getAttribute("href") === "/assistant/security"
+        && R.querySelector('.nav-tab[data-tab="home"]')?.getAttribute("href") === "/assistant"]);
+      P.route = { prefix: "/nova", path: "/knowledge" };
+      pushed.length = 0; events.length = 0;
+      P._render(); P._render(); P._render();
+      checks.push(["route: a background redraw keeps the place and pushes nothing", P._currentTab === "knowledge" && pushed.length === 0]);
+      R.querySelector('.nav-tab[data-tab="activity"]').click();
+      checks.push([`route: a click pushes the address (${pushed.join(",")})`,
+        pushed.join() === "/nova/activity" && events.length === 1 && P._currentTab === "activity"]);
+      const h = R.querySelector("h1.place-title");
+      checks.push(["route: focus moves to the new place's heading after a click",
+        !!h && h.getAttribute("tabindex") === "-1" && R.activeElement === h && /Activity/.test(h.textContent)]);
+      window.history.replaceState(null, "", "/nova/activity?view=decisions");
+      P._currentTab = "home"; P._render();
+      P.route = { prefix: "/nova", path: "/activity" };
+      checks.push([`route: ?view= opens that log view (${P._logView})`, P._logView === "decisions"]);
+      window.history.replaceState(null, "", "/");
+      const first = R.querySelector("a, button, input, select, textarea, [tabindex]:not([tabindex='-1'])");
+      checks.push(["route: a skip link comes first and goes to the page", first?.classList.contains("skip-link")
+        && first.getAttribute("href") === "#placeMain" && !!R.getElementById("placeMain")]);
+      P.route = { prefix: "/nova", path: "/knowledge" };
+      scrollY = 0;
+      window.scrollY = 400; window.pageYOffset = 400;
+      R.querySelector('.nav-tab[data-tab="chat"]').click();
+      window.scrollY = 0; window.pageYOffset = 0;
+      R.querySelector('.nav-tab[data-tab="knowledge"]').click();
+      await new Promise(r => setTimeout(r, 20));
+      checks.push([`route: each place keeps its scroll position (${scrollY})`, scrollY === 400]);
+      P.route = { prefix: "/nova", path: "" };
+      pushed.length = 0;
+      P._openSettingsCard("Cameras");
+      const cam = Array.from(R.querySelectorAll(".settings-card")).find(c => (c.getAttribute("data-search") || "").includes("cameras"));
+      checks.push(["route: a jump to a settings card opens Setup at its address",
+        P._currentTab === "setup" && pushed.join() === "/nova/setup" && !!cam && !cam.hidden]);
+    } catch (err) { checks.push([`route: the checks ran to the end (${err.message})`, false]); }
+    P.remove();
+    window.history.pushState = realPush;
+    window.removeEventListener("location-changed", onLoc);
+    window.scrollTo = realScrollTo;
   }
 
   let ok = true;

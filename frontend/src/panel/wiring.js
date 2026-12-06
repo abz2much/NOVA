@@ -44,8 +44,12 @@
     root.querySelectorAll(".place-nav .nav-tab").forEach(link => {
       link.addEventListener("click", e => {
         e.preventDefault();
-        this._goPlace(link.getAttribute("data-tab"));
+        this._goPlace(link.getAttribute("data-tab"), { push: true });
       });
+    });
+    root.querySelector(".skip-link")?.addEventListener("click", e => {
+      e.preventDefault();
+      root.getElementById("placeMain")?.focus();
     });
 
     if (this._shows("settings")) this._wireSettings();
@@ -140,13 +144,13 @@
       }
       this._renderData();
     });
-    root.querySelector(".onboarding-settings")?.addEventListener("click", () => this._goPlace("setup"));
+    root.querySelector(".onboarding-settings")?.addEventListener("click", () => this._goPlace("setup", { push: true }));
     root.querySelectorAll(".onboarding-jump").forEach(btn => btn.addEventListener("click", () =>
       this._openSettingsCard(btn.getAttribute("data-settings-title"))));
   }
 
   _openSettingsCard(title) {
-    this._goPlace("setup", { force: true });
+    this._goPlace("setup", { force: true, push: true });
     const cards = Array.from(this.shadowRoot.querySelectorAll(".settings-card"));
     const needle = String(title || "").toLowerCase();
     const card = cards.find(c => (c.getAttribute("data-search") || "").includes(needle));

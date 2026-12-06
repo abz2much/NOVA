@@ -126,7 +126,7 @@
     root.querySelectorAll(".more-back").forEach(b => b.addEventListener("click", () => this._dockMore(null)));
     root.getElementById("askNovaSend")?.addEventListener("click", () => this._askNova());
     root.getElementById("askNovaInput")?.addEventListener("keydown", e => { if (e.key === "Enter") this._askNova(); });
-    root.getElementById("novaSeeAll")?.addEventListener("click", () => this._goPlace("activity"));
+    root.getElementById("novaSeeAll")?.addEventListener("click", () => this._goPlace("activity", { push: true }));
     this._askNovaDraw();
     if (this._dockOpen) this._dockOpenSheet(this._dockOpen, false);
     this._dockMore(this._dockMoreSec || null);
@@ -274,5 +274,5 @@
             <div class="ask-q">${this._esc(last.q)}</div>
             <div class="ask-a${last.a?.error ? " chat-error" : ""}">${last.a ? this._esc(last.a.text) : this._esc(this._t("Nova is thinking…"))}</div>
             ${last.a ? `<button class="mode-chip" id="askNovaChat">Open chat</button>` : ""}`);
-    el.querySelector("#askNovaChat")?.addEventListener("click", () => this._goPlace("chat"));
+    el.querySelector("#askNovaChat")?.addEventListener("click", () => this._goPlace("chat", { push: true }));
   }

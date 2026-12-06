@@ -71,7 +71,7 @@ class NovaPanel extends HTMLElement {
   get hass() { return this._hass; }
   set panel(panel) { this._config = panel?.config || {}; }
   set narrow(narrow) { this._narrow = narrow; }
-  set route(route) { this._route = route; }
+  set route(route) { this._route = route; this._routeChanged(); }
 
   connectedCallback() {
     if (!window.__novaBannerLogged) {

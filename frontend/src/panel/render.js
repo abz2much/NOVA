@@ -182,6 +182,7 @@
     return `
       <style>${this._css()}</style>
       <div class="wrap">
+        <a class="skip-link" href="#placeMain">Skip to content</a>
         <div class="topbar">
           <div class="brand">
             <div class="brand-mark"></div>
@@ -193,7 +194,8 @@
           <button class="lockdown-control" id="lockdownControl" hidden></button>
         </div>
         <div class="place-shell">${this._navHtml()}
-          <main class="place-main" id="placeMain">
+          <main class="place-main" id="placeMain" tabindex="-1">
+            <h1 class="place-title sr-only" tabindex="-1">${this._esc(this._place().label)}</h1>
         ${this._placeBodyHtml()}
           </main>
         </div>
