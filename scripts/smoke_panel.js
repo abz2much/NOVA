@@ -3340,6 +3340,9 @@ if (require.main === module) setTimeout(async () => {
 
       // Fetched on entry, not on every 5 s tick, again after 5 minutes,
       // with no timer of its own.
+      // jsdom 31 runs its own frame clock (every 1000/60 ms) for animation
+      // frames and focus moves; that is jsdom's, not a panel poll timer.
+      const JSDOM_FRAME_MS = 1000 / 60;
       const allMs = [];
       const wrapped = global.setInterval;
       global.setInterval = (fn, ms, ...rest) => { allMs.push(ms); return wrapped(fn, ms, ...rest); };
@@ -3359,7 +3362,7 @@ if (require.main === module) setTimeout(async () => {
       checks.push(["energy tab: outlook fetched on entry, not on each 5 s tick, again after 5 minutes",
         afterEntry === before + 1 && afterTicks === afterEntry && _outlookCalls === afterEntry + 1]);
       checks.push([`energy tab: no second poll timer: only the 5 s Live timer exists (live ${flowTimers.size}, new ${allMs.join(",") || "none"}, outlook ${!!elNew._outlookTimer})`,
-        flowTimers.size === 1 && allMs.every(ms => ms === 5000) && !elNew._outlookTimer]);
+        flowTimers.size === 1 && allMs.filter(ms => ms !== JSDOM_FRAME_MS).every(ms => ms === 5000) && !elNew._outlookTimer]);
 
       // The in place path: new advice text, same nodes, no _render().
       const realRender = elNew._render;
