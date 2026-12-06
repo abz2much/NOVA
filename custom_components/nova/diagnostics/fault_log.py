@@ -62,11 +62,12 @@ class FaultLog:
     def commit_event(self, entry_text: str,
                      tags: list[str] | None = None) -> dict:
         """Record one fault and return the stored entry."""
-        entry = {"text": str(entry_text), "ts": time.time(),
+        now = time.time()
+        entry = {"text": str(entry_text), "ts": now,
                  "tags": [str(t).lower() for t in (tags or [])]}
         with self._lock:
             # Slicing keeps the newest max_entries (all of them when it is 0).
-            oldest = entry["ts"] - MAX_AGE_DAYS * 86400
+            oldest = now - MAX_AGE_DAYS * 86400
             kept = [e for e in self._load()
                     if not isinstance(e.get("ts"), (int, float)) or e["ts"] >= oldest]
             self._save((kept + [entry])[-self.max_entries:])
