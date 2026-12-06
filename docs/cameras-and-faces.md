@@ -11,7 +11,9 @@ is optional.
   **Visitor still waiting**, Nova speaks only when a camera still sees a person
   between one and three minutes after the ring, the front door has stayed shut
   and someone is home: "Alex is still at Front Door", or "Someone is still at
-  Front Door" when the camera gave no name. A new ring starts the minute again.
+  Front Door" when the camera gave no name. Nova names the camera's area (its
+  own, else its device's), or the camera's name when it has no area
+  (since 8.91.1). A new ring starts the minute again.
   A camera that can't detect people never triggers it, and if Nova can't tell
   whether anyone is home, it stays silent. Off by default (since 8.91.0).
 - **Names from the camera.** When a camera names the person it saw (the Anker

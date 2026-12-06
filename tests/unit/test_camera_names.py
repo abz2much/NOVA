@@ -76,3 +76,50 @@ def test_merged_map_reads_back_through_display_name(cam):
     assert cam.display_name(EID, HA, names) == "Workshop"
     names = cam.merge_camera_name(names, EID, "")
     assert cam.display_name(EID, HA, names) == HA
+
+
+# ── camera_place: what Nova calls the place a camera watches ───────────────
+
+def _registries(monkeypatch, *, entity_area=None, device_area=None,
+                areas=None, broken=False):
+    entry = types.SimpleNamespace(area_id=entity_area, device_id="dev1")
+    device = types.SimpleNamespace(area_id=device_area)
+    names = areas if areas is not None else {"front": "Front door"}
+
+    def boom(hass):
+        raise RuntimeError("registry not ready")
+
+    er = sys.modules["homeassistant.helpers.entity_registry"]
+    dr = sys.modules["homeassistant.helpers.device_registry"]
+    ar = sys.modules["homeassistant.helpers.area_registry"]
+    monkeypatch.setattr(er, "async_get", boom if broken else lambda hass: (
+        types.SimpleNamespace(async_get=lambda eid: entry if eid == EID else None)))
+    monkeypatch.setattr(dr, "async_get", lambda hass: types.SimpleNamespace(
+        async_get=lambda dev: device if dev == "dev1" else None))
+    monkeypatch.setattr(ar, "async_get", lambda hass: types.SimpleNamespace(
+        async_get_area=lambda a: (types.SimpleNamespace(name=names[a])
+                                  if a in names else None)))
+
+
+def _hass_with_friendly_name():
+    state = types.SimpleNamespace(attributes={"friendly_name": HA})
+    return types.SimpleNamespace(states=types.SimpleNamespace(
+        get=lambda eid: state if eid == EID else None))
+
+
+@pytest.mark.parametrize("entity_area, device_area, place", [
+    ("front", None, "Front door"),        # the camera's own area
+    (None, "front", "Front door"),        # else its device's area
+    ("front", "garden", "Front door"),    # its own area wins
+    (None, None, HA),                     # no area: the camera's name
+    ("gone", None, HA),                   # area id with no area behind it
+])
+def test_camera_place(cam, monkeypatch, entity_area, device_area, place):
+    _registries(monkeypatch, entity_area=entity_area, device_area=device_area,
+                areas={"front": "Front door", "garden": "Garden"})
+    assert cam.camera_place(_hass_with_friendly_name(), EID) == place
+
+
+def test_camera_place_falls_back_when_the_registry_fails(cam, monkeypatch):
+    _registries(monkeypatch, broken=True)
+    assert cam.camera_place(_hass_with_friendly_name(), EID) == HA
