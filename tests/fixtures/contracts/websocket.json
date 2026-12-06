@@ -407,6 +407,22 @@
     ],
     "registered": true
   },
+  "nova/forget_person_routine": {
+    "admin": true,
+    "error_codes": [
+      "forget_routine_failed"
+    ],
+    "fields": {
+      "routine_id": {
+        "required": true
+      }
+    },
+    "literal_response_keys": [
+      "removed",
+      "routines"
+    ],
+    "registered": true
+  },
   "nova/get_activity_log": {
     "admin": false,
     "error_codes": [

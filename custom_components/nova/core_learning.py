@@ -50,7 +50,8 @@ def _pattern_opted_in(entity_id: str, device_class: str = "") -> bool:
     default."""
     try:
         from . import nova_config
-        if entity_id in (nova_config.get("pattern_include_entities", []) or []):
+        from .settings_schema import decode_json
+        if entity_id in decode_json(nova_config.get("pattern_include_entities", []), []):
             return True
         domain = entity_id.split(".")[0]
         if domain == "binary_sensor":

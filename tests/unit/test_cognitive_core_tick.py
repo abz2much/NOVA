@@ -1587,3 +1587,11 @@ async def test_stop_cancels_the_background_job_and_drops_its_reports(cc, env, mo
     await cc.stop()
     assert job.cancelled()
     assert cc._CORE.ai_actions == [] and cc._CORE.ai_busy is False
+
+
+def test_the_learning_list_saved_by_the_panel_matches_whole_ids(cc, pattern_cfg):
+    """Saved as JSON text, the list was searched as text, so an id that is
+    part of a listed one counted too."""
+    pattern_cfg["pattern_include_entities"] = '["sensor.door_2"]'
+    assert cc._pattern_opted_in("sensor.door_2") is True
+    assert cc._pattern_opted_in("sensor.door") is False

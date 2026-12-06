@@ -637,10 +637,14 @@ class PatternAnalyzer:
         # the bar, or not automatable) is retired: hidden, and pending again
         # if found later. Only for detectors that completed this pass.
         retired = 0
+        from .. import person_patterns
         for kind in sorted(self._completed_types):
             retired += await hass.async_add_executor_job(
                 self._suggestions().retire_missing, kind,
                 [p for p in kept if p.pattern_type == kind])
+            # A person's routine this detector has not found for 30 days
+            # is removed the same way.
+            await hass.async_add_executor_job(person_patterns.prune, kind, self._db)
         # "Ran and found nothing worth showing" must read differently from
         # "never ran", so the panel gets the outcome of every pass.
         self._last_result = {

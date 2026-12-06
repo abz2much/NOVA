@@ -216,3 +216,24 @@ async def test_the_numeric_detector_ignores_a_sensor_in_another_room(
         "switch.space_heater": "bedroom"})
     await run.go(fake_hass)
     assert run.of_type("numeric_trigger") == []
+
+
+async def test_a_pass_removes_the_routines_it_no_longer_finds(
+        patterns, load, tmp_path, monkeypatch, fake_hass):
+    """Only for detectors that finished, as for suggestions."""
+    pp = load("person_patterns")
+    db = _write(tmp_path / "stale.db", _porch_each_evening())
+    with sqlite3.connect(db) as conn:
+        conn.execute("DROP TABLE person_patterns")
+    pp.store("abi", "time_routine", "camera light on at nine", db_path=db)
+    pp.store("abi", "sequence", "hall then kitchen", db_path=db)
+    with sqlite3.connect(db) as conn:
+        conn.execute("UPDATE person_patterns SET last_seen = ?",
+                     ((datetime.now() - timedelta(days=45)).isoformat(),))
+    run = _Run(patterns, db, monkeypatch)
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("detector fault")
+    monkeypatch.setattr(run.analyzer, "_find_sequence_patterns", broken)
+    await run.go(fake_hass)
+    assert [r["pattern_type"] for r in pp.read(db_path=db)] == ["sequence"]

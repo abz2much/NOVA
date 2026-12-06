@@ -3,7 +3,7 @@ for a household member, reading them back, and failing quietly."""
 import json
 import logging
 import sqlite3
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import pytest
 
@@ -222,3 +222,34 @@ def test_a_name_that_cannot_be_normalised_is_used_as_text(pp, monkeypatch, load)
                         lambda p: (_ for _ in ()).throw(RuntimeError("no")))
     assert pp._normalize("Some One") == "Some One"
     assert pp._normalize(None) == ""
+
+
+def _age(path, routine_id, days):
+    conn = sqlite3.connect(path)
+    try:
+        when = (datetime.now() - timedelta(days=days)).isoformat()
+        conn.execute("UPDATE person_patterns SET last_seen = ? WHERE id = ?", (when, routine_id))
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def test_a_routine_not_found_again_for_30_days_is_removed(pp, db):
+    pp.store("abi", "time_routine", "porch light on at six", db_path=db)
+    pp.store("abi", "time_routine", "hall light on at seven", db_path=db)
+    pp.store("abi", "sequence", "hall then kitchen", db_path=db)
+    old, fresh, other = (r["id"] for r in sorted(pp.read(db_path=db), key=lambda r: r["id"]))
+    _age(db, old, 31)
+    _age(db, fresh, 29)
+    _age(db, other, 40)
+    assert pp.prune("time_routine", db_path=db) == 1
+    assert {r["id"] for r in pp.read(db_path=db)} == {fresh, other}
+
+
+def test_one_routine_can_be_forgotten(pp, db):
+    pp.store("abi", "time_routine", "porch light on at six", db_path=db)
+    pp.store("abi", "time_routine", "hall light on at seven", db_path=db)
+    first, second = (r["id"] for r in sorted(pp.read(db_path=db), key=lambda r: r["id"]))
+    assert pp.forget(first, db_path=db) is True
+    assert [r["id"] for r in pp.read(db_path=db)] == [second]
+    assert pp.forget(first, db_path=db) is False

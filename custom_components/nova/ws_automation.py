@@ -216,6 +216,27 @@ async def ws_goal_action(hass: HomeAssistant, connection: websocket_api.ActiveCo
         connection.send_error(msg["id"], "goal_action_failed", _failure("ws_goal_action", exc))
 
 
+@websocket_api.require_admin
+@websocket_api.websocket_command({
+    vol.Required("type"): "nova/forget_person_routine",
+    vol.Required("routine_id"): int,
+})
+@websocket_api.async_response
+async def ws_forget_person_routine(hass: HomeAssistant,
+                                   connection: websocket_api.ActiveConnection,
+                                   msg: dict[str, Any]) -> None:
+    """Forget one learned routine, from the Memory tab, and send the list back.
+    The id travels as routine_id: id belongs to the websocket protocol."""
+    try:
+        from . import person_patterns
+        removed = await hass.async_add_executor_job(person_patterns.forget, msg["routine_id"])
+        routines = await hass.async_add_executor_job(_get_person_routines, _entity_names(hass))
+        connection.send_result(msg["id"], {"removed": removed, "routines": routines})
+    except Exception as exc:
+        connection.send_error(msg["id"], "forget_routine_failed",
+                              _failure("forget_person_routine", exc))
+
+
 @websocket_api.websocket_command({
     vol.Required("type"): "nova/get_person_routines",
 })

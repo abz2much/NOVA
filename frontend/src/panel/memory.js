@@ -120,13 +120,30 @@
     const title = key => this._esc(key.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase()));
     const surest = (a, b) => (b.confidence || 0) - (a.confidence || 0);
     const habit = r => `
-            <div class="cfg-row">
+            <div class="cfg-row" data-id="${r.id}">
               <label>${this._esc(r.description)}</label>
-              <span class="toggle-desc">${Math.round((r.confidence || 0) * 100)}% · ×${r.occurrences || "?"}</span>
+              <div style="display:flex;align-items:center;gap:6px">
+                <span class="toggle-desc">${Math.round((r.confidence || 0) * 100)}% · ×${r.occurrences || "?"}</span>
+                <button class="new-routine-forget danger" data-id="${r.id}" title="${this._tHtml("Forget")}" aria-label="${this._tHtml("Forget")}">✕</button>
+              </div>
             </div>`;
     this._setHtml(box, people
       .map(person => `<div class="mode-bind-head">${title(person)}</div>${groups[person].slice().sort(surest).map(habit).join("")}`)
       .join(""));
+    this._memBind(box, ".new-routine-forget", id => this._forgetPersonRoutine(id));
+  }
+
+  // A routine learned from something that no longer behaves that way can be
+  // removed by hand; analysis also drops one it has not found for 30 days.
+  async _forgetPersonRoutine(id) {
+    if (!this._hass) return;
+    const all = Object.values(this._personRoutines?.groups || {}).flat();
+    const routine = all.find(r => r.id === id);
+    if (!window.confirm(this._t("Forget \"{name}\"?", { name: routine ? routine.description : "" }))) return;
+    const { reply, failed, err } = await this._memAsk({ type: "nova/forget_person_routine", routine_id: id });
+    if (failed) this._fail(err, "forget");
+    else this._personRoutines = { groups: reply?.routines || {} };
+    this._renderPersonRoutines();
   }
 
   _renderKnowledgeList() {

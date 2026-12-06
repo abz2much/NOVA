@@ -18,7 +18,7 @@ import sqlite3
 import logging
 import json
 from typing import Optional
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from . import paths
 from .persistence import sqlite as _store
@@ -118,6 +118,38 @@ def store(person: str, pattern_type: str, description: str, *,
         return True
     except Exception as exc:
         _LOGGER.debug("person_patterns store failed: %s", exc)
+        return False
+
+
+# A routine analysis has not found again for this long is no longer one:
+# the same window the analysis itself looks back over.
+STALE_AFTER_DAYS = 30
+
+
+def prune(pattern_type: str, db_path: Optional[str] = None) -> int:
+    """Remove this type's routines not found again for STALE_AFTER_DAYS.
+    A routine's last_seen is refreshed each time an analysis finds it, so
+    call this only after a pass whose detector for the type finished. Gives
+    the number removed. Never raises."""
+    cutoff = (datetime.now() - timedelta(days=STALE_AFTER_DAYS)).isoformat()
+    try:
+        with _open(db_path or _db_path()) as conn:
+            return conn.execute(
+                "DELETE FROM person_patterns WHERE pattern_type = ? AND last_seen < ?",
+                (pattern_type, cutoff)).rowcount
+    except Exception as exc:
+        _LOGGER.debug("person_patterns prune failed: %s", exc)
+        return 0
+
+
+def forget(routine_id: int, db_path: Optional[str] = None) -> bool:
+    """Remove one routine by its id. True when one was removed. Never raises."""
+    try:
+        with _open(db_path or _db_path()) as conn:
+            return conn.execute("DELETE FROM person_patterns WHERE id = ?",
+                                (int(routine_id),)).rowcount > 0
+    except Exception as exc:
+        _LOGGER.debug("person_patterns forget failed: %s", exc)
         return False
 
 

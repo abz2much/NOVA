@@ -361,6 +361,19 @@ def valid_kind(key: str, value: Any) -> bool:
     return False
 
 
+def decode_json(value: Any, default: Any) -> Any:
+    """A JSON kind setting as it is used: the list or object itself. The panel
+    saves these as JSON text, a hand edit or a migration as the value. Text
+    that does not parse, or a value of another shape than `default`, gives
+    `default`."""
+    if isinstance(value, str):
+        try:
+            value = json.loads(value) if value.strip() else default
+        except ValueError:
+            return default
+    return value if isinstance(value, type(default)) else default
+
+
 _KIND_WORDING = {
     BOOL: "true or false",
     NUMBER: "a number",

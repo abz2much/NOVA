@@ -21,6 +21,10 @@ global.window = window; global.document = window.document;
 // jsdom doesn't implement window.confirm (always undefined/falsy) — both
 // panels' document-delete flows gate on it, so stub it to auto-confirm.
 window.confirm = () => true;
+// The learned routines the fake server holds; forgetting one removes it.
+let _routinesFake = [
+  { id: 1, pattern_type: "time_routine", description: "office light turns on around 07:00 most days when Username is home", confidence: 0.82, occurrences: 9, last_seen: "2026-07-13" },
+];
 // jsdom's own window.prompt exists but a runtime reassignment (e.g. a test
 // setting window.prompt = fn after the component scripts are already
 // eval'd) isn't visible to bare `prompt(...)` calls inside that eval'd
@@ -323,9 +327,11 @@ const hass = {
       { ts: "09:05", urgency: "high", tag: "SAFETY", msg: "garage door left open" },
     ] };
     if (m.type === "nova/get_cognitive_status") return { learning: { days_of_data: 48, state_changes: 217802, commands: 93, suggestions: 0 }, ignore_rules: 0 };
-    if (m.type === "nova/get_person_routines") return { routines: { username: [
-      { id: 1, pattern_type: "time_routine", description: "office light turns on around 07:00 most days when Username is home", confidence: 0.82, occurrences: 9, last_seen: "2026-07-13" },
-    ] } };
+    if (m.type === "nova/get_person_routines") return { routines: { username: _routinesFake.slice() } };
+    if (m.type === "nova/forget_person_routine") {
+      _routinesFake = _routinesFake.filter(r => r.id !== m.routine_id);
+      return { removed: true, routines: { username: _routinesFake.slice() } };
+    }
     if (m.type === "nova/get_knowledge") return { facts: _knownFacts, pending: _pendingFacts, stats: {} };
     if (m.type === "nova/list_relations") return { pending: _relPending, confirmed: _relConfirmed, counts: { pending: _relPending.length, confirmed: _relConfirmed.length }, cap: 500 };
     if (m.type === "nova/relation_action") {
@@ -4287,6 +4293,14 @@ if (require.main === module) setTimeout(async () => {
   checks.push(["memory tab: forgetting a fact removes it via nova/forget_knowledge",
     !/trash day/.test(sRoot.getElementById("newMemList")?.textContent || "")]);
 
+  const forgetRoutine = sRoot.querySelector('.new-routine-forget[data-id="1"]');
+  forgetRoutine?.click();
+  await new Promise(r => setTimeout(r, 20));
+  sRoot = elNew.shadowRoot;
+  checks.push(["memory tab: a learned routine has a forget button that removes it via nova/forget_person_routine",
+    !!forgetRoutine && forgetRoutine.classList.contains("danger")
+    && !/office light turns on/.test(sRoot.getElementById("newProutineList")?.textContent || "")]);
+
   // Relations: pending ones can be confirmed, edited or rejected, confirmed
   // ones can be removed. Nothing pending is presented as known.
   sRoot = elNew.shadowRoot;
@@ -4767,7 +4781,7 @@ if (require.main === module) setTimeout(async () => {
       geometry: "a836aa626ac3def0",
       floorHelpers: "923ab6caa41608ad",   // 8.74.0: an open lock pin takes the theme's red (8.85.2: structural fingerprint)
       editorMarkup: "bcc04281b3147567",   // 8.75.0: plan labels in the main font, sizes and corners on the scale (8.85.2: structural)
-      memoryMarkup: "c45830d8a216729e",   // 8.75.1: button labels in normal case (8.85.2: structural)
+      memoryMarkup: "6746c5995d276438",   // 8.75.1: button labels in normal case (8.85.2: structural; 8.89.4: routine forget button)
       intrusionMarkup: "3b0b68bfbdbb2fc3",   // 8.75.1: button labels in normal case (8.85.2: structural)
       editorDrag: "eb48d5e0572a8041",   // 8.73.0: a press under 4px is a tap; zoom limits keep the plan's shape
     };

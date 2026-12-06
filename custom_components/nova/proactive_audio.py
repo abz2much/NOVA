@@ -140,11 +140,12 @@ def _resolve_broadcast_speakers(hass: HomeAssistant, runtime: NovaRuntime) -> li
     """The whole house speakers: the panel's announcement speakers that
     exist, else the first Nova entry's broadcast group, through
     audio_routing.broadcast_target (silent when neither is set)."""
-    chosen = runtime.runtime_config.get("announcement_speakers")
+    # The panel saves the chosen speakers as JSON text; broadcast_target
+    # reads either form and keeps the ones that exist.
+    chosen = audio_routing.broadcast_target(
+        hass, announcement_speakers=runtime.runtime_config.get("announcement_speakers"))
     if chosen:
-        live = [s for s in chosen if hass.states.get(s)]
-        if live:
-            return live
+        return chosen
     from . import nova_config
     group = ""
     for entry in hass.config_entries.async_entries(DOMAIN):

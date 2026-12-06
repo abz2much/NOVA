@@ -81,6 +81,11 @@ def _setting(key: str, default):
         return default
 
 
+def _json_setting(key: str, default):
+    from .settings_schema import decode_json
+    return decode_json(_setting(key, default), default)
+
+
 def _present(hass: HomeAssistant, entity_id) -> Optional[str]:
     """The entity id when it is set and Home Assistant knows it."""
     if entity_id and hass.states.get(entity_id) is not None:
@@ -99,7 +104,7 @@ def room_speaker(hass: HomeAssistant, area_id: str) -> Optional[str]:
     Nothing is discovered from the area itself: integrations can register
     several media players for one television, and one of them could slip
     past any rule that tries to filter them out."""
-    assigned = (_setting("room_speakers", {}) or {}).get(area_id)
+    assigned = _json_setting("room_speakers", {}).get(area_id)
     return _present(hass, assigned)
 
 
