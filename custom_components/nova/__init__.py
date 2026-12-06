@@ -8,6 +8,7 @@ takes all of it down again in a fixed order.
 """
 from __future__ import annotations
 
+import json
 import logging
 import time
 from collections.abc import Callable
@@ -157,6 +158,11 @@ def _auto_flag(entry: NovaConfigEntry, key: str, default: bool) -> bool:
 
 # ── Camera reactions ────────────────────────────────────────────────────────
 
+def _utcnow() -> datetime:
+    """The doorbell wait's clock (a function so tests can pin it)."""
+    return datetime.now(timezone.utc)
+
+
 # Seconds before the same camera may trigger the same reaction again.
 _PRESS_GAP = 12.0          # a doorbell double press counts once
 _VISITOR_GAP = 180.0       # person sightings feeding visitor learning
@@ -178,11 +184,14 @@ class _CameraWatch:
     """Nova's own reactions to doorbell and camera signals for one entry.
 
     Nest and Frigate put events on the bus; Eufy only flips sibling sensors.
-    A doorbell press always gets the full announced analysis. Person, motion,
-    vehicle and pet signals are throttled per camera and mostly silent, and
-    package signals go to package_monitor. "Camera Watch"
-    (camera_auto_analyze) gates everything except the package signals, which
-    follow "Package Watch" (package_detection) alone."""
+    A doorbell press is silent and calls no AI: it starts the doorbell wait
+    (doorbell_wait.py), and Nova speaks only if a person is still seen a
+    minute later with the door shut and someone home ("Visitor still
+    waiting", doorbell_waiting_alert, off by default). Person sightings are
+    noted for stand-down and recognition whatever the switches say. Vehicle
+    and pet signals are throttled per camera and mostly silent, and package
+    signals go to package_monitor. "Camera Watch" (camera_auto_analyze) gates
+    the rest, except packages, which follow "Package Watch" alone."""
 
     def __init__(self, hass: HomeAssistant, entry: NovaConfigEntry, client: Any):
         from .camera import _nest_device_to_camera
@@ -196,6 +205,8 @@ class _CameraWatch:
         self._recent: dict[str, float] = {}
         self._pressed: dict[str, float] = {}
         self._eufy: dict[str, tuple[str, str]] = {}
+        from .doorbell_wait import DoorbellWait
+        self._wait = DoorbellWait()
 
     def _flag(self, key: str, default: bool) -> bool:
         return _auto_flag(self.entry, key, default)
@@ -210,16 +221,14 @@ class _CameraWatch:
         seen[key] = now
         return True
 
-    def _analyse(self, camera: str, reason: str, context: str,
-                 doorbell: bool = False) -> None:
+    def _analyse(self, camera: str, reason: str, context: str) -> None:
         """The full vision analysis, announced when notable."""
         hass, entry = self.hass, self.entry
         honorific = _live_honorific(hass)
         tts = _get_tts(hass, entry, context=context)
         speakers = _get_speakers(hass, entry)
         hass.async_create_task(async_auto_analyze_on_event(
-            hass, self.client, honorific, tts, speakers, camera, reason,
-            doorbell=doorbell))
+            hass, self.client, honorific, tts, speakers, camera, reason))
 
     def _remember(self, camera: str, **fields: Any) -> None:
         """Add a sighting to the semantic pattern store (additive only)."""
@@ -247,6 +256,87 @@ class _CameraWatch:
                 remember_recognition(camera, name, 1.0, source="eufy")
         except Exception as exc:
             _LOGGER.debug("Nova: could not note a person on %s: %s", camera, exc)
+        self._still_waiting(camera, name)
+
+    # Doorbell wait ---------------------------------------------------------
+
+    def _setting(self, key: str, default: Any) -> Any:
+        """A live panel setting, then the saved one, then `default`."""
+        live = lifecycle_runtime_config(self.entry)
+        try:
+            if live.get(key) not in (None, ""):
+                return live[key]
+            from . import nova_config
+            value = nova_config.get(key, default)
+            return default if value is None else value
+        except Exception:
+            return default
+
+    def _press(self, camera: str, name: str = "") -> None:
+        """A doorbell press: silent, no AI; it starts or restarts the wait."""
+        if not self._due(self._pressed, camera, _PRESS_GAP):
+            return
+        if self._flag("doorbell_waiting_alert", False):
+            self._wait.press(camera, _utcnow(), name)
+
+    def _still_waiting(self, camera: str, name: str) -> None:
+        """A person was seen: speak if the visitor rang over a minute ago,
+        the door has stayed shut and someone is home."""
+        if name:
+            self._wait.name_seen(camera, name)
+        visit = self._wait.sighting(camera, _utcnow())
+        if visit is None or not self._flag("doorbell_waiting_alert", False):
+            return
+        if self._door_opened_since(visit.pressed_at) or not self._anyone_home():
+            return
+        self.hass.async_create_task(self._announce_waiting(visit))
+
+    def _door_opened_since(self, when: datetime) -> bool:
+        door = str(self._setting("arrival_front_door_entity", "") or "")
+        state = self.hass.states.get(door) if door else None
+        if state is None:
+            return False
+        if str(state.state).lower() in ("on", "open"):
+            return True
+        changed = getattr(state, "last_changed", None)
+        return changed is not None and changed > when
+
+    def _anyone_home(self) -> bool:
+        # Unknown counts as nobody: no evidence, no words.
+        try:
+            from . import household
+            return bool(household.snapshot(self.hass).anyone_home)
+        except Exception as exc:
+            _LOGGER.debug("Nova doorbell wait: household unreadable: %s", exc)
+            return False
+
+    def _waiting_speakers(self) -> list:
+        raw = self._setting("doorbell_waiting_speakers", [])
+        try:
+            chosen = json.loads(raw) if isinstance(raw, str) else raw
+        except ValueError:
+            chosen = None
+        if isinstance(chosen, list) and chosen:
+            return chosen
+        return _get_speakers(self.hass, self.entry)
+
+    async def _announce_waiting(self, visit: Any) -> None:
+        try:
+            from . import delivery, persona
+            from .camera import _camera_friendly_name
+            hass, entry = self.hass, self.entry
+            place = _camera_friendly_name(hass, visit.camera)
+            who = visit.name or "someone"
+            await delivery.async_deliver(hass, delivery.DeliveryRequest(
+                source="doorbell_waiting", entity_id=visit.camera,
+                category="doorbell",
+                message=persona.lead_in(_live_honorific(hass),
+                                        f"{who} is still at {place}."),
+                speakers=tuple(self._waiting_speakers() or ()),
+                tts_entity=_get_tts(hass, entry, context="doorbell") or "",
+                tts_context="doorbell"))
+        except Exception as exc:
+            _LOGGER.debug("Nova doorbell wait: announce failed: %s", exc)
 
     @staticmethod
     def _eufy_name(state: Any) -> str:
@@ -268,8 +358,6 @@ class _CameraWatch:
                     self._note_person(camera)
         except Exception as exc:
             _LOGGER.debug("Nova (nest person note) error: %s", exc)
-        if not self._flag("camera_auto_analyze", True):
-            return
         try:
             self._nest(event.data)
         except Exception as exc:
@@ -287,9 +375,7 @@ class _CameraWatch:
         camera = self._nest_camera(self.hass, device)
         if not camera:
             return
-        if self._due(self._pressed, camera, _PRESS_GAP):
-            self._analyse(camera, "Someone is at the front door", "doorbell",
-                          doorbell=True)
+        self._press(camera)
 
     # Frigate ---------------------------------------------------------------
 
@@ -361,6 +447,9 @@ class _CameraWatch:
         elif new_state is None or new_state.state != "on":
             return
         camera, role = hit
+        if role == "ringing":
+            self._press(camera, self._eufy_name(new_state))
+            return
         if role == "detection":
             self._eufy_detection(camera, new_state)
             return
@@ -384,11 +473,6 @@ class _CameraWatch:
         speakers = _get_speakers(hass, entry)
         hass.async_create_task(package_monitor.note_from_eufy(
             hass, honorific, tts, speakers, camera, role))
-
-    def _eufy_ringing(self, camera: str) -> None:
-        if self._due(self._pressed, camera, _PRESS_GAP):
-            self._analyse(camera, "Someone is ringing the doorbell", "doorbell",
-                          doorbell=True)
 
     def _eufy_detection(self, camera: str, state: Any) -> None:
         """The detection event: a person is noted whatever the switches say;

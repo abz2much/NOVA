@@ -23,7 +23,7 @@ import sys
 import time
 import types
 from contextlib import contextmanager
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -51,6 +51,7 @@ class World:
         self.pkg_sensors: dict = {}
         self.nest_map: dict = {}
         self.away = False
+        self.home = True                 # household.snapshot().anyone_home
         self.sched_ok = True
         self.unload_ok = True
         self.purged = (0, 0)
@@ -313,7 +314,9 @@ def _install(monkeypatch, load, world: World):
         "retention": _mod("retention", purge_stores=sync(
             "purge_stores", lambda: world.purged_stores)),
         "household": _mod("household", everyone_away=sync(
-            "everyone_away", lambda hass: world.away)),
+            "everyone_away", lambda hass: world.away),
+            snapshot=lambda hass, config=None: types.SimpleNamespace(
+                anyone_home=world.home)),
         "adaptive_awareness": _mod("adaptive_awareness", async_listen=sync(
             "adaptive.listen", lambda hass: sync("unsub.adaptive"))),
         "situations": _mod("situations", async_start=asyn("situations.start"),
@@ -900,11 +903,14 @@ async def test_update_listener_reloads_the_entry(env):
     (True, True), (False, False), ("on", True), ("YES", True), ("1", True),
     ("off", False), (0, False), (1, True)])
 async def test_flags_accept_text_and_numbers(env, monkeypatch, value, fires):
-    env.world.nest_map = {"d1": "camera.door"}
+    env.hass.states.set("camera.yard", "idle")
     await _setup(env)
-    env.entry.runtime_data.runtime_config["camera_auto_analyze"] = value
+    rc = env.entry.runtime_data.runtime_config
+    rc["camera_auto_analyze"] = value
+    rc["camera_auto_analyze_motion"] = True
     with _at(monkeypatch, 1000.0):
-        env.hass.listeners["nest_event"](_event({"device_id": "d1", "type": "doorbell_chime"}))
+        env.hass.listeners["frigate_event"](_event({"type": "new",
+                                                    "after": {"camera": "yard"}}))
     assert bool(env.hass._tasks) is fires
 
 
@@ -913,25 +919,22 @@ async def test_flag_on_a_loaded_entry_without_runtime_raises(env):
     _loaded(env)
     del env.entry.runtime_data
     with pytest.raises(env.rt.NovaRuntimeUnavailable):
-        env.hass.listeners["nest_event"](_event({"device_id": "d1", "type": "chime"}))
+        env.hass.listeners["frigate_event"](_event({"type": "new",
+                                                    "after": {"camera": "yard"}}))
 
 
 # ── Nest ────────────────────────────────────────────────────────────────────
 
-async def test_nest_chime_fires_full_analysis_once_per_twelve_seconds(env, monkeypatch):
+async def test_a_nest_press_is_silent_and_calls_no_ai(env, monkeypatch):
     env.world.nest_map = {"d1": "camera.door"}
     await _setup(env)
+    env.entry.runtime_data.runtime_config["doorbell_waiting_alert"] = True
     cb = env.hass.listeners["nest_event"]
-    for t in (100.0, 111.9, 112.0):
-        with _at(monkeypatch, t):
-            cb(_event({"nest_device_id": "d1", "event_type": "DoorBell_Chime"}))
+    with _at(monkeypatch, 100.0):
+        cb(_event({"nest_device_id": "d1", "event_type": "DoorBell_Chime"}))
     await env.hass.drain()
-    calls = env.world.calls("auto_analyze")
-    assert len(calls) == 2
-    args, kw = calls[0]
-    assert args[2:] == ("boss", "tts.doorbell", ["media_player.one"], "camera.door",
-                        "Someone is at the front door")
-    assert kw == {"doorbell": True}
+    assert not env.world.calls("auto_analyze")
+    assert not env.world.calls("deliver")
 
 
 async def test_nest_person_is_noted_without_ai(env, monkeypatch):
@@ -988,8 +991,8 @@ async def test_frigate_detection_rules(env, monkeypatch):
     await _frigate(env, monkeypatch, 121.0, {"type": "new", "after": {"camera": "yard"}})
     await env.hass.drain()
     got = [(a[3], a[5], a[6], k) for a, k in env.world.calls("auto_analyze")]
-    assert got == [("tts.camera", "camera.yard", "Dog detected", {"doorbell": False}),
-                   ("tts.camera", "camera.yard", "Motion detected", {"doorbell": False})]
+    assert got == [("tts.camera", "camera.yard", "Dog detected", {}),
+                   ("tts.camera", "camera.yard", "Motion detected", {})]
 
 
 async def test_frigate_and_nest_keep_their_own_camera_cooldown(env, monkeypatch):
@@ -1044,39 +1047,32 @@ async def test_no_eufy_sensors_means_no_listener(env):
     assert all("binary_sensor.ring" not in ids for ids, _ in env.world.state_tracks)
 
 
-async def test_eufy_ringing(env, monkeypatch):
+async def test_eufy_press_is_silent_and_calls_no_ai(env, monkeypatch):
     _ids, cb = await _eufy_env(env)
-    for t in (5.0, 10.0, 17.0):
-        with _at(monkeypatch, t):
-            cb(_change("binary_sensor.ring"))
-    with _at(monkeypatch, 100.0):
-        cb(_change("binary_sensor.ring", state="off"))
-        cb(_change("binary_sensor.unknown"))
+    env.entry.runtime_data.runtime_config["doorbell_waiting_alert"] = True
+    with _at(monkeypatch, 5.0):
+        cb(_change("binary_sensor.ring"))
     await env.hass.drain()
-    got = [(a[6], k) for a, k in env.world.calls("auto_analyze")]
-    assert got == [("Someone is ringing the doorbell", {"doorbell": True})] * 2
+    assert not env.world.calls("auto_analyze")
+    assert not env.world.calls("deliver")
 
 
-async def test_eufy_doorbell_event_entity_rings_only_on_a_press(env, monkeypatch):
+async def test_eufy_doorbell_event_entity_press_is_judged_by_event_press(env, monkeypatch):
     # anker_eufy_integration: the press is an event entity whose state is a
     # time. Whether a change is a press is eufy.event_press's rule (tested in
-    # test_eufy.py); here, its answer drives the full doorbell analysis.
+    # test_eufy.py); neither answer runs any analysis.
     env.world.eufy_roles = {"camera.door_main_lens": {"ringing": "event.door_doorbell"}}
     await _setup(env)
     ids, cb = env.world.state_tracks[0]
     assert ids == ["event.door_doorbell"]
     old, new = "2026-11-30T17:00:00+00:00", "2026-11-30T18:00:00+00:00"
-    env.world.eufy_press = False
-    with _at(monkeypatch, 5.0):
-        cb(_change("event.door_doorbell", state=new, old=old))
-    env.world.eufy_press = True
-    with _at(monkeypatch, 50.0):
-        cb(_change("event.door_doorbell", state=new, old=old))
+    for answer, t in ((False, 5.0), (True, 50.0)):
+        env.world.eufy_press = answer
+        with _at(monkeypatch, t):
+            cb(_change("event.door_doorbell", state=new, old=old))
     await env.hass.drain()
     assert [(o.state, n.state) for o, n in env.world.eufy_press_calls] == [(old, new)] * 2
-    got = [(a[5], a[6], k) for a, k in env.world.calls("auto_analyze")]
-    assert got == [("camera.door_main_lens", "Someone is ringing the doorbell",
-                    {"doorbell": True})]
+    assert not env.world.calls("auto_analyze")
 
 
 async def test_eufy_stranger(env, monkeypatch):
@@ -1237,6 +1233,189 @@ async def test_eufy_setup_error_is_not_fatal(env, monkeypatch):
     monkeypatch.setattr(sys.modules["jc.eufy"], "all_camera_roles",
                         lambda hass: (_ for _ in ()).throw(RuntimeError("eufy")))
     assert await _setup(env) is True
+
+
+# ── The doorbell wait (visitor still at the door) ──────────────────────────
+
+T0 = datetime(2026, 1, 1, 12, 0, tzinfo=timezone.utc)
+RING = {"camera.porch": {"ringing": "event.porch_doorbell",
+                         "detection": "event.porch_detection"}}
+
+
+class _Ring:
+    """A press, then person sightings, at given seconds after T0."""
+
+    def __init__(self, env, monkeypatch, cb):
+        self.env, self.mp, self.cb = env, monkeypatch, cb
+        self.n = 0
+
+    def _now(self, seconds):
+        self.mp.setattr(self.env.nova, "_utcnow", lambda: T0 + timedelta(seconds=seconds))
+
+    def _fresh(self, entity, seconds, **attrs):
+        self.n += 1
+        new = FakeState(entity, f"2026-01-01T12:00:{self.n:02d}+00:00", attrs)
+        return _event({"entity_id": entity, "new_state": new,
+                       "old_state": FakeState(entity, "2026-01-01T11:00:00+00:00")})
+
+    def press(self, seconds, name=""):
+        self._now(seconds)
+        attrs = {"person_name": name} if name else {}
+        with _at(self.mp, 1000.0 + seconds):
+            self.cb(self._fresh("event.porch_doorbell", seconds, **attrs))
+
+    def person(self, seconds, event_type="person", name=""):
+        self._now(seconds)
+        attrs = {"event_type": event_type}
+        if name:
+            attrs["person_name"] = name
+        with _at(self.mp, 1000.0 + seconds):
+            self.cb(self._fresh("event.porch_detection", seconds, **attrs))
+
+
+async def _ring_env(env, monkeypatch, *, alert=True, home=True, door=None,
+                    speakers=None, roles=RING):
+    env.world.eufy_roles = roles
+    env.world.home = home
+    await _setup(env)
+    rc = env.entry.runtime_data.runtime_config
+    if alert:
+        rc["doorbell_waiting_alert"] = True
+    if speakers is not None:
+        rc["doorbell_waiting_speakers"] = speakers
+    if door is not None:
+        rc["arrival_front_door_entity"] = door
+    _ids, cb = env.world.state_tracks[0]
+    return _Ring(env, monkeypatch, cb)
+
+
+def _spoken(env):
+    return [c[0][1] for c in env.world.calls("deliver")]
+
+
+@pytest.mark.parametrize("alert, home, door, door_changed_s, spoken", [
+    (True, True, None, None, True),
+    (False, True, None, None, False),
+    (True, False, None, None, False),
+    (True, True, "binary_sensor.front_door", 30, False),      # opened after the press
+    (True, True, "binary_sensor.front_door", -600, True),     # last opened before it
+    (True, True, "binary_sensor.missing_door", None, True),   # setting points nowhere
+])
+async def test_ring_rule_conditions(env, monkeypatch, alert, home, door, door_changed_s,
+                                    spoken):
+    ring = await _ring_env(env, monkeypatch, alert=alert, home=home, door=door)
+    if door_changed_s is not None:
+        env.hass.states.set(door, "off",
+                            last_changed=T0 + timedelta(seconds=door_changed_s))
+    ring.press(0)
+    ring.person(70)
+    await env.hass.drain()
+    assert bool(_spoken(env)) is spoken
+
+
+async def test_an_open_door_cancels_the_wait(env, monkeypatch):
+    ring = await _ring_env(env, monkeypatch, door="binary_sensor.front_door")
+    env.hass.states.set("binary_sensor.front_door", "on", last_changed=T0)
+    ring.press(0)
+    ring.person(70)
+    await env.hass.drain()
+    assert _spoken(env) == []
+
+
+async def test_nothing_before_the_minute_and_once_after(env, monkeypatch):
+    ring = await _ring_env(env, monkeypatch)
+    ring.press(0)
+    ring.person(30)
+    ring.person(70)
+    ring.person(75)
+    await env.hass.drain()
+    assert len(_spoken(env)) == 1
+
+
+async def test_a_second_press_restarts_the_minute(env, monkeypatch):
+    ring = await _ring_env(env, monkeypatch)
+    ring.press(0)
+    ring.press(50)
+    ring.person(70)
+    await env.hass.drain()
+    assert _spoken(env) == []
+    ring.person(115)
+    await env.hass.drain()
+    assert len(_spoken(env)) == 1
+
+
+async def test_no_person_seen_means_nothing_is_said(env, monkeypatch):
+    ring = await _ring_env(env, monkeypatch)
+    ring.press(0)
+    ring.person(200)
+    await env.hass.drain()
+    assert _spoken(env) == []
+
+
+async def test_a_camera_without_person_detection_never_speaks(env, monkeypatch):
+    ring = await _ring_env(env, monkeypatch,
+                           roles={"camera.porch": {"ringing": "event.porch_doorbell"}})
+    ring.press(0)
+    await env.hass.drain()
+    assert _spoken(env) == []
+    assert not env.world.calls("auto_analyze")
+
+
+@pytest.mark.parametrize("press_name, seen_name, message", [
+    ("Alex", "", "boss: Alex is still at Porch."),
+    ("", "Alex", "boss: Alex is still at Porch."),
+    ("", "", "boss: someone is still at Porch."),
+])
+async def test_wording(env, monkeypatch, press_name, seen_name, message):
+    ring = await _ring_env(env, monkeypatch)
+    ring.press(0, name=press_name)
+    ring.person(70, event_type="identified_person" if seen_name else "person",
+                name=seen_name)
+    await env.hass.drain()
+    (req,) = _spoken(env)
+    assert req.message == message
+    assert (req.source, req.entity_id, req.category) == (
+        "doorbell_waiting", "camera.porch", "doorbell")
+    assert (req.tts_entity, req.tts_context) == ("tts.doorbell", "doorbell")
+
+
+@pytest.mark.parametrize("chosen, used", [
+    (None, ("media_player.one",)),
+    ([], ("media_player.one",)),
+    (["media_player.hall"], ("media_player.hall",)),
+    ('["media_player.hall"]', ("media_player.hall",)),
+])
+async def test_own_speakers_then_announcement_speakers(env, monkeypatch, chosen, used):
+    ring = await _ring_env(env, monkeypatch, speakers=chosen)
+    ring.press(0)
+    ring.person(70)
+    await env.hass.drain()
+    (req,) = _spoken(env)
+    assert req.speakers == used
+
+
+async def test_the_rule_works_with_camera_watch_off(env, monkeypatch):
+    ring = await _ring_env(env, monkeypatch)
+    env.entry.runtime_data.runtime_config["camera_auto_analyze"] = False
+    ring.press(0)
+    ring.person(70)
+    await env.hass.drain()
+    assert len(_spoken(env)) == 1
+
+
+async def test_nest_press_follows_the_same_rule(env, monkeypatch):
+    env.world.nest_map = {"d1": "camera.door"}
+    await _setup(env)
+    env.entry.runtime_data.runtime_config["doorbell_waiting_alert"] = True
+    cb = env.hass.listeners["nest_event"]
+    for seconds, kind in ((0, "doorbell_chime"), (70, "camera_person")):
+        monkeypatch.setattr(env.nova, "_utcnow",
+                            lambda s=seconds: T0 + timedelta(seconds=s))
+        with _at(monkeypatch, 1000.0 + seconds):
+            cb(_event({"device_id": "d1", "type": kind}))
+    await env.hass.drain()
+    (req,) = _spoken(env)
+    assert req.entity_id == "camera.door"
 
 
 # ── Package early-check sensors ─────────────────────────────────────────────

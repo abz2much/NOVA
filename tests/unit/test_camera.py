@@ -1184,71 +1184,6 @@ def flows(cam, load, monkeypatch, fake_hass):
     return f
 
 
-async def test_doorbell_live_clip_wins(cam, flows, fake_hass):
-    flows.results = [{"success": True, "analysis": "A man at the door", "notable": True,
-                      "speak": "A visitor."}]
-    res = await cam._analyze_doorbell_press(fake_hass, "C", "sir", "tts.x", ["m.k"],
-                                            "camera.door", "Doorbell pressed")
-    data = flows.calls[0]["data"]
-    assert data["prompt"] == (
-        "Doorbell pressed. Someone is at the door. Identify who is there and what they are "
-        "doing — appearance, clothing, whether they carry a package or wait, any vehicle "
-        "behind them. Focus on what the resident would want to know.")
-    assert (data["announce"], data["frames"], data["interval"]) == (False, 3, 1.2)
-    assert data["doorbell"] is True
-    assert flows.calls[0]["gate"] is True and len(flows.calls) == 1
-    assert flows.calls[0]["background"] is False     # someone rang: always answered
-    assert res["spoke"] is True
-    req = flows.delivered[0]
-    assert (req.source, req.category, req.message, req.entity_id) == \
-        ("doorbell", "doorbell", "A visitor.", "camera.door")
-    assert req.speakers == ("m.k",) and req.tts_context == "camera"
-    assert flows.logged == [("Door", "camera.door", "live", res)]
-    assert flows.packages == [("camera.door", "A man at the door")]
-
-
-async def test_doorbell_falls_back_to_event_media(cam, flows, fake_hass):
-    flows.media = b"EV"
-    flows.results = [{"success": True, "analysis": "An empty porch"},
-                     {"success": True, "analysis": "A courier with a parcel", "notable": False}]
-    res = await cam._analyze_doorbell_press(fake_hass, "C", "sir", None, [], "camera.door", "Ring")
-    second = flows.calls[1]
-    assert second["force"] == [b"small:EV"] and second["gate"] is True
-    assert second["data"]["prompt"].endswith(
-        " (This frame was captured at the moment the doorbell rang.)")
-    assert second["data"]["announce"] is False and "frames" not in second["data"]
-    assert res["analysis"] == "A courier with a parcel" and "spoke" not in res
-    assert flows.logged[0][2] == "event-media" and flows.delivered == []
-
-
-async def test_doorbell_keeps_live_when_media_shows_nobody(cam, flows, fake_hass):
-    flows.media = b"EV"
-    flows.results = [{"success": True, "analysis": "An empty porch"},
-                     {"success": True, "analysis": "Still empty"}]
-    res = await cam._analyze_doorbell_press(fake_hass, "C", "", None, [], "camera.door", "Ring")
-    assert res["analysis"] == "An empty porch" and flows.logged[0][2] == "live"
-
-
-async def test_doorbell_media_used_when_live_failed(cam, flows, fake_hass):
-    flows.media = b"EV"
-    flows.results = [{"success": False}, {"success": True, "analysis": "Still empty"}]
-    res = await cam._analyze_doorbell_press(fake_hass, "C", "", None, [], "camera.door", "Ring")
-    assert res["analysis"] == "Still empty" and flows.logged[0][2] == "event-media"
-
-
-async def test_doorbell_total_failure(cam, flows, fake_hass):
-    flows.results = [{"success": False}]
-    res = await cam._analyze_doorbell_press(fake_hass, "C", "", "tts.x", ["m.k"],
-                                            "camera.door", "Ring")
-    assert res == {"success": False, "spoke": True}
-    assert flows.logged == [] and flows.packages == []
-    req = flows.delivered[0]
-    assert (req.source, req.category, req.message, req.entity_id) == \
-        ("doorbell", "doorbell", "Someone rang the doorbell, but I couldn't get a look.",
-         "camera.door")
-    assert req.speakers == ("m.k",) and req.tts_entity == "tts.x"
-
-
 async def test_auto_analyse(cam, flows, fake_hass):
     flows.results = [{"success": True}]
     await cam.async_auto_analyze_on_event(fake_hass, "C", "sir", "tts.x", ["m.k"], "camera.yard")
@@ -1261,17 +1196,6 @@ async def test_auto_analyse(cam, flows, fake_hass):
         "announce": True, "frames": 3, "interval": 1.2}
     assert flows.calls[1]["gate"] is True
     assert flows.calls[1]["background"] is True      # counts against the daily limit
-
-
-async def test_auto_analyse_doorbell(cam, flows, fake_hass, monkeypatch):
-    seen = []
-
-    async def press(*args):
-        seen.append(args)
-    monkeypatch.setattr(cam, "_analyze_doorbell_press", press)
-    await cam.async_auto_analyze_on_event(fake_hass, "C", "sir", "tts.x", ["m.k"], "camera.d",
-                                          reason="Ring", doorbell=True)
-    assert seen == [(fake_hass, "C", "sir", "tts.x", ["m.k"], "camera.d", "Ring")]
 
 
 def test_fake_call(cam):

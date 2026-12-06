@@ -138,6 +138,10 @@ _ALL = (
     # The cameras the package photo check uses; none until chosen (8.89.0).
     _j("package_photo_cameras", []),
     _b("visitor_learning", True),
+    # Visitor still waiting: speak if a person is still seen a minute after a
+    # ring, the door shut and someone home. Off until chosen (8.91.0).
+    _b("doorbell_waiting_alert", False, exact_true=True),
+    _j("doorbell_waiting_speakers", []),
     _j("disabled_cameras", []),
     _t("recognition_source", "off"),
     _n("identity_min_confidence", 0.45),
