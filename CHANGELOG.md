@@ -19,7 +19,11 @@
 
 ### Changed
 - Every place's cards sit in one column with the same spacing. Rail items are at least 44 px tall.
-- Needs you redraws when new suggestions arrive, so opening it from its address shows them.
+- Needs you keeps up while it is open: a new suggestion, fact or relation shows up without leaving the page, and what you are typing in an edit box stays. Its buttons are 44 px tall.
+- The Activity log view you pick is kept in the address, so a refresh or a shared link opens the same view.
+- Ctrl, Cmd or middle-click on a place opens it in a new browser tab.
+- The setting **Cards on the Command Center** is now **Cards on Home**.
+- The README pictures show the new layout.
 
 ## [8.91.1] Visitor still waiting names the area
 

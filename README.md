@@ -4,7 +4,7 @@
 
 A home butler for Home Assistant. You talk to it, it watches over your home, and it learns how you live.
 
-<img src="docs/media/command-center.webp" alt="The Nova Command Center: Nova's glowing core inside turning rings in the middle, five live cards round it for security, who is home, energy, indoor and weather, and a bar of five buttons at the bottom" width="100%">
+<img src="docs/media/command-center.webp" alt="Nova's Home: a side rail of places on the left (Home, Security and Energy, then Needs you, Chat, Activity and Knowledge, with Setup at the bottom), and Nova's glowing core inside turning rings with five live cards round it for security, who is home, energy, indoor and weather" width="100%">
 
 [![HACS Integration](https://img.shields.io/badge/HACS-Integration-41BDF5?logo=home-assistant&logoColor=white)](https://github.com/abz2much/NOVA)
 [![Release](https://img.shields.io/github/v/release/abz2much/NOVA?color=00d9ff)](https://github.com/abz2much/NOVA/releases)
@@ -97,12 +97,12 @@ Nova also shows its reasoning. Activity lists every decision it made, why, and h
 <div align="center">
 <table border="0">
 <tr>
-<td width="50%"><img src="docs/media/nova-panel.webp" alt="The Nova panel open over the Command Center, listing what Nova did in plain sentences, with a box to ask Nova a question and its answer" width="100%"></td>
-<td width="50%"><img src="docs/media/themes.webp" alt="The Command Center in the twelve colour themes: six dark (Deep Teal, Midnight Signal, Plum Dusk, Cocoa Bark, Forest Mint, Slate Harbour) and six light (Classic, Violet Mist, Berry Sky, Quantum Ice, Pine Mist, Ember)" width="100%"></td>
+<td width="50%"><img src="docs/media/nova-panel.webp" alt="The Activity place: the Nova feed, listing what Nova did in plain sentences, above the system log with its views and filters" width="100%"></td>
+<td width="50%"><img src="docs/media/themes.webp" alt="Nova's Home in the twelve colour themes: six dark (Deep Teal, Midnight Signal, Plum Dusk, Cocoa Bark, Forest Mint, Slate Harbour) and six light (Classic, Violet Mist, Berry Sky, Quantum Ice, Pine Mist, Ember)" width="100%"></td>
 </tr>
 <tr>
-<td align="center"><em>What Nova did, in plain words, and a box to ask it.</em></td>
-<td align="center"><em>Twelve colour themes, dark and light, picked in Settings.</em></td>
+<td align="center"><em>What Nova did, in plain words, in Activity.</em></td>
+<td align="center"><em>Twelve colour themes, dark and light, picked in Setup.</em></td>
 </tr>
 </table>
 </div>
