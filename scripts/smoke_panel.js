@@ -3881,6 +3881,7 @@ if (require.main === module) setTimeout(async () => {
 
   // ── New look: Logs tab (ported from Classic's own System Log) ──
   const logsTabBtn = Array.from(newRoot.querySelectorAll(".nav-tab")).find(b => b.getAttribute("data-tab") === "activity");
+  elNew._logView = "system";   // 9.1.0: Activity opens on Nova's feed; these checks are about the System log
   logsTabBtn.click();
   await new Promise(r => setTimeout(r, 20));
   sRoot = elNew.shadowRoot;
@@ -6602,7 +6603,7 @@ if (require.main === module) setTimeout(async () => {
       checks.push(["places: the current place is marked", cur.length === 1 && cur[0].dataset.tab === "energy"]);
       const want = {
         home: ["heroStage"], security: ["newIntrBody", "facesBody"], energy: ["energyLivePanel"],
-        needs: ["sugRunAnalysis|.new-sug"], chat: ["chatInput"], activity: ["newLogEntries"],
+        needs: ["sugRunAnalysis|.new-sug"], chat: ["chatInput"], activity: ["activityHead", "novaFeed"],
         knowledge: ["newMemList"], setup: ["settingsGrid"],
       };
       for (const [id, need] of Object.entries(want)) {
@@ -6932,17 +6933,17 @@ if (require.main === module) setTimeout(async () => {
       checks.push(["minor: ctrl/cmd-click on a rail link opens a new tab (left to the browser)",
         !ev.defaultPrevented && !ev2.defaultPrevented && M._currentTab === "home"]);
 
-      // The address follows the log view; an address without one is System.
+      // The address follows the log view; an address without one is Nova's feed (9.1.0).
       window.history.replaceState(null, "", M._placeHref("activity"));
       M._goPlace("activity");
       R.querySelector('.new-logview[data-view="decisions"]')?.click();
       const withView = window.location.search;
-      R.querySelector('.new-logview[data-view="system"]')?.click();
+      R.querySelector('.new-logview[data-view="feed"]')?.click();
       const noView = window.location.search;
       M._logView = "intrusion";
       M.route = { prefix: "/nova", path: "/activity" };
       checks.push([`minor: the address follows the log view (${withView} / ${noView || "none"} / ${M._logView})`,
-        withView === "?view=decisions" && noView === "" && M._logView === "system"]);
+        withView === "?view=decisions" && noView === "" && M._logView === "feed"]);
       window.history.replaceState(null, "", "/");
 
       // A settings jump from Health goes straight to the card's section.

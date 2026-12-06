@@ -59,9 +59,9 @@
   // including Back, Forward and a refresh.
   _routeChanged() {
     const { id, view } = this._placeFromRoute(this._route);
-    // Activity's log view lives in the address; none means System.
-    const viewChanged = id === "activity" && (view || "system") !== (this._logView || "system");
-    if (id === "activity") this._logView = view || "system";
+    // Activity's view lives in the address; none means Nova's feed (9.1.0).
+    const viewChanged = id === "activity" && (view || "feed") !== this._logViewNow();
+    if (id === "activity") this._logView = view || "feed";
     if (!this._renderedOnce) { this._currentTab = id; return; }
     if (id !== this._currentTab) this._goPlace(id);
     else if (viewChanged) this._render();
@@ -301,7 +301,9 @@
     if (this._relationsLoaded) this._fetchRelations();
   }
   _htmlActivity() {
-    return this._novaFeedHtml() + this._htmlLogs() + ((this._logView || "system") === "intrusion" ? this._htmlIntrusionLog() : "");
+    const view = this._logViewNow();
+    return this._activityHeadHtml() + (view === "feed" ? this._novaFeedHtml()
+      : view === "intrusion" ? this._htmlIntrusionLog() : this._htmlLogs());
   }
   // Knowledge's top card (9.1.0): a chip for each part, which brings it into view.
   _knowledgeJumpHtml() {

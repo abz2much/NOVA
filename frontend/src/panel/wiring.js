@@ -73,8 +73,9 @@
     if (this._shows("settings")) this._wireSettings();
     if (this._shows("logs")) {
       this._wireLogs();
-      const logView = this._logView || "system";
-      if (logView === "decisions") this._fetchDecisions();
+      const logView = this._logViewNow();
+      if (logView === "feed") { /* drawn from the live data, like Home's latest line */ }
+      else if (logView === "decisions") this._fetchDecisions();
       else if (logView === "spoken_history") this._fetchSpokenHistory();
       else if (logView === "actions") this._fetchActions();
       else if (logView === "shadow") this._fetchShadow();
