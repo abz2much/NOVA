@@ -1379,5 +1379,8 @@
   "Open intrusion log": "Deschide jurnalul intruziunilor",
   "Nova feed": "Fluxul Nova",
   "Nothing is muted right now. When you ask Nova to stop announcing something, it is listed here so you can turn it back on.": "Nimic nu este dezactivat acum. Când îi ceri Novei să nu mai anunțe ceva, apare aici ca să îl poți reactiva.",
-  "Relations waiting for a yes": "Relații care așteaptă un da"
+  "Relations waiting for a yes": "Relații care așteaptă un da",
+  "{count} things need you": "{count} lucruri au nevoie de tine",
+  "{place}, needs a look": "{place}, necesită atenție",
+  "{place}, {count} waiting": "{place}, {count} în așteptare"
 }

@@ -1379,5 +1379,8 @@
   "Open intrusion log": "Abrir registro de intrusões",
   "Nova feed": "Feed da Nova",
   "Nothing is muted right now. When you ask Nova to stop announcing something, it is listed here so you can turn it back on.": "Nada está silenciado agora. Quando você pedir à Nova para parar de anunciar algo, isso aparece aqui para você reativar.",
-  "Relations waiting for a yes": "Relações aguardando um sim"
+  "Relations waiting for a yes": "Relações aguardando um sim",
+  "{count} things need you": "{count} itens precisam de você",
+  "{place}, needs a look": "{place}, precisa de atenção",
+  "{place}, {count} waiting": "{place}, {count} aguardando"
 }

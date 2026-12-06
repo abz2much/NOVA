@@ -100,7 +100,63 @@
 
   _placeLinkHtml(p, extra = "") {
     const on = p.id === this._currentTab;
-    return `<a class="nav-tab${extra}" data-tab="${p.id}" href="${this._esc(this._placeHref(p.id))}"${on ? ' aria-current="page"' : ""}>${this._placeIcon(p.id)}<span class="nav-label">${this._esc(p.label)}</span></a>`;
+    const mark = p.id === "needs" ? '<span class="nav-badge" aria-hidden="true" hidden></span>'
+      : NovaPanel.DOT_PLACES.includes(p.id) ? '<span class="nav-dot" aria-hidden="true" hidden></span>' : "";
+    return `<a class="nav-tab${extra}" data-tab="${p.id}" href="${this._esc(this._placeHref(p.id))}"${on ? ' aria-current="page"' : ""}>${this._placeIcon(p.id)}<span class="nav-label">${this._esc(p.label)}</span>${mark}</a>`;
+  }
+
+  // ─── Badges (9.0.0) ───────────────────────────────────────────────────
+  // Needs you shows how many things wait for a yes. Security, Setup and the
+  // phone's Menu show a dot when they need a look. All from the panel data
+  // the page already polls; Setup's dot only from a Setup Doctor result
+  // already fetched, since that check makes a real LLM/TTS probe.
+  static DOT_PLACES = ["security", "setup", "menu"];
+  static MENU_PLACES = ["energy", "activity", "knowledge", "setup"];
+
+  _needsCount(d) {
+    const n = v => Number(v) || 0;
+    return n(d?.suggestions?.length) + n(d?.knowledge?.pending) + n(d?.knowledge?.relations?.pending);
+  }
+
+  _placeDots(d) {
+    const states = this._hass?.states || {};
+    const alarm = (d?.config?.alarm_panels || []).some(p => states[p?.entity_id]?.state === "triggered");
+    const dots = {
+      security: d?.intrusion?.active === true || alarm,
+      setup: (this._setupHealth?.checks || []).some(c => c?.status === "warn" || c?.status === "down"),
+    };
+    dots.menu = NovaPanel.MENU_PLACES.some(id => dots[id] === true);
+    return dots;
+  }
+
+  _badgeUpdate() {
+    const root = this.shadowRoot;
+    const d = this._liveData || {};
+    const count = this._needsCount(d);
+    const dots = this._placeDots(d);
+    root?.querySelectorAll(".nav-tab[data-tab]").forEach(a => {
+      const id = a.getAttribute("data-tab");
+      const place = this._tx(this._place(id).label);
+      const badge = a.querySelector(".nav-badge");
+      const dot = a.querySelector(".nav-dot");
+      let label = null;
+      if (badge) {
+        badge.hidden = count < 1;
+        badge.textContent = count > 9 ? "9+" : String(count);   // i18n-ok: a number
+        if (count > 0) label = this._t("{place}, {count} waiting", { place, count });
+      }
+      if (dot) {
+        dot.hidden = !dots[id];
+        if (dots[id]) label = this._t("{place}, needs a look", { place });
+      }
+      if (label) a.setAttribute("aria-label", label); else a.removeAttribute("aria-label");   // i18n-ok: built with _t above
+    });
+    // Say so once each time the count goes up, not on every poll, and not
+    // for what was already waiting when the page opened.
+    if (this._needsSeen !== undefined && count > this._needsSeen) {
+      this._notice(this._t("{count} things need you", { count }));
+    }
+    this._needsSeen = count;
   }
 
   _navHtml() {

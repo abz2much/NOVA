@@ -6638,6 +6638,58 @@ if (require.main === module) setTimeout(async () => {
     N.remove();
   }
 
+  // Nova 9 (9.0.0): badges. Needs you shows how many things wait for a
+  // yes; Security and Setup show a dot when they need a look.
+  {
+    const B = document.createElement("nova-panel");
+    B._presentFirstMs = 60000;
+    document.body.appendChild(B);
+    const asked = [];
+    B.hass = { ...hass, callWS: async (m) => { asked.push(m.type); return hass.callWS(m); } };
+    await new Promise(r => setTimeout(r, 200));
+    const R = B.shadowRoot;
+    try {
+      const base = B._liveData;
+      const feed = (extra) => { B._liveData = { ...base, ...extra }; B._renderData(); };
+      const link = id => R.querySelector(`.place-nav .nav-tab[data-tab="${id}"]`);
+      const badge = () => link("needs")?.querySelector(".nav-badge");
+      const dot = id => link(id)?.querySelector(".nav-dot");
+      const sug = n => Array.from({ length: n }, (_, i) => ({ id: 500 + i, description: "x" }));
+      feed({ suggestions: sug(2), knowledge: { pending: 1, relations: { pending: 1 } } });
+      checks.push([`badge: needs count (${badge()?.textContent} / ${link("needs")?.getAttribute("aria-label")})`,
+        badge()?.hidden === false && badge().textContent.trim() === "4"
+        && link("needs").getAttribute("aria-label") === "Needs you, 4 waiting"]);
+      feed({ suggestions: [], knowledge: { pending: 0, relations: { pending: 0 } } });
+      checks.push(["badge: hidden at zero", !!badge() && badge().hidden === true]);
+      const noData = { ...base }; delete noData.knowledge; delete noData.suggestions;
+      B._liveData = noData; B._renderData();
+      checks.push(["badge: missing data",
+        !!badge() && badge().hidden === true && !/NaN|undefined/.test(R.querySelector(".place-nav")?.textContent || "")]);
+      feed({ suggestions: sug(12), knowledge: { pending: 0 } });
+      checks.push(["badge: 9+", badge()?.textContent.trim() === "9+"]);
+      feed({ intrusion: { active: true } });
+      const secOn = dot("security")?.hidden === false && link("security").getAttribute("aria-label") === "Security, needs a look";
+      feed({ intrusion: { active: false } });
+      checks.push(["dot: security", secOn && dot("security")?.hidden === true]);
+      B._setupHealth = undefined; feed({});
+      const unsetOk = dot("setup")?.hidden === true && !B._placeDots(B._liveData).menu;
+      B._setupHealth = { checks: [{ key: "llm", status: "ok" }, { key: "tts", status: "warn" }] }; feed({});
+      const warnOk = dot("setup")?.hidden === false && B._placeDots(B._liveData).menu === true;
+      B._setupHealth = { checks: [{ key: "llm", status: "ok" }] }; feed({});
+      const okOk = dot("setup")?.hidden === true && B._placeDots(B._liveData).menu === false;
+      checks.push([`dot: setup and menu (unset ${unsetOk}, warn ${warnOk}, ok ${okOk})`,
+        unsetOk && warnOk && okOk && !asked.includes("nova/get_setup_health")]);
+      feed({ suggestions: sug(2), knowledge: { pending: 0 } });
+      const said = [];
+      const realNotice = B._notice.bind(B);
+      B._notice = (t, k) => { said.push(t); return realNotice(t, k); };
+      feed({ suggestions: sug(3), knowledge: { pending: 0 } });
+      feed({ suggestions: sug(3), knowledge: { pending: 0 } });
+      checks.push([`badge: announced once (${said.join(" | ")})`, said.length === 1 && /3/.test(said[0])]);
+    } catch (err) { checks.push([`badge: the checks ran to the end (${err.message})`, false]); }
+    B.remove();
+  }
+
   // Nova 9: every place has an address. Home Assistant's route picks the
   // place; a click pushes the new address; Back and refresh follow it.
   {

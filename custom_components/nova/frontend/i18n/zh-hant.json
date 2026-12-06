@@ -1374,5 +1374,8 @@
   "Open intrusion log": "開啟入侵日誌",
   "Nova feed": "Nova 動態",
   "Nothing is muted right now. When you ask Nova to stop announcing something, it is listed here so you can turn it back on.": "目前沒有任何靜音項目。當你要求 Nova 停止播報某件事時，它會列在這裡，方便你重新開啟。",
-  "Relations waiting for a yes": "等待確認的關聯"
+  "Relations waiting for a yes": "等待確認的關聯",
+  "{count} things need you": "有 {count} 項需要你處理",
+  "{place}, needs a look": "{place}，需要查看",
+  "{place}, {count} waiting": "{place}，{count} 項等待中"
 }

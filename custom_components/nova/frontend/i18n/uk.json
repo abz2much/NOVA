@@ -1379,5 +1379,8 @@
   "Open intrusion log": "Відкрити журнал вторгнень",
   "Nova feed": "Стрічка Nova",
   "Nothing is muted right now. When you ask Nova to stop announcing something, it is listed here so you can turn it back on.": "Зараз нічого не вимкнено. Коли ви просите Nova припинити щось оголошувати, це з'являється тут, щоб ви могли знову ввімкнути.",
-  "Relations waiting for a yes": "Зв'язки, що чекають на підтвердження"
+  "Relations waiting for a yes": "Зв'язки, що чекають на підтвердження",
+  "{count} things need you": "На вас чекає: {count}",
+  "{place}, needs a look": "{place}, потребує уваги",
+  "{place}, {count} waiting": "{place}, очікує: {count}"
 }

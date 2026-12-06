@@ -1379,5 +1379,8 @@
   "Open intrusion log": "Otwórz dziennik włamań",
   "Nova feed": "Kanał Novy",
   "Nothing is muted right now. When you ask Nova to stop announcing something, it is listed here so you can turn it back on.": "Nic nie jest teraz wyciszone. Gdy poprosisz Novę, by przestała coś ogłaszać, pojawi się to tutaj, abyś mógł to ponownie włączyć.",
-  "Relations waiting for a yes": "Relacje czekające na zgodę"
+  "Relations waiting for a yes": "Relacje czekające na zgodę",
+  "{count} things need you": "Czeka na Ciebie: {count}",
+  "{place}, needs a look": "{place}, wymaga uwagi",
+  "{place}, {count} waiting": "{place}, oczekuje: {count}"
 }

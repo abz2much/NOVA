@@ -1379,5 +1379,8 @@
   "Open intrusion log": "Otevřít protokol vniknutí",
   "Nova feed": "Kanál Novy",
   "Nothing is muted right now. When you ask Nova to stop announcing something, it is listed here so you can turn it back on.": "Nic není ztlumeno. Když Novu požádáte, aby něco přestala hlásit, objeví se to zde, abyste to mohli znovu zapnout.",
-  "Relations waiting for a yes": "Vazby čekající na potvrzení"
+  "Relations waiting for a yes": "Vazby čekající na potvrzení",
+  "{count} things need you": "Na vás čeká: {count}",
+  "{place}, needs a look": "{place}, vyžaduje pozornost",
+  "{place}, {count} waiting": "{place}, čeká: {count}"
 }

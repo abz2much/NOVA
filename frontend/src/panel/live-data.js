@@ -181,6 +181,7 @@
       this._wireCameraActions();
     }
     this._localizeDOM(root);
+    this._badgeUpdate();
   }
 
   async _refreshCameraSnapshot(entityId) {

@@ -1379,5 +1379,8 @@
   "Open intrusion log": "Avaa murtoloki",
   "Nova feed": "Novan syöte",
   "Nothing is muted right now. When you ask Nova to stop announcing something, it is listed here so you can turn it back on.": "Mitään ei ole nyt mykistetty. Kun pyydät Novaa lopettamaan jonkin ilmoittamisen, se näkyy tässä, jotta voit ottaa sen taas käyttöön.",
-  "Relations waiting for a yes": "Suhteet, jotka odottavat hyväksyntää"
+  "Relations waiting for a yes": "Suhteet, jotka odottavat hyväksyntää",
+  "{count} things need you": "{count} asiaa odottaa sinua",
+  "{place}, needs a look": "{place}, vaatii huomiota",
+  "{place}, {count} waiting": "{place}, {count} odottaa"
 }

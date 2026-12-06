@@ -1379,5 +1379,8 @@
   "Open intrusion log": "Åpne innbruddslogg",
   "Nova feed": "Novas strøm",
   "Nothing is muted right now. When you ask Nova to stop announcing something, it is listed here so you can turn it back on.": "Ingenting er dempet nå. Når du ber Nova slutte å annonsere noe, vises det her slik at du kan slå det på igjen.",
-  "Relations waiting for a yes": "Relasjoner som venter på et ja"
+  "Relations waiting for a yes": "Relasjoner som venter på et ja",
+  "{count} things need you": "{count} ting venter på deg",
+  "{place}, needs a look": "{place}, bør sjekkes",
+  "{place}, {count} waiting": "{place}, {count} venter"
 }

@@ -1379,5 +1379,8 @@
   "Open intrusion log": "Открыть журнал вторжений",
   "Nova feed": "Лента Nova",
   "Nothing is muted right now. When you ask Nova to stop announcing something, it is listed here so you can turn it back on.": "Сейчас ничего не заглушено. Когда вы просите Nova перестать что-то объявлять, это появляется здесь, чтобы вы могли снова включить.",
-  "Relations waiting for a yes": "Связи, ожидающие подтверждения"
+  "Relations waiting for a yes": "Связи, ожидающие подтверждения",
+  "{count} things need you": "Ждут вас: {count}",
+  "{place}, needs a look": "{place}, требует внимания",
+  "{place}, {count} waiting": "{place}, ожидают: {count}"
 }

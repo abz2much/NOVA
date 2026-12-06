@@ -336,6 +336,10 @@
       .nav-tab[aria-current="page"]{background:var(--ember);background-image:linear-gradient(180deg,color-mix(in srgb,var(--ember) 78%,var(--gold-pale)),var(--ember));color:var(--on-accent);box-shadow:0 4px 14px color-mix(in srgb,var(--ember) 30%,transparent)}
       .nav-tab:not([aria-current="page"]):hover{color:var(--ink);background:color-mix(in srgb,var(--glass) 16%,transparent)}
       .nav-tab:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+      .nav-badge{margin-left:auto;min-width:20px;padding:0 6px;border-radius:999px;background:var(--bad);color:var(--on-accent);
+        font-size:var(--t-cap);font-weight:700;line-height:20px;text-align:center}
+      .nav-dot{margin-left:auto;width:8px;height:8px;border-radius:50%;background:var(--bad);flex:none}
+      .nav-badge[hidden],.nav-dot[hidden]{display:none}
       .nav-tab-apart{margin-top:14px;border-top:1px solid color-mix(in srgb,var(--glass) 22%,transparent);padding-top:12px}
       /* Below 820px the rail becomes one row above the page (the phone bar
          replaces it in a later step). */

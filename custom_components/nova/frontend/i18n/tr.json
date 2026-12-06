@@ -1379,5 +1379,8 @@
   "Open intrusion log": "İzinsiz giriş günlüğünü aç",
   "Nova feed": "Nova akışı",
   "Nothing is muted right now. When you ask Nova to stop announcing something, it is listed here so you can turn it back on.": "Şu anda sessize alınmış bir şey yok. Nova'dan bir şeyi duyurmayı bırakmasını istediğinizde, yeniden açabilmeniz için burada listelenir.",
-  "Relations waiting for a yes": "Onay bekleyen ilişkiler"
+  "Relations waiting for a yes": "Onay bekleyen ilişkiler",
+  "{count} things need you": "{count} şey sizi bekliyor",
+  "{place}, needs a look": "{place}, kontrol gerekiyor",
+  "{place}, {count} waiting": "{place}, {count} bekliyor"
 }
