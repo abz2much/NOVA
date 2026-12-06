@@ -118,11 +118,6 @@
   static DOT_PLACES = ["security", "setup", "menu"];
   static MENU_PLACES = ["energy", "activity", "knowledge", "setup"];
 
-  _needsCount(d) {
-    const n = v => Number(v) || 0;
-    return n(d?.suggestions?.length) + n(d?.knowledge?.pending) + n(d?.knowledge?.relations?.pending);
-  }
-
   _placeDots(d) {
     const states = this._hass?.states || {};
     const alarm = (d?.config?.alarm_panels || []).some(p => states[p?.entity_id]?.state === "triggered");
@@ -137,7 +132,7 @@
   _badgeUpdate() {
     const root = this.shadowRoot;
     const d = this._liveData || {};
-    const count = this._needsCount(d);
+    const count = this._needsCounts().all;   // the same count as Needs you's summary (9.1.0)
     const dots = this._placeDots(d);
     root?.querySelectorAll(".nav-tab[data-tab]").forEach(a => {
       const id = a.getAttribute("data-tab");

@@ -7138,6 +7138,17 @@ if (require.main === module) setTimeout(async () => {
         && nh.querySelector(".panel-title")?.textContent.trim() === "Needs you"
         && nh.querySelector(".panel-meta")?.textContent.trim() === "4 to review"
         && /Nothing here is used until you say so\./.test(nh.textContent)]);
+      {
+        // The rail's badge counts what the summary counts, even when the
+        // poll's numbers are behind the lists already fetched.
+        E._liveData = { ...E._liveData, knowledge: { pending: 0, relations: { pending: 0 } } };
+        E._renderData();
+        const badge = R.querySelector('.place-nav .nav-tab[data-tab="needs"] .nav-badge')?.textContent.trim();
+        checks.push([`9.1 needs: the badge and the summary agree (${badge} / ${nh?.querySelector(".panel-meta")?.textContent.trim()})`,
+          badge === "4" && nh?.querySelector(".panel-meta")?.textContent.trim() === "4 to review"]);
+        E._liveData = { ...E._liveData, knowledge: { pending: 2, relations: { pending: 1 } } };
+        E._renderData();
+      }
       checks.push([`9.1 needs: one filter per kind waiting (${chips().map(c => c.textContent.trim()).join(",")})`,
         chips().map(c => c.textContent.trim()).join() === "All 4,Suggestions 1,Facts 2,Links 1"
         && chips()[0].classList.contains("mode-chip-on")]);
