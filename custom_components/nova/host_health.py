@@ -344,6 +344,21 @@ class MetricSample:
     last_updated_iso: Optional[str] = None
 
 
+def _read_uptime(metric: MetricSpec, entity_id: str, raw: Any) -> MetricSample:
+    """Uptime in days, from System Monitor's boot time. That sensor holds a
+    time, not a number, and changes only when the host reboots, so it is
+    never stale."""
+    from datetime import datetime, timezone
+    try:
+        booted = datetime.fromisoformat(str(raw).strip())
+    except ValueError:
+        return MetricSample(metric.key, False, None, "", entity_id, None, "non_numeric")
+    if booted.tzinfo is None:
+        booted = booted.replace(tzinfo=timezone.utc)
+    days = max(0.0, (datetime.now(timezone.utc) - booted).total_seconds() / 86400)
+    return MetricSample(metric.key, True, days, "d", entity_id, None, "ok", booted.isoformat())
+
+
 def read_metric(hass, mapping: MappingResult, max_age_seconds: float) -> MetricSample:
     metric = mapping.metric
     if mapping.entity_id is None:
@@ -354,6 +369,9 @@ def read_metric(hass, mapping: MappingResult, max_age_seconds: float) -> MetricS
         return MetricSample(metric.key, False, None, "", mapping.entity_id, None, "unavailable")
     if str(state.state).strip().lower() in _UNAVAILABLE_STATES:
         return MetricSample(metric.key, False, None, "", mapping.entity_id, None, "unavailable")
+
+    if metric.key == "uptime":
+        return _read_uptime(metric, mapping.entity_id, state.state)
 
     value = _as_float(state.state)
     if value is None:
