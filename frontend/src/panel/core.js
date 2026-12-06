@@ -47,7 +47,7 @@ class NovaPanel extends HTMLElement {
     this._cameraInterval = null;
     this._cognitive = null;
     this._modeBindingsOpen = false;
-    this._currentTab = "dashboard"; // "dashboard" | "settings" | "logs" | "diagnostics" | "memory" | "intrusion" | "faces" | "suggestions" | "energy" | "chat"
+    this._currentTab = "home"; // a place id from NovaPanel.PLACES (nav.js)
     this._logFilter = "all";
     this._logSearch = "";
     this._settingsSection = "general";
@@ -90,9 +90,9 @@ class NovaPanel extends HTMLElement {
     if (this._hass && !this._renderedOnce) {
       this._render();
       this._startIntervals();
-    } else if (this._renderedOnce && this._currentTab === "energy") {
+    } else if (this._renderedOnce && this._shows("energy")) {
       this._startEnergyFlowPoll();
-    } else if (this._renderedOnce && this._currentTab === "dashboard"
+    } else if (this._renderedOnce && this._shows("dashboard")
                && (this._coreResume || !this._core || !this._arcsRaf)) {
       // Leaving the page stopped the avatar and the arcs, or Home Assistant
       // gave the panel its data before attaching it, so the first draw ran
@@ -102,7 +102,7 @@ class NovaPanel extends HTMLElement {
       this._initCore(); this._arcsStop(); this._arcsStart();
     }
     // Leaving the page closed the card subscription; start it again.
-    if (this._renderedOnce && this._currentTab === "dashboard") this._presentStart();
+    if (this._renderedOnce && this._shows("dashboard")) this._presentStart();
   }
 
   disconnectedCallback() {
@@ -167,12 +167,12 @@ class NovaPanel extends HTMLElement {
     try {
       this._mode = await this._hass.callWS({ type: "nova/mode", action: "status" });
     } catch (_) { this._mode = null; }
-    if (this._currentTab === "dashboard") {
+    if (this._shows("dashboard")) {
       try {
         this._cognitive = await this._hass.callWS({ type: "nova/get_cognitive_status" });
       } catch (_) { this._cognitive = null; }
     }
-    if (this._currentTab === "logs") this._fetchDebugLog();
+    if (this._shows("logs")) this._fetchDebugLog();
     this._loadUiStrings();
     this._applyTheme();
     this._detectFlare();

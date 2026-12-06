@@ -81,7 +81,6 @@
   "Learned Patterns": "Изученные шаблоны",
   "Lights": "Освещение",
   "Local Decisions": "Локальные решения",
-  "Logs": "Журналы",
   "Main Agent": "Основной агент",
   "Master switch — all proactive speech": "Главный переключатель — вся проактивная речь",
   "Memory": "Память",
@@ -149,7 +148,6 @@
   "SearXNG URL": "URL SearXNG",
   "Sentinel": "Sentinel",
   "Sentinel Rules": "Правила Sentinel",
-  "Settings": "Настройки",
   "Spoken 24h": "Озвучено 24ч",
   "Status": "Состояние",
   "Status Dump": "Дамп состояния",
@@ -1377,5 +1375,11 @@
   "for the camera that sees where parcels are left": "для камеры, которая видит, где оставляют посылки",
   "only the cameras set to check for parcels below": "только камеры ниже, настроенные на поиск посылок",
   "Uses its own package sensors": "Использует собственные датчики посылок",
-  "Undo": "Отменить"
+  "Undo": "Отменить",
+  "Needs you": "Ждёт вас",
+  "Activity": "Активность",
+  "Knowledge": "Знания",
+  "Setup": "Настройка",
+  "Health & Diagnostics": "Состояние и диагностика",
+  "Menu": "Меню"
 }

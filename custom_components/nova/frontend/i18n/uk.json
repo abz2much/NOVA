@@ -81,7 +81,6 @@
   "Learned Patterns": "Вивчені шаблони",
   "Lights": "Освітлення",
   "Local Decisions": "Локальні рішення",
-  "Logs": "Журнали",
   "Main Agent": "Основний агент",
   "Master switch — all proactive speech": "Головний перемикач — усе проактивне мовлення",
   "Memory": "Пам'ять",
@@ -149,7 +148,6 @@
   "SearXNG URL": "URL SearXNG",
   "Sentinel": "Sentinel",
   "Sentinel Rules": "Правила Sentinel",
-  "Settings": "Налаштування",
   "Spoken 24h": "Озвучено 24 год",
   "Status": "Стан",
   "Status Dump": "Дамп стану",
@@ -1377,5 +1375,11 @@
   "for the camera that sees where parcels are left": "для камери, яка бачить, де залишають посилки",
   "only the cameras set to check for parcels below": "лише камери нижче, налаштовані на пошук посилок",
   "Uses its own package sensors": "Використовує власні датчики посилок",
-  "Undo": "Скасувати"
+  "Undo": "Скасувати",
+  "Needs you": "Чекає на вас",
+  "Activity": "Активність",
+  "Knowledge": "Знання",
+  "Setup": "Налаштування",
+  "Health & Diagnostics": "Стан і діагностика",
+  "Menu": "Меню"
 }

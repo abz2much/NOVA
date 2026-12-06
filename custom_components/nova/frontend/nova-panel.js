@@ -49,7 +49,7 @@ class NovaPanel extends HTMLElement {
     this._cameraInterval = null;
     this._cognitive = null;
     this._modeBindingsOpen = false;
-    this._currentTab = "dashboard"; // "dashboard" | "settings" | "logs" | "diagnostics" | "memory" | "intrusion" | "faces" | "suggestions" | "energy" | "chat"
+    this._currentTab = "home"; // a place id from NovaPanel.PLACES (nav.js)
     this._logFilter = "all";
     this._logSearch = "";
     this._settingsSection = "general";
@@ -92,9 +92,9 @@ class NovaPanel extends HTMLElement {
     if (this._hass && !this._renderedOnce) {
       this._render();
       this._startIntervals();
-    } else if (this._renderedOnce && this._currentTab === "energy") {
+    } else if (this._renderedOnce && this._shows("energy")) {
       this._startEnergyFlowPoll();
-    } else if (this._renderedOnce && this._currentTab === "dashboard"
+    } else if (this._renderedOnce && this._shows("dashboard")
                && (this._coreResume || !this._core || !this._arcsRaf)) {
       // Leaving the page stopped the avatar and the arcs, or Home Assistant
       // gave the panel its data before attaching it, so the first draw ran
@@ -104,7 +104,7 @@ class NovaPanel extends HTMLElement {
       this._initCore(); this._arcsStop(); this._arcsStart();
     }
     // Leaving the page closed the card subscription; start it again.
-    if (this._renderedOnce && this._currentTab === "dashboard") this._presentStart();
+    if (this._renderedOnce && this._shows("dashboard")) this._presentStart();
   }
 
   disconnectedCallback() {
@@ -169,12 +169,12 @@ class NovaPanel extends HTMLElement {
     try {
       this._mode = await this._hass.callWS({ type: "nova/mode", action: "status" });
     } catch (_) { this._mode = null; }
-    if (this._currentTab === "dashboard") {
+    if (this._shows("dashboard")) {
       try {
         this._cognitive = await this._hass.callWS({ type: "nova/get_cognitive_status" });
       } catch (_) { this._cognitive = null; }
     }
-    if (this._currentTab === "logs") this._fetchDebugLog();
+    if (this._shows("logs")) this._fetchDebugLog();
     this._loadUiStrings();
     this._applyTheme();
     this._detectFlare();
@@ -236,15 +236,9 @@ class NovaPanel extends HTMLElement {
     this._wire();
     this._initCore();
     this._renderData();
-    if (this._currentTab === "dashboard") { this._presentStart(); this._orbitWire(); this._dockWire(); this._arcsStop(); this._arcsStart(); }
+    if (this._shows("dashboard")) { this._presentStart(); this._orbitWire(); this._dockWire(); this._arcsStop(); this._arcsStart(); }
     this._a11y(root);
     this._drawNotice();
-    // On a phone the tabs scroll sideways: centre the open one. The row's own
-    // scroll is set, so the page itself never moves.
-    const nav = root.querySelector(".top-nav"), open = root.querySelector(".nav-tab.active");
-    if (nav && open && nav.scrollWidth > nav.clientWidth) {
-      nav.scrollLeft = Math.max(0, open.offsetLeft - nav.offsetLeft - (nav.clientWidth - open.offsetWidth) / 2);
-    }
     this._focusRestore(root, focus);
   }
 
@@ -404,7 +398,6 @@ class NovaPanel extends HTMLElement {
   }
 
   _html() {
-    const tab = this._currentTab;
     return `
       <style>${this._css()}</style>
       <div class="wrap">
@@ -413,25 +406,16 @@ class NovaPanel extends HTMLElement {
             <div class="brand-mark"></div>
             <div>
               <div class="brand-name">Nova</div>
-              <div class="brand-tag">${tab === "settings" ? "Settings" : tab === "logs" ? "Logs" : tab === "memory" ? "Memory" : tab === "diagnostics" ? "Diagnostics" : tab === "intrusion" ? "Intrusion" : tab === "faces" ? "Faces" : tab === "suggestions" ? "Suggestions" : tab === "energy" ? "Energy" : tab === "chat" ? "Chat" : "Command Center"}</div>
+              <div class="brand-tag">${this._esc(this._place().label)}</div>
             </div>
           </div>
           <button class="lockdown-control" id="lockdownControl" hidden></button>
-          <nav class="top-nav">
-            <button class="nav-tab${tab === "dashboard" ? " active" : ""}" data-tab="dashboard">Command Center</button>
-            <button class="nav-tab${tab === "intrusion" ? " active" : ""}" data-tab="intrusion">Intrusion</button>
-            <button class="nav-tab${tab === "chat" ? " active" : ""}" data-tab="chat">Chat</button>
-            <button class="nav-tab${tab === "faces" ? " active" : ""}" data-tab="faces">Faces</button>
-            <button class="nav-tab${tab === "suggestions" ? " active" : ""}" data-tab="suggestions">Suggestions</button>
-            <button class="nav-tab${tab === "settings" ? " active" : ""}" data-tab="settings">Settings</button>
-            <button class="nav-tab${tab === "logs" ? " active" : ""}" data-tab="logs">Logs</button>
-            <button class="nav-tab${tab === "diagnostics" ? " active" : ""}" data-tab="diagnostics">Diagnostics</button>
-            <button class="nav-tab${tab === "memory" ? " active" : ""}" data-tab="memory">Memory</button>
-            <button class="nav-tab${tab === "energy" ? " active" : ""}" data-tab="energy">Energy</button>
-          </nav>
         </div>
-
-        ${tab === "settings" ? this._htmlSettings() : tab === "logs" ? this._htmlLogs() : tab === "memory" ? this._htmlMemory() : tab === "diagnostics" ? this._htmlDiagnostics() : tab === "intrusion" ? this._htmlIntrusion() : tab === "faces" ? this._htmlFaces() : tab === "suggestions" ? this._htmlSuggestions() : tab === "energy" ? this._htmlEnergy() : tab === "chat" ? this._htmlChat() : this._htmlDashboard()}
+        <div class="place-shell">${this._navHtml()}
+          <main class="place-main" id="placeMain">
+        ${this._placeBodyHtml()}
+          </main>
+        </div>
 
         <div class="footnote">NOVA COMMAND CENTER</div>
         <div class="nova-notice" id="novaNotice" role="status" aria-live="polite" hidden></div>
@@ -513,6 +497,105 @@ ${this._dockHtml()}`;
   }
 
 
+
+  // ─── Places (9.0.0) ─────────────────────────────────────────────────────
+  // Eight places replace the ten tabs. Each place shows some of the page
+  // parts the tabs used to show; `_currentTab` holds the place id, and code
+  // that used to ask "is this tab open?" asks `_shows(part)` instead.
+  // One <nav> serves as the side rail on wide screens and the bottom bar on
+  // phones; the CSS decides which.
+  static PLACES = [
+    { id: "home", label: "Home", group: "home", path: "", parts: ["dashboard"] },
+    { id: "security", label: "Security", group: "home", path: "security", parts: ["intrusion", "faces"] },
+    { id: "energy", label: "Energy", group: "home", path: "energy", parts: ["energy"] },
+    { id: "needs", label: "Needs you", group: "nova", path: "needs-you", parts: ["suggestions", "memory"] },
+    { id: "chat", label: "Chat", group: "nova", path: "chat", parts: ["chat"] },
+    { id: "activity", label: "Activity", group: "nova", path: "activity", parts: ["logs"] },
+    { id: "knowledge", label: "Knowledge", group: "nova", path: "knowledge", parts: ["memory", "suggestions"] },
+    { id: "setup", label: "Setup", group: "setup", path: "setup", parts: ["settings", "diagnostics"] },
+    { id: "menu", label: "Menu", group: "menu", path: "menu", parts: [] },
+  ];
+  static PLACE_GROUPS = [["home", "Home"], ["nova", "Nova"]];
+  static PLACE_ICONS = {
+    home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
+    security: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',
+    energy: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
+    needs: '<path d="M4 4h16v12H8l-4 4z"/><path d="M12 7v4M12 13.5v.5"/>',
+    chat: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
+    activity: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    knowledge: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/>',
+    setup: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',
+    menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+  };
+
+  _place(id) {
+    return NovaPanel.PLACES.find(p => p.id === (id || this._currentTab)) || NovaPanel.PLACES[0];
+  }
+
+  // True when the current place shows this page part.
+  _shows(part) {
+    return this._place().parts.includes(part);
+  }
+
+  // The one way to change place.
+  _goPlace(id, opts = {}) {
+    const place = NovaPanel.PLACES.find(p => p.id === id) || NovaPanel.PLACES[0];
+    if (place.id === this._currentTab && !opts.force) return;
+    if (this._cameraInterval) { clearInterval(this._cameraInterval); this._cameraInterval = null; }
+    this._stopEnergyFlowPoll();
+    this._flowPrevStates = null;
+    this._todayAt = 0;
+    this._outlookAt = 0;
+    this._camOpen = false;
+    this._currentTab = place.id;
+    this._render();
+  }
+
+  _placeIcon(id) {
+    return `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NovaPanel.PLACE_ICONS[id] || ""}</svg>`;
+  }
+
+  _placeLinkHtml(p, extra = "") {
+    const on = p.id === this._currentTab;
+    return `<a class="nav-tab${extra}" data-tab="${p.id}" href="#${p.path}"${on ? ' aria-current="page"' : ""}>${this._placeIcon(p.id)}<span class="nav-label">${this._esc(p.label)}</span></a>`;
+  }
+
+  _navHtml() {
+    const places = NovaPanel.PLACES;
+    const groups = NovaPanel.PLACE_GROUPS.map(([g, label]) => `
+          <div class="place-group">${this._esc(label)}</div>${places.filter(p => p.group === g).map(p => this._placeLinkHtml(p)).join("")}`).join("");
+    const setup = places.find(p => p.id === "setup");
+    return `
+        <nav class="place-nav" aria-label="Nova">${groups}
+          ${this._placeLinkHtml(setup, " nav-tab-apart")}
+        </nav>`;
+  }
+
+  _placeBodyHtml() {
+    switch (this._currentTab) {
+      case "security": return this._htmlSecurity();
+      case "energy": return this._htmlEnergy();
+      case "needs": return this._htmlNeeds();
+      case "chat": return this._htmlChat();
+      case "activity": return this._htmlActivity();
+      case "knowledge": return this._htmlKnowledge();
+      case "setup": return this._htmlSetup();
+      default: return this._htmlDashboard();
+    }
+  }
+
+  _htmlSecurity() { return this._htmlIntrusion() + this._htmlFaces(); }
+  _htmlNeeds() { return this._htmlSuggestions(); }
+  _htmlActivity() { return this._htmlLogs(); }
+  _htmlKnowledge() { return this._htmlMemory(); }
+
+  // Setup: the settings, plus sections that are not settings cards (Health
+  // & Diagnostics), shown when their entry in the settings list is chosen.
+  _htmlSetup() {
+    const on = k => !this._settingsSearch && this._settingsSection === k;
+    return `${this._htmlSettings()}
+        <div class="setup-extra" data-setup-section="health"${on("health") ? "" : " hidden"}>${on("health") ? this._htmlDiagnostics() : ""}</div>`;
+  }
   // ─── Screen reader names and states ───────────────────────────────────
   // Runs after every redraw (_render, _setHtml) over what was just drawn.
   // Most cards share a few row shapes, so names and states are read from
@@ -594,11 +677,6 @@ ${this._dockHtml()}`;
       for (const [sel, onClass] of NovaPanel.A11Y_PRESSED) {
         scope.querySelectorAll(sel).forEach(b => b.setAttribute("aria-pressed", String(b.classList.contains(onClass))));
       }
-
-      scope.querySelectorAll(".nav-tab").forEach(t => {
-        if (t.classList.contains("active")) t.setAttribute("aria-current", "page");
-        else t.removeAttribute("aria-current");
-      });
 
       // A chip's × names the item it takes off the list.
       scope.querySelectorAll(".new-pl-chip > button").forEach(b => {
@@ -2519,7 +2597,7 @@ ${this._dockHtml()}`;
         await this._rawSaveConfig("appliance_profile", JSON.stringify(out));
         try { await this._hass.callWS({ type: "nova/reload_appliances" }); } catch (err) { this._fail(err, "appliance reload"); }
         await this._fetchLiveData();
-        if (this._currentTab === "energy") this._render();
+        if (this._shows("energy")) this._render();
       });
     }
   }
@@ -2672,11 +2750,11 @@ ${this._dockHtml()}`;
     if (!this._flowVisListener) {
       this._flowVisListener = () => {
         if (document.visibilityState === "hidden") this._stopEnergyFlowPoll();
-        else if (this._currentTab === "energy") this._startEnergyFlowPoll();
+        else if (this._shows("energy")) this._startEnergyFlowPoll();
       };
       document.addEventListener("visibilitychange", this._flowVisListener);
     }
-    if (this._currentTab !== "energy" || document.visibilityState === "hidden") return;
+    if (!this._shows("energy") || document.visibilityState === "hidden") return;
     this._energyFlowTick();
     this._flowTimer = setInterval(() => this._energyFlowTick(), 5000);
   }
@@ -3352,7 +3430,7 @@ ${this._dockHtml()}`;
       const result = await this._hass.callWS({ type: "nova/list_automation_trials" });
       this._automationTrials = result.trials || [];
     } catch (_) { this._automationTrials = null; }
-    if (this._currentTab === "suggestions") this._render();
+    if (this._shows("suggestions")) this._render();
   }
 
   async _fetchAutomationInventory() {
@@ -3362,7 +3440,7 @@ ${this._dockHtml()}`;
         type: "nova/list_automation_inventory",
       });
     } catch (_) { this._automationInventory = null; }
-    if (this._currentTab === "suggestions") this._render();
+    if (this._shows("suggestions")) this._render();
   }
 
   async _submitAutomationTrialFeedback(trialId, verdict) {
@@ -3464,6 +3542,8 @@ ${this._dockHtml()}`;
     { id: "learning", label: "Learning & Memory" },
     { id: "cameras", label: "Cameras" },
     { id: "home", label: "Home & Extras" },
+    // Not settings cards: Setup draws these itself (9.0.0).
+    { id: "health", label: "Health & Diagnostics", extra: true },
   ];
 
   static SETTINGS_CARDS = [
@@ -4630,7 +4710,7 @@ ${this._dockHtml()}`;
       this._providerActivity = activity.days || [];
       this._providerCurrency = activity.currency || "$";
     } catch (_) { this._providerActivity = null; }
-    if (this._currentTab === "diagnostics") this._render();
+    if (this._shows("diagnostics")) this._render();
   }
 
   _diagStatusCls(st) {
@@ -5518,7 +5598,7 @@ ${this._dockHtml()}`;
     try {
       this._hazard = await this._hass.callWS({ type: "nova/hazard", action: "status" });
     } catch (_) { this._hazard = null; }
-    if (render && this._currentTab === "settings") this._render();
+    if (render && this._shows("settings")) this._render();
   }
 
   _hazardMonitorCardBody() {
@@ -6258,7 +6338,7 @@ ${this._dockHtml()}`;
     try {
       this._bio = await this._hass.callWS({ type: "nova/biometrics", action: "status" });
     } catch (_) { this._bio = { error: true }; }
-    if (render && this._currentTab === "settings") this._render();
+    if (render && this._shows("settings")) this._render();
   }
 
   _wellbeingContextCardBody() {
@@ -6320,7 +6400,7 @@ ${this._dockHtml()}`;
     try {
       this._docLib = await this._hass.callWS({ type: "nova/documents", action: "status" });
     } catch (_) { this._docLib = { error: true }; }
-    if (render && this._currentTab === "settings") this._render();
+    if (render && this._shows("settings")) this._render();
   }
 
   async _fetchVectorBackend({ render = true } = {}) {
@@ -6328,7 +6408,7 @@ ${this._dockHtml()}`;
     try {
       this._vecbk = await this._hass.callWS({ type: "nova/semantic_search", action: "status" });
     } catch (_) { this._vecbk = { error: true }; }
-    if (render && this._currentTab === "settings") this._render();
+    if (render && this._shows("settings")) this._render();
   }
 
   _renderDocLibraryList() {
@@ -7077,24 +7157,16 @@ ${this._dockHtml()}`;
       lockdownBtn.disabled = false;
       this._renderData();
     });
-    // Top nav: Command Center / Settings
-    root.querySelectorAll(".nav-tab").forEach(btn => {
-      btn.addEventListener("click", () => {
-        const tab = btn.getAttribute("data-tab");
-        if (tab === this._currentTab) return;
-        if (this._cameraInterval) { clearInterval(this._cameraInterval); this._cameraInterval = null; }
-        this._stopEnergyFlowPoll();
-        this._flowPrevStates = null;
-        this._todayAt = 0;
-        this._outlookAt = 0;
-        this._camOpen = false;
-        this._currentTab = tab;
-        this._render();
+    // The places: the rail, and on a phone the bottom bar.
+    root.querySelectorAll(".place-nav .nav-tab").forEach(link => {
+      link.addEventListener("click", e => {
+        e.preventDefault();
+        this._goPlace(link.getAttribute("data-tab"));
       });
     });
 
-    if (this._currentTab === "settings") this._wireSettings();
-    if (this._currentTab === "logs") {
+    if (this._shows("settings")) this._wireSettings();
+    if (this._shows("logs")) {
       this._wireLogs();
       const logView = this._logView || "system";
       if (logView === "decisions") this._fetchDecisions();
@@ -7112,19 +7184,19 @@ ${this._dockHtml()}`;
         this._fetchDebugLog();
       }
     }
-    if (this._currentTab === "diagnostics") this._wireDiagnostics();
-    if (this._currentTab === "memory") { this._wireMemory(); this._fetchKnowledge(); this._fetchPersonRoutines(); }
-    if (this._currentTab === "intrusion") this._wireIntrusion();
-    if (this._currentTab === "faces") this._wireFaces();
-    if (this._currentTab === "chat") this._wireChat();
-    if (this._currentTab === "energy") this._wireEnergy();
-    if (this._currentTab === "suggestions") {
+    if (this._shows("diagnostics") && this._settingsSection === "health" && !this._settingsSearch) this._wireDiagnostics();
+    if (this._shows("memory")) { this._wireMemory(); this._fetchKnowledge(); this._fetchPersonRoutines(); }
+    if (this._shows("intrusion")) this._wireIntrusion();
+    if (this._shows("faces")) this._wireFaces();
+    if (this._shows("chat")) this._wireChat();
+    if (this._shows("energy")) this._wireEnergy();
+    if (this._shows("suggestions")) {
       this._wireSuggestions();
       this._wireAnalyzeButton("sugRunAnalysis", "sugAnalysisResult");
       if (this._automationInventory === undefined) this._fetchAutomationInventory();
       if (this._automationTrials === undefined) this._fetchAutomationTrials();
     }
-    if (this._currentTab === "dashboard") {
+    if (this._shows("dashboard")) {
       this._wireAnalyzeButton("qaRunAnalysis", "qaAnalysisResult");
       const createGoal = root.getElementById("goalCreate");
       const goalOutcome = root.getElementById("goalOutcome");
@@ -7185,17 +7257,13 @@ ${this._dockHtml()}`;
       }
       this._renderData();
     });
-    root.querySelector(".onboarding-settings")?.addEventListener("click", () => {
-      this._currentTab = "settings";
-      this._render();
-    });
+    root.querySelector(".onboarding-settings")?.addEventListener("click", () => this._goPlace("setup"));
     root.querySelectorAll(".onboarding-jump").forEach(btn => btn.addEventListener("click", () =>
       this._openSettingsCard(btn.getAttribute("data-settings-title"))));
   }
 
   _openSettingsCard(title) {
-    this._currentTab = "settings";
-    this._render();
+    this._goPlace("setup", { force: true });
     const cards = Array.from(this.shadowRoot.querySelectorAll(".settings-card"));
     const needle = String(title || "").toLowerCase();
     const card = cards.find(c => (c.getAttribute("data-search") || "").includes(needle));
@@ -7215,8 +7283,12 @@ ${this._dockHtml()}`;
 
     root.querySelectorAll(".settings-nav-btn").forEach(btn => {
       btn.addEventListener("click", () => {
+        const was = this._settingsSection;
         this._settingsSection = btn.getAttribute("data-settings-section");
         this._settingsSearch = "";
+        // Health & Diagnostics is not a settings card: draw it (or take it
+        // away) with a full redraw.
+        if ([was, this._settingsSection].some(k => NovaPanel.SETTINGS_GROUPS.find(g => g.id === k)?.extra)) { this._render(); return; }
         this._applySettingsFilter();
         root.querySelectorAll(".settings-nav-btn").forEach(b =>
           b.classList.toggle("active", b === btn));
@@ -7499,7 +7571,7 @@ ${this._dockHtml()}`;
         rateLimitInput.value = v;
         await this._rawSaveConfig("classifier_rate_limit", v);
         await this._fetchLiveData();
-        if (this._currentTab === "settings") this._render();
+        if (this._shows("settings")) this._render();
       });
     }
 
@@ -7568,7 +7640,7 @@ ${this._dockHtml()}`;
       firstReads.push(this._fetchDocLibrary({ render: false }), this._fetchVectorBackend({ render: false }));
     }
     if (firstReads.length) {
-      Promise.all(firstReads).then(() => { if (this._currentTab === "settings") this._render(); });
+      Promise.all(firstReads).then(() => { if (this._shows("settings")) this._render(); });
     }
     this._wireDocLibrary();
     const bioToggle = root.getElementById("newBioToggle");
@@ -7759,7 +7831,7 @@ ${this._dockHtml()}`;
     // reason, since the dashboard never calls this helper anyway. Broadened
     // from "settings" only so Intrusion's own cfg-field/toggle-btn fields
     // (which reuse this same generic autosave) actually refresh.
-    if (this._currentTab !== "dashboard") this._render();
+    if (!this._shows("dashboard")) this._render();
   }
 
   _applySettingsFilter() {
@@ -7770,6 +7842,9 @@ ${this._dockHtml()}`;
       const matchesGroup = !q && card.getAttribute("data-settings-group") === this._settingsSection;
       const matchesSearch = q && (card.getAttribute("data-search") || "").includes(q);
       card.hidden = !(matchesGroup || matchesSearch);
+    });
+    root.querySelectorAll(".setup-extra").forEach(box => {
+      box.hidden = !!q || box.getAttribute("data-setup-section") !== this._settingsSection;
     });
   }
   // ─── Nova's avatar: a core and rings (8.79.0) ─────────────────────────
@@ -7818,7 +7893,7 @@ ${this._dockHtml()}`;
     this._core = c;
     const frame = now => {
       c.raf = null;
-      if (c.stopped || !canvas.isConnected || this._currentTab !== "dashboard") { this._coreStop(); return; }
+      if (c.stopped || !canvas.isConnected || !this._shows("dashboard")) { this._coreStop(); return; }
       if (!document.hidden) this._coreFrame(now);
       if (this._reduceMotion) return;
       c.raf = requestAnimationFrame(frame);
@@ -8275,7 +8350,7 @@ ${this._dockHtml()}`;
 
   async _presentAmbient() {
     const cfg = this._liveData?.config || {};
-    if (cfg.hero_card_cycle === false || this._currentTab !== "dashboard") return;
+    if (cfg.hero_card_cycle === false || !this._shows("dashboard")) return;
     if (this._presenting || this._coreState() !== "idle" || document.hidden) return;
     const token = this._presentToken;
     const steps = this._presentSteps();
@@ -8538,7 +8613,7 @@ ${this._dockHtml()}`;
     this._arcsCtx = ctx;
     const frame = now => {
       this._arcsRaf = null;
-      if (!canvas.isConnected || this._currentTab !== "dashboard") return;
+      if (!canvas.isConnected || !this._shows("dashboard")) return;
       if (!document.hidden) this._arcsFrame(canvas, ctx, now);
       if (this._reduceMotion) return;
       const next = window.requestAnimationFrame || (f => setTimeout(() => f(performance.now()), 33));
@@ -8728,7 +8803,7 @@ ${this._dockHtml()}`;
     root.querySelectorAll(".more-back").forEach(b => b.addEventListener("click", () => this._dockMore(null)));
     root.getElementById("askNovaSend")?.addEventListener("click", () => this._askNova());
     root.getElementById("askNovaInput")?.addEventListener("keydown", e => { if (e.key === "Enter") this._askNova(); });
-    root.getElementById("novaSeeAll")?.addEventListener("click", () => root.querySelector('.nav-tab[data-tab="logs"]')?.click());
+    root.getElementById("novaSeeAll")?.addEventListener("click", () => this._goPlace("activity"));
     this._askNovaDraw();
     if (this._dockOpen) this._dockOpenSheet(this._dockOpen, false);
     this._dockMore(this._dockMoreSec || null);
@@ -8876,8 +8951,7 @@ ${this._dockHtml()}`;
             <div class="ask-q">${this._esc(last.q)}</div>
             <div class="ask-a${last.a?.error ? " chat-error" : ""}">${last.a ? this._esc(last.a.text) : this._esc(this._t("Nova is thinking…"))}</div>
             ${last.a ? `<button class="mode-chip" id="askNovaChat">Open chat</button>` : ""}`);
-    el.querySelector("#askNovaChat")?.addEventListener("click", () =>
-      this.shadowRoot.querySelector('.nav-tab[data-tab="chat"]')?.click());
+    el.querySelector("#askNovaChat")?.addEventListener("click", () => this._goPlace("chat"));
   }
   // ─── Floor plan: stored layout, working copies and shared helpers ──────
   // The plan is kept in config as floor_plan_rooms (rooms and outdoor zones
@@ -10622,7 +10696,7 @@ ${this._dockHtml()}`;
       }
       .wrap{background:var(--page);background-color:var(--bg);color:var(--ink);font-family:var(--font-body);
         padding:20px 16px 40px;min-height:100vh}
-      .topbar{display:flex;align-items:center;justify-content:space-between;gap:12px 24px;margin-bottom:22px;flex-wrap:wrap;max-width:1100px;margin-inline:auto}
+      .topbar{display:flex;align-items:center;justify-content:space-between;gap:12px 24px;margin-bottom:22px;flex-wrap:wrap;max-width:1340px;margin-inline:auto}
       .brand{display:flex;align-items:center;gap:11px}
       .brand-mark{width:26px;height:26px;border-radius:50%;flex:none;
         background:radial-gradient(circle at 34% 30%, color-mix(in srgb,var(--ember) 45%,var(--on-dark)), var(--ember) 48%, var(--orb-deep) 100%);
@@ -10947,18 +11021,26 @@ ${this._dockHtml()}`;
         .new-decision-row .new-log-msg{grid-column:1 / -1;grid-row:3}
       }
 
-      /* Top nav (v7.94.0) */
-      .top-nav{display:flex;flex-wrap:wrap;gap:4px;background:color-mix(in srgb,var(--glass) 14%,transparent);border:1px solid color-mix(in srgb,var(--glass) 22%,transparent);border-radius:var(--r-tile);padding:4px;flex-basis:100%;order:3}
-      .nav-tab{font-family:var(--font-body);font-size:var(--t-sm);font-weight:600;padding:7px 14px;border-radius:var(--r-ctl);
-        border:none;background:transparent;color:var(--ink-dim);cursor:pointer}
-      .nav-tab.active{background:var(--ember);background-image:linear-gradient(180deg,color-mix(in srgb,var(--ember) 78%,var(--gold-pale)),var(--ember));color:var(--on-accent);box-shadow:0 4px 14px color-mix(in srgb,var(--ember) 30%,transparent)}
-      .nav-tab:not(.active):hover{color:var(--ink)}
-      /* A phone shows the tabs as one row that scrolls sideways; the open tab
-         is scrolled into view on every draw. */
-      @media (max-width:640px){
-        .top-nav{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-        .top-nav::-webkit-scrollbar{display:none}
+      /* Places (9.0.0): the side rail beside the page from 820px up. */
+      .place-shell{display:grid;grid-template-columns:208px minmax(0,1fr);gap:20px;max-width:1340px;margin-inline:auto;align-items:start}
+      .place-main{min-width:0}
+      .place-nav{position:sticky;top:12px;display:flex;flex-direction:column;gap:2px;background:color-mix(in srgb,var(--glass) 14%,transparent);border:1px solid color-mix(in srgb,var(--glass) 22%,transparent);border-radius:var(--r-card);padding:10px 8px}
+      .place-group{font-size:var(--t-cap);font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-faint);padding:10px 10px 4px}
+      .nav-tab{display:flex;align-items:center;gap:10px;font-family:var(--font-body);font-size:var(--t-sm);font-weight:600;padding:8px 10px;border-radius:var(--r-ctl);
+        border:none;background:transparent;color:var(--ink-dim);cursor:pointer;text-decoration:none;position:relative}
+      .nav-tab svg{flex:none}
+      .nav-tab[aria-current="page"]{background:var(--ember);background-image:linear-gradient(180deg,color-mix(in srgb,var(--ember) 78%,var(--gold-pale)),var(--ember));color:var(--on-accent);box-shadow:0 4px 14px color-mix(in srgb,var(--ember) 30%,transparent)}
+      .nav-tab:not([aria-current="page"]):hover{color:var(--ink);background:color-mix(in srgb,var(--glass) 16%,transparent)}
+      .nav-tab:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+      .nav-tab-apart{margin-top:14px;border-top:1px solid color-mix(in srgb,var(--glass) 22%,transparent);padding-top:12px}
+      /* Below 820px the rail becomes one row above the page (the phone bar
+         replaces it in a later step). */
+      @media (max-width:819px){
+        .place-shell{grid-template-columns:minmax(0,1fr)}
+        .place-nav{position:static;flex-direction:row;overflow-x:auto;scrollbar-width:none}
+        .place-group{display:none}
         .nav-tab{flex:none;white-space:nowrap}
+        .nav-tab-apart{margin-top:0;border-top:none;padding-top:8px}
       }
 
       /* Settings (v7.94.0) */

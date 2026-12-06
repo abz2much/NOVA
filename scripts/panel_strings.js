@@ -138,6 +138,11 @@ async function renderStrings(window, hass, isLiteral) {
     await new Promise(r => setTimeout(r, 150));
     collect(el.shadowRoot);
   }
+  // Setup's Health & Diagnostics section is drawn only when chosen.
+  el._settingsSection = "health";
+  el._render();
+  await new Promise(r => setTimeout(r, 150));
+  collect(el.shadowRoot);
   el.remove();
   return found;
 }

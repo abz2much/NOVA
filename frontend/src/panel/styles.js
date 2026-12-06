@@ -25,7 +25,7 @@
       }
       .wrap{background:var(--page);background-color:var(--bg);color:var(--ink);font-family:var(--font-body);
         padding:20px 16px 40px;min-height:100vh}
-      .topbar{display:flex;align-items:center;justify-content:space-between;gap:12px 24px;margin-bottom:22px;flex-wrap:wrap;max-width:1100px;margin-inline:auto}
+      .topbar{display:flex;align-items:center;justify-content:space-between;gap:12px 24px;margin-bottom:22px;flex-wrap:wrap;max-width:1340px;margin-inline:auto}
       .brand{display:flex;align-items:center;gap:11px}
       .brand-mark{width:26px;height:26px;border-radius:50%;flex:none;
         background:radial-gradient(circle at 34% 30%, color-mix(in srgb,var(--ember) 45%,var(--on-dark)), var(--ember) 48%, var(--orb-deep) 100%);
@@ -350,18 +350,26 @@
         .new-decision-row .new-log-msg{grid-column:1 / -1;grid-row:3}
       }
 
-      /* Top nav (v7.94.0) */
-      .top-nav{display:flex;flex-wrap:wrap;gap:4px;background:color-mix(in srgb,var(--glass) 14%,transparent);border:1px solid color-mix(in srgb,var(--glass) 22%,transparent);border-radius:var(--r-tile);padding:4px;flex-basis:100%;order:3}
-      .nav-tab{font-family:var(--font-body);font-size:var(--t-sm);font-weight:600;padding:7px 14px;border-radius:var(--r-ctl);
-        border:none;background:transparent;color:var(--ink-dim);cursor:pointer}
-      .nav-tab.active{background:var(--ember);background-image:linear-gradient(180deg,color-mix(in srgb,var(--ember) 78%,var(--gold-pale)),var(--ember));color:var(--on-accent);box-shadow:0 4px 14px color-mix(in srgb,var(--ember) 30%,transparent)}
-      .nav-tab:not(.active):hover{color:var(--ink)}
-      /* A phone shows the tabs as one row that scrolls sideways; the open tab
-         is scrolled into view on every draw. */
-      @media (max-width:640px){
-        .top-nav{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-        .top-nav::-webkit-scrollbar{display:none}
+      /* Places (9.0.0): the side rail beside the page from 820px up. */
+      .place-shell{display:grid;grid-template-columns:208px minmax(0,1fr);gap:20px;max-width:1340px;margin-inline:auto;align-items:start}
+      .place-main{min-width:0}
+      .place-nav{position:sticky;top:12px;display:flex;flex-direction:column;gap:2px;background:color-mix(in srgb,var(--glass) 14%,transparent);border:1px solid color-mix(in srgb,var(--glass) 22%,transparent);border-radius:var(--r-card);padding:10px 8px}
+      .place-group{font-size:var(--t-cap);font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-faint);padding:10px 10px 4px}
+      .nav-tab{display:flex;align-items:center;gap:10px;font-family:var(--font-body);font-size:var(--t-sm);font-weight:600;padding:8px 10px;border-radius:var(--r-ctl);
+        border:none;background:transparent;color:var(--ink-dim);cursor:pointer;text-decoration:none;position:relative}
+      .nav-tab svg{flex:none}
+      .nav-tab[aria-current="page"]{background:var(--ember);background-image:linear-gradient(180deg,color-mix(in srgb,var(--ember) 78%,var(--gold-pale)),var(--ember));color:var(--on-accent);box-shadow:0 4px 14px color-mix(in srgb,var(--ember) 30%,transparent)}
+      .nav-tab:not([aria-current="page"]):hover{color:var(--ink);background:color-mix(in srgb,var(--glass) 16%,transparent)}
+      .nav-tab:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+      .nav-tab-apart{margin-top:14px;border-top:1px solid color-mix(in srgb,var(--glass) 22%,transparent);padding-top:12px}
+      /* Below 820px the rail becomes one row above the page (the phone bar
+         replaces it in a later step). */
+      @media (max-width:819px){
+        .place-shell{grid-template-columns:minmax(0,1fr)}
+        .place-nav{position:static;flex-direction:row;overflow-x:auto;scrollbar-width:none}
+        .place-group{display:none}
         .nav-tab{flex:none;white-space:nowrap}
+        .nav-tab-apart{margin-top:0;border-top:none;padding-top:8px}
       }
 
       /* Settings (v7.94.0) */

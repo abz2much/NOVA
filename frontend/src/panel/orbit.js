@@ -152,7 +152,7 @@
     this._arcsCtx = ctx;
     const frame = now => {
       this._arcsRaf = null;
-      if (!canvas.isConnected || this._currentTab !== "dashboard") return;
+      if (!canvas.isConnected || !this._shows("dashboard")) return;
       if (!document.hidden) this._arcsFrame(canvas, ctx, now);
       if (this._reduceMotion) return;
       const next = window.requestAnimationFrame || (f => setTimeout(() => f(performance.now()), 33));

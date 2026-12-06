@@ -81,7 +81,6 @@
   "Learned Patterns": "Lærte mønstre",
   "Lights": "Lys",
   "Local Decisions": "Lokale beslutninger",
-  "Logs": "Logger",
   "Main Agent": "Hovedagent",
   "Master switch — all proactive speech": "Hovedbryter — all proaktiv tale",
   "Memory": "Minne",
@@ -149,7 +148,6 @@
   "SearXNG URL": "SearXNG-URL",
   "Sentinel": "Sentinel",
   "Sentinel Rules": "Sentinel-regler",
-  "Settings": "Innstillinger",
   "Spoken 24h": "Uttalt 24t",
   "Status": "Status",
   "Status Dump": "Statusdump",
@@ -1377,5 +1375,11 @@
   "for the camera that sees where parcels are left": "for kameraet som ser hvor pakker blir satt",
   "only the cameras set to check for parcels below": "bare kameraene nedenfor som er satt til å se etter pakker",
   "Uses its own package sensors": "Bruker sine egne pakkesensorer",
-  "Undo": "Angre"
+  "Undo": "Angre",
+  "Needs you": "Venter på deg",
+  "Activity": "Aktivitet",
+  "Knowledge": "Kunnskap",
+  "Setup": "Oppsett",
+  "Health & Diagnostics": "Helse og diagnostikk",
+  "Menu": "Meny"
 }

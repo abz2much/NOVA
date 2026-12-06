@@ -19,6 +19,8 @@
     { id: "learning", label: "Learning & Memory" },
     { id: "cameras", label: "Cameras" },
     { id: "home", label: "Home & Extras" },
+    // Not settings cards: Setup draws these itself (9.0.0).
+    { id: "health", label: "Health & Diagnostics", extra: true },
   ];
 
   static SETTINGS_CARDS = [

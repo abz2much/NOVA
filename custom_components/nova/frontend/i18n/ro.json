@@ -81,7 +81,6 @@
   "Learned Patterns": "Tipare învățate",
   "Lights": "Lumini",
   "Local Decisions": "Decizii locale",
-  "Logs": "Jurnale",
   "Main Agent": "Agent principal",
   "Master switch — all proactive speech": "Comutator principal — toată vorbirea proactivă",
   "Memory": "Memorie",
@@ -149,7 +148,6 @@
   "SearXNG URL": "URL SearXNG",
   "Sentinel": "Sentinel",
   "Sentinel Rules": "Reguli Sentinel",
-  "Settings": "Setări",
   "Spoken 24h": "Rostit 24h",
   "Status": "Stare",
   "Status Dump": "Descărcare stare",
@@ -1377,5 +1375,11 @@
   "for the camera that sees where parcels are left": "pentru camera care vede unde sunt lăsate coletele",
   "only the cameras set to check for parcels below": "doar camerele de mai jos setate să caute colete",
   "Uses its own package sensors": "Folosește propriii senzori de colete",
-  "Undo": "Anulează"
+  "Undo": "Anulează",
+  "Needs you": "Te așteaptă",
+  "Activity": "Activitate",
+  "Knowledge": "Cunoștințe",
+  "Setup": "Configurare",
+  "Health & Diagnostics": "Stare și diagnosticare",
+  "Menu": "Meniu"
 }

@@ -81,7 +81,6 @@
   "Learned Patterns": "Öğrenilen desenler",
   "Lights": "Işıklar",
   "Local Decisions": "Yerel kararlar",
-  "Logs": "Günlükler",
   "Main Agent": "Ana ajan",
   "Master switch — all proactive speech": "Ana anahtar — tüm proaktif konuşma",
   "Memory": "Bellek",
@@ -149,7 +148,6 @@
   "SearXNG URL": "SearXNG URL'si",
   "Sentinel": "Sentinel",
   "Sentinel Rules": "Sentinel kuralları",
-  "Settings": "Ayarlar",
   "Spoken 24h": "Söylenen 24s",
   "Status": "Durum",
   "Status Dump": "Durum dökümü",
@@ -1377,5 +1375,11 @@
   "for the camera that sees where parcels are left": "paketlerin bırakıldığı yeri gören kamera için",
   "only the cameras set to check for parcels below": "yalnızca aşağıda paket kontrolüne ayarlı kameralar",
   "Uses its own package sensors": "Kendi paket sensörlerini kullanır",
-  "Undo": "Geri al"
+  "Undo": "Geri al",
+  "Needs you": "Sizi bekliyor",
+  "Activity": "Etkinlik",
+  "Knowledge": "Bilgi",
+  "Setup": "Kurulum",
+  "Health & Diagnostics": "Durum ve tanılama",
+  "Menu": "Menü"
 }

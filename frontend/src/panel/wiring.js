@@ -40,24 +40,16 @@
       lockdownBtn.disabled = false;
       this._renderData();
     });
-    // Top nav: Command Center / Settings
-    root.querySelectorAll(".nav-tab").forEach(btn => {
-      btn.addEventListener("click", () => {
-        const tab = btn.getAttribute("data-tab");
-        if (tab === this._currentTab) return;
-        if (this._cameraInterval) { clearInterval(this._cameraInterval); this._cameraInterval = null; }
-        this._stopEnergyFlowPoll();
-        this._flowPrevStates = null;
-        this._todayAt = 0;
-        this._outlookAt = 0;
-        this._camOpen = false;
-        this._currentTab = tab;
-        this._render();
+    // The places: the rail, and on a phone the bottom bar.
+    root.querySelectorAll(".place-nav .nav-tab").forEach(link => {
+      link.addEventListener("click", e => {
+        e.preventDefault();
+        this._goPlace(link.getAttribute("data-tab"));
       });
     });
 
-    if (this._currentTab === "settings") this._wireSettings();
-    if (this._currentTab === "logs") {
+    if (this._shows("settings")) this._wireSettings();
+    if (this._shows("logs")) {
       this._wireLogs();
       const logView = this._logView || "system";
       if (logView === "decisions") this._fetchDecisions();
@@ -75,19 +67,19 @@
         this._fetchDebugLog();
       }
     }
-    if (this._currentTab === "diagnostics") this._wireDiagnostics();
-    if (this._currentTab === "memory") { this._wireMemory(); this._fetchKnowledge(); this._fetchPersonRoutines(); }
-    if (this._currentTab === "intrusion") this._wireIntrusion();
-    if (this._currentTab === "faces") this._wireFaces();
-    if (this._currentTab === "chat") this._wireChat();
-    if (this._currentTab === "energy") this._wireEnergy();
-    if (this._currentTab === "suggestions") {
+    if (this._shows("diagnostics") && this._settingsSection === "health" && !this._settingsSearch) this._wireDiagnostics();
+    if (this._shows("memory")) { this._wireMemory(); this._fetchKnowledge(); this._fetchPersonRoutines(); }
+    if (this._shows("intrusion")) this._wireIntrusion();
+    if (this._shows("faces")) this._wireFaces();
+    if (this._shows("chat")) this._wireChat();
+    if (this._shows("energy")) this._wireEnergy();
+    if (this._shows("suggestions")) {
       this._wireSuggestions();
       this._wireAnalyzeButton("sugRunAnalysis", "sugAnalysisResult");
       if (this._automationInventory === undefined) this._fetchAutomationInventory();
       if (this._automationTrials === undefined) this._fetchAutomationTrials();
     }
-    if (this._currentTab === "dashboard") {
+    if (this._shows("dashboard")) {
       this._wireAnalyzeButton("qaRunAnalysis", "qaAnalysisResult");
       const createGoal = root.getElementById("goalCreate");
       const goalOutcome = root.getElementById("goalOutcome");
@@ -148,17 +140,13 @@
       }
       this._renderData();
     });
-    root.querySelector(".onboarding-settings")?.addEventListener("click", () => {
-      this._currentTab = "settings";
-      this._render();
-    });
+    root.querySelector(".onboarding-settings")?.addEventListener("click", () => this._goPlace("setup"));
     root.querySelectorAll(".onboarding-jump").forEach(btn => btn.addEventListener("click", () =>
       this._openSettingsCard(btn.getAttribute("data-settings-title"))));
   }
 
   _openSettingsCard(title) {
-    this._currentTab = "settings";
-    this._render();
+    this._goPlace("setup", { force: true });
     const cards = Array.from(this.shadowRoot.querySelectorAll(".settings-card"));
     const needle = String(title || "").toLowerCase();
     const card = cards.find(c => (c.getAttribute("data-search") || "").includes(needle));
@@ -178,8 +166,12 @@
 
     root.querySelectorAll(".settings-nav-btn").forEach(btn => {
       btn.addEventListener("click", () => {
+        const was = this._settingsSection;
         this._settingsSection = btn.getAttribute("data-settings-section");
         this._settingsSearch = "";
+        // Health & Diagnostics is not a settings card: draw it (or take it
+        // away) with a full redraw.
+        if ([was, this._settingsSection].some(k => NovaPanel.SETTINGS_GROUPS.find(g => g.id === k)?.extra)) { this._render(); return; }
         this._applySettingsFilter();
         root.querySelectorAll(".settings-nav-btn").forEach(b =>
           b.classList.toggle("active", b === btn));
@@ -462,7 +454,7 @@
         rateLimitInput.value = v;
         await this._rawSaveConfig("classifier_rate_limit", v);
         await this._fetchLiveData();
-        if (this._currentTab === "settings") this._render();
+        if (this._shows("settings")) this._render();
       });
     }
 
@@ -531,7 +523,7 @@
       firstReads.push(this._fetchDocLibrary({ render: false }), this._fetchVectorBackend({ render: false }));
     }
     if (firstReads.length) {
-      Promise.all(firstReads).then(() => { if (this._currentTab === "settings") this._render(); });
+      Promise.all(firstReads).then(() => { if (this._shows("settings")) this._render(); });
     }
     this._wireDocLibrary();
     const bioToggle = root.getElementById("newBioToggle");
@@ -722,7 +714,7 @@
     // reason, since the dashboard never calls this helper anyway. Broadened
     // from "settings" only so Intrusion's own cfg-field/toggle-btn fields
     // (which reuse this same generic autosave) actually refresh.
-    if (this._currentTab !== "dashboard") this._render();
+    if (!this._shows("dashboard")) this._render();
   }
 
   _applySettingsFilter() {
@@ -733,5 +725,8 @@
       const matchesGroup = !q && card.getAttribute("data-settings-group") === this._settingsSection;
       const matchesSearch = q && (card.getAttribute("data-search") || "").includes(q);
       card.hidden = !(matchesGroup || matchesSearch);
+    });
+    root.querySelectorAll(".setup-extra").forEach(box => {
+      box.hidden = !!q || box.getAttribute("data-setup-section") !== this._settingsSection;
     });
   }

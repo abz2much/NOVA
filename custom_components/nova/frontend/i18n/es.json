@@ -81,7 +81,6 @@
   "Learned Patterns": "Patrones aprendidos",
   "Lights": "Luces",
   "Local Decisions": "Decisiones locales",
-  "Logs": "Registros",
   "Main Agent": "Agente principal",
   "Master switch — all proactive speech": "Interruptor principal — todo el habla proactiva",
   "Memory": "Memoria",
@@ -149,7 +148,6 @@
   "SearXNG URL": "URL de SearXNG",
   "Sentinel": "Centinela",
   "Sentinel Rules": "Reglas del centinela",
-  "Settings": "Ajustes",
   "Spoken 24h": "Hablado 24h",
   "Status": "Estado",
   "Status Dump": "Volcado de estado",
@@ -1377,5 +1375,11 @@
   "for the camera that sees where parcels are left": "para la cámara que ve dónde se dejan los paquetes",
   "only the cameras set to check for parcels below": "solo las cámaras de abajo configuradas para buscar paquetes",
   "Uses its own package sensors": "Usa sus propios sensores de paquetes",
-  "Undo": "Deshacer"
+  "Undo": "Deshacer",
+  "Needs you": "Te necesita",
+  "Activity": "Actividad",
+  "Knowledge": "Conocimiento",
+  "Setup": "Configuración",
+  "Health & Diagnostics": "Estado y diagnóstico",
+  "Menu": "Menú"
 }

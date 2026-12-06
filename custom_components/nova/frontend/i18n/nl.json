@@ -81,7 +81,6 @@
   "Learned Patterns": "Geleerde patronen",
   "Lights": "Verlichting",
   "Local Decisions": "Lokale beslissingen",
-  "Logs": "Logboeken",
   "Main Agent": "Hoofdagent",
   "Master switch — all proactive speech": "Hoofdschakelaar — alle proactieve spraak",
   "Memory": "Geheugen",
@@ -149,7 +148,6 @@
   "SearXNG URL": "SearXNG-URL",
   "Sentinel": "Wachter",
   "Sentinel Rules": "Wachterregels",
-  "Settings": "Instellingen",
   "Spoken 24h": "Gesproken 24u",
   "Status": "Status",
   "Status Dump": "Statusdump",
@@ -1377,5 +1375,11 @@
   "for the camera that sees where parcels are left": "voor de camera die ziet waar pakketten worden neergezet",
   "only the cameras set to check for parcels below": "alleen de camera's hieronder die op pakketten controleren",
   "Uses its own package sensors": "Gebruikt de eigen pakketsensoren",
-  "Undo": "Ongedaan maken"
+  "Undo": "Ongedaan maken",
+  "Needs you": "Wacht op jou",
+  "Activity": "Activiteit",
+  "Knowledge": "Kennis",
+  "Setup": "Instellen",
+  "Health & Diagnostics": "Status & diagnose",
+  "Menu": "Menu"
 }

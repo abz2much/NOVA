@@ -44,7 +44,7 @@
     this._core = c;
     const frame = now => {
       c.raf = null;
-      if (c.stopped || !canvas.isConnected || this._currentTab !== "dashboard") { this._coreStop(); return; }
+      if (c.stopped || !canvas.isConnected || !this._shows("dashboard")) { this._coreStop(); return; }
       if (!document.hidden) this._coreFrame(now);
       if (this._reduceMotion) return;
       c.raf = requestAnimationFrame(frame);

@@ -17,15 +17,9 @@
     this._wire();
     this._initCore();
     this._renderData();
-    if (this._currentTab === "dashboard") { this._presentStart(); this._orbitWire(); this._dockWire(); this._arcsStop(); this._arcsStart(); }
+    if (this._shows("dashboard")) { this._presentStart(); this._orbitWire(); this._dockWire(); this._arcsStop(); this._arcsStart(); }
     this._a11y(root);
     this._drawNotice();
-    // On a phone the tabs scroll sideways: centre the open one. The row's own
-    // scroll is set, so the page itself never moves.
-    const nav = root.querySelector(".top-nav"), open = root.querySelector(".nav-tab.active");
-    if (nav && open && nav.scrollWidth > nav.clientWidth) {
-      nav.scrollLeft = Math.max(0, open.offsetLeft - nav.offsetLeft - (nav.clientWidth - open.offsetWidth) / 2);
-    }
     this._focusRestore(root, focus);
   }
 
@@ -185,7 +179,6 @@
   }
 
   _html() {
-    const tab = this._currentTab;
     return `
       <style>${this._css()}</style>
       <div class="wrap">
@@ -194,25 +187,16 @@
             <div class="brand-mark"></div>
             <div>
               <div class="brand-name">Nova</div>
-              <div class="brand-tag">${tab === "settings" ? "Settings" : tab === "logs" ? "Logs" : tab === "memory" ? "Memory" : tab === "diagnostics" ? "Diagnostics" : tab === "intrusion" ? "Intrusion" : tab === "faces" ? "Faces" : tab === "suggestions" ? "Suggestions" : tab === "energy" ? "Energy" : tab === "chat" ? "Chat" : "Command Center"}</div>
+              <div class="brand-tag">${this._esc(this._place().label)}</div>
             </div>
           </div>
           <button class="lockdown-control" id="lockdownControl" hidden></button>
-          <nav class="top-nav">
-            <button class="nav-tab${tab === "dashboard" ? " active" : ""}" data-tab="dashboard">Command Center</button>
-            <button class="nav-tab${tab === "intrusion" ? " active" : ""}" data-tab="intrusion">Intrusion</button>
-            <button class="nav-tab${tab === "chat" ? " active" : ""}" data-tab="chat">Chat</button>
-            <button class="nav-tab${tab === "faces" ? " active" : ""}" data-tab="faces">Faces</button>
-            <button class="nav-tab${tab === "suggestions" ? " active" : ""}" data-tab="suggestions">Suggestions</button>
-            <button class="nav-tab${tab === "settings" ? " active" : ""}" data-tab="settings">Settings</button>
-            <button class="nav-tab${tab === "logs" ? " active" : ""}" data-tab="logs">Logs</button>
-            <button class="nav-tab${tab === "diagnostics" ? " active" : ""}" data-tab="diagnostics">Diagnostics</button>
-            <button class="nav-tab${tab === "memory" ? " active" : ""}" data-tab="memory">Memory</button>
-            <button class="nav-tab${tab === "energy" ? " active" : ""}" data-tab="energy">Energy</button>
-          </nav>
         </div>
-
-        ${tab === "settings" ? this._htmlSettings() : tab === "logs" ? this._htmlLogs() : tab === "memory" ? this._htmlMemory() : tab === "diagnostics" ? this._htmlDiagnostics() : tab === "intrusion" ? this._htmlIntrusion() : tab === "faces" ? this._htmlFaces() : tab === "suggestions" ? this._htmlSuggestions() : tab === "energy" ? this._htmlEnergy() : tab === "chat" ? this._htmlChat() : this._htmlDashboard()}
+        <div class="place-shell">${this._navHtml()}
+          <main class="place-main" id="placeMain">
+        ${this._placeBodyHtml()}
+          </main>
+        </div>
 
         <div class="footnote">NOVA COMMAND CENTER</div>
         <div class="nova-notice" id="novaNotice" role="status" aria-live="polite" hidden></div>

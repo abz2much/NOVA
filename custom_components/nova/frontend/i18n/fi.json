@@ -81,7 +81,6 @@
   "Learned Patterns": "Opitut kaavat",
   "Lights": "Valot",
   "Local Decisions": "Paikalliset päätökset",
-  "Logs": "Lokit",
   "Main Agent": "Pääagentti",
   "Master switch — all proactive speech": "Pääkytkin — kaikki ennakoiva puhe",
   "Memory": "Muisti",
@@ -149,7 +148,6 @@
   "SearXNG URL": "SearXNG-URL",
   "Sentinel": "Sentinel",
   "Sentinel Rules": "Sentinel-säännöt",
-  "Settings": "Asetukset",
   "Spoken 24h": "Puhuttu 24 h",
   "Status": "Tila",
   "Status Dump": "Tilavedos",
@@ -1377,5 +1375,11 @@
   "for the camera that sees where parcels are left": "kameralle, joka näkee, minne paketit jätetään",
   "only the cameras set to check for parcels below": "vain alla pakettien etsintään asetetut kamerat",
   "Uses its own package sensors": "Käyttää omia pakettiantureitaan",
-  "Undo": "Kumoa"
+  "Undo": "Kumoa",
+  "Needs you": "Odottaa sinua",
+  "Activity": "Toiminta",
+  "Knowledge": "Tieto",
+  "Setup": "Asetukset ja tila",
+  "Health & Diagnostics": "Kunto ja diagnostiikka",
+  "Menu": "Valikko"
 }

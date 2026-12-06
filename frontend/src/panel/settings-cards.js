@@ -291,7 +291,7 @@
       this._providerActivity = activity.days || [];
       this._providerCurrency = activity.currency || "$";
     } catch (_) { this._providerActivity = null; }
-    if (this._currentTab === "diagnostics") this._render();
+    if (this._shows("diagnostics")) this._render();
   }
 
   _diagStatusCls(st) {

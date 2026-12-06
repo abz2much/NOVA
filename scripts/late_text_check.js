@@ -10,7 +10,7 @@
 const { window, hass } = require("./smoke_panel.js");
 
 const FAKE = {
-  "Memory": "XX Memory",   // control: drawn at the first render, so it works already
+  "Chat": "XX Chat",   // control: a place name drawn at the first render, so it works already
   "No spoken messages recorded yet.": "XX no spoken messages",
   "Waiting for confirmation": "XX waiting",
   "No residents yet. Add the people who live here.": "XX no residents",
@@ -37,8 +37,11 @@ const text = root => root.textContent || "";
   await wait(250);
   const root = el.shadowRoot;
   checks.push(["control: the fake language loaded (a first render label is translated)",
-    [...root.querySelectorAll(".nav-tab")].some(t => t.textContent.trim() === "XX Memory")]);
-  const tab = async name => { root.querySelector(`.nav-tab[data-tab="${name}"]`).click(); await wait(400); };
+    [...root.querySelectorAll(".nav-tab")].some(t => t.textContent.trim() === "XX Chat")]);
+  // 9.0.0: old tab names open the place that now shows them.
+  const PLACE = { logs: "activity", memory: "knowledge", faces: "security", intrusion: "security",
+    suggestions: "needs", settings: "setup", dashboard: "home" };
+  const tab = async name => { root.querySelector(`.nav-tab[data-tab="${PLACE[name] || name}"]`).click(); await wait(400); };
 
   // Logs: the spoken history list is drawn after its data arrives.
   await tab("logs");

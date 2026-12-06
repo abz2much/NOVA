@@ -431,7 +431,6 @@
   "Loading…": "正在加载…",
   "Local Decisions": "本地决策",
   "Local triage — sees telemetry and decides what deserves deeper reasoning": "本地分诊——查看遥测数据并决定哪些值得深入推理",
-  "Logs": "日志",
   "Lot: {area}": "地块：{area}",
   "MISSING": "缺失",
   "MODE": "MODE",
@@ -705,7 +704,6 @@
   "Service tests": "服务测试",
   "Set an alert destination": "设置警报接收位置",
   "Set up voice (optional)": "设置语音（可选）",
-  "Settings": "设置",
   "Setup Doctor": "设置医生",
   "Setup Doctor needs a Home Assistant admin account.": "设置医生需要 Home Assistant 管理员账户。",
   "Setup checks": "设置检查",
@@ -1372,5 +1370,11 @@
   "for the camera that sees where parcels are left": "用于能看到包裹放置位置的摄像头",
   "only the cameras set to check for parcels below": "仅限下方设为检查包裹的摄像头",
   "Uses its own package sensors": "使用自己的包裹传感器",
-  "Undo": "撤销"
+  "Undo": "撤销",
+  "Needs you": "待你处理",
+  "Activity": "活动",
+  "Knowledge": "知识",
+  "Setup": "设置与状态",
+  "Health & Diagnostics": "健康与诊断",
+  "Menu": "菜单"
 }

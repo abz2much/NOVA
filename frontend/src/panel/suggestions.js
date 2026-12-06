@@ -217,7 +217,7 @@
       const result = await this._hass.callWS({ type: "nova/list_automation_trials" });
       this._automationTrials = result.trials || [];
     } catch (_) { this._automationTrials = null; }
-    if (this._currentTab === "suggestions") this._render();
+    if (this._shows("suggestions")) this._render();
   }
 
   async _fetchAutomationInventory() {
@@ -227,7 +227,7 @@
         type: "nova/list_automation_inventory",
       });
     } catch (_) { this._automationInventory = null; }
-    if (this._currentTab === "suggestions") this._render();
+    if (this._shows("suggestions")) this._render();
   }
 
   async _submitAutomationTrialFeedback(trialId, verdict) {

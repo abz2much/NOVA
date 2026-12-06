@@ -219,7 +219,7 @@
     try {
       this._hazard = await this._hass.callWS({ type: "nova/hazard", action: "status" });
     } catch (_) { this._hazard = null; }
-    if (render && this._currentTab === "settings") this._render();
+    if (render && this._shows("settings")) this._render();
   }
 
   _hazardMonitorCardBody() {
@@ -959,7 +959,7 @@
     try {
       this._bio = await this._hass.callWS({ type: "nova/biometrics", action: "status" });
     } catch (_) { this._bio = { error: true }; }
-    if (render && this._currentTab === "settings") this._render();
+    if (render && this._shows("settings")) this._render();
   }
 
   _wellbeingContextCardBody() {
@@ -1021,7 +1021,7 @@
     try {
       this._docLib = await this._hass.callWS({ type: "nova/documents", action: "status" });
     } catch (_) { this._docLib = { error: true }; }
-    if (render && this._currentTab === "settings") this._render();
+    if (render && this._shows("settings")) this._render();
   }
 
   async _fetchVectorBackend({ render = true } = {}) {
@@ -1029,7 +1029,7 @@
     try {
       this._vecbk = await this._hass.callWS({ type: "nova/semantic_search", action: "status" });
     } catch (_) { this._vecbk = { error: true }; }
-    if (render && this._currentTab === "settings") this._render();
+    if (render && this._shows("settings")) this._render();
   }
 
   _renderDocLibraryList() {

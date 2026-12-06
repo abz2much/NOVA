@@ -81,7 +81,6 @@
   "Learned Patterns": "Naučené vzory",
   "Lights": "Světla",
   "Local Decisions": "Místní rozhodnutí",
-  "Logs": "Protokoly",
   "Main Agent": "Hlavní agent",
   "Master switch — all proactive speech": "Hlavní vypínač — veškerá proaktivní řeč",
   "Memory": "Paměť",
@@ -149,7 +148,6 @@
   "SearXNG URL": "URL SearXNG",
   "Sentinel": "Sentinel",
   "Sentinel Rules": "Pravidla Sentinel",
-  "Settings": "Nastavení",
   "Spoken 24h": "Vysloveno 24 h",
   "Status": "Stav",
   "Status Dump": "Výpis stavu",
@@ -1377,5 +1375,11 @@
   "for the camera that sees where parcels are left": "pro kameru, která vidí, kam se balíky odkládají",
   "only the cameras set to check for parcels below": "jen kamery níže nastavené na hledání balíků",
   "Uses its own package sensors": "Používá vlastní senzory balíků",
-  "Undo": "Zpět"
+  "Undo": "Zpět",
+  "Needs you": "Čeká na vás",
+  "Activity": "Aktivita",
+  "Knowledge": "Znalosti",
+  "Setup": "Nastavení a stav",
+  "Health & Diagnostics": "Stav a diagnostika",
+  "Menu": "Nabídka"
 }
