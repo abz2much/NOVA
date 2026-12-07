@@ -82,6 +82,9 @@ change how chatty it is.
     turns an AC's fan off, and the AC itself shows off a moment later);
   - a daily routine an enabled automation already carries out at about that
     time (within 30 minutes) on that device.
+
+  What Nova learned from these before is removed at the next analysis:
+  waiting suggestions, routines and observed facts. Facts you told Nova stay.
 - When you approve one, Nova checks it with Home Assistant's own validator,
   writes it safely, and confirms it loaded. Knowledge's Created by Nova
   card then shows whether it actually runs.

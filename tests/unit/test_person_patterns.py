@@ -301,3 +301,16 @@ def test_pruning_keeps_the_record_of_a_forgotten_routine(pp, db):
     _age(db, gone, 45)
     assert pp.prune("time_routine", db_path=db) == 0
     assert len(_rows(db)) == 1
+
+
+def test_noise_routines_go_by_entity_or_by_exact_key(pp, db):
+    """9.4.0: a self-timed spotlight's routines all go; a routine an automation
+    carries out goes only at that hour."""
+    for hour in (18, 19):
+        pp.store("abi", "time_routine", f"Driveway {hour}", db_path=db,
+                 key=f"light.driveway|on|{hour}")
+    pp.store("abi", "time_routine", "AC off 7", db_path=db, key="climate.ac|off|7")
+    pp.store("abi", "time_routine", "AC heat 21", db_path=db, key="climate.ac|heat|21")
+    assert pp.remove_noise(entities={"light.driveway"}, keys={"climate.ac|off|7"},
+                           db_path=db) == 3
+    assert [r["description"] for r in pp.read(db_path=db)] == ["AC heat 21"]

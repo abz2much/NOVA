@@ -6,7 +6,7 @@
   - Home Assistant's own housekeeping, such as the nightly backup and updates;
   - changes an automation makes when the device reports them back with no link to the automation: up to 90 seconds after the automation acts on that entity or on another entity of the same device;
   - daily routines an enabled automation already carries out at about that time (within 30 minutes) on that device. This also applies to history Nova has already collected.
-- Waiting suggestions that are now left out are retired on the next analysis.
+- What Nova already learned from these is removed at the next analysis: waiting suggestions are retired, and the routines and observed facts they made are deleted. A device's own timer or housekeeping loses every routine of that entity; a routine an automation carries out loses only that one. Facts you told Nova are never touched.
 
 ## [9.3.0] Approve suggestions from your phone
 

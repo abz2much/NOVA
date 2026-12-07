@@ -153,15 +153,19 @@ def drop_noise(patterns: list, *, housekeeping: set, self_timed_ids: set,
     dropped = {"self_timed": 0, "housekeeping": 0, "automated": 0}
     for pattern in patterns:
         target = acted_on(pattern)
+        reason = None
         if any(e in housekeeping for e in (pattern.entity_ids or [])):
-            dropped["housekeeping"] += 1
+            reason = "housekeeping"
         elif target and target in self_timed_ids:
-            dropped["self_timed"] += 1
+            reason = "self_timed"
         elif (target and pattern.pattern_type == "time_routine"
               and pattern.details.get("hour") is not None
               and scheduled(target, pattern.details["hour"],
                             pattern.details.get("minute") or 0, schedule)):
-            dropped["automated"] += 1
-        else:
+            reason = "automated"
+        if reason is None:
             kept.append(pattern)
+            continue
+        dropped[reason] += 1
+        pattern.details["not_habit"] = reason   # what to clean up after it
     return kept, dropped

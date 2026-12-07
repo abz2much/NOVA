@@ -730,3 +730,26 @@ def test_a_spotlight_on_its_own_timer_is_read_from_history_and_dropped(pa, load,
     kept = analyzer._drop_noise(conn, [routine("light.driveway"), routine("light.kitchen")], {})
     assert [p.entity_ids[0] for p in kept] == ["light.kitchen"]
     assert analyzer._noise_dropped["self_timed"] == 1
+
+
+def test_noise_already_learned_is_removed(pa, load, monkeypatch):
+    """9.4.0: routines and observed facts from noise go at the next analysis."""
+    models = load("automation.models")
+    knowledge, people = load("knowledge"), load("person_patterns")
+    facts, routines = [], []
+    monkeypatch.setattr(knowledge, "forget_observed",
+                        lambda key, subject=None: facts.append((subject, key)) or 1)
+    monkeypatch.setattr(people, "remove_noise",
+                        lambda entities, keys, db_path=None: routines.append((entities, keys)) or 1)
+
+    def routine(entity, hour, state, reason, name):
+        return models.DetectedPattern("time_routine", entity, [entity], 0.9, 20, details={
+            "hour": hour, "minute": 0, "state": state, "not_habit": reason,
+            "names": {entity: name}})
+    analyzer = pa.PatternAnalyzer()
+    analyzer._forget_noise([
+        routine("light.driveway", 18, "on", "self_timed", "Driveway Light"),
+        routine("climate.room_ac", 7, "off", "automated", "Room AC")])
+    assert ("household", "Driveway Light turns on") in facts
+    assert ("household", "Room AC turns off") in facts
+    assert routines == [({"light.driveway"}, {"climate.room_ac|off|7"})]

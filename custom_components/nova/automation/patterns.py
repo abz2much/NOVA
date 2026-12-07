@@ -498,6 +498,7 @@ class PatternAnalyzer:
     def __init__(self):
         self._last_analysis: float = 0.0
         self._noise_dropped: dict = {}
+        self._noise_patterns: list = []
         self._last_result: dict = {}
         self._last_patterns: list[DetectedPattern] = []
         self._db = _db_path()
@@ -634,6 +635,8 @@ class PatternAnalyzer:
         # The most reliable routines and commands also become observed facts
         # (the Memory tab marks them ~), owned by one person when theirs alone.
         facts = await hass.async_add_executor_job(self._promote_to_knowledge, patterns)
+        # What was learned before from noise (9.4.0) is removed.
+        await hass.async_add_executor_job(self._forget_noise, list(self._noise_patterns))
         # A pending suggestion this pass no longer supports (not found, under
         # the bar, or not automatable) is retired: hidden, and pending again
         # if found later. Only for detectors that completed this pass.
@@ -848,7 +851,7 @@ class PatternAnalyzer:
             _LOGGER.debug("Pattern noise filter skipped: %s", exc)
         finally:
             conn.close()
-        for pattern in found:
+        for pattern in found + self._noise_patterns:
             names = self._names_for(pattern)
             if names:
                 pattern.details["names"] = names
@@ -875,7 +878,38 @@ class PatternAnalyzer:
             found, housekeeping=set(noise_ctx.get("housekeeping") or ()),
             self_timed_ids=timed, schedule=noise_ctx.get("schedule") or {})
         self._noise_dropped = dropped
+        self._noise_patterns = [p for p in found if p not in kept]
         return kept
+
+    def _forget_noise(self, dropped: list) -> None:
+        """Remove the observed facts and person routines that noise left
+        before 9.4.0. A device's own timer or housekeeping loses every routine
+        of that entity; a routine an automation carries out loses only that
+        one. Stated facts are never touched. Synchronous: executor only."""
+        from .. import knowledge, person_patterns
+        from ..cognitive import routines
+        from . import noise
+        entities: set = set()
+        keys: set = set()
+        for pattern in dropped:
+            for legacy in (False, True):
+                try:
+                    fact = self._fact_for(pattern, legacy=legacy)
+                except Exception:
+                    fact = None
+                if fact:
+                    knowledge.forget_observed(fact[2], subject=fact[0])
+            target = noise.acted_on(pattern)
+            if not target:
+                continue
+            if pattern.details.get("not_habit") == "automated":
+                key = routines.routine_key(pattern.pattern_type, target, pattern.details)
+                if key:
+                    keys.add(key)
+            else:
+                entities.add(target)
+        if entities or keys:
+            person_patterns.remove_noise(entities=entities, keys=keys, db_path=self._db)
 
     def _automation_match(self, hass, pattern: DetectedPattern) -> dict:
         """How the automation this pattern would become compares with the
