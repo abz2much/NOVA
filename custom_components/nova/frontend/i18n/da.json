@@ -369,9 +369,7 @@
   "Nothing yet.": "Intet endnu.",
   "Nova's anticipation alerts are judged by the current path and, in shadow, by the new one. The new path sends nothing until you switch it on for a pattern.": "Novas forventningsvarsler vurderes af den nuværende vej og, i skyggetilstand, af den nye. Den nye vej sender intet, før du slår den til for et mønster.",
   "Patterns": "Mønstre",
-  "READY TO SWITCH": "KLAR TIL SKIFT",
   "Routine start": "Rutinestart",
-  "SHADOW": "SKYGGE",
   "Usual activity": "Sædvanlig aktivitet",
   "You rated the last two of these Not helpful. Stop this pattern? Only this one stops, and you can restart it here.": "Du vurderede de sidste to af disse som Ikke nyttig. Stop dette mønster? Kun dette stopper, og du kan genstarte det her.",
   "since {date}": "siden {date}",
@@ -1435,5 +1433,9 @@
   "Send suggestions to my phone": "Send forslag til min telefon",
   "Stop Always": "Slå Always fra",
   "administrators get new suggestions with Approve, Always and Reject buttons, and Undo after an install": "administratorer får nye forslag med knapperne Approve, Always og Reject og Undo efter en installation",
-  "Saves energy": "Sparer energi"
+  "Saves energy": "Sparer energi",
+  "New path decides": "Ny vej bestemmer",
+  "Ready to switch": "Klar til at skifte",
+  "Stopped by you": "Stoppet af dig",
+  "around {time}": "omkring {time}"
 }

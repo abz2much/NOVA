@@ -329,6 +329,24 @@
         .new-decision-row .new-log-msg{grid-column:1 / -1;grid-row:3}
       }
 
+      /* Activity, Shadow: one row per pattern. Text on the left, buttons on
+         the right; below 820px (or when HA says narrow) the buttons go under. */
+      .shadow-row{display:flex;align-items:center;gap:8px 16px;padding:12px 8px;border-bottom:1px solid var(--line-soft)}
+      .shadow-main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:4px}
+      .shadow-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+      .shadow-kind{font-size:var(--t-sm);font-weight:600;color:var(--ink)}
+      .shadow-state{font-size:var(--t-cap);padding:2px 8px;border-radius:999px;border:1px solid var(--line-soft);background:var(--surface-2);color:var(--ink-dim);white-space:nowrap}
+      .shadow-msg{font-size:var(--t-sm);color:var(--ink);overflow-wrap:anywhere}
+      .shadow-meta{font-size:var(--t-cap);color:var(--ink-dim)}
+      .shadow-actions{flex:0 0 auto;display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+      .new-shadow-choice{white-space:nowrap;min-height:44px}
+      @media (max-width:819px){
+        .shadow-row{flex-direction:column;align-items:stretch}
+        .shadow-actions{justify-content:flex-start}
+      }
+      .wrap.narrow .shadow-row{flex-direction:column;align-items:stretch}
+      .wrap.narrow .shadow-actions{justify-content:flex-start}
+
       /* Places (9.0.0): the side rail beside the page from 820px up. */
       .skip-link{position:absolute;left:12px;top:-60px;z-index:10;background:var(--surface);color:var(--ink);border:1px solid var(--gold);border-radius:var(--r-ctl);padding:10px 14px;font-size:var(--t-sm);font-weight:600;text-decoration:none}
       .skip-link:focus{top:12px}

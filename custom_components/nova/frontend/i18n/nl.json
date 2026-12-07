@@ -1192,9 +1192,7 @@
   "Nothing yet.": "Nog niets.",
   "Nova's anticipation alerts are judged by the current path and, in shadow, by the new one. The new path sends nothing until you switch it on for a pattern.": "Nova's anticipatiemeldingen worden beoordeeld door het huidige pad en, in de schaduw, door het nieuwe. Het nieuwe pad verstuurt niets tot je het voor een patroon inschakelt.",
   "Patterns": "Patronen",
-  "READY TO SWITCH": "KLAAR OM OVER TE STAPPEN",
   "Routine start": "Begin van routine",
-  "SHADOW": "SCHADUW",
   "Usual activity": "Gebruikelijke activiteit",
   "You rated the last two of these Not helpful. Stop this pattern? Only this one stops, and you can restart it here.": "Je hebt de laatste twee hiervan als Niet nuttig beoordeeld. Dit patroon stoppen? Alleen dit stopt, en je kunt het hier opnieuw starten.",
   "since {date}": "sinds {date}",
@@ -1435,5 +1433,9 @@
   "Send suggestions to my phone": "Suggesties naar mijn telefoon sturen",
   "Stop Always": "Always stoppen",
   "administrators get new suggestions with Approve, Always and Reject buttons, and Undo after an install": "beheerders krijgen nieuwe suggesties met de knoppen Approve, Always en Reject, en Undo na een installatie",
-  "Saves energy": "Bespaart energie"
+  "Saves energy": "Bespaart energie",
+  "New path decides": "Nieuw pad beslist",
+  "Ready to switch": "Klaar om over te stappen",
+  "Stopped by you": "Door jou gestopt",
+  "around {time}": "rond {time}"
 }

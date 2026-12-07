@@ -325,33 +325,54 @@
     }[kind] || kind || "Pattern";
   }
 
+  // Two routine patterns can share one sentence and differ only by the hour,
+  // which is the last part of their key (routine:<who>:<entity>|<state>|<hour>).
+  _shadowHour(p, lang) {
+    const m = p.kind === "anticipation_routine" && /\|(\d{1,2})$/.exec(String(p.pattern_key || ""));
+    const hour = m ? Number(m[1]) : NaN;
+    if (!(hour >= 0 && hour <= 23)) return "";
+    const time = new Date(2000, 0, 1, hour).toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });
+    return this._tHtml("around {time}", { time: this._esc(time) });
+  }
+
   _renderShadow() {
     const root = this.shadowRoot;
     const data = this._shadow || {};
     const patterns = data.patterns || [];
-    const btn = (key, choice, label) =>
-      `<button class="mode-chip new-shadow-choice" data-key="${this._esc(key)}" data-choice="${choice}">${label}</button>`;
+    // data-slot names the button's place in its row and stays the same when
+    // the pattern switches, so keyboard focus survives the redraw.
+    const btn = (key, choice, label, slot) =>
+      `<button class="mode-chip new-shadow-choice" data-key="${this._esc(key)}" data-slot="${slot}" data-choice="${choice}">${label}</button>`;
     const asks = patterns.filter(p => p.ask_stop);
     const asksEl = root?.getElementById("shadowAsks");
     if (asksEl) this._setHtml(asksEl, asks.map(p => `
       <div class="panel" style="margin:8px 0">
         <div class="toggle-desc">${this._tHtml("You rated the last two of these Not helpful. Stop this pattern? Only this one stops, and you can restart it here.")}</div>
         <div class="cfg-row"><label>${this._esc(this._shadowKind(p.kind))}</label><span>${this._esc(p.example || p.pattern_key)}</span></div>
-        <div class="mode-grid">${btn(p.pattern_key, "stop", "Stop it")}${btn(p.pattern_key, "keep", "Keep it")}</div>
+        <div class="mode-grid">${btn(p.pattern_key, "stop", "Stop it", "ask-stop")}${btn(p.pattern_key, "keep", "Keep it", "ask-keep")}</div>
       </div>`).join(""));
     const pEl = root?.getElementById("shadowPatterns");
     if (pEl) this._setHtml(pEl, patterns.length ? patterns.map(p => {
-      const state = p.stopped ? "STOPPED BY YOU" : p.active ? "NEW PATH DECIDES" : p.ready ? "READY TO SWITCH" : "SHADOW";
+      const state = p.stopped ? this._tHtml("Stopped by you") : p.active ? this._tHtml("New path decides")
+        : p.ready ? this._tHtml("Ready to switch") : this._tHtml("Shadow");
       const actions = [
-        p.stopped ? btn(p.pattern_key, "restart", "Restart") : "",
-        p.active ? btn(p.pattern_key, "deactivate", "Back to current")
-          : (p.ready && !p.stopped ? btn(p.pattern_key, "activate", "Switch to new") : ""),
+        p.stopped ? btn(p.pattern_key, "restart", "Restart", "restart") : "",
+        p.active ? btn(p.pattern_key, "deactivate", "Back to current", "switch")
+          : (p.ready && !p.stopped ? btn(p.pattern_key, "activate", "Switch to new", "switch") : ""),
       ].join("");
-      return `<div class="new-log-entry">
-          <span class="new-log-cat">${this._esc(this._shadowKind(p.kind))}</span>
-          <span class="new-log-msg">${this._esc(p.example || p.pattern_key)}<br><small>${this._tHtml("{agree} of {n} verdicts agree", { agree: this._esc(p.agree), n: this._esc(p.decisions) })}${p.first_ts ? " · " + this._tHtml("since {date}", { date: this._esc(new Date(p.first_ts * 1000).toLocaleDateString()) }) : ""}</small></span>
-          <span class="diag-idle">${state}</span>
-          <span>${actions}</span>
+      const lang = this._resolveUiLang();
+      const meta = [
+        this._tHtml("{agree} of {n} verdicts agree", { agree: this._esc(p.agree), n: this._esc(p.decisions) }),
+        p.first_ts ? this._tHtml("since {date}", { date: this._esc(new Date(p.first_ts * 1000).toLocaleDateString(lang)) }) : "",
+        this._shadowHour(p, lang),
+      ].filter(Boolean).join(" · ");
+      return `<div class="shadow-row">
+          <div class="shadow-main">
+            <div class="shadow-head"><span class="shadow-kind">${this._esc(this._shadowKind(p.kind))}</span><span class="shadow-state">${state}</span></div>
+            <div class="shadow-msg">${this._esc(p.example || p.pattern_key)}</div>
+            <div class="shadow-meta">${meta}</div>
+          </div>
+          ${actions ? `<div class="shadow-actions">${actions}</div>` : ""}
         </div>`;
     }).join("") + `<div class="toggle-desc" style="margin:8px 0">${this._tHtml("A pattern can switch to the new path after {days} days and {n} comparisons.", { days: this._esc(data.min_days), n: this._esc(data.min_decisions) })}</div>`
       : `<div class="stub-body">No anticipation alerts compared yet.</div>`);

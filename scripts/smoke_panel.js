@@ -6011,6 +6011,61 @@ if (require.main === module) setTimeout(async () => {
     checks.push(["phone: appliance rows stack instead of five squeezed columns",
       /grid-template-columns:1fr 1fr/.test(phoneRows.body) && baseRows >= 0 && phoneRows.at > baseRows]);
 
+    // Activity, Shadow: each pattern has its own row (title and chip, the
+    // message at full width, small stats), not the narrow log line grid.
+    {
+      const noon = Date.UTC(2026, 10, 23, 12) / 1000;
+      const pat = (key, extra) => ({ pattern_key: key, kind: "anticipation_routine", decisions: 20, agree: 20,
+        first_ts: noon, stopped: false, active: false, ready: true, ask_stop: false,
+        example: "Sam, you usually turn the porch light on around now.", ...extra });
+      const shadow = { min_days: 14, min_decisions: 10, recent: [], patterns: [
+        pat("routine:sam:switch.porch_light|on|18"),
+        pat("routine:sam:switch.porch_light|on|19"),
+        pat("presence_depart:person.sam:weekday:08:30", { kind: "anticipation_presence", ready: false,
+          example: "You usually leave around 08:30. It's 08:15 now." }),
+      ] };
+      const realWS = P._hass.callWS;
+      P._hass.callWS = async m => (m.type === "nova/convenience_status" ? JSON.parse(JSON.stringify(shadow)) : realWS(m));
+      P._uiStrings = { "Ready to switch": "XX ready", "Shadow": "XX shadow", "New path decides": "XX decides",
+        "Stopped by you": "XX stopped", "Switch to new": "XX switch" };
+      const realLang = P._resolveUiLang;
+      P._resolveUiLang = () => "en-GB";
+      P._logView = "shadow"; P._currentTab = toPlace(P, "logs"); P._render();
+      await new Promise(r => setTimeout(r, 60));
+      P._shadow = JSON.parse(JSON.stringify(shadow)); P._renderShadow();
+      const rows = Array.from(R.querySelectorAll("#shadowPatterns .shadow-row"));
+      const kindEl = rows[0]?.querySelector(".shadow-kind"), msgEl = rows[0]?.querySelector(".shadow-msg");
+      checks.push([`shadow: each pattern is its own row (${rows.length} of 3), not a log line grid`,
+        rows.length === 3 && !R.querySelector("#shadowPatterns .new-log-entry")]);
+      checks.push(["shadow: the kind and the message are separate blocks, so they cannot overlap",
+        !!kindEl && !!msgEl && !kindEl.contains(msgEl) && !msgEl.contains(kindEl)
+        && kindEl.parentElement !== msgEl.parentElement
+        && !/grid-template-columns:[^;}]*\d+px/.test((css.match(/\.shadow-row\{([^}]*)\}/) || [])[1] || "")]);
+      checks.push(["shadow: the buttons never wrap inside",
+        /white-space:nowrap/.test((css.match(/\.new-shadow-choice\{([^}]*)\}/) || [])[1] || "")]);
+      const chips = rows.map(r => r.querySelector(".shadow-state")?.textContent.trim());
+      checks.push([`shadow: the state goes through the translator (${chips.join(", ")})`,
+        chips[0] === "XX ready" && chips[2] === "XX shadow"]);
+      const meta = rows.map(r => r.querySelector(".shadow-meta")?.textContent || "");
+      checks.push([`shadow: the date follows the panel language (${meta[0]})`, (meta[0] || "").includes("23/11/2026")]);
+      checks.push([`shadow: two routines with the same sentence show their hour (${meta[0]} | ${meta[1]})`,
+        rows.length === 3 && meta[0] !== meta[1] && /18/.test(meta[0]) && /19/.test(meta[1])]);
+      const phone = mediaRuleAt("(max-width:819px)", ".shadow-row");
+      const base = css.search(/\n\s*\.shadow-row\{/);
+      const narrow = css.search(/\.wrap\.narrow \.shadow-row\{/);
+      checks.push(["phone: shadow rows stack their buttons under the text, after the main rule",
+        base >= 0 && phone.at > base && narrow > base && /flex-direction:column/.test(phone.body)]);
+      // Switching a pattern changes its button's choice; keyboard focus stays on it.
+      const sw = rows[0]?.querySelector(".new-shadow-choice");
+      sw?.focus();
+      P._shadow.patterns[0].active = true; P._renderShadow();
+      const now = R.activeElement;
+      checks.push([`shadow: focus stays on a pattern's button after it switches (${now?.getAttribute?.("data-choice")})`,
+        !!now && now.getAttribute("data-key") === "routine:sam:switch.porch_light|on|18"
+        && now.getAttribute("data-choice") === "deactivate"]);
+      P._resolveUiLang = realLang; P._uiStrings = null; P._hass.callWS = realWS; P._logView = "feed";
+    }
+
     // Every field outside search and chat has a label you can see, not only a
     // hint that disappears when you type.
     const exempt = new Set(["settingsSearch", "chatInput", "newLogSearch", "newDoclibSearch"]);
