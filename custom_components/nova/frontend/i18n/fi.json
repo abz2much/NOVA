@@ -1434,5 +1434,6 @@
   "Always: newer versions install without asking": "Always: uudemmat versiot asennetaan kysymättä",
   "Send suggestions to my phone": "Lähetä ehdotukset puhelimeeni",
   "Stop Always": "Lopeta Always",
-  "administrators get new suggestions with Approve, Always and Reject buttons, and Undo after an install": "ylläpitäjät saavat uudet ehdotukset painikkeilla Approve, Always ja Reject sekä asennuksen jälkeen Undo"
+  "administrators get new suggestions with Approve, Always and Reject buttons, and Undo after an install": "ylläpitäjät saavat uudet ehdotukset painikkeilla Approve, Always ja Reject sekä asennuksen jälkeen Undo",
+  "Saves energy": "Säästää energiaa"
 }

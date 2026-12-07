@@ -57,8 +57,8 @@ async def ws_security_trust(
     msg: dict[str, Any],
 ) -> None:
     try:
-        from .security.watch import trust_key
-        trusted = await hass.async_add_executor_job(trust_key, hass, msg["key"])
+        from .security.watch import async_trust_key
+        trusted = await async_trust_key(hass, msg["key"])
         connection.send_result(msg["id"], {"trusted": bool(trusted)})
     except Exception as exc:
         _LOGGER.exception("security_trust failed: %s", exc)
@@ -78,9 +78,9 @@ async def ws_security_snooze(
     msg: dict[str, Any],
 ) -> None:
     try:
-        from .security.watch import snooze_fid
+        from .security.watch import async_snooze_fid
         days = {"day": 1.0, "always": None, "off": 0}[msg["mode"]]
-        await hass.async_add_executor_job(snooze_fid, hass, msg["fid"], time.time(), days)
+        await async_snooze_fid(hass, msg["fid"], time.time(), days)
         connection.send_result(msg["id"], {"snoozed": True})
     except ValueError:
         connection.send_error(msg["id"], "security_snooze_refused",

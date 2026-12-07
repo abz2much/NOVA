@@ -118,6 +118,38 @@ def _has_template(value: Any) -> bool:
     return _is_template(value)
 
 
+# Keys of an action whose template can choose what it controls.
+_TARGET_KEYS = ("action", "service", "service_template", "target", "entity_id",
+                "device_id", "area_id", "floor_id", "label_id")
+_DATA_KEYS = ("data", "data_template")
+
+
+def _templated_target(config: Any) -> bool:
+    """True when a template in the actions can choose what is controlled:
+    the action itself, its target, or an entity, device or area given in
+    its data. A template in a message, a condition or a trigger cannot."""
+    canonical = canonical_config(config)
+    if canonical is None:
+        return True
+
+    def walk(node: Any) -> bool:
+        if isinstance(node, (list, tuple)):
+            return any(walk(item) for item in node)
+        if not isinstance(node, Mapping):
+            return False
+        for key in _TARGET_KEYS:
+            if key in node and _has_template(node[key]):
+                return True
+        for key in _DATA_KEYS:
+            data = node.get(key)
+            if isinstance(data, Mapping) and any(
+                    k in data and _has_template(data[k]) for k in _TARGET_KEYS[4:]):
+                return True
+        return any(walk(value) for key, value in node.items()
+                   if key not in _DATA_KEYS and isinstance(value, (Mapping, list, tuple)))
+    return walk(canonical.get("actions"))
+
+
 def _entity_values(value: Any) -> set[str]:
     """Literal entity ids only; a templated target is not an entity id."""
     values = _list(value)
@@ -190,11 +222,13 @@ def classify_result(candidate: Any, records: Iterable[Any]) -> MatchResult:
             overlaps.append(label)
             same_effect = True
             continue
-        # Only a fully inspectable, non-templated automation can help prove a
-        # candidate is new. A blueprint, a metadata-only record or a templated
-        # config is never ruled out: referenced_entities is not proof of
-        # completeness, and device and area references are not resolved here.
-        record_opaque = existing_fp is None or _has_template(canonical_config(raw))
+        # Only a fully inspectable automation can help prove a candidate is
+        # new. A blueprint, a metadata-only record, or one where a template
+        # can choose what it controls, is never ruled out: referenced_entities
+        # is not proof of completeness, and device and area references are
+        # not resolved here. A template elsewhere (a spoken message, a
+        # condition, a trigger) does not hide what it controls.
+        record_opaque = existing_fp is None or _templated_target(raw)
         refs = set(getattr(record, "referenced_entities", ()) or ())
         if record_opaque:
             unknown.append(label)

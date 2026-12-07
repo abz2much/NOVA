@@ -29,7 +29,18 @@ def patterns(load, monkeypatch):
 
 
 @pytest.fixture
-def quiet_run(core, patterns, monkeypatch):
+def phoned(load, monkeypatch):
+    """Each time new suggestions are sent to admins' phones, recorded."""
+    sent: list = []
+
+    async def after(hass):
+        sent.append(hass)
+    monkeypatch.setattr(load("automation.phone_approvals"), "async_after_analysis", after)
+    return sent
+
+
+@pytest.fixture
+def quiet_run(core, patterns, phoned, monkeypatch):
     """No AI review, no history import, and set_thresholds calls recorded
     instead of changing the shipped thresholds."""
     async def no_review(hass):
@@ -141,6 +152,7 @@ def _real_setup(core, patterns, monkeypatch, tmp_path, days: int):
     analyzer = patterns.PatternAnalyzer()
     analyzer._db = str(tmp_path / "patterns.db")
     monkeypatch.setattr(analyzer, "_promote_to_knowledge", lambda found: 0)
+    monkeypatch.setattr(analyzer, "_forget_stored_noise", lambda ctx: 0)
     monkeypatch.setattr(patterns, "get_analyzer", lambda: analyzer)
     return analyzer
 
@@ -169,3 +181,12 @@ async def test_twelve_days_in_a_real_store_runs_and_explains_itself(
     assert diagnostic["total_days"] == 12
     assert {s["entity_id"] for s in diagnostic["top_sources"]} == {
         "light.lamp", "light.hall", "light.porch"}
+
+
+async def test_a_manual_run_sends_new_suggestions_to_the_phone(
+        core, patterns, quiet_run, phoned, monkeypatch, fake_hass):
+    """Analyze now sends them as the scheduled analysis does (9.3.0 missed it)."""
+    monkeypatch.setattr(patterns, "get_analyzer", lambda: _StubAnalyzer(eligible=True))
+    monkeypatch.setattr(core._CORE, "state_logger", _stats_only(20, 5000))
+    await core.run_analysis_now(fake_hass)
+    assert phoned == [fake_hass]

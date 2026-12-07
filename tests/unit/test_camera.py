@@ -532,7 +532,9 @@ async def test_event_media_by_integration(cam, load, monkeypatch, fake_hass):
 
 def _devices(cam, monkeypatch, devices, entities):
     monkeypatch.setattr(cam, "dr", types.SimpleNamespace(
-        async_get=lambda h: types.SimpleNamespace(devices=devices)))
+        # HA 2026.10+: iterating registry.devices gives the entries; reading
+        # it as a mapping is deprecated and ends in 2027.9.
+        async_get=lambda h: types.SimpleNamespace(devices=list(devices.values()))))
     monkeypatch.setattr(cam, "er", types.SimpleNamespace(
         async_get=lambda h: types.SimpleNamespace(entities=entities)))
 

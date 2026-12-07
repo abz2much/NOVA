@@ -57,8 +57,8 @@ UNSAFE = [
     ("addon_unprotected", {"addons": [dict(SAFE["addons"][0], protected=False)]}, "high"),
     ("webhook_public", {"public_webhooks": ["automation.garage_webhook"]}, "medium"),
     ("trusted_networks_bypass_login", {"trusted_networks_bypass": True}, "medium"),
-    ("http_proxy_misconfigured", {"http": {"ip_ban_enabled": False, "threshold": -1}}, "medium"),
-    ("http_proxy_misconfigured", {"http": {"ip_ban_enabled": True, "threshold": -1}}, "low"),
+    ("ip_ban_off", {"http": {"ip_ban_enabled": False, "threshold": -1}}, "medium"),
+    ("ip_ban_off", {"http": {"ip_ban_enabled": True, "threshold": -1}}, "low"),
     ("discovered_unconfigured_device", {"discovered_flows": [{"handler": "shelly", "source": "zeroconf", "title": "Shelly Plug"}]}, "low"),
     ("security_update_pending", {"updates": [dict(SAFE["updates"][0], on=True)]}, "medium"),
     ("security_device_offline", {"security_unavailable": {"lock.front_door": 45}}, "high"),
@@ -124,6 +124,6 @@ def test_ip_ban_fix_points_at_the_network_settings(m, ck, http):
     """Since 2026.10 (Nova's minimum) Home Assistant keeps HTTP settings in
     Settings > System > Network and ignores an http: block in YAML."""
     found, _ = ck.run_checks(dict(SAFE, http=http), _ctx(m), {"ha"})
-    (finding,) = [f for f in found if f.check == "http_proxy_misconfigured"]
+    (finding,) = [f for f in found if f.check == "ip_ban_off"]
     assert "Settings > System > Network" in finding.fix
     assert "configuration.yaml" not in finding.fix + finding.detail

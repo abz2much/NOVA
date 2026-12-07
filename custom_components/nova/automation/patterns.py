@@ -499,6 +499,7 @@ class PatternAnalyzer:
         self._last_analysis: float = 0.0
         self._noise_dropped: dict = {}
         self._noise_patterns: list = []
+        self._noise_ctx: dict = {}
         self._last_result: dict = {}
         self._last_patterns: list[DetectedPattern] = []
         self._db = _db_path()
@@ -637,6 +638,9 @@ class PatternAnalyzer:
         facts = await hass.async_add_executor_job(self._promote_to_knowledge, patterns)
         # What was learned before from noise (9.4.0) is removed.
         await hass.async_add_executor_job(self._forget_noise, list(self._noise_patterns))
+        # And what was stored before and is no longer found at all (9.4.1).
+        await hass.async_add_executor_job(self._forget_stored_noise,
+                                          dict(getattr(self, "_noise_ctx", {}) or {}))
         # A pending suggestion this pass no longer supports (not found, under
         # the bar, or not automatable) is retired: hidden, and pending again
         # if found later. Only for detectors that completed this pass.
@@ -732,7 +736,15 @@ class PatternAnalyzer:
             if record.enabled and record.raw_config:
                 configs.append(record.raw_config)
         return {"housekeeping": housekeeping,
-                "schedule": noise.schedules(configs, device_of, device_entities)}
+                "schedule": noise.schedules(configs, device_of, device_entities),
+                # As zone.home counts them: only people with a tracker.
+                "people": sorted(s.entity_id for s in hass.states.async_all("person")
+                                 if (s.attributes or {}).get("device_trackers")),
+                # Registered even before their integration loads, so a
+                # restart never makes an entity look gone.
+                "entities": set(reg.entities) | {s.entity_id for s in hass.states.async_all()},
+                "light_groups": {s.entity_id for s in hass.states.async_all("light")
+                                 if isinstance((s.attributes or {}).get("entity_id"), list)}}
 
     @staticmethod
     def _near_miss(pattern: DetectedPattern, bar: float) -> dict:
@@ -838,6 +850,11 @@ class PatternAnalyzer:
             self._numeric_ran = bool(sensor_hist)
             if self._numeric_ran:
                 done.add("numeric_trigger")
+            people = list((noise_ctx or {}).get("people") or [])
+            if people:
+                found.extend(self._find_away_waste(
+                    conn, people, set((noise_ctx or {}).get("light_groups") or ())))
+                done.add("away_waste")
             # The old presence detector is no longer run (v7.126.1): it never
             # checked how often an arrival is followed by the change, and the
             # sequence detector covers person and tracker triggers. Marking it
@@ -857,9 +874,80 @@ class PatternAnalyzer:
                 pattern.details["names"] = names
         return found
 
-    def _drop_noise(self, conn, found: list, noise_ctx: dict) -> list:
-        """Leave out what is not a person's habit (noise.py): a device's own
-        timer, housekeeping, a routine an automation already carries out."""
+    def _find_away_waste(self, conn, people: list, groups: Optional[set] = None) -> list:
+        """Lights left on while everyone was out (waste.py). A light group is
+        left out, so a light is never counted twice."""
+        from . import models as _models
+        from . import waste
+        # zone.home's own count when Nova logs it: what the suggested
+        # automation triggers on. Otherwise the people with a tracker.
+        if conn.execute("SELECT 1 FROM state_changes WHERE entity_id = 'zone.home' "
+                        f"AND {_LOOKBACK_SQL} LIMIT 1").fetchone():
+            people = ["zone.home"]
+        rows = []
+        for entity, state, stamp in conn.execute(
+                "SELECT entity_id, new_state, timestamp FROM state_changes "
+                f"WHERE (domain IN ('person', 'light') OR entity_id = 'zone.home') "
+                f"AND {_LOOKBACK_SQL} ORDER BY timestamp").fetchall():
+            moment = _local(stamp)
+            if moment is not None and str(entity) not in (groups or ()):
+                rows.append((str(entity), str(state), moment))
+        away: set = set()
+        days = waste.left_on_while_away(rows, people, away_days=away)
+        pattern = waste.away_pattern(days, away_days=len(away), model=_models)
+        return [pattern] if pattern is not None else []
+
+    def _stored_routines(self) -> list:
+        """Daily routines Nova stored before, as patterns, so the noise rules
+        reach those the analysis no longer finds: a person's routines and the
+        observed facts ("Driveway Light turns on", "around 18:50")."""
+        from .. import knowledge, person_patterns
+        from . import noise
+        names = getattr(self, "_names", None) or {}
+        by_name = noise.entities_by_name(names)
+        out: list = []
+
+        def add(found, extra):
+            if found:
+                entity, state, hour, minute = found
+                out.append(DetectedPattern("time_routine", f"stored {entity}", [entity], 1.0, 1,
+                                           details={"hour": hour, "minute": minute,
+                                                    "state": state, **extra}))
+        for row in person_patterns.read(db_path=self._db):
+            if row.get("pattern_type") == "time_routine":
+                add(noise.routine_from_key(str(row.get("routine_key") or ""), row.get("data")), {})
+        for fact in knowledge.all_facts():
+            if fact.get("source") == "observed" and fact.get("kind") == "fact":
+                add(noise.routine_from_fact(str(fact.get("key") or ""),
+                                           str(fact.get("value") or ""), by_name),
+                    {"fact": (fact.get("subject"), fact.get("key"))})
+        return out
+
+    def _forget_stored_noise(self, noise_ctx: dict) -> int:
+        """Remove stored routines and observed facts the noise rules catch,
+        found again or not. Synchronous: executor only. Gives how many."""
+        conn = self._connect()
+        if not conn:
+            return 0
+        try:
+            stored = self._stored_routines()
+            # An entity renamed or removed since: its routine is stale.
+            known = noise_ctx.get("entities")
+            gone = [p for p in stored if known is not None and p.entity_ids[0] not in known]
+            for pattern in gone:
+                pattern.details["not_habit"] = "gone"
+            present = [p for p in stored if p not in gone]
+            kept, _counts = self._classify(conn, present, noise_ctx)
+        finally:
+            conn.close()
+        dropped = gone + [p for p in present if p not in kept]
+        self._forget_noise(dropped)
+        return len(dropped)
+
+    def _classify(self, conn, found: list, noise_ctx: dict) -> tuple[list, dict]:
+        """(kept, counts): noise.drop_noise with the device timers read from
+        history."""
+        from ..cognitive import routines
         from . import noise
         targets = sorted({t for t in (noise.acted_on(p) for p in found) if t})
         timed: set = set()
@@ -874,9 +962,17 @@ class PatternAnalyzer:
                     spells.append((str(state), moment.timestamp()))
             if noise.self_timed(noise.on_durations(spells)):
                 timed.add(entity_id)
-        kept, dropped = noise.drop_noise(
+        return noise.drop_noise(
             found, housekeeping=set(noise_ctx.get("housekeeping") or ()),
-            self_timed_ids=timed, schedule=noise_ctx.get("schedule") or {})
+            self_timed_ids=timed, schedule=noise_ctx.get("schedule") or {},
+            is_person=routines.is_person_routine)
+
+    def _drop_noise(self, conn, found: list, noise_ctx: dict) -> list:
+        """Leave out what is not a person's habit (noise.py): a device's own
+        timer, housekeeping, a routine an automation already carries out, a
+        sensor or alarm mode as a daily habit."""
+        self._noise_ctx = noise_ctx
+        kept, dropped = self._classify(conn, found, noise_ctx)
         self._noise_dropped = dropped
         self._noise_patterns = [p for p in found if p not in kept]
         return kept
@@ -892,6 +988,9 @@ class PatternAnalyzer:
         entities: set = set()
         keys: set = set()
         for pattern in dropped:
+            stored_fact = pattern.details.get("fact")
+            if stored_fact:
+                knowledge.forget_observed(stored_fact[1], subject=stored_fact[0])
             for legacy in (False, True):
                 try:
                     fact = self._fact_for(pattern, legacy=legacy)

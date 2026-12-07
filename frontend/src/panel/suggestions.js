@@ -7,6 +7,7 @@
     time_routine: "Daily routine", sequence: "Action sequence",
     repeated_command: "Repeated command", temp_pref: "Temperature",
     presence: "Presence", numeric_trigger: "Sensor threshold",
+    away_waste: "Saves energy",
   };
 
   // Needs you (9.0.0): today's suggestions. The automation lists live in

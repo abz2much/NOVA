@@ -64,15 +64,14 @@ def _vouched(hass, devices, entities, mac: str, skip: set) -> bool:
     that is not a router, a discovery source or a tracker."""
     from homeassistant.helpers import device_registry as dr
     from homeassistant.helpers import entity_registry as er
-    device = devices.async_get_device(connections={(dr.CONNECTION_NETWORK_MAC, mac)})
-    if device is None:
-        return False
-    for entity in er.async_entries_for_device(entities, device.id):
-        if entity.domain == "device_tracker" or not entity.config_entry_id:
-            continue
-        entry = hass.config_entries.async_get_entry(entity.config_entry_id)
-        if entry is not None and entry.domain not in skip:
-            return True
+    # Each integration can have its own device for the same address.
+    for device in devices.async_get_devices(connections={(dr.CONNECTION_NETWORK_MAC, mac)}):
+        for entity in er.async_entries_for_device(entities, device.id):
+            if entity.domain == "device_tracker" or not entity.config_entry_id:
+                continue
+            entry = hass.config_entries.async_get_entry(entity.config_entry_id)
+            if entry is not None and entry.domain not in skip:
+                return True
     return False
 
 

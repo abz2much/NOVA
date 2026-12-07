@@ -319,6 +319,9 @@ async def run_analysis_now(hass: HomeAssistant) -> dict:
         patterns = await analyzer.analyze(hass, reviewer=reviewer)
     from . import nova_state
     nova_state.notify()   # suggestions may have been added or retired
+    # New suggestions go to the admins' phones, as after a scheduled run.
+    from .automation import phone_approvals
+    await phone_approvals.async_after_analysis(hass)
 
     result = dict(analyzer._last_result)
     result["ran"] = True

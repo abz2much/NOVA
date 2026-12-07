@@ -879,6 +879,7 @@
  "Saved. Filled in by the app when Nova finds it, unless you typed your own.",
  "Saved. Nova is reloading.",
  "Saves about {amount}",
+ "Saves energy",
  "Say hello",
  "Say hello needs a Home Assistant admin account.",
  "Say something, and Nova runs a script, an automation, a scene or a shell command.",

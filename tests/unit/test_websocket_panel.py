@@ -554,3 +554,15 @@ async def test_a_masked_url_shown_by_the_panel_cannot_be_saved_back(ws, load, mo
                                                    "Type the full address to change it.")]
         assert entry.runtime_data.runtime_config[key] == real
     assert written == []
+
+
+async def test_the_gemini_tile_reads_the_key_in_secrets(ws, load, monkeypatch):
+    """The key lives in secrets.yaml, not in the entry, once its plain copy
+    has moved: the tile must still show Gemini ready."""
+    secrets = load("ha_secrets")
+
+    async def has(hass, provider):
+        return provider == "gemini"
+    monkeypatch.setattr(secrets, "async_has_provider_credential", has)
+    res = (await _call(ws.ws_get_panel_data, _hass(_entry(load)))).results[0][1]
+    assert res["status"]["gemini"]["state"] == "READY"

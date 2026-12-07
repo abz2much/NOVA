@@ -18,7 +18,7 @@ import contract_extract as ce
 PKG = ce.COMP / "automation"
 NEW_MODULES = ("models", "inventory", "attribution", "matching", "suggestions",
                "patterns", "installation", "trials", "api", "area_presence",
-               "recorder_time", "_compat", "noise")
+               "recorder_time", "_compat", "noise", "waste")
 
 # Package-internal import layering: a module may import only the modules
 # listed for it (function-level imports included).
@@ -31,10 +31,11 @@ ALLOWED_INTERNAL = {
     "trials": set(),
     "inventory": {"models"},
     "noise": {"matching"},
+    "waste": set(),
     "attribution": {"models", "inventory", "noise"},
     "suggestions": {"models", "trials", "matching"},
     "patterns": {"models", "suggestions", "inventory", "matching",
-                 "area_presence", "recorder_time", "noise"},
+                 "area_presence", "recorder_time", "noise", "waste"},
     "installation": {"models", "inventory", "matching", "suggestions",
                      "patterns", "trials"},
     "api": {"models", "suggestions"},

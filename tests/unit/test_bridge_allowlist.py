@@ -51,6 +51,8 @@ FOREIGN_ALLOWLIST = {
         "the homeassistant integration's exposed-entities store, read without writing",
     ("security/facts_ha.py", "_read_cloud", 'cloud = hass.data.get("cloud")'):
         "the cloud integration's preferences, read for the remote UI switch",
+    ("security/facts_ha.py", "_read_cloud_login", 'cloud = hass.data.get("cloud")'):
+        "the cloud integration, read for whether it is logged in",
     ("security/facts_ha.py", "_read_webhooks", 'component = hass.data.get("automation")'):
         "the automation integration's entity component, read for webhook triggers",
 }
@@ -139,7 +141,7 @@ def test_each_foreign_use_appears_exactly_once():
 
 
 def test_every_foreign_entry_has_a_reason():
-    assert len(FOREIGN_ALLOWLIST) == 9
+    assert len(FOREIGN_ALLOWLIST) == 10
     for key, reason in FOREIGN_ALLOWLIST.items():
         assert isinstance(reason, str) and len(reason) > 10, key
 

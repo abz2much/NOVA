@@ -85,6 +85,18 @@ change how chatty it is.
 
   What Nova learned from these before is removed at the next analysis:
   waiting suggestions, routines and observed facts. Facts you told Nova stay.
+- A daily habit is something a person operates: a light, switch, fan, cover,
+  lock, climate or media player. A sensor seeing people (motion, occupancy),
+  a door contact or an alarm mode is never a daily habit, though it can still
+  trigger a suggestion. Routines and observed facts about those, or about an
+  entity that no longer exists, are removed at the next analysis.
+- **Lights left on when everyone is out.** When lights are still on 10
+  minutes after everyone has left, on at least 5 days in the last 30, Nova
+  suggests one automation: when Home turns 0 for 10 minutes, turn those
+  lights off. Home counts people as Home Assistant's `zone.home` does, so a
+  person with no tracker never stops it. Only lights count: a switch can be a
+  camera, siren or freezer plug meant to stay on. The panel labels it Saves
+  energy.
 - When you approve one, Nova checks it with Home Assistant's own validator,
   writes it safely, and confirms it loaded. Knowledge's Created by Nova
   card then shows whether it actually runs.

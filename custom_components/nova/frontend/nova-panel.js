@@ -2,7 +2,7 @@
  * frontend/src/. Edit the sources there, then run the build. */
 /*
  * Nova Command Center Panel.
- * v9.4.0
+ * v9.5.0
  *
  * Started life as "Command Center" — a genuinely separate implementation
  * from the original Classic UI, built with full creative freedom over
@@ -83,7 +83,7 @@ class NovaPanel extends HTMLElement {
   connectedCallback() {
     if (!window.__novaBannerLogged) {
       window.__novaBannerLogged = true;
-      console.log("%c Nova Panel %c v9.4.0 ",
+      console.log("%c Nova Panel %c v9.5.0 ",
         "color: #f4b860; background: #1e0d06; padding: 2px 6px;",   // colour-ok: the browser console banner, not the panel
         "color: #e2542f; background: #050403; padding: 2px 6px;");   // colour-ok: the browser console banner, not the panel
     }
@@ -3813,6 +3813,7 @@ class NovaPanel extends HTMLElement {
     time_routine: "Daily routine", sequence: "Action sequence",
     repeated_command: "Repeated command", temp_pref: "Temperature",
     presence: "Presence", numeric_trigger: "Sensor threshold",
+    away_waste: "Saves energy",
   };
 
   // Needs you (9.0.0): today's suggestions. The automation lists live in

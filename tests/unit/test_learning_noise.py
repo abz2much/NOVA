@@ -91,4 +91,48 @@ def test_noise_is_dropped_and_real_habits_kept(noise, load):
         self_timed_ids={"light.driveway"},
         schedule={"climate.room_ac": [420]})
     assert kept == [kitchen, hall]
-    assert dropped == {"self_timed": 2, "housekeeping": 1, "automated": 1}
+    assert dropped == {"self_timed": 2, "housekeeping": 1, "automated": 1, "not_a_person": 0}
+
+
+def test_only_what_a_person_operates_is_a_daily_habit(noise, load):
+    """A sensor seeing people (motion, occupancy) or an alarm mode is not a
+    habit to automate: "Fridge occupancy turns on around 19:05"."""
+    models = load("automation.models")
+    routines = load("cognitive.routines")
+    fridge = _p(models, "time_routine", ["binary_sensor.fridge_occupancy"], hour=19, minute=5,
+                state="on")
+    guard = _p(models, "time_routine", ["alarm_control_panel.base"], hour=7, minute=0,
+               state="home")
+    lamp = _p(models, "time_routine", ["light.lamp"], hour=22, minute=0, state="off")
+    kept, dropped = noise.drop_noise([fridge, guard, lamp], housekeeping=set(),
+                                     self_timed_ids=set(), schedule={},
+                                     is_person=routines.is_person_routine)
+    assert kept == [lamp]
+    assert dropped["not_a_person"] == 2
+
+
+@pytest.mark.parametrize("key, value, found", [
+    ("Driveway Light turns on", "around 18:50 most days", ("light.driveway", "on", 18, 50)),
+    ("Back Base Guard Mode set to home", "around 07:00 most days",
+     ("alarm_control_panel.base", "home", 7, 0)),
+    ("Unknown Thing turns on", "around 07:00 most days", None),
+    ('asks "lights off"', "usually around 22:00", None),
+])
+def test_a_stored_fact_names_its_routine(noise, key, value, found):
+    by_name = {"Driveway Light": "light.driveway", "Back Base Guard Mode": "alarm_control_panel.base"}
+    assert noise.routine_from_fact(key, value, by_name) == found
+
+
+def test_a_stored_routine_names_its_entity(noise):
+    assert noise.routine_from_key("light.driveway|on|18", '{"minute": 50}') == (
+        "light.driveway", "on", 18, 50)
+    assert noise.routine_from_key("cmd|lights off|22", None) is None
+
+
+def test_a_shared_name_matches_no_entity(noise):
+    """Two entities called "Kitchen Counter Light": a fact naming it must not
+    be pinned on the wrong one."""
+    by_name = noise.entities_by_name({"switch.counter": "Kitchen Counter Light",
+                                      "device_tracker.counter": "Kitchen Counter Light",
+                                      "light.hall": "Hall"})
+    assert by_name == {"Hall": "light.hall"}

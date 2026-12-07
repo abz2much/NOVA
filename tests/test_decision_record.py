@@ -289,8 +289,7 @@ def test_installing_also_opens_an_automation_trial(load, analyser, monkeypatch, 
     """The trial is a separate record from the acceptance verdict: it tracks
     whether the automation then runs, not whether it was accepted."""
     trials = load("automation_trials")
-    trials_db = str(tmp_path / "trials.db")
-    monkeypatch.setattr(trials, "_DEFAULT_DB", trials_db)
+    trials_db = analyser._db          # the trial lives with the suggestion
     _seed_suggestion(analyser, 12)
 
     analyser.mark_installed(12, "nova_auto_porch_light")

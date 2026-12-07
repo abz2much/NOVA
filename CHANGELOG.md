@@ -1,3 +1,28 @@
+## [9.5.0] - 2026-12-07
+
+### Added
+- **Lights left on when everyone is out.** When lights are still on 10 minutes after everyone has left, on at least 5 days in the last 30, Nova suggests turning them off when everyone leaves: Home Assistant's `zone.home` at 0 for 10 minutes. Only lights count, never switches, and people with no tracker never stop it. The panel labels it **Saves energy**.
+
+### Changed
+- **Only what a person operates is a daily habit.** Lights, switches, fans, covers, locks, climate and media players. A sensor seeing people, a door contact or an alarm mode no longer becomes a daily routine or an observed fact ("Fridge occupancy turns on around 19:05").
+
+### Fixed
+- **Stored noise is now cleaned up even when the analysis no longer finds it.** Routines and observed facts the rules leave out, or about an entity that no longer exists, are removed at the next analysis. A fact whose name two entities share is left alone. Facts you told Nova are never touched.
+- **Analyze now sends new suggestions to your phone**, as the scheduled analysis does. Before, only the scheduled one did.
+- **Undo on the phone works.** Installing a suggestion never saved its trial record, which Undo uses to find the automation, so Undo answered "There is nothing to undo". Suggestions installed before this fix still have no trial; remove those from the panel.
+- **Plain text AI keys leave the integration's saved settings.** A key Home Assistant kept in Nova's config entry, in plain text in `.storage`, now moves to `secrets.yaml` when Nova starts: written and read back first if `secrets.yaml` has none, or simply removed when `secrets.yaml` already holds the key Nova uses. The panel's Gemini tile now reads the key from `secrets.yaml`.
+- **Security watch, small fixes from the code review:**
+  - Trust and Snooze buttons go only to administrators' phones; other phones get the message alone.
+  - A tap in the first minutes after a restart now counts.
+  - Trust works only on network devices, as the buttons and the panel offer.
+  - A new account, token or radio device whose finding was snoozed is mentioned again when the snooze ends. Before, it was learned while snoozed and never mentioned again.
+  - Locks, alarms or garage doors exposed to Alexa or Google are reported only while Home Assistant Cloud is logged in, since those assistants reach Home Assistant only through it.
+  - The IP banning check is now called `ip_ban_off` (it was `http_proxy_misconfigured`). Its stored state and a Setup switch that turned it off carry over.
+  - A tap changes the panel's report on Home Assistant's event loop, not from a background thread.
+  - The AI's security audit reads the same report view as the panel.
+- **Fewer false "may overlap" notes on suggestions.** An automation with a template only in a spoken message, a condition or a trigger no longer counts as one Nova cannot compare. It still does when a template can choose what it controls (its action, target, or an entity, device or area in its data), as do blueprints. On one real home the note went from 47 automations to 2.
+- **Ready for Home Assistant 2027.8 and 2027.9.** The security watch and the Nest camera lookup no longer use two device registry calls Home Assistant is removing.
+
 ## [9.4.0] Learning only what people do
 
 ### Fixed

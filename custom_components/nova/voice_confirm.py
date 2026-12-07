@@ -260,6 +260,23 @@ def is_voice_satellite_device(hass, device_id: str, *, strict: bool = False) -> 
         return False
 
 
+async def admin_phone_services(hass) -> list[str]:
+    """notify.mobile_app_* services (without "notify.") of the phones of
+    active, non-system administrators. Never raises."""
+    found: list[str] = []
+    try:
+        users = await hass.auth.async_get_users()
+    except Exception:
+        return found
+    for user in users:
+        if not (user.is_admin and user.is_active and not user.system_generated):
+            continue
+        for service in phone_services_for_user(hass, user.id):
+            if service not in found:
+                found.append(service)
+    return found
+
+
 def phone_services_for_user(hass, user_id: str) -> list[str]:
     """notify.mobile_app_* services of the phones tracked by the person
     linked to this Home Assistant user. Empty when there is no such person
