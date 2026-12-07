@@ -1430,5 +1430,9 @@
   "Snooze always": "Amână mereu",
   "Snoozed": "Amânate",
   "Unsnooze": "Reactivează",
-  "Stop reporting this for good? You can turn it back on under Snoozed.": "Nu mai raporta asta niciodată? Îl poți reactiva la Amânate."
+  "Stop reporting this for good? You can turn it back on under Snoozed.": "Nu mai raporta asta niciodată? Îl poți reactiva la Amânate.",
+  "Always: newer versions install without asking": "Always: versiunile mai noi se instalează fără să întrebe",
+  "Send suggestions to my phone": "Trimite sugestiile pe telefonul meu",
+  "Stop Always": "Oprește Always",
+  "administrators get new suggestions with Approve, Always and Reject buttons, and Undo after an install": "administratorii primesc sugestiile noi cu butoanele Approve, Always și Reject, iar după o instalare Undo"
 }

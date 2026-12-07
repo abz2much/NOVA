@@ -2,7 +2,7 @@
  * frontend/src/. Edit the sources there, then run the build. */
 /*
  * Nova Command Center Panel.
- * v9.2.0
+ * v9.3.0
  *
  * Started life as "Command Center" — a genuinely separate implementation
  * from the original Classic UI, built with full creative freedom over
@@ -83,7 +83,7 @@ class NovaPanel extends HTMLElement {
   connectedCallback() {
     if (!window.__novaBannerLogged) {
       window.__novaBannerLogged = true;
-      console.log("%c Nova Panel %c v9.2.0 ",
+      console.log("%c Nova Panel %c v9.3.0 ",
         "color: #f4b860; background: #1e0d06; padding: 2px 6px;",   // colour-ok: the browser console banner, not the panel
         "color: #e2542f; background: #050403; padding: 2px 6px;");   // colour-ok: the browser console banner, not the panel
     }
@@ -4013,6 +4013,11 @@ class NovaPanel extends HTMLElement {
           <button class="mode-chip new-trial-fb" data-verdict="working">Working</button>
           <button class="mode-chip new-trial-fb" data-verdict="needs_adjustment">Needs adjustment</button>
         </div>
+        ${t.always ? `
+        <div class="cfg-row">
+          <span class="toggle-desc">Always: newer versions install without asking</span>
+          <button class="mode-chip new-trial-always" data-sug-id="${Number(t.suggestion_id)}">Stop Always</button>
+        </div>` : ""}
         <div class="cfg-row">${outcome}</div>`;
     }).join("");
     return `
@@ -4112,6 +4117,21 @@ class NovaPanel extends HTMLElement {
           return;
         }
         btn.disabled = false;
+      });
+    });
+    root.querySelectorAll(".new-trial-always").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        const sid = parseInt(btn.getAttribute("data-sug-id"), 10);
+        if (!this._hass || isNaN(sid)) return;
+        btn.disabled = true;
+        try {
+          await this._hass.callWS({ type: "nova/suggestion_action", suggestion_id: sid, action: "stop_always" });
+          this._notice(this._tx("Done."));
+          this._fetchAutomationTrials();
+        } catch (err) {
+          btn.disabled = false;
+          this._fail(err, "stop always");
+        }
       });
     });
     root.querySelectorAll(".new-trial-fb").forEach(btn => {
@@ -6486,6 +6506,7 @@ class NovaPanel extends HTMLElement {
       ${onOff("departure_use_google", true, { label: "Time journeys with Google Maps Travel Time", sub: "when that integration is set up in Home Assistant" })}
       ${onOff("routine_alerts_enabled", false, { label: "Routine alerts" })}
       ${onOff("suggestion_review_enabled", false, { label: "Review suggestions with AI", sub: "checks each new learned suggestion with the Suggestion Review model (AI Models card) before showing it; sends device and room names to that provider, or keeps them at home with Ollama" })}
+      ${onOff("suggestions_to_phone", true, { label: "Send suggestions to my phone", sub: "administrators get new suggestions with Approve, Always and Reject buttons, and Undo after an install" })}
       ${onOff("memory_threading_enabled", false, { label: "Memory threading" })}
       ${onOff("pattern_learn_motion", false, { label: "Learn motion/presence triggers" })}
       ${onOff("adaptive_interruption_budget", false, { label: "Adaptive interruptions", sub: "speak less after alerts are repeatedly marked unhelpful" })}

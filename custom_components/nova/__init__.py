@@ -951,6 +951,13 @@ def _listen_adaptive(hass: HomeAssistant, resources: Any) -> None:
     resources.add_unsub(adaptive_awareness.async_listen(hass))
 
 
+def _listen_phone_approvals(hass: HomeAssistant, resources: Any) -> None:
+    # Approve, Always, Reject and Undo on a suggestion's phone notification
+    # (9.3.0). Listened for from setup on, so a tap after a restart counts.
+    from .automation import phone_approvals
+    resources.add_unsub(phone_approvals.async_listen(hass))
+
+
 def _start_inventory(hass: HomeAssistant, runtime: NovaRuntime,
                      contexts: Any, resources: Any) -> None:
     """Read-only inventory of every automation Home Assistant has loaded,
@@ -1168,6 +1175,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: NovaConfigEntry) -> bool
         level=logging.DEBUG)
     await _attempt("Nova: adaptive awareness listener registration failed: %s",
                    partial(_listen_adaptive, hass, resources), level=logging.DEBUG)
+    await _attempt("Nova: phone approvals listener registration failed: %s",
+                   partial(_listen_phone_approvals, hass, resources), level=logging.DEBUG)
 
     # Due reminders are checked every 30 seconds.
     reminder_watcher = ReminderWatcher(

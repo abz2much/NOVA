@@ -1430,5 +1430,9 @@
   "Snooze always": "Altijd uitstellen",
   "Snoozed": "Uitgesteld",
   "Unsnooze": "Uitstel opheffen",
-  "Stop reporting this for good? You can turn it back on under Snoozed.": "Dit voorgoed niet meer melden? Je kunt het weer aanzetten onder Uitgesteld."
+  "Stop reporting this for good? You can turn it back on under Snoozed.": "Dit voorgoed niet meer melden? Je kunt het weer aanzetten onder Uitgesteld.",
+  "Always: newer versions install without asking": "Always: nieuwere versies worden zonder vragen geïnstalleerd",
+  "Send suggestions to my phone": "Suggesties naar mijn telefoon sturen",
+  "Stop Always": "Always stoppen",
+  "administrators get new suggestions with Approve, Always and Reject buttons, and Undo after an install": "beheerders krijgen nieuwe suggesties met de knoppen Approve, Always en Reject, en Undo na een installatie"
 }

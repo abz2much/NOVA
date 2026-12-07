@@ -1430,5 +1430,9 @@
   "Snooze always": "Wycisz na zawsze",
   "Snoozed": "Wyciszone",
   "Unsnooze": "Wyłącz wyciszenie",
-  "Stop reporting this for good? You can turn it back on under Snoozed.": "Przestać to zgłaszać na zawsze? Możesz to przywrócić w sekcji Wyciszone."
+  "Stop reporting this for good? You can turn it back on under Snoozed.": "Przestać to zgłaszać na zawsze? Możesz to przywrócić w sekcji Wyciszone.",
+  "Always: newer versions install without asking": "Always: nowsze wersje instalują się bez pytania",
+  "Send suggestions to my phone": "Wysyłaj sugestie na mój telefon",
+  "Stop Always": "Zatrzymaj Always",
+  "administrators get new suggestions with Approve, Always and Reject buttons, and Undo after an install": "administratorzy dostają nowe sugestie z przyciskami Approve, Always i Reject, a po instalacji Undo"
 }

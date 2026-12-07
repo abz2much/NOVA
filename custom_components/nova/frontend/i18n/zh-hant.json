@@ -1425,5 +1425,9 @@
   "Snooze always": "永久暫緩",
   "Snoozed": "已暫緩",
   "Unsnooze": "取消暫緩",
-  "Stop reporting this for good? You can turn it back on under Snoozed.": "永久不再報告此項？您可以在「已暫緩」中重新開啟。"
+  "Stop reporting this for good? You can turn it back on under Snoozed.": "永久不再報告此項？您可以在「已暫緩」中重新開啟。",
+  "Always: newer versions install without asking": "Always：較新版本無需詢問即安裝",
+  "Send suggestions to my phone": "將建議傳送到我的手機",
+  "Stop Always": "停止 Always",
+  "administrators get new suggestions with Approve, Always and Reject buttons, and Undo after an install": "管理員會收到附有 Approve、Always 和 Reject 按鈕的新建議，安裝後還有 Undo"
 }

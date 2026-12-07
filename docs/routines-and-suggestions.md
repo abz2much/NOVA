@@ -77,6 +77,32 @@ change how chatty it is.
   writes it safely, and confirms it loaded. Knowledge's Created by Nova
   card then shows whether it actually runs.
 
+## Approve from your phone
+
+Since 9.3.0, new suggestions also reach your phone, so you don't have to open
+the panel.
+
+- After each analysis pass, administrators get **one** message: the strongest
+  new suggestion, and how many more wait in the panel. Tapping the message
+  opens Needs you. Each suggestion is sent once; if no phone took it, it is
+  tried again after the next pass. Nothing is sent in quiet hours; it goes
+  after the next pass instead.
+- **Approve** installs it the same way the panel does, with the same checks.
+  Nothing that unlocks, disarms or opens a way in is ever installed.
+- **Reject** dismisses it, and Nova won't suggest it again.
+- **Always** approves it, and later versions of the same automation install
+  without asking. For example, if your 18:00 habit moves to 18:30, Nova swaps
+  the automation and tells you. A change to another hour counts as a new
+  habit and is asked about again.
+- After an install or a swap, the message turns into **Undo** for 24 hours.
+  Undo removes a new automation, or puts the previous version back and turns
+  Always off.
+- Only an administrator's tap counts. A suggestion you already handled in the
+  panel is left alone.
+- To turn Always off later, use **Stop Always** in Knowledge, Created by Nova.
+- It needs the Home Assistant companion app on an administrator's phone, linked
+  to that person.
+
 ## What it will never do on its own
 
 - Install an automation without your approval.
@@ -126,6 +152,7 @@ Panel, **Setup → Anticipation & Memory**:
 | Leave reminder (min) | How long before a person's usual departure to remind them. 15 by default. |
 | Review suggestions with AI | Checks each new suggestion with the Suggestion Review model first. It can only reject. Off by default. |
 | Adaptive suggestions | Adjust the suggestion bar from past feedback. Off by default. |
+| Send suggestions to my phone | New suggestions go to administrators' phones with Approve, Always and Reject buttons. On by default (since 9.3.0). |
 
 Panel, **Setup → Routine Learning**: "Learn doors & windows", "Learn
 presence & arrivals" and "Learn button & remote presses" opt those signals

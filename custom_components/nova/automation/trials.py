@@ -144,6 +144,30 @@ def list_trials(db_path: Optional[str] = None) -> list:
         _close(conn)
 
 
+def for_suggestion(suggestion_id: int, db_path: Optional[str] = None) -> Optional[dict]:
+    """The latest trial for one suggestion, or None. Never raises."""
+    found = [t for t in list_trials(db_path) if t.get("suggestion_id") == int(suggestion_id)]
+    return found[0] if found else None
+
+
+def forget(suggestion_id: int, db_path: Optional[str] = None) -> bool:
+    """Drop a suggestion's trials once its automation was removed (Undo).
+    Returns whether any row went."""
+    try:
+        conn = _connect(_resolve(db_path))
+    except Exception:
+        return False
+    try:
+        cur = conn.execute("DELETE FROM automation_trials WHERE suggestion_id = ?",
+                           (int(suggestion_id),))
+        conn.commit()
+        return cur.rowcount > 0
+    except Exception:
+        return False
+    finally:
+        _close(conn)
+
+
 def set_manual_outcome(
     trial_id: int,
     verdict: str,

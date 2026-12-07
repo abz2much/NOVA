@@ -709,3 +709,79 @@ async def test_installation_never_blocks_on_template_similarity(
     hass = InstallHass(path, Services(inventory))
     result = await installation.create_automation(hass, alias="Porch", **_light())
     assert result["success"] is True
+
+
+# ── Removing an automation Nova installed (Undo from the phone, 9.3.0) ──
+
+async def _install_two(inst, home):
+    """A user's own automation, then one Nova installed."""
+    home.path.write_text(yaml.safe_dump([{"id": "mine", "alias": "Mine",
+                                          "triggers": [TRIGGER], "actions": [{"action": "light.turn_on", "entity_id": "light.hall"}]}]))
+    home.inventory.reload()
+    made = await inst.create_automation(home, alias="Porch on", trigger=TRIGGER, action=ACTION)
+    home.services.calls.clear()
+    return made["automation_id"]
+
+
+async def test_removing_takes_out_only_that_automation_and_reloads(inst, audit, home):
+    auto_id = await _install_two(inst, home)
+    result = await inst.remove_automation(home, auto_id)
+    assert result == {"removed": True, "automation_id": auto_id}
+    assert [item["id"] for item in _written(home)] == ["mine"]
+    assert home.services.calls == [("automation", "reload", True)]
+    assert [r.unique_id for r in home.inventory.records()] == ["mine"]
+
+
+@pytest.mark.parametrize("auto_id, why", [
+    ("nova_auto_gone_1234", "not found"),   # already removed by hand
+    ("mine", "not made by Nova"),           # never touch the user's own
+])
+async def test_removing_refuses_without_writing(inst, audit, home, auto_id, why):
+    await _install_two(inst, home)
+    before = home.path.read_bytes()
+    result = await inst.remove_automation(home, auto_id)
+    assert result["removed"] is False and why in result["reason"]
+    assert home.path.read_bytes() == before and home.services.calls == []
+
+
+async def test_removal_still_loaded_after_reload_is_rolled_back(inst, audit, home):
+    auto_id = await _install_two(inst, home)
+    before = home.path.read_bytes()
+    home.inventory.reload = lambda: None     # HA keeps the old automations loaded
+    result = await inst.remove_automation(home, auto_id)
+    assert result["removed"] is False and "still loaded" in result["reason"]
+    assert home.path.read_bytes() == before
+
+
+def _yaml_at(at):
+    import json as _json
+    return _json.dumps({"alias": f"Nova Learned: Porch on at {at}",
+                        "trigger": {"platform": "time", "at": f"{at}:00"},
+                        "action": {"action": "light.turn_on", "entity_id": "light.porch"}})
+
+
+async def test_swap_installs_the_newer_version_and_removes_the_old(inst, audit, home):
+    old_id = await _install_two(inst, home)
+    result = await inst.swap_automation(home, old_id, _yaml_at("18:30"))
+    assert result["swapped"] is True and result["automation_id"] != old_id
+    ids = [item["id"] for item in _written(home)]
+    assert ids == ["mine", result["automation_id"]]
+    assert _written(home)[1]["triggers"][0]["at"] == "18:30:00"
+
+
+async def test_swap_that_cannot_remove_the_old_takes_the_new_back_out(inst, audit, home):
+    await _install_two(inst, home)
+    result = await inst.swap_automation(home, "nova_auto_gone_1", _yaml_at("18:30"))
+    assert result["swapped"] is False and "could not be removed" in result["reason"]
+    assert [item["alias"] for item in _written(home)] == ["Mine", "Nova · Porch on"]
+
+
+async def test_swap_never_installs_a_way_in(inst, audit, home):
+    import json as _json
+    old_id = await _install_two(inst, home)
+    before = home.path.read_bytes()
+    unlock = _json.dumps({"alias": "Nova Learned: Door", "trigger": {"platform": "time",
+                          "at": "18:30:00"}, "action": {"action": "lock.unlock",
+                          "entity_id": "lock.front"}})
+    result = await inst.swap_automation(home, old_id, unlock)
+    assert result["swapped"] is False and home.path.read_bytes() == before

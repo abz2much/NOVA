@@ -1430,5 +1430,9 @@
   "Snooze always": "Odložit navždy",
   "Snoozed": "Odloženo",
   "Unsnooze": "Zrušit odložení",
-  "Stop reporting this for good? You can turn it back on under Snoozed.": "Přestat to hlásit natrvalo? Znovu to zapnete v části Odloženo."
+  "Stop reporting this for good? You can turn it back on under Snoozed.": "Přestat to hlásit natrvalo? Znovu to zapnete v části Odloženo.",
+  "Always: newer versions install without asking": "Always: novější verze se nainstalují bez ptaní",
+  "Send suggestions to my phone": "Posílat návrhy do mého telefonu",
+  "Stop Always": "Zastavit Always",
+  "administrators get new suggestions with Approve, Always and Reject buttons, and Undo after an install": "správci dostanou nové návrhy s tlačítky Approve, Always a Reject a po instalaci Undo"
 }

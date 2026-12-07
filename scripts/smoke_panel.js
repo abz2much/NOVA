@@ -7418,6 +7418,38 @@ if (require.main === module) setTimeout(async () => {
     window.scrollTo = realScrollTo;
   }
 
+  // 9.3.0: a Nova automation set to Always (from the phone) says so, and
+  // Stop Always turns it off through nova/suggestion_action.
+  {
+    const calls = [];
+    const realWS = hass.callWS;
+    hass.callWS = async (m) => {
+      if (m.type === "nova/list_automation_trials") {
+        return { trials: [{ id: 1, suggestion_id: 9, automation_id: "nova_auto_porch", run_count: 2, always: true }] };
+      }
+      if (m.type === "nova/suggestion_action") { calls.push(m); return { ok: true }; }
+      return realWS(m);
+    };
+    const A = document.createElement("nova-panel");
+    A._presentFirstMs = 60000;
+    document.body.appendChild(A);
+    A.hass = hass;
+    await new Promise(r => setTimeout(r, 200));
+    try {
+      A._goPlace("knowledge", { force: true });
+      await A._fetchAutomationTrials();
+      const btn = A.shadowRoot.querySelector(".new-trial-always");
+      checks.push(["always: a Nova automation set to Always shows Stop Always",
+        !!btn && /newer versions install without asking/.test(A.shadowRoot.textContent)]);
+      btn?.click();
+      await new Promise(r => setTimeout(r, 20));
+      checks.push(["always: Stop Always calls nova/suggestion_action stop_always",
+        calls.some(c => c.suggestion_id === 9 && c.action === "stop_always")]);
+    } catch (err) { checks.push([`always: the checks ran to the end (${err.message})`, false]); }
+    A.remove();
+    hass.callWS = realWS;
+  }
+
   let ok = true;
   for (const [n, p] of checks) { console.log((p ? "  PASS  " : "  FAIL  ") + n); if (!p) ok = false; }
   console.log(ok ? "\nSMOKE TEST CLEAN" : "\nSMOKE TEST FAILED");

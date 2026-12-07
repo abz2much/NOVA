@@ -212,3 +212,16 @@ async def test_async_handle_triggered_survives_registry_lookup_failure(at, fake_
     monkeypatch.setattr(at, "record_run", lambda *a, **k: calls.append(a) or True)
     await at.async_handle_triggered(fake_hass, _FakeEvent("automation.porch_light"))
     assert calls and calls[0][1] is None
+
+
+def test_a_suggestions_latest_trial_is_found_and_forgotten(load, tmp_path):
+    at = load("automation.trials")
+    db = str(tmp_path / "patterns.db")
+    at.create(11, "nova_auto_old", installed_at=100.0, db_path=db)
+    at.create(11, "nova_auto_new", installed_at=200.0, db_path=db)
+    at.create(12, "nova_auto_other", installed_at=150.0, db_path=db)
+    found = at.for_suggestion(11, db_path=db)
+    assert (found["automation_id"], found["installed_at"]) == ("nova_auto_new", 200.0)
+    assert at.forget(11, db_path=db) is True
+    assert at.for_suggestion(11, db_path=db) is None
+    assert [t["suggestion_id"] for t in at.list_trials(db_path=db)] == [12]

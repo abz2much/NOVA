@@ -156,6 +156,9 @@ def test_the_coordinator_never_speaks_notifies_or_calls_a_service():
 # v7.119.0. A module outside this set gaining one is a new delivery or
 # actuator path and must be reviewed against policy and the output gate.
 SERVICE_CALLERS = {
+    # 9.3.0: notify.mobile_app_* of administrators' own phones, for a
+    # suggestion's Approve/Always/Reject/Undo buttons. Never a device action.
+    "automation/phone_approvals.py",
     "__init__.py", "agent_runtime/capabilities/control.py",
     "agent_runtime/capabilities/environment.py", "automation/installation.py",
     "cognitive_core.py", "continued_conversation.py",
