@@ -753,3 +753,27 @@ def test_noise_already_learned_is_removed(pa, load, monkeypatch):
     assert ("household", "Driveway Light turns on") in facts
     assert ("household", "Room AC turns off") in facts
     assert routines == [({"light.driveway"}, {"climate.room_ac|off|7"})]
+
+
+def test_noise_context_is_built_from_the_registry_and_automations(pa, load, monkeypatch):
+    """9.4.0 wiring: housekeeping and schedules come from the real registry
+    and inventory shapes, so a quiet failure can't switch the rules off."""
+    from fakes import FakeEntityRegistry, FakeHass, FakeRegistryEntry
+    reg = FakeEntityRegistry()
+    reg.add(FakeRegistryEntry("event.backup_automatic_backup", "backup"))
+    reg.add(FakeRegistryEntry("fan.room_ac", "dyson", device_id="dev-ac"))
+    reg.add(FakeRegistryEntry("climate.room_ac", "dyson", device_id="dev-ac"))
+    import homeassistant.helpers.entity_registry as er_mod
+    monkeypatch.setattr(er_mod, "async_get", lambda hass: reg)
+    models, inventory = load("automation.models"), load("automation.inventory")
+    record = models.AutomationRecord(
+        entity_id="automation.room_ac", enabled=True, raw_config={
+            "triggers": [{"trigger": "time", "at": "07:00:00"}],
+            "actions": [{"action": "fan.turn_off", "target": {"entity_id": "fan.room_ac"}}]})
+    monkeypatch.setattr(inventory, "get_inventory",
+                        lambda hass: types.SimpleNamespace(records=lambda: [record]))
+    hass = FakeHass()
+    hass.states.set("update.router_firmware", "off")
+    ctx = pa.PatternAnalyzer._noise_context(hass)
+    assert ctx["housekeeping"] == {"event.backup_automatic_backup", "update.router_firmware"}
+    assert ctx["schedule"] == {"fan.room_ac": [420], "climate.room_ac": [420]}
