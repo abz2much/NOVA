@@ -1430,5 +1430,9 @@
   "Snooze always": "Torkku aina",
   "Snoozed": "Torkutetut",
   "Unsnooze": "Peru torkku",
-  "Stop reporting this for good? You can turn it back on under Snoozed.": "Lopetetaanko tästä ilmoittaminen pysyvästi? Voit ottaa sen takaisin kohdasta Torkutetut."
+  "Stop reporting this for good? You can turn it back on under Snoozed.": "Lopetetaanko tästä ilmoittaminen pysyvästi? Voit ottaa sen takaisin kohdasta Torkutetut.",
+  "Always: newer versions install without asking": "Always: uudemmat versiot asennetaan kysymättä",
+  "Send suggestions to my phone": "Lähetä ehdotukset puhelimeeni",
+  "Stop Always": "Lopeta Always",
+  "administrators get new suggestions with Approve, Always and Reject buttons, and Undo after an install": "ylläpitäjät saavat uudet ehdotukset painikkeilla Approve, Always ja Reject sekä asennuksen jälkeen Undo"
 }

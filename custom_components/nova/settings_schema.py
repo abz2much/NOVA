@@ -267,6 +267,8 @@ _ALL = (
     _n("host_health_cooldown_minutes", 60),
     _j("host_health_mappings", {}),
     _j("host_health_thresholds", {}),
+    # Suggestions sent to administrators' phones with buttons (9.3.0).
+    _b("suggestions_to_phone", True),
     # Security watch (9.2.0): on for every home, read only.
     _b("security_watch_enabled", True),
     _b("security_watch_ha", True),

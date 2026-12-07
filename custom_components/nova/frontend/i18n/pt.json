@@ -1430,5 +1430,9 @@
   "Snooze always": "Adiar sempre",
   "Snoozed": "Adiados",
   "Unsnooze": "Reativar",
-  "Stop reporting this for good? You can turn it back on under Snoozed.": "Deixar de avisar sobre isto para sempre? Pode reativar em Adiados."
+  "Stop reporting this for good? You can turn it back on under Snoozed.": "Deixar de avisar sobre isto para sempre? Pode reativar em Adiados.",
+  "Always: newer versions install without asking": "Always: as versões mais recentes são instaladas sem perguntar",
+  "Send suggestions to my phone": "Enviar sugestões para o meu telemóvel",
+  "Stop Always": "Parar Always",
+  "administrators get new suggestions with Approve, Always and Reject buttons, and Undo after an install": "os administradores recebem novas sugestões com os botões Approve, Always e Reject, e Undo após uma instalação"
 }

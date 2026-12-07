@@ -1,3 +1,10 @@
+## [9.3.0] Approve suggestions from your phone
+
+### Added
+- **New suggestions reach your phone.** After each analysis pass, administrators get one message: the strongest new suggestion with **Approve**, **Always** and **Reject** buttons, and how many more wait in the panel. Each suggestion is sent once. Nothing is sent in quiet hours. Only an administrator's tap counts, and a suggestion already handled in the panel is left alone. **Setup → Anticipation & Memory → Send suggestions to my phone** turns it off.
+- **Undo.** After an install, the message offers **Undo** for 24 hours. It removes the automation from Home Assistant (only ones Nova made) and dismisses the suggestion.
+- **Always** approves a suggestion, and later versions of the same automation install without asking. For example, a habit that moves from 18:00 to 18:30 is swapped in, and you get a message with Undo. Undo puts the previous version back and turns Always off. **Stop Always** in Knowledge, Created by Nova turns it off at any time.
+
 ## [9.2.0] Security watch
 
 ### Added

@@ -1430,5 +1430,9 @@
   "Snooze always": "Отложить навсегда",
   "Snoozed": "Отложенные",
   "Unsnooze": "Вернуть",
-  "Stop reporting this for good? You can turn it back on under Snoozed.": "Больше никогда не сообщать об этом? Вернуть можно в разделе «Отложенные»."
+  "Stop reporting this for good? You can turn it back on under Snoozed.": "Больше никогда не сообщать об этом? Вернуть можно в разделе «Отложенные».",
+  "Always: newer versions install without asking": "Always: новые версии устанавливаются без вопроса",
+  "Send suggestions to my phone": "Отправлять предложения на мой телефон",
+  "Stop Always": "Отключить Always",
+  "administrators get new suggestions with Approve, Always and Reject buttons, and Undo after an install": "администраторы получают новые предложения с кнопками Approve, Always и Reject, а после установки — Undo"
 }

@@ -23,6 +23,7 @@ from typing import Any, Optional, cast
 
 from .models import (
     REVIVABLE_STATUSES,
+    SUGGESTION_INSTALLED,
     SUGGESTION_PENDING,
     SUGGESTION_REJECTED,
     SUGGESTION_RETIRED,
@@ -724,21 +725,36 @@ class SuggestionStore:
     @staticmethod
     def _refresh(conn, existing: tuple, pattern: DetectedPattern, build) -> None:
         sid, status = existing
+        row = conn.execute("SELECT details, automation_yaml FROM suggestions WHERE id = ?",
+                           (sid,)).fetchone()
+        before = loads_json(row[0], {}) if row else {}
+        before = before if isinstance(before, dict) else {}
         if status not in REVIVABLE_STATUSES:
             # Decided (dismissed, installed, covered, approved): the decision
             # stands and only the counts move.
             conn.execute("UPDATE suggestions SET confidence = ?, pattern_count = ? WHERE id = ?",
                          (pattern.confidence, pattern.occurrences, sid))
+            # Installed with Always (the phone button): a newer version of
+            # the same behaviour is kept, for the phone approvals pass to
+            # swap in. The live automation is not touched here.
+            if status == SUGGESTION_INSTALLED and before.get("always"):
+                newer = build(pattern)
+                if newer != (row[1] if row else None):
+                    before["always_update"] = newer
+                else:
+                    before.pop("always_update", None)
+                conn.execute("UPDATE suggestions SET details = ? WHERE id = ?",
+                             (json.dumps(before), sid))
             return
         # Still open, or retired only because another variant came later:
         # bring in the latest evidence and payload, keep any AI review it
-        # already had, and make it the one pending variant.
+        # already had and whether it was sent to a phone, and make it the
+        # one pending variant.
         details = dict(pattern.details or {})
-        if "review" not in details:
-            row = conn.execute("SELECT details FROM suggestions WHERE id = ?", (sid,)).fetchone()
-            before = loads_json(row[0], {}) if row else {}
-            if isinstance(before, dict) and isinstance(before.get("review"), dict):
-                details["review"] = before["review"]
+        if "review" not in details and isinstance(before.get("review"), dict):
+            details["review"] = before["review"]
+        if before.get("phoned"):
+            details["phoned"] = before["phoned"]
         conn.execute(
             "UPDATE suggestions SET confidence = ?, pattern_count = ?, description = ?, "
             "details = ?, automation_yaml = ?, status = ? WHERE id = ?",
@@ -907,7 +923,8 @@ class SuggestionStore:
         return self._update("UPDATE suggestions SET status = 'dismissed', dismissed_at = ? WHERE id = ?",
                             (datetime.now().isoformat(), suggestion_id), follow_up)
 
-    def _edit_details(self, suggestion_id: int, change) -> bool:
+    def edit_details(self, suggestion_id: int, change) -> bool:
+        """Change one suggestion's details through ``change(dict) -> dict``."""
         conn = self._connect()
         if not conn:
             return False
@@ -934,8 +951,37 @@ class SuggestionStore:
             details.pop("always", None)
             if on:
                 details["always"] = True
+            else:
+                details.pop("always_update", None)   # a waiting update goes too
             return details
-        return self._edit_details(suggestion_id, change)
+        return self.edit_details(suggestion_id, change)
+
+    def always_ids(self) -> set:
+        """Ids of installed suggestions set to Always."""
+        return {int(r["id"]) for r in self._rows(
+                    "SELECT id, details FROM suggestions WHERE status = 'installed'")
+                if loads_json(r.get("details"), {}).get("always")}
+
+    def set_yaml(self, suggestion_id: int, automation_yaml: str) -> bool:
+        """Replace the automation a suggestion holds (an Always update)."""
+        return self._update("UPDATE suggestions SET automation_yaml = ? WHERE id = ?",
+                            (automation_yaml, suggestion_id))
+
+    def unphoned(self) -> list[dict]:
+        """Pending suggestions not yet sent to a phone, most confident first."""
+        return [r for r in self.pending()
+                if not loads_json(r.get("details"), {}).get("phoned")]
+
+    def mark_phoned(self, suggestion_ids) -> None:
+        """Note these suggestions were sent to a phone, so they go once."""
+        stamp = datetime.now().isoformat()
+        for sid in suggestion_ids:
+            self.edit_details(int(sid), lambda d: dict(d, phoned=stamp))
+
+    def always_updates(self) -> list[dict]:
+        """Installed Always suggestions holding a newer version to swap in."""
+        return [r for r in self._rows("SELECT * FROM suggestions WHERE status = 'installed'")
+                if loads_json(r.get("details"), {}).get("always_update")]
 
     def stats(self) -> dict:
         """Counts for the panel, and whether there is enough history yet."""

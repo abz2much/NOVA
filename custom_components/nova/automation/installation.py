@@ -685,3 +685,41 @@ async def install_approved_suggestion(
     except Exception as exc:
         _LOGGER.exception("install_approved_suggestion failed: %s", exc)
         return {"ok": False, "error": _reply_text(exc)}
+
+
+async def swap_automation(hass, old_automation_id: str, new_yaml: str, *,
+                          description: str = "") -> dict:
+    """Put a newer version of a Nova automation in place of the old one (a
+    suggestion set to Always, or Undo of that). The new one is installed
+    first; if the old one then cannot be removed, the new one is taken back
+    out so the home never runs both. Ways in are never installed.
+
+    Returns {"swapped": True, "automation_id": new id, "alias": name} or
+    {"swapped": False, "reason": "..."}."""
+    from .suggestions import normalize_suggestion_automation
+
+    def _refused(reason: str) -> dict:
+        return {"swapped": False, "reason": reason}
+
+    norm = normalize_suggestion_automation(new_yaml or "")
+    if not norm.get("installable"):
+        return _refused(norm.get("reason", "not installable"))
+    if _opens_a_way_in(hass, norm["action"]):
+        return _refused(_WAY_IN_REASON)
+    if not str(old_automation_id or "").startswith(_ID_PREFIX):
+        return _refused(f"{old_automation_id} was not made by Nova; it is left alone")
+    async with installation_transaction():
+        made = await create_automation(
+            hass, alias=norm["alias"], description=description,
+            trigger=norm["trigger"], condition=norm.get("condition"),
+            action=norm["action"], mode=norm.get("mode", "single"),
+            source="suggestion")
+        if not made.get("success"):
+            return _refused(f"the newer version could not be installed: {made.get('error')}")
+        gone = await remove_automation(hass, old_automation_id)
+        if not gone.get("removed"):
+            back = await remove_automation(hass, made["automation_id"])
+            if not back.get("removed"):
+                _LOGGER.error("Nova swap left both automations: %s", back.get("reason"))
+            return _refused(f"the old version could not be removed: {gone.get('reason')}")
+    return {"swapped": True, "automation_id": made["automation_id"], "alias": made["alias"]}

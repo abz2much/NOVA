@@ -751,3 +751,37 @@ async def test_removal_still_loaded_after_reload_is_rolled_back(inst, audit, hom
     result = await inst.remove_automation(home, auto_id)
     assert result["removed"] is False and "still loaded" in result["reason"]
     assert home.path.read_bytes() == before
+
+
+def _yaml_at(at):
+    import json as _json
+    return _json.dumps({"alias": f"Nova Learned: Porch on at {at}",
+                        "trigger": {"platform": "time", "at": f"{at}:00"},
+                        "action": {"action": "light.turn_on", "entity_id": "light.porch"}})
+
+
+async def test_swap_installs_the_newer_version_and_removes_the_old(inst, audit, home):
+    old_id = await _install_two(inst, home)
+    result = await inst.swap_automation(home, old_id, _yaml_at("18:30"))
+    assert result["swapped"] is True and result["automation_id"] != old_id
+    ids = [item["id"] for item in _written(home)]
+    assert ids == ["mine", result["automation_id"]]
+    assert _written(home)[1]["triggers"][0]["at"] == "18:30:00"
+
+
+async def test_swap_that_cannot_remove_the_old_takes_the_new_back_out(inst, audit, home):
+    await _install_two(inst, home)
+    result = await inst.swap_automation(home, "nova_auto_gone_1", _yaml_at("18:30"))
+    assert result["swapped"] is False and "could not be removed" in result["reason"]
+    assert [item["alias"] for item in _written(home)] == ["Mine", "Nova · Porch on"]
+
+
+async def test_swap_never_installs_a_way_in(inst, audit, home):
+    import json as _json
+    old_id = await _install_two(inst, home)
+    before = home.path.read_bytes()
+    unlock = _json.dumps({"alias": "Nova Learned: Door", "trigger": {"platform": "time",
+                          "at": "18:30:00"}, "action": {"action": "lock.unlock",
+                          "entity_id": "lock.front"}})
+    result = await inst.swap_automation(home, old_id, unlock)
+    assert result["swapped"] is False and home.path.read_bytes() == before

@@ -262,6 +262,8 @@ async def _analyse_patterns(hass, config) -> None:
         patterns = await analyzer.analyze(hass, reviewer=reviewer)
     from . import nova_state
     nova_state.notify()   # suggestions may have been added or retired
+    from .automation import phone_approvals
+    await phone_approvals.async_after_analysis(hass)
     if not patterns:
         return
     _nova_log("LEARN", f"Pattern analysis: {len(patterns)} patterns found")

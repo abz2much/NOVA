@@ -1430,5 +1430,9 @@
   "Snooze always": "Her zaman ertele",
   "Snoozed": "Ertelenenler",
   "Unsnooze": "Ertelemeyi kaldır",
-  "Stop reporting this for good? You can turn it back on under Snoozed.": "Bu artık hiç bildirilmesin mi? Ertelenenler bölümünden geri açabilirsiniz."
+  "Stop reporting this for good? You can turn it back on under Snoozed.": "Bu artık hiç bildirilmesin mi? Ertelenenler bölümünden geri açabilirsiniz.",
+  "Always: newer versions install without asking": "Always: yeni sürümler sormadan kurulur",
+  "Send suggestions to my phone": "Önerileri telefonuma gönder",
+  "Stop Always": "Always'i durdur",
+  "administrators get new suggestions with Approve, Always and Reject buttons, and Undo after an install": "yöneticiler yeni önerileri Approve, Always ve Reject düğmeleriyle, kurulumdan sonra da Undo ile alır"
 }

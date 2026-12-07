@@ -1430,5 +1430,9 @@
   "Snooze always": "Udsæt altid",
   "Snoozed": "Udsat",
   "Unsnooze": "Fortryd udsættelse",
-  "Stop reporting this for good? You can turn it back on under Snoozed.": "Stop med at melde dette for altid? Du kan slå det til igen under Udsat."
+  "Stop reporting this for good? You can turn it back on under Snoozed.": "Stop med at melde dette for altid? Du kan slå det til igen under Udsat.",
+  "Always: newer versions install without asking": "Always: nyere versioner installeres uden at spørge",
+  "Send suggestions to my phone": "Send forslag til min telefon",
+  "Stop Always": "Slå Always fra",
+  "administrators get new suggestions with Approve, Always and Reject buttons, and Undo after an install": "administratorer får nye forslag med knapperne Approve, Always og Reject og Undo efter en installation"
 }

@@ -59,7 +59,12 @@ async def async_suggestion_action(hass: HomeAssistant, sid: int, action: str, *,
                               f"{done.get('reason')})")
         nova_state.notify()
         return done
-    if action == "restore":
+    if action == "stop_always":
+        # Later versions of this installed suggestion ask again (9.3.0).
+        from .automation.suggestions import SuggestionStore
+        ok = await hass.async_add_executor_job(SuggestionStore().set_always, sid, False)
+        nova_log("LEARN", f"Suggestion #{sid}: Always turned off (ok={ok})")
+    elif action == "restore":
         ok = await hass.async_add_executor_job(analyzer.restore_suggestion, sid)
         nova_log("LEARN", f"Suggestion #{sid} restored after AI review (ok={ok})")
     else:
@@ -73,14 +78,14 @@ async def async_suggestion_action(hass: HomeAssistant, sid: int, action: str, *,
 @websocket_api.websocket_command({
     vol.Required("type"): "nova/suggestion_action",
     vol.Required("suggestion_id"): int,
-    vol.Required("action"): vol.In(["approve", "dismiss", "restore"]),
+    vol.Required("action"): vol.In(["approve", "dismiss", "restore", "stop_always"]),
 })
 @websocket_api.async_response
 async def ws_suggestion_action(hass: HomeAssistant,
                                connection: websocket_api.ActiveConnection,
                                msg: dict) -> None:
-    """Approve (and install), dismiss, or restore a suggestion the AI review
-    turned down."""
+    """Approve (and install), dismiss, restore a suggestion the AI review
+    turned down, or turn Always off for an installed one."""
     try:
         sid, action = int(msg["suggestion_id"]), msg["action"]
         done = await async_suggestion_action(hass, sid, action, **_who(connection))
@@ -135,8 +140,15 @@ async def ws_list_automation_trials(hass: HomeAssistant,
     running, never that it works."""
     try:
         from .automation import trials
+        from .automation.suggestions import SuggestionStore
+
+        def listed() -> list:
+            # Each row says whether its suggestion is set to Always (9.3.0).
+            always = SuggestionStore().always_ids()
+            return [dict(t, always=t.get("suggestion_id") in always)
+                    for t in trials.list_trials()]
         connection.send_result(msg["id"], {
-            "trials": await hass.async_add_executor_job(trials.list_trials)})
+            "trials": await hass.async_add_executor_job(listed)})
     except Exception as exc:
         connection.send_error(msg["id"], "list_automation_trials_failed",
                               _failure("ws_list_automation_trials", exc))

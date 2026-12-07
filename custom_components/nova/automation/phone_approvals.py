@@ -63,7 +63,8 @@ class PhoneApprovals:
     ``store`` reads and changes suggestions (get, set_always, installed,
     undo); ``act(sid, "approve"|"dismiss")`` is the panel's suggestion
     action; ``remove(automation_id)`` takes an automation Nova made back out;
-    ``send(payload)`` pushes a notify payload to the administrators' phones.
+    ``send(payload)`` pushes a notify payload to the administrators' phones;
+    ``swap(old_id, yaml)`` puts a newer version in place of an automation.
     """
 
     def __init__(self, *, token: str, store, act: Callable[..., Awaitable[dict]],
@@ -71,7 +72,8 @@ class PhoneApprovals:
                  send: Callable[[dict], Awaitable[Any]],
                  is_admin: Callable[[Optional[str]], Awaitable[bool]],
                  io: Optional[Callable[..., Awaitable[Any]]] = None,
-                 now: Optional[Callable[[], float]] = None):
+                 now: Optional[Callable[[], float]] = None,
+                 swap: Optional[Callable[[str, str], Awaitable[dict]]] = None):
         import time
         self.token = token
         self._store = store
@@ -81,6 +83,7 @@ class PhoneApprovals:
         self._is_admin = is_admin
         self._io_fn = io
         self._now = now or time.time
+        self._swap = swap
 
     async def _io(self, fn, *args):
         if self._io_fn is None:
@@ -152,12 +155,62 @@ class PhoneApprovals:
             await self._reply(sid, "Undo has expired. Remove the automation "
                                    "from the panel instead.")
             return
+        previous = await self._io(self._store.previous_version, sid)
+        if previous and self._swap is not None:
+            # Undo of an Always update: the earlier version goes back, and
+            # Always stops so the update is not made again.
+            back = await self._swap(automation_id, previous)
+            if not back.get("swapped"):
+                await self._reply(sid, f"Couldn't undo it: {back.get('reason')}.")
+                return
+            await self._io(self._store.unswapped, sid, back["automation_id"], self._now())
+            await self._reply(sid, "Undone: the previous version is back, and "
+                                   "Always is off for this one.")
+            return
         result = await self._remove(automation_id)
         if not result.get("removed"):
             await self._reply(sid, f"Couldn't remove it: {result.get('reason')}.")
             return
         await self._io(self._store.undo, sid)
         await self._reply(sid, "Undone: the automation was removed.")
+
+    async def run_updates(self) -> None:
+        """Swap in the newer version of each Always suggestion, one message
+        with Undo for each (they are rare: a habit moved within its hour)."""
+        if self._swap is None:
+            return
+        for row in await self._io(self._store.always_updates):
+            sid = int(row["id"])
+            installed = await self._io(self._store.installed, sid)
+            if not installed:
+                continue
+            old_id = installed[0]
+            done = await self._swap(old_id, row["always_update"])
+            if not done.get("swapped"):
+                _LOGGER.warning("phone approvals: Always update of #%s not made: %s",
+                                sid, done.get("reason"))
+                continue
+            await self._io(self._store.swapped, sid, done["automation_id"],
+                           row["always_update"], old_id, row.get("automation_yaml"),
+                           self._now())
+            alias = str(done.get("alias") or "an automation")
+            await self._reply(sid, f"Nova updated {alias} to match your habit. "
+                                   "Tap Undo within 24 hours to go back.",
+                              undo_buttons(self.token, sid))
+
+    async def send_new(self) -> None:
+        """One message for the suggestions not yet sent: the most confident
+        with buttons, and how many more wait in the panel."""
+        rows = await self._io(self._store.unphoned)
+        if not rows:
+            return
+        best = rows[0]
+        sid = int(best["id"])
+        message = f"New suggestion: {best.get('description')}."
+        if len(rows) > 1:
+            message += f" And {len(rows) - 1} more in the Nova panel."
+        await self._reply(sid, message, suggestion_buttons(self.token, sid))
+        await self._io(self._store.mark_phoned, [int(r["id"]) for r in rows])
 
 
 class DbStore:
@@ -193,3 +246,153 @@ class DbStore:
         self._suggestions.set_always(sid, False)
         self._suggestions.dismiss(sid)
         trials.forget(sid, db_path=self._db)
+
+    def unphoned(self) -> list[dict]:
+        return self._suggestions.unphoned()
+
+    def mark_phoned(self, sids) -> None:
+        self._suggestions.mark_phoned(sids)
+
+    def always_updates(self) -> list[dict]:
+        from .models import loads_json
+        return [dict(r, always_update=loads_json(r.get("details"), {})["always_update"])
+                for r in self._suggestions.always_updates()]
+
+    def previous_version(self, sid: int) -> Optional[str]:
+        from .models import loads_json
+        row = self._suggestions.get(sid)
+        return loads_json(row.get("details"), {}).get("always_previous") if row else None
+
+    def _retrial(self, sid: int, automation_id: str, installed_at: float) -> None:
+        from . import trials
+        trials.forget(sid, db_path=self._db)
+        trials.create(sid, automation_id, installed_at=installed_at, db_path=self._db)
+
+    def swapped(self, sid: int, new_id: str, new_yaml: str, old_id: str,
+                old_yaml: Optional[str], installed_at: float) -> None:
+        """An Always update went in: the suggestion now holds the newer
+        version and keeps the one it replaced for Undo."""
+        def change(details: dict) -> dict:
+            details.pop("always_update", None)
+            details["always_previous"] = old_yaml
+            return details
+        self._suggestions.set_yaml(sid, new_yaml)
+        self._suggestions.edit_details(sid, change)
+        self._retrial(sid, new_id, installed_at)
+
+    def unswapped(self, sid: int, restored_id: str, installed_at: float) -> None:
+        """Undo of an Always update: the earlier version is back, Always off."""
+        previous = self.previous_version(sid)
+        def change(details: dict) -> dict:
+            for key in ("always_previous", "always_update", "always"):
+                details.pop(key, None)
+            return details
+        if previous:
+            self._suggestions.set_yaml(sid, previous)
+        self._suggestions.edit_details(sid, change)
+        self._retrial(sid, restored_id, installed_at)
+
+
+# ── Wiring into Home Assistant ──────────────────────────────────────────────
+
+SETTING = "suggestions_to_phone"
+
+
+def _phones_for(hass, user_id: str) -> list[str]:
+    from ..voice_confirm import phone_services_for_user
+    return phone_services_for_user(hass, user_id)
+
+
+async def send_to_admins(hass, payload: dict) -> list[str]:
+    """Push to the phones of active, non-system administrators only."""
+    sent: list[str] = []
+    for user in await hass.auth.async_get_users():
+        if not (user.is_admin and user.is_active and not user.system_generated):
+            continue
+        for service in _phones_for(hass, user.id):
+            if service in sent:
+                continue
+            try:
+                await hass.services.async_call("notify", service, dict(payload))
+                sent.append(service)
+            except Exception as exc:
+                _LOGGER.warning("phone approvals: %s not reached: %s", service, exc)
+    return sent
+
+
+async def _is_admin(hass, user_id: Optional[str]) -> bool:
+    if not user_id:
+        return False
+    try:
+        user = await hass.auth.async_get_user(user_id)
+    except Exception:
+        return False
+    return bool(user and user.is_admin and user.is_active)
+
+
+def _entry_secret(hass) -> str:
+    try:
+        entries = hass.config_entries.async_entries("nova")
+        return entries[0].entry_id if entries else ""
+    except Exception:
+        return ""
+
+
+def build(hass) -> PhoneApprovals:
+    """The handler with Home Assistant's own parts."""
+    from ..ws_automation import async_suggestion_action
+    from .installation import remove_automation, swap_automation
+
+    async def act(sid, action):
+        return await async_suggestion_action(hass, sid, action)
+
+    async def send(payload):
+        return await send_to_admins(hass, payload)
+
+    async def is_admin(user_id):
+        return await _is_admin(hass, user_id)
+
+    return PhoneApprovals(
+        token=token_for(_entry_secret(hass)), store=DbStore(), act=act,
+        remove=lambda automation_id: remove_automation(hass, automation_id),
+        swap=lambda old_id, yaml_text: swap_automation(hass, old_id, yaml_text),
+        send=send, is_admin=is_admin, io=hass.async_add_executor_job)
+
+
+def async_listen(hass) -> Callable:
+    """Listen for button taps from setup on, so a tap right after a restart
+    still counts. Returns the unsubscribe."""
+    from homeassistant.core import callback
+
+    @callback
+    def _on_action(event) -> None:
+        action = event.data.get("action")
+        if not isinstance(action, str) or not action.startswith(PREFIX):
+            return
+        user_id = getattr(getattr(event, "context", None), "user_id", None)
+        hass.async_create_task(build(hass).handle_action(action, user_id))
+    return hass.bus.async_listen("mobile_app_notification_action", _on_action)
+
+
+def _enabled(hass) -> bool:
+    from .. import nova_config
+    return bool(nova_config.get(SETTING, True))
+
+
+def _quiet(hass) -> bool:
+    from ..delivery import in_quiet_hours
+    return bool(in_quiet_hours(hass))
+
+
+async def async_after_analysis(hass) -> None:
+    """After a scheduled analysis pass: Always updates, then one message for
+    the new suggestions. Nothing while switched off or in quiet hours; what
+    waits goes after the next pass."""
+    try:
+        if not _enabled(hass) or _quiet(hass):
+            return
+        handler = build(hass)
+        await handler.run_updates()
+        await handler.send_new()
+    except Exception as exc:
+        _LOGGER.warning("phone approvals: pass failed: %s", exc)

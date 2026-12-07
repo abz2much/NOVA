@@ -1183,7 +1183,8 @@
         "options": [
           "approve",
           "dismiss",
-          "restore"
+          "restore",
+          "stop_always"
         ],
         "required": true
       },

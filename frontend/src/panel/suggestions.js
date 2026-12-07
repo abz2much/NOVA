@@ -207,6 +207,11 @@
           <button class="mode-chip new-trial-fb" data-verdict="working">Working</button>
           <button class="mode-chip new-trial-fb" data-verdict="needs_adjustment">Needs adjustment</button>
         </div>
+        ${t.always ? `
+        <div class="cfg-row">
+          <span class="toggle-desc">Always: newer versions install without asking</span>
+          <button class="mode-chip new-trial-always" data-sug-id="${Number(t.suggestion_id)}">Stop Always</button>
+        </div>` : ""}
         <div class="cfg-row">${outcome}</div>`;
     }).join("");
     return `
@@ -306,6 +311,21 @@
           return;
         }
         btn.disabled = false;
+      });
+    });
+    root.querySelectorAll(".new-trial-always").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        const sid = parseInt(btn.getAttribute("data-sug-id"), 10);
+        if (!this._hass || isNaN(sid)) return;
+        btn.disabled = true;
+        try {
+          await this._hass.callWS({ type: "nova/suggestion_action", suggestion_id: sid, action: "stop_always" });
+          this._notice(this._tx("Done."));
+          this._fetchAutomationTrials();
+        } catch (err) {
+          btn.disabled = false;
+          this._fail(err, "stop always");
+        }
       });
     });
     root.querySelectorAll(".new-trial-fb").forEach(btn => {
