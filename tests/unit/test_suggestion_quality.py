@@ -708,3 +708,72 @@ def test_presence_detector_no_longer_runs(pa, load, tmp_path, monkeypatch):
     assert not hasattr(an, "_find_presence_patterns")
     an._detect_patterns({}, None, None, {})
     assert "presence" in an._completed_types
+
+
+def test_a_spotlight_on_its_own_timer_is_read_from_history_and_dropped(pa, load, tmp_path):
+    """9.4.0: the real case, a camera spotlight on for 45 s after motion."""
+    models = load("automation.models")
+    conn = _db(load, tmp_path / "p.db")
+    start = datetime.now().replace(hour=18, minute=50, second=0, microsecond=0)
+    for day in range(1, 8):
+        on = start - timedelta(days=day)
+        _ins(conn, "light.driveway", "on", on)
+        _ins(conn, "light.driveway", "off", on + timedelta(seconds=45))
+        _ins(conn, "light.kitchen", "on", on)
+        _ins(conn, "light.kitchen", "off", on + timedelta(minutes=40 + day * 7))
+    conn.commit()
+
+    def routine(entity):
+        return models.DetectedPattern("time_routine", entity, [entity], 0.9, 7,
+                                      details={"hour": 18, "minute": 50, "state": "on"})
+    analyzer = pa.PatternAnalyzer()
+    kept = analyzer._drop_noise(conn, [routine("light.driveway"), routine("light.kitchen")], {})
+    assert [p.entity_ids[0] for p in kept] == ["light.kitchen"]
+    assert analyzer._noise_dropped["self_timed"] == 1
+
+
+def test_noise_already_learned_is_removed(pa, load, monkeypatch):
+    """9.4.0: routines and observed facts from noise go at the next analysis."""
+    models = load("automation.models")
+    knowledge, people = load("knowledge"), load("person_patterns")
+    facts, routines = [], []
+    monkeypatch.setattr(knowledge, "forget_observed",
+                        lambda key, subject=None: facts.append((subject, key)) or 1)
+    monkeypatch.setattr(people, "remove_noise",
+                        lambda entities, keys, db_path=None: routines.append((entities, keys)) or 1)
+
+    def routine(entity, hour, state, reason, name):
+        return models.DetectedPattern("time_routine", entity, [entity], 0.9, 20, details={
+            "hour": hour, "minute": 0, "state": state, "not_habit": reason,
+            "names": {entity: name}})
+    analyzer = pa.PatternAnalyzer()
+    analyzer._forget_noise([
+        routine("light.driveway", 18, "on", "self_timed", "Driveway Light"),
+        routine("climate.room_ac", 7, "off", "automated", "Room AC")])
+    assert ("household", "Driveway Light turns on") in facts
+    assert ("household", "Room AC turns off") in facts
+    assert routines == [({"light.driveway"}, {"climate.room_ac|off|7"})]
+
+
+def test_noise_context_is_built_from_the_registry_and_automations(pa, load, monkeypatch):
+    """9.4.0 wiring: housekeeping and schedules come from the real registry
+    and inventory shapes, so a quiet failure can't switch the rules off."""
+    from fakes import FakeEntityRegistry, FakeHass, FakeRegistryEntry
+    reg = FakeEntityRegistry()
+    reg.add(FakeRegistryEntry("event.backup_automatic_backup", "backup"))
+    reg.add(FakeRegistryEntry("fan.room_ac", "dyson", device_id="dev-ac"))
+    reg.add(FakeRegistryEntry("climate.room_ac", "dyson", device_id="dev-ac"))
+    import homeassistant.helpers.entity_registry as er_mod
+    monkeypatch.setattr(er_mod, "async_get", lambda hass: reg)
+    models, inventory = load("automation.models"), load("automation.inventory")
+    record = models.AutomationRecord(
+        entity_id="automation.room_ac", enabled=True, raw_config={
+            "triggers": [{"trigger": "time", "at": "07:00:00"}],
+            "actions": [{"action": "fan.turn_off", "target": {"entity_id": "fan.room_ac"}}]})
+    monkeypatch.setattr(inventory, "get_inventory",
+                        lambda hass: types.SimpleNamespace(records=lambda: [record]))
+    hass = FakeHass()
+    hass.states.set("update.router_firmware", "off")
+    ctx = pa.PatternAnalyzer._noise_context(hass)
+    assert ctx["housekeeping"] == {"event.backup_automatic_backup", "update.router_firmware"}
+    assert ctx["schedule"] == {"fan.room_ac": [420], "climate.room_ac": [420]}

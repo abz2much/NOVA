@@ -246,3 +246,13 @@ def test_stats_skip_expired_facts(kb):
 def test_stats_on_an_empty_store(kb):
     assert kb.stats(now=T) == {"total": 0, "pending": 0, "by_kind": {}, "by_subject": {},
                                "relations": {"pending": 0, "confirmed": 0}}
+
+
+def test_forgetting_an_observed_fact_never_touches_one_you_stated(kb):
+    """9.4.0: noise Nova learned is removed; what a person said stays."""
+    kb.remember("Driveway Light turns on", "around 18:50 most days", subject="abi",
+                source="observed", now=T)
+    kb.remember("Trash Day", "is Friday", subject="household", source="stated", now=T)
+    assert kb.forget_observed("Driveway Light turns on", subject="abi") == 1
+    assert kb.forget_observed("Trash Day", subject="household") == 0
+    assert [f["key"] for f in kb.all_facts(now=T)] == ["Trash Day"]

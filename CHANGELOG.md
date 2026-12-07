@@ -1,3 +1,13 @@
+## [9.4.0] Learning only what people do
+
+### Fixed
+- **Fewer pointless suggestions and routines.** Nova learned anything that repeated, so it suggested automations for things that already happen on their own. It now leaves out:
+  - a device on its own timer: a camera spotlight that motion turns on and that turns off the same few seconds later every time;
+  - Home Assistant's own housekeeping, such as the nightly backup and updates;
+  - changes an automation makes when the device reports them back with no link to the automation: up to 90 seconds after the automation acts on that entity or on another entity of the same device;
+  - daily routines an enabled automation already carries out at about that time (within 30 minutes) on that device. This also applies to history Nova has already collected.
+- What Nova already learned from these is removed at the next analysis: waiting suggestions are retired, and the routines and observed facts they made are deleted. A device's own timer or housekeeping loses every routine of that entity; a routine an automation carries out loses only that one. Facts you told Nova are never touched.
+
 ## [9.3.0] Approve suggestions from your phone
 
 ### Added

@@ -243,6 +243,23 @@ def forget(*, fact_id: Optional[int] = None, subject: Optional[str] = None,
     return _with_db("forget", 0, work)
 
 
+def forget_observed(key: str, *, subject: Optional[str] = None) -> int:
+    """Delete a fact Nova learned by watching (source "observed"), never one
+    a person stated. Returns how many rows went (9.4.0: learning noise)."""
+    params: tuple
+    if subject is not None:
+        sql, params = ("DELETE FROM facts WHERE source = 'observed' AND subject = ? "
+                       "AND key = ?", (subject, key))
+    else:
+        sql, params = "DELETE FROM facts WHERE source = 'observed' AND key = ?", (key,)
+
+    def work(conn):
+        with conn:
+            return conn.execute(sql, params).rowcount
+
+    return _with_db("forget_observed", 0, work)
+
+
 def purge_expired(now: Optional[float] = None) -> int:
     """Delete facts whose expiry has passed. Returns how many went."""
     now = time.time() if now is None else now

@@ -4,6 +4,8 @@ from __future__ import annotations
 import sys
 import types
 
+import pytest
+
 from fakes import FakeHass, FakeRegistryEntry
 
 
@@ -159,3 +161,38 @@ def test_context_tracker_is_bounded_and_expires(load):
     expired = tracker.resolve_state(types.SimpleNamespace(context=types.SimpleNamespace(
         id="ctx-79", parent_id=None, user_id=None)), now=200)
     assert expired.kind == "device_or_integration"
+
+
+def _ac_tracker(inv_mod):
+    """An automation that turns an AC's fan off; the AC's climate entity is
+    on the same device and follows a moment later with its own context."""
+    record = types.SimpleNamespace(origin="existing", raw_config={
+        "triggers": [{"trigger": "time", "at": "07:00:00"}],
+        "actions": [{"action": "fan.turn_off", "target": {"entity_id": "fan.room_ac"}}]})
+    inventory = types.SimpleNamespace(get=lambda entity_id: record)
+    tracker = inv_mod.AutomationContextTracker(inventory, ttl=60, max_entries=64)
+    tracker.device_of = {"fan.room_ac": "dev-ac", "climate.room_ac": "dev-ac",
+                         "light.hall": "dev-hall"}.get
+    tracker.record_trigger(types.SimpleNamespace(
+        data={"entity_id": "automation.room_ac"},
+        context=types.SimpleNamespace(id="ctx-run")), now=100)
+    return tracker
+
+
+def _change(entity_id):
+    return types.SimpleNamespace(entity_id=entity_id, context=types.SimpleNamespace(
+        id="device-report", parent_id=None, user_id=None))
+
+
+@pytest.mark.parametrize("entity_id, seconds_later, kind", [
+    ("climate.room_ac", 1, "automation"),           # same device, moments later
+    ("fan.room_ac", 30, "automation"),              # the target, reported late
+    ("climate.room_ac", 120, "device_or_integration"),   # too late to be the run
+    ("light.hall", 1, "device_or_integration"),     # another device
+])
+def test_a_change_soon_after_a_run_on_its_device_is_the_run(load, entity_id, seconds_later, kind):
+    tracker = _ac_tracker(_module(load))
+    found = tracker.resolve_state(_change(entity_id), now=100 + seconds_later)
+    assert found.kind == kind
+    if kind == "automation":
+        assert found.entity_id == "automation.room_ac"

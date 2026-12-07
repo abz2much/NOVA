@@ -73,6 +73,18 @@ change how chatty it is.
   departures excepted.
 - Nova compares each suggestion with the automations Home Assistant already
   has. Exact duplicates are hidden, and likely overlaps are flagged.
+- Since 9.4.0 Nova only learns what people do. It leaves out:
+  - a device acting on its own timer, such as a camera spotlight that motion
+    turns on and that turns itself off the same few seconds later every time;
+  - Home Assistant's own housekeeping, such as backups and updates;
+  - a change an automation makes, including one a device reports back up to
+    90 seconds later, or on another entity of the same device (an automation
+    turns an AC's fan off, and the AC itself shows off a moment later);
+  - a daily routine an enabled automation already carries out at about that
+    time (within 30 minutes) on that device.
+
+  What Nova learned from these before is removed at the next analysis:
+  waiting suggestions, routines and observed facts. Facts you told Nova stay.
 - When you approve one, Nova checks it with Home Assistant's own validator,
   writes it safely, and confirms it loaded. Knowledge's Created by Nova
   card then shows whether it actually runs.
