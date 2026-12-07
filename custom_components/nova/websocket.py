@@ -76,6 +76,7 @@ from .ws_cameras import (
 )
 from .ws_chat import ws_chat, ws_chat_new
 from .ws_convenience import ws_convenience_choice, ws_convenience_status
+from .ws_security import ws_security_report, ws_security_snooze, ws_security_trust
 from .ws_decisions import (
     ws_get_calibration, ws_get_cognitive_status, ws_get_decision, ws_list_decisions,
     ws_root_cause, ws_run_analysis, ws_set_decision_outcome,
@@ -180,6 +181,10 @@ def async_register(hass: HomeAssistant) -> None:
         ws_chat_new,
         ws_convenience_choice,
         ws_convenience_status,
+        # The security watch.
+        ws_security_report,
+        ws_security_snooze,
+        ws_security_trust,
         # Decisions and cognition.
         ws_get_calibration,
         ws_get_cognitive_status,

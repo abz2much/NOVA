@@ -578,6 +578,16 @@
         }
       }
     },
+    "security_trust_device": {
+      "name": "Trust a network device",
+      "description": "Trusts one device the security watch reported as new on your network, as the Trust button does, so it is not reported again. Admin users only.",
+      "fields": {
+        "key": {
+          "name": "Device key",
+          "description": "The device's key, from the security watch's report on the Security page."
+        }
+      }
+    },
     "suggestion_accept": {
       "name": "Accept a suggestion",
       "description": "Accepts one of Nova's automation suggestions and installs the automation, as the panel does. Admin users only.",

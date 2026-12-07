@@ -563,6 +563,34 @@ _COMPONENTS = (
 )""",
         ),
     ),
+    # ── nova/security.db (security watch, 9.2.0) ─────────────────────────
+    Component(
+        name="security",
+        version=2,
+        tables=("security_meta", "security_ids", "security_devices",
+                "security_findings", "security_sources"),
+        statements=(
+            "CREATE TABLE IF NOT EXISTS security_meta ("
+            "key TEXT PRIMARY KEY, value TEXT NOT NULL)",
+            # Account and token ids seen so far: ids only, never a secret.
+            "CREATE TABLE IF NOT EXISTS security_ids ("
+            "kind TEXT NOT NULL, id TEXT NOT NULL, first_seen REAL NOT NULL, "
+            "PRIMARY KEY (kind, id))",
+            # key: a salted address key (router) or a registry id (radio).
+            "CREATE TABLE IF NOT EXISTS security_devices ("
+            "source TEXT NOT NULL, key TEXT NOT NULL, name TEXT, maker TEXT, "
+            "first_seen REAL NOT NULL, last_seen REAL NOT NULL, "
+            "trusted INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (source, key))",
+            "CREATE TABLE IF NOT EXISTS security_findings ("
+            "fid TEXT PRIMARY KEY, first_seen REAL, last_alerted REAL, "
+            "resolved REAL, snoozed_until REAL)",
+            "CREATE TABLE IF NOT EXISTS security_sources ("
+            "source TEXT PRIMARY KEY, bootstrapped REAL NOT NULL)",
+        ),
+        # 2: what a finding snoozed for good covered (a hash), so a change
+        # to it speaks again.
+        columns=(Column("security_findings", "snoozed_print", "TEXT"),),
+    ),
     # ── nova/reminders.db ────────────────────────────────────────────────
     Component(
         name="reminders",
@@ -653,6 +681,7 @@ STORES: tuple[Store, ...] = (
     Store("provider_activity", "nova/provider_activity.db",
           ("provider_activity",), wal=True),
     Store("reminders", "nova/reminders.db", ("reminders",), wal=True),
+    Store("security", "nova/security.db", ("security",), wal=True),
     Store("scene_memory", "nova/scene_memory.db", ("scene_memory",), wal=True),
     Store("nova", "nova.db",
           ("memory_fts", "document_fts", "document_watch_seen", "doc_vectors"),

@@ -28,7 +28,7 @@ FIELDS = [
     "client", "llm_provider_name", "sentinel", "reminder_watcher",
     "scheduler", "resources", "automation_contexts", "automation_inventory",
     "providers", "runtime_config", "schema_version", "observer_running",
-    "alert_buffer",
+    "alert_buffer", "security_watch",
     "audit_running", "provider_holds", "voice_id", "presentation",
 ]
 

@@ -26,6 +26,15 @@ _CAMERA_AWARENESS_MIN_OBSERVATIONS_RANGE = (3, 12)
 # host_health.py's own clamp_* helpers — same defense-in-depth reasoning as
 # the Phase 4 camera-learning constants above: a panel write outside bounds
 # is refused outright here, not silently clamped downstream only.
+# The security watch's numbers (9.2.0): a token older than this many days,
+# a security device offline this many minutes, an unknown network device
+# reported after this many minutes.
+SECURITY_CHECKS_OFF_KEY = "security_checks_off"   # check ids switched off in Setup
+SECURITY_WATCH_RANGES = {
+    "security_token_age_days": (7.0, 3650.0),
+    "security_offline_minutes": (5.0, 1440.0),
+    "security_unknown_grace_minutes": (1.0, 120.0),
+}
 HOST_HEALTH_PERSISTENCE_KEY = "host_health_persistence_minutes"
 _HOST_HEALTH_PERSISTENCE_RANGE = (2.0, 120.0)
 HOST_HEALTH_COOLDOWN_KEY = "host_health_cooldown_minutes"
@@ -235,6 +244,13 @@ def valid_panel_value(key: str, value) -> bool:
         items = _json_string_list(value)
         return items is not None and len(items) <= 200 and all(
             _PERSON_ENTITY_ID.fullmatch(i) is not None for i in items)
+    if key == SECURITY_CHECKS_OFF_KEY:
+        from .security.checks import CHECKS
+        ids = {c.id for c in CHECKS}
+        items = _json_string_list(value)
+        return items is not None and all(i in ids for i in items)
+    if key in SECURITY_WATCH_RANGES:
+        return _valid_bounded_number(value, *SECURITY_WATCH_RANGES[key])
     if key == HOST_HEALTH_PERSISTENCE_KEY:
         return _valid_bounded_number(value, *_HOST_HEALTH_PERSISTENCE_RANGE)
     if key == HOST_HEALTH_COOLDOWN_KEY:

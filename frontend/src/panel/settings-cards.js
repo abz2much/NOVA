@@ -29,6 +29,7 @@
         : c.id === "security_alarm" ? this._securityAlarmCardBody()
         : c.id === "sentinel_rules" ? this._sentinelRulesCardBody()
         : c.id === "hazard_monitor" ? this._hazardMonitorCardBody()
+        : c.id === "security_watch" ? this._securityWatchCardBody()
         : c.id === "host_health" ? this._hostHealthCardBody()
         : c.id === "anticipation_memory" ? this._anticipationMemoryCardBody()
         : c.id === "memory_curated" ? this._memoryCardBody()

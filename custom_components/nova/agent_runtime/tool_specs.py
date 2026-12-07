@@ -97,8 +97,11 @@ NOVA_TOOLS: list[dict[str, Any]] = [
     _tool("security_audit", (
               "A read only check of the home's security: open doors, windows and garage,"
               " unlocked locks, a disarmed alarm and offline sensors or cameras, most"
-              " serious first. Use it for 'is the house secure', 'did I leave anything"
-              " open' or 'check security'. It changes nothing."
+              " serious first, plus the security watch's last check of Home Assistant,"
+              " the Zigbee, Z-Wave and Matter radios and the home network (accounts,"
+              " tokens, exposed locks, add-ons, new devices, UPnP). Use it for 'is the"
+              " house secure', 'did I leave anything open', 'is my network safe' or"
+              " 'check security'. It changes nothing."
           )),
     _tool("bulk_control", (
               "Control many devices at once, e.g. every light in an area off, or every door"

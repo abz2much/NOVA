@@ -46,6 +46,7 @@ from .runtime import (
     NovaRuntime,
     NovaRuntimeUnavailable,
     clear_runtime,
+    current_runtime,
     lifecycle_runtime,
     lifecycle_runtime_config,
     runtime_config_snapshot,
@@ -716,6 +717,24 @@ async def _host_health_tick(hass: HomeAssistant, entry: NovaConfigEntry,
         _LOGGER.debug("Nova host-health tick error: %s", exc)
 
 
+async def _security_tick(hass: HomeAssistant, entry: NovaConfigEntry,
+                         _now: Any) -> None:
+    """The security watch (9.2.0): a read-only check of Home Assistant, the
+    radios and the network. Off with its master switch in Setup."""
+    try:
+        import time
+        from . import nova_config
+        from .security.watch import scheduled_run
+        rc = runtime_config_snapshot(entry)
+        cfg = await hass.async_add_executor_job(
+            nova_config.effective_config_with_runtime, entry, rc)
+        await scheduled_run(hass, current_runtime(entry), cfg, time.time())
+    except NovaRuntimeUnavailable as exc:
+        _LOGGER.debug("Nova security watch skipped: %s", exc)
+    except Exception as exc:
+        _LOGGER.warning("Nova security watch error: %s", exc)
+
+
 async def _hazard_tick(hass: HomeAssistant, _now: Any) -> None:
     """Nearby earthquakes, weather warnings and natural events (off unless
     enabled; each feed fails safe and never invents an event)."""
@@ -1114,6 +1133,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: NovaConfigEntry) -> bool
     host_every = timedelta(seconds=TICK_INTERVAL_SECONDS)
     if sched.add("host_health", host_every, partial(_host_health_tick, hass, entry)):
         _LOGGER.info("Nova: host-health sampling active (every %s)", host_every)
+    if sched.add("security", timedelta(minutes=5), partial(_security_tick, hass, entry)):
+        _LOGGER.info("Nova: security watch active (every %s min)", 5)
     if sched.add("hazard", timedelta(minutes=10), partial(_hazard_tick, hass)):
         _LOGGER.info("Nova: multi-hazard monitor active (sweep every %s min)", 10)
     if sched.add("documents", timedelta(minutes=10), partial(_docs_tick, hass)):

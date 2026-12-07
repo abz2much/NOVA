@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
-from typing import Any
+from typing import Any, Optional
 
 from homeassistant.core import HomeAssistant
 
@@ -339,13 +339,49 @@ def _security_findings(states, exempt: set) -> dict:
     return report
 
 
-async def _exec_security_audit(hass: HomeAssistant, args: dict) -> str:
+async def _exec_security_audit(hass: HomeAssistant, args: dict,
+                               user_id: Optional[str] = None) -> str:
     """A read only check of the home's security: what is open, unlocked,
-    disarmed or unreadable, most serious first. It changes nothing."""
+    disarmed or unreadable, most serious first, plus the security watch's
+    last report on Home Assistant and the network (9.2.0). It changes
+    nothing."""
     try:
-        return json.dumps(_security_findings(hass.states, _exempt_locks()))
+        result = _security_findings(hass.states, _exempt_locks())
+        result["home_assistant_and_network"] = await _watch_section(hass, user_id)
+        return json.dumps(result)
     except Exception as exc:
         return json.dumps({"error": tool_error_text(exc, "security_audit")})
+
+
+async def _watch_section(hass: HomeAssistant, user_id: Optional[str]) -> dict:
+    """The watch's last report. Details and names only for an administrator;
+    everything passes the address mask."""
+    from ...security.checks import GENERIC_TITLES
+    from ...security.redact import redact
+    from ...security.watch import get_watch
+    watch = get_watch(hass)
+    report = getattr(watch, "last_report", None)
+    if report is None:
+        return {"status": "first check still running"}
+    admin = False
+    if user_id:
+        try:
+            user = await hass.auth.async_get_user(user_id)
+            admin = bool(user and user.is_admin)
+        except Exception:
+            admin = False
+    findings = []
+    for f in report.findings:
+        if admin:
+            findings.append({"check": f.check, "severity": f.severity,
+                             "title": redact(f.title), "detail": redact(f.detail),
+                             "fix": redact(f.fix)})
+        else:
+            findings.append({"check": f.check, "severity": f.severity,
+                             "title": GENERIC_TITLES.get(f.check, f.check)})
+    return {"checked_at": report.run_at, "counts": dict(report.counts),
+            "findings": findings,
+            "not_checked": [{"check": c, "reason": r} for c, r in report.not_checked]}
 
 
 async def _exec_activity_history(hass: HomeAssistant, args: dict) -> str:

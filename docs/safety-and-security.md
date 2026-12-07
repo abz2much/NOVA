@@ -258,6 +258,80 @@ they are normal when someone is in. With no readable person entity Nova
 cannot tell whether anyone is home, so it says that and judges none of them.
 Locks you have exempted from lockdown are left out.
 
+## The security watch
+
+Every five minutes Nova checks Home Assistant itself, your Zigbee, Z-Wave
+and Matter radios, and your network. It only reads: it never changes a
+setting, a device or your router.
+
+**What it checks**
+
+- **Home Assistant:** a new administrator or long-lived token, tokens older
+  than 90 days, failed logins, remote access through Home Assistant Cloud,
+  add-ons that listen on network ports or have protection mode off,
+  automation webhooks open to the internet, trusted networks that skip the
+  password, failed logins that are not blocked, new devices Home Assistant
+  found but nobody set up, updates waiting for a lock, alarm or camera, and
+  a lock, alarm or camera offline for 30 minutes. It also warns when a
+  voice assistant other than Nova can unlock things, and when a lock, door
+  or alarm is exposed to Alexa or Google.
+- **Radios:** Zigbee (ZHA or Zigbee2MQTT) or Z-Wave left open to new
+  devices, a Z-Wave device that joined without strong security, a new radio
+  device, and firmware waiting for a radio stick.
+- **Network:** a device your router has not seen before, guest Wi-Fi in use
+  while nobody is home, UniFi port forwards, router firmware waiting, UPnP
+  on, a device opening a port through UPnP, and your public address
+  changing.
+
+Each part needs something to read. Network devices come from any router
+integration that tracks devices (UniFi, FRITZ!Box, ASUSWRT, Nmap and
+others). Port forwards need UniFi. UPnP needs Home Assistant's UPnP
+integration. A check that has nothing to read is listed under **Not
+checked**, never reported as safe.
+
+**How it tells you**
+
+The first check learns what is there today and sends one summary to your
+phone. After that a change sends one phone message, never spoken. A new
+finding is sent once; one that stays (such as remote access being on) is
+sent again at most once a day, so switch off any check you do not need
+(see Settings below). During quiet hours a low finding, and a daily
+reminder of a problem already reported, wait until quiet hours end; a new
+medium or high finding is sent at once. If no phone took a message, Nova tries again an hour
+later. With no phone chosen in Notifications nothing is sent, and the
+Security page still shows everything. A router or radio added later is
+learned the same quiet way, with one line saying Nova now watches it, so
+its devices are never reported as new.
+
+A new network device is reported after it has been there 5 minutes. It is
+medium, or high when nobody is home or during quiet hours. Its phone
+message has two buttons: **Trust** (it is yours, never report it again)
+and **Snooze 1 day**. Only an administrator's tap counts. A device the
+router has seen for a week, or one another integration already knows by
+its network address, is never reported as new. Network addresses are
+stored only as keys made with a secret for this home, never as the
+addresses themselves.
+
+**Where to see it**
+
+**Security → Security checks** shows the last check: what needs a look,
+most serious first, with how to fix it, and Trust and Snooze for a new
+device. **Snooze always** (it asks first) stops a finding being reported
+for good, for something you have chosen to keep, such as remote access.
+It covers what the finding held when you snoozed it: if that changes (a
+new public webhook, another port forward, one more old token), Nova
+reports it again. A one-off event, such as a failed login, has no Snooze
+always, because the next one may be an attack.
+Snoozed findings are listed under **Snoozed**, each with **Unsnooze** to
+turn it back on. Only administrators see names and fixes; others see a short
+title per check. The phone message names the device or account; its copy
+in the activity log, which every panel user can read, uses only the short
+titles. Ask "is the house secure?" and Nova adds the same
+findings to its answer.
+
+The **nova.security_trust_device** action trusts a device by its key, for
+administrators only.
+
 ## Checking what Nova did
 
 Before any lock, cover, garage door or alarm command, Nova reads the device
@@ -398,6 +472,17 @@ chooses the satellite's own audio or the room speaker for requests that did
 not come from a satellite. An unlock, a garage opening, or a toggle or
 position change of a cover, asked for by voice, still needs a tap on your
 phone, whatever this setting says.
+
+Panel, **Setup → Security Watch**:
+
+| Setting | What it does |
+|---|---|
+| Security watch | Turns every check on or off. On by default. |
+| Home Assistant, Zigbee, Z-Wave and Matter, Network | Turn each group of checks on or off. On by default. |
+| Token age (days) | Report a long-lived token older than this. 90 by default, 7 to 3650. |
+| Offline (minutes) | Report a lock, alarm or camera offline this long. 30 by default, 5 to 1440. |
+| New device wait (minutes) | How long a new network device may stay before it is reported. 5 by default, 1 to 120. |
+| Checks | One switch per check. A check switched off never runs and never sends anything. All on by default. |
 
 Only in `/config/nova/config.json`:
 

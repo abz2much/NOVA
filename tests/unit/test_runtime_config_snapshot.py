@@ -149,7 +149,8 @@ def _runtime_executor_jobs(path):
 
 
 EXPECTED = {
-    "__init__.py": {"_host_health_tick", "_sleep_prompt_tick", "async_setup_entry"},
+    "__init__.py": {"_host_health_tick", "_security_tick", "_sleep_prompt_tick",
+                    "async_setup_entry"},
     "conversation.py": {"_handle_message_impl"},
 }
 

@@ -1,3 +1,16 @@
+## [9.2.0] Security watch
+
+### Added
+- **Security watch.** Every five minutes Nova checks Home Assistant, your Zigbee, Z-Wave and Matter radios, and your network, and only reads. Home Assistant: new administrators and tokens, old tokens, failed logins, Home Assistant Cloud remote access, add-ons on network ports or with protection mode off, public webhooks, trusted networks that skip the password, updates for locks, alarms and cameras, those devices offline, and locks or doors exposed to Alexa or Google or to a voice assistant other than Nova. Radios: pairing left open, weak Z-Wave security, new devices, radio stick firmware. Network: new devices on any router integration that tracks them, guest Wi-Fi while nobody is home, UniFi port forwards, router firmware, UPnP and the public address.
+- The first check learns what is there and sends one summary. After that each change sends one phone message, never spoken; a finding that stays is repeated at most once a day. In quiet hours a low finding and a daily reminder wait for the morning; a new medium or high finding is sent at once. A router or radio added later is learned quietly too. With no phone chosen nothing is sent, and a message no phone took is tried again an hour later.
+- A new network device's message has **Trust** and **Snooze 1 day** buttons. Only an administrator's tap counts. The **nova.security_trust_device** action does the same.
+- **Security → Security checks** shows the last check, worst first, with fixes. **Snooze always** (it asks first) stops a finding being reported for good, as long as it stays the same: a new webhook, port forward or old token reports it again. A one-off event such as a failed login cannot be snoozed for good. A snoozed finding moves to **Snoozed**, where **Unsnooze** turns it back on. Names and fixes are for administrators only. The phone message names the device or account, but its copy in the activity log uses only short titles without names. **Setup → Security Watch** turns the whole watch, each group and each single check on or off, and sets token age, offline time and how long a new device may stay.
+- "Is the house secure?" now includes these findings.
+
+### Fixed
+- On a phone, a long entity name in a drop-down (for example Energy, Home meter) no longer makes the page scroll sideways. Energy and Setup now fit the screen.
+- The Snoozed and Not checked lists in Security checks no longer touch each other.
+
 ## [9.1.0] The panel matches the mockup
 
 ### Changed

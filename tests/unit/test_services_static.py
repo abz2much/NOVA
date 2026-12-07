@@ -1,6 +1,6 @@
 """Phase 4 process-lifetime service registration — the static half.
 
-services.py registers Nova's 29 services once, from async_setup at
+services.py registers Nova's 30 services once, from async_setup at
 integration scope. Registration survives reload, unload and setup failure,
 so every handler must resolve the loaded entry and its NovaRuntime per call.
 The PHACC half (tests/integration/test_services_lifecycle.py) drives the
@@ -8,7 +8,7 @@ real lifecycle; this file proves from source that:
 
 * every registration lives in services.py, and nothing removes a service,
 * __init__.py defines async_setup, which calls async_setup_services,
-* the 29 names and schemas are the pinned contract, and lockdown, remember,
+* the 30 names and schemas are the pinned contract, and lockdown, remember,
   forget and create_automation stay schema-less,
 * registration captures no entry, client, sentinel or runtime config, and
   every ordinary handler calls the loaded-entry resolver first,
@@ -106,7 +106,7 @@ def test_all_service_registrations_are_in_services_py():
 
 def test_every_service_is_registered_exactly_once():
     names = [name for name, _ in ce.service_registrations()]
-    assert len(names) == 29 and len(set(names)) == 29
+    assert len(names) == 30 and len(set(names)) == 30
 
 
 # ── 2. async_setup ──────────────────────────────────────────────────────────
@@ -181,6 +181,7 @@ PINNED_SCHEMAS = {
     'sentinel_start': None,
     'sentinel_stop': None,
     'shush': "vol.Schema({vol.Optional('entity_id'): cv.string, vol.Optional('category'): cv.string, vol.Optional('all'): cv.boolean, vol.Optional('minutes'): vol.All(vol.Coerce(int), vol.Range(min=1, max=1440))})",
+    'security_trust_device': "vol.Schema({vol.Required('key'): vol.All(cv.string, vol.Length(min=1, max=64))})",
     'suggestion_accept': "vol.Schema({vol.Required('suggestion_id'): vol.Coerce(int)})",
     'suggestion_dismiss': "vol.Schema({vol.Required('suggestion_id'): vol.Coerce(int)})",
     'test_notify': None,

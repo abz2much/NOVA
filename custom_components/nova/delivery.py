@@ -81,6 +81,8 @@ class DeliveryRequest:
     tts_entity: str = ""              # the source's own TTS engine; empty: resolved
     spoken: str = ""                  # the words to speak, when not the message
     phone_only: bool = False          # the source wants it pushed, not spoken
+    log_message: str = ""             # the activity log's words, when the push
+                                      # names things only its recipient should see
     push_first: bool = False          # push before speaking (a hazard warning)
     quiet_ok: bool = False            # the person asked for it in quiet hours too
     sleep_ok: bool = False            # spoken even while the house sleeps (a
@@ -425,8 +427,8 @@ async def _deliver(hass, req: DeliveryRequest, cond: Conditions, speak, push) ->
         from . import output_gate
         output_gate.record_announcement(
             entity_id=req.entity_id, category=req.gate_category, urgency=req.urgency,
-            message=req.message, was_spoken=out.spoken, dedup_key=req.dedup_key,
-            habit_key=req.habit_key,
+            message=req.log_message or req.message, was_spoken=out.spoken,
+            dedup_key=req.dedup_key, habit_key=req.habit_key,
             source=req.source, pushed=bool(out.pushed),
             outcome=decision.reason or ("spoken" if out.spoken else ""),
             request_id=out.request_id)

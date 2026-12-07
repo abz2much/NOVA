@@ -205,6 +205,11 @@
       "provider_activity_daily",
       "relations",
       "reminders",
+      "security_devices",
+      "security_findings",
+      "security_ids",
+      "security_meta",
+      "security_sources",
       "sentinel_events",
       "sightings",
       "spoken_history",
@@ -252,6 +257,12 @@
   "scene_memory": {
     "paths": [
       "nova/scene_memory.db"
+    ],
+    "tables": []
+  },
+  "security.inventory": {
+    "paths": [
+      "nova/security.db"
     ],
     "tables": []
   },

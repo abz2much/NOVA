@@ -103,6 +103,11 @@
     if (this._shows("memory")) { this._wireMemory(); this._fetchKnowledge(); this._fetchPersonRoutines(); }
     if (this._shows("intrusion")) this._wireIntrusion();
     if (this._shows("faces")) this._wireFaces();
+    if (this._shows("security_watch")) this._fetchSecurityReport();
+    if (this._shows("settings") && root.getElementById("secChecksList")) {
+      if (this._secReport?.catalogue) this._renderSecurityChecks();
+      else this._fetchSecurityReport();
+    }
     if (this._shows("chat")) this._wireChat();
     if (this._shows("energy")) this._wireEnergy();
     if (this._shows("suggestions") || this._shows("automations")) this._wireSuggestions();
