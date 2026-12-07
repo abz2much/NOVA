@@ -708,3 +708,25 @@ def test_presence_detector_no_longer_runs(pa, load, tmp_path, monkeypatch):
     assert not hasattr(an, "_find_presence_patterns")
     an._detect_patterns({}, None, None, {})
     assert "presence" in an._completed_types
+
+
+def test_a_spotlight_on_its_own_timer_is_read_from_history_and_dropped(pa, load, tmp_path):
+    """9.4.0: the real case, a camera spotlight on for 45 s after motion."""
+    models = load("automation.models")
+    conn = _db(load, tmp_path / "p.db")
+    start = datetime.now().replace(hour=18, minute=50, second=0, microsecond=0)
+    for day in range(1, 8):
+        on = start - timedelta(days=day)
+        _ins(conn, "light.driveway", "on", on)
+        _ins(conn, "light.driveway", "off", on + timedelta(seconds=45))
+        _ins(conn, "light.kitchen", "on", on)
+        _ins(conn, "light.kitchen", "off", on + timedelta(minutes=40 + day * 7))
+    conn.commit()
+
+    def routine(entity):
+        return models.DetectedPattern("time_routine", entity, [entity], 0.9, 7,
+                                      details={"hour": 18, "minute": 50, "state": "on"})
+    analyzer = pa.PatternAnalyzer()
+    kept = analyzer._drop_noise(conn, [routine("light.driveway"), routine("light.kitchen")], {})
+    assert [p.entity_ids[0] for p in kept] == ["light.kitchen"]
+    assert analyzer._noise_dropped["self_timed"] == 1

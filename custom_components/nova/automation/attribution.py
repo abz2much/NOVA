@@ -9,10 +9,15 @@ never train pattern learning. Nothing here is persisted.
 from __future__ import annotations
 
 import time
-from collections import OrderedDict
-from typing import TYPE_CHECKING, Any, Optional
+from collections import OrderedDict, deque
+from typing import TYPE_CHECKING, Any, Callable, Optional
 
 from .models import SourceAttribution
+
+# A change this soon after an automation run that acted on the same entity or
+# another entity of its device is that run's doing (9.4.0): a device or cloud
+# integration reports it back with a context of its own.
+RECENT_RUN_S = 90.0
 
 if TYPE_CHECKING:
     from .inventory import AutomationInventory
@@ -39,6 +44,10 @@ class AutomationContextTracker:
         self.ttl = max(60.0, float(ttl))
         self.max_entries = max(64, int(max_entries))
         self._contexts: OrderedDict[str, tuple[float, SourceAttribution]] = OrderedDict()
+        # Recent runs: (stamp, attribution, target entities, target devices).
+        self._recent: deque = deque(maxlen=256)
+        # entity_id -> device id; set at setup from the entity registry.
+        self.device_of: Callable[[str], Optional[str]] = lambda _entity_id: None
 
     @staticmethod
     def _context_id(context: Any, field_name: str = "id") -> str:
@@ -57,6 +66,39 @@ class AutomationContextTracker:
             stamp, SourceAttribution(kind, entity_id, 1.0))
         self._contexts.move_to_end(context_id)
         self._prune(stamp)
+        self._remember_run(record, kind, entity_id, stamp)
+
+    def _device(self, entity_id: str) -> Optional[str]:
+        try:
+            return self.device_of(entity_id)
+        except Exception:
+            return None
+
+    def _remember_run(self, record: Any, kind: str, entity_id: str, stamp: float) -> None:
+        config = getattr(record, "raw_config", None) if record is not None else None
+        if not config:
+            return
+        try:
+            from .noise import targets
+            entities = frozenset(targets(config))
+        except Exception:
+            return
+        if not entities:
+            return
+        devices = frozenset(d for d in (self._device(e) for e in entities) if d)
+        self._recent.append((stamp, SourceAttribution(kind, entity_id, 0.8),
+                             entities, devices))
+
+    def _recent_run_for(self, entity_id: str, now: float) -> Optional[SourceAttribution]:
+        if not entity_id or not self._recent:
+            return None
+        device = self._device(entity_id)
+        for stamp, source, entities, devices in reversed(self._recent):
+            if now - stamp > RECENT_RUN_S:
+                break
+            if stamp <= now and (entity_id in entities or (device and device in devices)):
+                return source
+        return None
 
     def resolve_state(self, state: Any, now: Optional[float] = None) -> SourceAttribution:
         context = _safe_attr(state, "context")
@@ -72,6 +114,11 @@ class AutomationContextTracker:
             found = self._contexts.get(context_id)
             if found is not None:
                 return found[1]
+        # Reported back by the device moments after a run acted on it, or on
+        # another entity of the same device.
+        recent = self._recent_run_for(str(_safe_attr(state, "entity_id", "") or ""), stamp)
+        if recent is not None:
+            return recent
         # HA supplied a context but it was not one of the automation runs Nova
         # observed. It may be an integration or physical-device event; do not
         # claim a more precise source than the evidence supports.
@@ -87,4 +134,5 @@ class AutomationContextTracker:
 
     def close(self) -> None:
         self._contexts.clear()
+        self._recent.clear()
         self.inventory = None

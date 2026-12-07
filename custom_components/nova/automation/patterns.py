@@ -497,6 +497,7 @@ class PatternAnalyzer:
 
     def __init__(self):
         self._last_analysis: float = 0.0
+        self._noise_dropped: dict = {}
         self._last_result: dict = {}
         self._last_patterns: list[DetectedPattern] = []
         self._db = _db_path()
@@ -656,6 +657,7 @@ class PatternAnalyzer:
             "rejected_by_review": tally["rejected"],
             "review_deferred": tally["deferred"],
             "retired": retired,
+            "not_habits": dict(getattr(self, "_noise_dropped", {}) or {}),
             "person_routines": tally["person"],
             "facts": facts,
             "near_misses": near_misses,
@@ -694,7 +696,40 @@ class PatternAnalyzer:
             entity_areas = {}
         lat = getattr(hass.config, "latitude", None)
         lon = getattr(hass.config, "longitude", None)
-        return person_map, lat, lon, sensor_hist, area_presence, entity_areas
+        try:
+            noise_ctx = self._noise_context(hass)
+        except Exception:
+            noise_ctx = {}
+        return person_map, lat, lon, sensor_hist, area_presence, entity_areas, noise_ctx
+
+    @staticmethod
+    def _noise_context(hass) -> dict:
+        """What learning leaves out (9.4.0), read on the event loop:
+        Home Assistant's housekeeping entities, and the clock times each
+        entity is acted on by an automation (directly or through another
+        entity of its device)."""
+        from homeassistant.helpers import entity_registry as er
+        from . import noise
+        reg = er.async_get(hass)
+        housekeeping = {e.entity_id for e in reg.entities.values()
+                        if noise.is_housekeeping(e.entity_id, e.platform)}
+        housekeeping |= {s.entity_id for s in hass.states.async_all("update")}
+        device_entities: dict = {}
+        for entry in reg.entities.values():
+            if entry.device_id:
+                device_entities.setdefault(entry.device_id, []).append(entry.entity_id)
+
+        def device_of(entity_id):
+            entry = reg.async_get(entity_id)
+            return entry.device_id if entry is not None else None
+        configs = []
+        from .inventory import get_inventory
+        inventory = get_inventory(hass)
+        for record in (inventory.records() if inventory is not None else []):
+            if record.enabled and record.raw_config:
+                configs.append(record.raw_config)
+        return {"housekeeping": housekeeping,
+                "schedule": noise.schedules(configs, device_of, device_entities)}
 
     @staticmethod
     def _near_miss(pattern: DetectedPattern, bar: float) -> dict:
@@ -774,6 +809,7 @@ class PatternAnalyzer:
     def _detect_patterns(self, person_map: dict, lat, lon, sensor_hist: dict,
                          area_presence: AreaPresenceContext = EMPTY_CONTEXT,
                          entity_areas: Optional[dict] = None,
+                         noise_ctx: Optional[dict] = None,
                          ) -> Optional[list[DetectedPattern]]:
         """Run every detector over one connection. Synchronous: executor only.
 
@@ -806,6 +842,10 @@ class PatternAnalyzer:
             done.add("presence")
         except Exception as exc:
             _LOGGER.warning("Pattern analysis error: %s", exc)
+        try:
+            found = self._drop_noise(conn, found, noise_ctx or {})
+        except Exception as exc:
+            _LOGGER.debug("Pattern noise filter skipped: %s", exc)
         finally:
             conn.close()
         for pattern in found:
@@ -813,6 +853,29 @@ class PatternAnalyzer:
             if names:
                 pattern.details["names"] = names
         return found
+
+    def _drop_noise(self, conn, found: list, noise_ctx: dict) -> list:
+        """Leave out what is not a person's habit (noise.py): a device's own
+        timer, housekeeping, a routine an automation already carries out."""
+        from . import noise
+        targets = sorted({t for t in (noise.acted_on(p) for p in found) if t})
+        timed: set = set()
+        for entity_id in targets:
+            rows = conn.execute(
+                f"SELECT new_state, timestamp FROM state_changes WHERE entity_id = ? "
+                f"AND {_LOOKBACK_SQL} ORDER BY timestamp", (entity_id,)).fetchall()
+            spells = []
+            for state, stamp in rows:
+                moment = _local(stamp)
+                if moment is not None:
+                    spells.append((str(state), moment.timestamp()))
+            if noise.self_timed(noise.on_durations(spells)):
+                timed.add(entity_id)
+        kept, dropped = noise.drop_noise(
+            found, housekeeping=set(noise_ctx.get("housekeeping") or ()),
+            self_timed_ids=timed, schedule=noise_ctx.get("schedule") or {})
+        self._noise_dropped = dropped
+        return kept
 
     def _automation_match(self, hass, pattern: DetectedPattern) -> dict:
         """How the automation this pattern would become compares with the

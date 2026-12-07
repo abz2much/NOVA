@@ -966,6 +966,15 @@ def _start_inventory(hass: HomeAssistant, runtime: NovaRuntime,
     inventory = AutomationInventory(hass)
     inventory.start()
     contexts.inventory = inventory
+    # A device reporting back moments after a run acted on it, or on another
+    # entity of the same device, counts as that run (9.4.0).
+    from homeassistant.helpers import entity_registry as er
+    registry = er.async_get(hass)
+
+    def _device_of(entity_id: str):
+        entry = registry.async_get(entity_id)
+        return entry.device_id if entry is not None else None
+    contexts.device_of = _device_of
     runtime.automation_inventory = inventory
     resources.add_closeable(inventory)
 
