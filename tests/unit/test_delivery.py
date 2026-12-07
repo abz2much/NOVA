@@ -491,3 +491,17 @@ async def test_nothing_listens_when_the_question_was_not_spoken(d, fake, fake_ha
     fake["speech_works"] = False
     await d.async_deliver(fake_hass, _req(d, message="Shall I?"))
     assert listening.asked == []
+
+
+async def test_a_log_message_replaces_the_words_in_the_activity_log(d, load, fake, monkeypatch,
+                                                                   fake_hass):
+    """The phone gets the full message; the activity log, which every
+    panel user can read, gets the source's name-free version."""
+    og = load("output_gate")
+    rows = []
+    monkeypatch.setattr(og, "record_announcement", lambda **kw: rows.append(kw))
+    await d.async_deliver(fake_hass, _req(d, message="New device: Kitchen tablet.",
+                                          log_message="A new device joined your network.",
+                                          phone_only=True, push=d.PUSH_ALWAYS))
+    assert fake["pushed"] == ["New device: Kitchen tablet."]
+    assert rows[0]["message"] == "A new device joined your network."

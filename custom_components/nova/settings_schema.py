@@ -267,6 +267,15 @@ _ALL = (
     _n("host_health_cooldown_minutes", 60),
     _j("host_health_mappings", {}),
     _j("host_health_thresholds", {}),
+    # Security watch (9.2.0): on for every home, read only.
+    _b("security_watch_enabled", True),
+    _b("security_watch_ha", True),
+    _b("security_watch_radio", True),
+    _b("security_watch_network", True),
+    _n("security_token_age_days", 90),
+    _n("security_offline_minutes", 30),
+    _n("security_unknown_grace_minutes", 5),
+    _j("security_checks_off", []),
     # Documents and web research
     _t("document_watch_folders", ""),
     _b("semantic_search", False),

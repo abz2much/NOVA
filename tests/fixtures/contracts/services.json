@@ -278,6 +278,14 @@
         }
       }
     },
+    "security_trust_device": {
+      "fields": {
+        "key": {
+          "required": true,
+          "selector": "text"
+        }
+      }
+    },
     "sentinel_start": {
       "fields": {}
     },
@@ -435,6 +443,9 @@
     },
     "restore": {
       "archive": "optional"
+    },
+    "security_trust_device": {
+      "key": "required"
     },
     "sentinel_start": null,
     "sentinel_stop": null,

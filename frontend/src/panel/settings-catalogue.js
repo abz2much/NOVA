@@ -53,6 +53,8 @@
       desc: "Enable or disable individual door and lock anomaly rules." },
     { id: "hazard_monitor", group: "safety", title: "Hazard Monitor", real: true,
       desc: "One weather-warning source for your area, with optional earthquake and NASA feeds under Advanced." },
+    { id: "security_watch", group: "safety", title: "Security Watch", real: true,
+      desc: "Checks Home Assistant, your radios and your network every five minutes. Read only: Nova never changes anything it checks." },
     { id: "host_health", group: "safety", title: "Host Health", real: true, feature: "host_health",
       desc: "Home Assistant's own System Monitor readings for the machine Nova runs on — off by default." },
     { id: "anticipation_memory", group: "learning", title: "Anticipation & Memory", real: true,

@@ -67,6 +67,8 @@ class NovaRuntime:
     # builds it lazily on first use and drops it on unload, so a reload
     # always starts with a fresh one.
     alert_buffer: AlertBuffer | None = None
+    # The security watch (9.2.0); None until setup builds it.
+    security_watch: Any = None
     # True while a proactive-audio infrastructure audit is in progress, so a
     # slow announcement never overlaps the next tick.
     audit_running: bool = False

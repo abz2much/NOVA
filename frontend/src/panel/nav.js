@@ -7,7 +7,7 @@
   // phones; the CSS decides which.
   static PLACES = [
     { id: "home", label: "Home", group: "home", path: "", parts: ["dashboard"] },
-    { id: "security", label: "Security", group: "home", path: "security", parts: ["intrusion", "faces", "camera_watch"] },
+    { id: "security", label: "Security", group: "home", path: "security", parts: ["intrusion", "faces", "camera_watch", "security_watch"] },
     { id: "energy", label: "Energy", group: "home", path: "energy", parts: ["energy"] },
     { id: "needs", label: "Needs you", group: "nova", path: "needs-you", parts: ["suggestions", "memory"] },
     { id: "chat", label: "Chat", group: "nova", path: "chat", parts: ["chat"] },
@@ -257,7 +257,7 @@
     }
   }
 
-  _htmlSecurity() { return this._securityEmptyHtml() + this._htmlIntrusion() + this._cameraWatchHtml() + this._htmlFaces(); }
+  _htmlSecurity() { return this._securityEmptyHtml() + this._securityWatchHtml() + this._htmlIntrusion() + this._cameraWatchHtml() + this._htmlFaces(); }
 
   _securityEmptyHtml() {
     return `

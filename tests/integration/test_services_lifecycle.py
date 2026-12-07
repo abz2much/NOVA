@@ -1,6 +1,6 @@
 """Phase 4: Nova's services live for the process lifetime (PHACC).
 
-async_setup registers all 29 nova.* services once, at integration scope.
+async_setup registers all 30 nova.* services once, at integration scope.
 Config-entry setup, unload, reload and setup failure never add or remove
 them. Every call resolves the loaded entry and its NovaRuntime at call
 time, so this file drives the real lifecycle to prove:
@@ -46,7 +46,7 @@ import shutil
 from pathlib import Path
 import voluptuous as vol
 
-SERVICE_COUNT = 29
+SERVICE_COUNT = 30
 
 # Minimal valid data for every service, so a rejection is the lifecycle
 # check's and never schema validation's.
@@ -70,6 +70,7 @@ VALID_DATA = {
     "observer_stop": {},
     "remember": {"key": "k", "value": "v"},
     "restore": {},
+    "security_trust_device": {"key": "k"},
     "sentinel_start": {},
     "sentinel_stop": {},
     "shush": {},

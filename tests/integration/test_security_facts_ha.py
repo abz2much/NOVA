@@ -1,0 +1,91 @@
+"""Security watch readers against a REAL Home Assistant: reading exposure
+must write nothing (Home Assistant's own helper saves a default), and the
+auth inventory never carries a token value."""
+import copy
+
+from homeassistant.components.homeassistant.const import DATA_EXPOSED_ENTITIES
+from homeassistant.helpers import entity_registry as er
+from homeassistant.setup import async_setup_component
+
+from custom_components.nova.security import facts_ha
+
+
+async def _lock(hass, object_id="front_door", options=None):
+    registry = er.async_get(hass)
+    entry = registry.async_get_or_create("lock", "demo", f"lock-{object_id}",
+                                         suggested_object_id=object_id)
+    if options:
+        for assistant, opts in options.items():
+            registry.async_update_entity_options(entry.entity_id, assistant, opts)
+    hass.states.async_set(entry.entity_id, "locked", {"friendly_name": "Front door"})
+    return entry.entity_id
+
+
+async def test_exposure_read_writes_nothing(hass):
+    assert await async_setup_component(hass, "homeassistant", {})
+    lock = await _lock(hass)
+    registry = er.async_get(hass)
+    garage = registry.async_get_or_create("cover", "demo", "cover-garage",
+                                          suggested_object_id="garage",
+                                          original_device_class="garage").entity_id
+    hass.states.async_set(garage, "closed", {"device_class": "garage"})
+    store = hass.data[DATA_EXPOSED_ENTITIES]
+    before = {e: copy.deepcopy(dict(registry.async_get(e).options)) for e in (lock, garage)}
+    before_legacy = dict(store.entities)
+
+    exposed = facts_ha.collect_sync(hass, only=("exposed_sensitive",))["exposed_sensitive"]
+
+    assert {e: dict(registry.async_get(e).options) for e in (lock, garage)} == before
+    assert dict(store.entities) == before_legacy
+    # Covers are exposed to Assist by default, locks are not; Alexa's
+    # expose-new switch is off.
+    assert exposed["conversation"] == [garage]
+    assert exposed["cloud.alexa"] == []
+    # Home Assistant's own answer (which writes) agrees with ours.
+    from homeassistant.components.homeassistant.exposed_entities import async_should_expose
+    for assistant in ("conversation", "cloud.alexa"):
+        for eid in (lock, garage):
+            assert async_should_expose(hass, assistant, eid) == (eid in exposed[assistant])
+
+
+async def test_stored_setting_wins(hass):
+    assert await async_setup_component(hass, "homeassistant", {})
+    eid = await _lock(hass, "back_door", {"conversation": {"should_expose": False},
+                                          "cloud.alexa": {"should_expose": True}})
+    exposed = facts_ha.collect_sync(hass, only=("exposed_sensitive",))["exposed_sensitive"]
+    assert eid not in exposed["conversation"]
+    assert exposed["cloud.alexa"] == [eid]
+
+
+async def test_auth_inventory_has_no_token_values(hass, hass_admin_user):
+    users, tokens = await facts_ha.read_auth(hass)
+    assert any(u["id"] == hass_admin_user.id and u["is_admin"] for u in users)
+    for token in tokens:
+        assert set(token) == {"id", "user_id", "type", "client_name", "created"}
+
+
+async def test_addons_off_ha_os_is_none(hass):
+    assert facts_ha.collect_sync(hass, only=("addons",)) == {"addons": None}
+
+
+async def test_whole_collection_runs(hass):
+    assert await async_setup_component(hass, "homeassistant", {})
+    await _lock(hass)
+    facts = await facts_ha.collect_ha(hass)
+    assert facts["auth_users"] is not None
+    assert facts["security_unavailable"] == {}
+    assert facts["trusted_networks_bypass"] is False
+
+
+async def test_router_updates_are_left_to_the_router_check(hass):
+    from homeassistant.helpers import device_registry as dr
+    from .conftest import MockConfigEntry
+    unifi = MockConfigEntry(domain="unifi")
+    unifi.add_to_hass(hass)
+    dev = dr.async_get(hass).async_get_or_create(config_entry_id=unifi.entry_id,
+                                                 identifiers={("unifi", "gw")})
+    upd = er.async_get(hass).async_get_or_create("update", "unifi", "gw-fw", device_id=dev.id,
+                                                 config_entry=unifi)
+    hass.states.async_set(upd.entity_id, "on")
+    (row,) = facts_ha.collect_sync(hass, only=("updates",))["updates"]
+    assert row["router"] is True and row["security"] is False

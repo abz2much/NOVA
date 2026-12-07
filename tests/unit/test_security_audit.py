@@ -114,3 +114,56 @@ async def test_a_failure_is_an_error_not_a_crash(house, monkeypatch):
     monkeypatch.setattr(house.mod, "_security_findings",
                         lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom")))
     assert "error" in await house.audit()
+
+
+# ── 9.2.0: the security watch's findings (Home Assistant and the network) ──
+
+class _User:
+    def __init__(self, admin):
+        self.is_admin = admin
+
+
+@pytest.fixture
+def watched(house, load, monkeypatch):
+    w = load("security.watch")
+    m = load("security.models")
+    report = m.Report(run_at=1000.0, findings=[
+        m.Finding("addon_unprotected", "addons", "high",
+                  "Protection mode is off for Terminal & SSH",
+                  "Seen from 192.168.1.20 (AA:BB:CC:DD:EE:01).", "Turn it on.")],
+        not_checked=[("upnp_enabled", "needs upnp")], counts={"high": 1})
+    holder = {"report": report}
+    monkeypatch.setattr(w, "get_watch", lambda hass: (
+        type("W", (), {"last_report": holder["report"]})() if holder["report"] else None))
+    users = {"admin": _User(True), "kid": _User(False)}
+
+    class Auth:
+        async def async_get_user(self, uid):
+            return users.get(uid)
+    house.hass.auth = Auth()
+
+    async def audit(user_id=None):
+        return json.loads(await house.mod._exec_security_audit(house.hass, {}, user_id=user_id))
+    house.audit_as = audit
+    house.holder = holder
+    return house
+
+
+async def test_audit_includes_the_watch_for_an_admin(watched):
+    section = (await watched.audit_as("admin"))["home_assistant_and_network"]
+    (f,) = section["findings"]
+    assert f["check"] == "addon_unprotected" and f["severity"] == "high"
+    assert "[lan ip]" in f["detail"] and "[mac]" in f["detail"]
+    assert section["not_checked"] == [{"check": "upnp_enabled", "reason": "needs upnp"}]
+
+
+@pytest.mark.parametrize("user", [None, "kid"])
+async def test_audit_hides_details_from_non_admin(watched, user):
+    (f,) = (await watched.audit_as(user))["home_assistant_and_network"]["findings"]
+    assert set(f) == {"check", "severity", "title"}
+
+
+async def test_audit_with_no_report(watched):
+    watched.holder["report"] = None
+    section = (await watched.audit_as("admin"))["home_assistant_and_network"]
+    assert section == {"status": "first check still running"}

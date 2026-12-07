@@ -357,6 +357,13 @@ restore:
       selector:
         text:
 
+security_trust_device:
+  fields:
+    key:
+      required: true
+      selector:
+        text:
+
 suggestion_accept:
   fields:
     suggestion_id:

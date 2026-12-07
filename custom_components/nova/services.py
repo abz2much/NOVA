@@ -246,7 +246,7 @@ async def _log_action(hass: HomeAssistant, kind: str, call: ServiceCall, job):
 
 @callback
 def async_setup_services(hass: HomeAssistant) -> None:
-    """Register the 29 services. Safe to call again: a name that is already
+    """Register the 30 services. Safe to call again: a name that is already
     registered keeps its handler. Handlers look up the entry, runtime,
     client and settings on each call; nothing is captured here."""
 
@@ -758,6 +758,20 @@ def async_setup_services(hass: HomeAssistant) -> None:
               vol.Schema({vol.Required("suggestion_id"): vol.Coerce(int)}))
     _register("suggestion_dismiss", _suggestion_dismiss,
               vol.Schema({vol.Required("suggestion_id"): vol.Coerce(int)}))
+
+    # ── Security watch (admin only) ─────────────────────────────────────────
+
+    async def _security_trust_device(call: ServiceCall) -> None:
+        """Trust one network device the security watch reported, as the
+        panel's Trust button does. Writes only Nova's own security store."""
+        entry, runtime = async_resolve_loaded(hass)
+        from . import nova_state
+        from .security.watch import trust_key
+        await nova_state.async_check_admin(hass, call)
+        await hass.async_add_executor_job(trust_key, hass, call.data["key"])
+
+    _register("security_trust_device", _security_trust_device,
+              vol.Schema({vol.Required("key"): vol.All(cv.string, vol.Length(min=1, max=64))}))
 
     # ── Tests and diagnostics ───────────────────────────────────────────────
 

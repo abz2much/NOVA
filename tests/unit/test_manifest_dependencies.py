@@ -26,6 +26,7 @@ HA_COMPONENTS = "homeassistant.components"
 # ask an integration to declare. Kept deliberately short.
 ALWAYS_AVAILABLE = frozenset({
     "persistent_notification",   # set up automatically
+    "homeassistant",             # a core integration (hassfest CORE_INTEGRATIONS)
     "websocket_api",             # core API, never needs declaring
     # Entity platforms (hassfest allows every homeassistant.const.Platform).
     "binary_sensor",

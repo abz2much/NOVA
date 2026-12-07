@@ -308,6 +308,10 @@ const hass = {
       return {};
     }
     if (m.type === "nova/get_panel_data") return PANEL;
+    if (m.type === "nova/security_report") return { status: "first check still running", catalogue: [
+      { check: "cloud_remote_ui_on", family: "ha", title: "Remote access through Home Assistant Cloud is on" },
+      { check: "zigbee_permit_join_open", family: "radio", title: "Zigbee is accepting new devices" },
+      { check: "upnp_enabled", family: "network", title: "UPnP is on" }] };
     if (m.type && m.type.startsWith("nova/voice_phrases_")) {
       _vpCalls.push(m);
       if (m.type === "nova/voice_phrases_list") return {
@@ -766,6 +770,90 @@ if (require.main === module) setTimeout(async () => {
   checks.push(["Camera Watch analysis calls the public Nova service without announcing",
     _serviceCalls.some(c => c.domain === "nova" && c.service === "analyze_camera"
       && c.data?.entity_id === "camera.front" && c.data?.announce === false)]);
+
+  // ── 9.2.0: the security watch's Security checks card ──
+  {
+    const realWS = elNew._hass.callWS;
+    const secCalls = [];
+    let report = { checked_at: 1700000000, quiet: false, counts: { network_devices: 3 },
+      findings: [
+        { fid: "trusted_networks_bypass_login:http", check: "trusted_networks_bypass_login", severity: "high",
+          title: "Trusted networks skip the login", detail: "", fix: "Turn off allow_bypass_login.", standing: true, device_key: "" },
+        { fid: "unknown_device_joined:k9", check: "unknown_device_joined", severity: "medium",
+          title: "An unknown device joined your network: Kitchen tablet", detail: "", fix: "Trust it if it is yours.", standing: false, device_key: "k9" }],
+      not_checked: [{ check: "addon_exposed_port", reason: "needs addons" }, { check: "upnp_enabled", reason: "needs upnp" }] };
+    elNew._hass.callWS = async (m) => {
+      if (m.type && m.type.startsWith("nova/security_")) { secCalls.push(m); return m.type === "nova/security_report" ? report : {}; }
+      return realWS(m);
+    };
+    elNew._goPlace("home");
+    elNew._goPlace("security");
+    await new Promise(r => setTimeout(r, 30));
+    const card = newRoot.getElementById("securityWatch");
+    const text = () => card?.textContent || "";
+    checks.push(["security checks: the card fetches nova/security_report on Security",
+      !!card && secCalls.some(c => c.type === "nova/security_report")]);
+    const chips = Array.from(card?.querySelectorAll(".sec-chip") || []).map(c => c.textContent.trim());
+    checks.push([`security checks: findings worst first with a severity chip (${chips})`,
+      chips.join() === "High,Medium" && /Trusted networks skip the login/.test(text()) && /allow_bypass_login/.test(text())]);
+    const trust = card?.querySelector('[data-sec-trust="k9"]');
+    checks.push(["security checks: an unknown device has a Trust button", !!trust
+      && card.querySelectorAll("[data-sec-trust]").length === 1]);
+    const fold = card?.querySelector('.fold-head[data-fold="sec-not-checked"]');
+    checks.push(["security checks: the checks that could not run are folded, with their count",
+      !!fold && fold.getAttribute("aria-expanded") === "false" && /Not checked/.test(fold.textContent) && /\(2\)/.test(fold.textContent)
+      && newRoot.getElementById("fold-sec-not-checked")?.hidden === true]);
+    trust?.click();
+    await new Promise(r => setTimeout(r, 30));
+    checks.push(["security checks: Trust calls nova/security_trust with the key and reloads",
+      secCalls.some(c => c.type === "nova/security_trust" && c.key === "k9")
+      && secCalls.filter(c => c.type === "nova/security_report").length >= 2]);
+    const always = card?.querySelectorAll("[data-sec-always]") || [];
+    // A one-off event (standing false, here an unknown device) is never
+    // snoozed for good: Snooze 1 day only (owner approved, 7 Dec 2026).
+    checks.push(["security checks: a standing finding has Snooze always, a one-off event does not",
+      always.length === 1 && !!card.querySelector('[data-sec-always="trusted_networks_bypass_login:http"]')
+      && !card.querySelector('[data-sec-always="unknown_device_joined:k9"]')
+      && !!card.querySelector('[data-sec-snooze="unknown_device_joined:k9"]')]);
+    const savedConfirm = window.confirm;
+    const asked = [];
+    window.confirm = (m) => { asked.push(m); return false; };
+    card.querySelector('[data-sec-always="trusted_networks_bypass_login:http"]')?.click();
+    await new Promise(r => setTimeout(r, 30));
+    checks.push(["security checks: Snooze always asks first and does nothing on Cancel",
+      asked.length === 1 && !secCalls.some(c => c.mode === "always")]);
+    window.confirm = () => true;
+    newRoot.getElementById("securityWatch").querySelector('[data-sec-always="trusted_networks_bypass_login:http"]')?.click();
+    await new Promise(r => setTimeout(r, 30));
+    window.confirm = savedConfirm;
+    checks.push(["security checks: Snooze always calls nova/security_snooze with mode always",
+      secCalls.some(c => c.type === "nova/security_snooze" && c.fid === "trusted_networks_bypass_login:http" && c.mode === "always")]);
+    report = { checked_at: 1700000000, quiet: false, counts: {}, findings: [],
+      not_checked: [],
+      snoozed: [{ fid: "webhook_public:webhooks", check: "webhook_public", title: "1 automation webhook accepts calls from the internet", until: 1e12, always: true }] };
+    await elNew._fetchSecurityReport();
+    const snoozedFold = card?.querySelector('.fold-head[data-fold="sec-snoozed"]');
+    checks.push(["security checks: snoozed findings are folded under Snoozed, with their count",
+      !!snoozedFold && /Snoozed/.test(snoozedFold.textContent) && /\(1\)/.test(snoozedFold.textContent)
+      && /accepts calls from the internet/.test(text())]);
+    // Two folds stacked in the card (Snoozed, Not checked) keep a gap.
+    checks.push(["security checks: folds in the card are spaced apart, not touching",
+      /#secWatchBody \.fold\{margin-top:10px\}/.test(fs.readFileSync(COMPONENT, "utf8"))]);
+    card.querySelector('[data-sec-unsnooze="webhook_public:webhooks"]')?.click();
+    await new Promise(r => setTimeout(r, 30));
+    checks.push(["security checks: Unsnooze calls nova/security_snooze with mode off",
+      secCalls.some(c => c.type === "nova/security_snooze" && c.fid === "webhook_public:webhooks" && c.mode === "off")]);
+    report = { checked_at: 1700000000, quiet: false, counts: {}, findings: [],
+      not_checked: [{ check: "addon_exposed_port", reason: "needs addons" }] };
+    await elNew._fetchSecurityReport();
+    checks.push(["security checks: nothing found says so, and still counts what could not run",
+      /No problems found in the checks that ran/.test(text()) && /Not checked/.test(text()) && /\(1\)/.test(text())]);
+    report = { status: "first check still running" };
+    await elNew._fetchSecurityReport();
+    checks.push(["security checks: before the first run the card says it is still running",
+      /first check is still running/.test(text())]);
+    elNew._hass.callWS = realWS;
+  }
 
   elNew._goPlace("home");
   elNew._renderData();
@@ -1376,8 +1464,13 @@ if (require.main === module) setTimeout(async () => {
       && !!sRoot.querySelector('.settings-nav-btn[data-settings-section="health"]')
       && !!sRoot.querySelector('.settings-nav-btn[data-settings-section="muted"]')],
     ["settings tab has every setting card, General real",
-      sRoot.querySelectorAll(".settings-card").length === 27
+      sRoot.querySelectorAll(".settings-card").length === 28
       && /Sleep state/.test(sRoot.innerHTML) && /Announcements/.test(sRoot.innerHTML)],
+    ["settings tab: Security Watch has its switches and numbers",
+      ["security_watch_enabled", "security_watch_ha", "security_watch_radio", "security_watch_network"].every(k =>
+        !!sRoot.querySelector(`.toggle-btn[data-cfg-key="${k}"]`))
+      && ["security_token_age_days", "security_offline_minutes", "security_unknown_grace_minutes"].every(k =>
+        !!sRoot.querySelector(`input.cfg-num[data-cfg-key="${k}"]`))],
     ["settings tab: General restores cognition, rich reasoning, and dashboard light controls",
       !!sRoot.querySelector('.toggle-btn[data-cfg-key="cognition_enabled"]')
       && !!sRoot.querySelector('.toggle-btn[data-cfg-key="rich_reasoning"]')
@@ -1469,6 +1562,22 @@ if (require.main === module) setTimeout(async () => {
       Array.from(sRoot.querySelectorAll('.settings-card[data-settings-group="general"]')).every(c => !c.hidden)
       && Array.from(sRoot.querySelectorAll('.settings-card:not([data-settings-group="general"])')).every(c => c.hidden)],
   );
+
+  // 9.2.0: Security Watch lists every check with its own switch.
+  {
+    await new Promise(r => setTimeout(r, 30));
+    const list = sRoot.getElementById("secChecksList");
+    const btns = Array.from(list?.querySelectorAll("button[data-sec-check]") || []);
+    checks.push([`settings tab: Security Watch has a switch for each check (${btns.length})`,
+      btns.length === 3 && btns.every(b => b.classList.contains("on"))
+      && /UPnP is on/.test(list.textContent)]);
+    const before = _updateConfigCalls.length;
+    btns[0]?.click();
+    await new Promise(r => setTimeout(r, 30));
+    const saved = _updateConfigCalls.slice(before).find(c => c.key === "security_checks_off");
+    checks.push(["settings tab: switching a check off saves it in security_checks_off",
+      !!saved && saved.value === '["cloud_remote_ui_on"]']);
+  }
 
   // Floor Plan Editor: floor-tab switch, Add Room, Save, and Units toggle.
   // Drag/resize itself isn't exercised here — jsdom implements neither
@@ -3219,6 +3328,14 @@ if (require.main === module) setTimeout(async () => {
     {
       const css = fs.readFileSync(COMPONENT, "utf8");
       const live = energyPanel("Live");
+      // A long option (an entity name in Home meter) must not widen the page:
+      // the place's one column may shrink below its content (7 Dec 2026).
+      checks.push(["energy tab: the page column can shrink below a long drop-down option",
+        /\.grid\{max-width:1100px;margin:16px auto 0;display:grid;grid-template-columns:minmax\(0,1fr\)/.test(css)]);
+      checks.push(["energy tab: a drop-down in a settings row shrinks to its row",
+        /\.cfg-row select\.cfg-field\{min-width:0;max-width:100%\}/.test(css)]);
+      checks.push(["setup: the settings grid fills its column instead of growing to a long option",
+        /\.settings-grid\{max-width:1100px;width:100%;margin:0 auto;/.test(css)]);
       checks.push(["energy tab: built styles cap the diagram height with clamp(220px,38vh,320px)",
         /\.energy-flow\{[^}]*max-height:clamp\(220px,38vh,320px\)/.test(css)]);
       checks.push(["energy tab: from 900 px the Live panel is two columns (1.4fr 1fr) with 2 by 2 tiles",

@@ -1017,6 +1017,55 @@
     ],
     "registered": true
   },
+  "nova/security_report": {
+    "admin": false,
+    "error_codes": [
+      "security_report_failed"
+    ],
+    "fields": {},
+    "literal_response_keys": [],
+    "registered": true
+  },
+  "nova/security_snooze": {
+    "admin": true,
+    "error_codes": [
+      "security_snooze_failed",
+      "security_snooze_refused"
+    ],
+    "fields": {
+      "fid": {
+        "required": true
+      },
+      "mode": {
+        "default": "day",
+        "options": [
+          "always",
+          "day",
+          "off"
+        ],
+        "required": false
+      }
+    },
+    "literal_response_keys": [
+      "snoozed"
+    ],
+    "registered": true
+  },
+  "nova/security_trust": {
+    "admin": true,
+    "error_codes": [
+      "security_trust_failed"
+    ],
+    "fields": {
+      "key": {
+        "required": true
+      }
+    },
+    "literal_response_keys": [
+      "trusted"
+    ],
+    "registered": true
+  },
   "nova/semantic_search": {
     "admin": true,
     "error_codes": [

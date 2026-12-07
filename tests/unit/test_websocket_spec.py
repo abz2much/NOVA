@@ -84,7 +84,7 @@ def test_every_handler_is_registered_once(ws, monkeypatch):
                         lambda hass, handler: seen.append(handler))
     ws.async_register(FakeHass())
     names = _registered_names()
-    assert len(seen) == len(names) == 82 and len(set(names)) == 82
+    assert len(seen) == len(names) == 85 and len(set(names)) == 85
     assert seen == [getattr(ws, n) for n in names]
     for local in ("ws_get_panel_data", "ws_get_activity_log", "ws_update_config",
                   "ws_reload_appliances", "ws_get_debug_log", "ws_get_area_sparklines",
@@ -104,7 +104,7 @@ def test_one_command_failing_to_register_does_not_stop_the_rest(ws, monkeypatch,
     monkeypatch.setattr(ws.websocket_api, "async_register_command", _register)
     with caplog.at_level(logging.WARNING, logger=ws.__name__):
         ws.async_register(FakeHass())
-    assert len(seen) == 81
+    assert len(seen) == 84
     assert any(r.levelno == logging.WARNING and "ws_documents" in r.getMessage()
                for r in caplog.records)
 

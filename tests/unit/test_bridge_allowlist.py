@@ -43,6 +43,16 @@ FOREIGN_ALLOWLIST = {
     ("tts_helper.py", "_engine_languages",
      "entity = hass.data[tts.DATA_COMPONENT].get_entity(entity_id)"):
         "the tts integration's entity component, to read one voice's languages",
+    ("security/facts_ha.py", "_read_failed_login",
+     'notices = hass.data.get("persistent_notification")'):
+        "persistent_notification's notices, read only for the failed-login notice",
+    ("security/facts_ha.py", "_read_exposed",
+     "store = hass.data.get(DATA_EXPOSED_ENTITIES)"):
+        "the homeassistant integration's exposed-entities store, read without writing",
+    ("security/facts_ha.py", "_read_cloud", 'cloud = hass.data.get("cloud")'):
+        "the cloud integration's preferences, read for the remote UI switch",
+    ("security/facts_ha.py", "_read_webhooks", 'component = hass.data.get("automation")'):
+        "the automation integration's entity component, read for webhook triggers",
 }
 
 # Names that existed only for the bridge. None may come back as a function,
@@ -129,7 +139,7 @@ def test_each_foreign_use_appears_exactly_once():
 
 
 def test_every_foreign_entry_has_a_reason():
-    assert len(FOREIGN_ALLOWLIST) == 5
+    assert len(FOREIGN_ALLOWLIST) == 9
     for key, reason in FOREIGN_ALLOWLIST.items():
         assert isinstance(reason, str) and len(reason) > 10, key
 

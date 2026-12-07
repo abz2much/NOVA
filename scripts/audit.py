@@ -200,12 +200,13 @@ def undefined_names_gate(files: list[pathlib.Path]) -> list[str] | None:
 # A new edge fails the audit: add it here deliberately, in the same change,
 # only when the dependency direction is intended.
 ALLOWED_PACKAGE_DEPS = {
-    "agent_runtime": {"automation", "diagnostics", "persistence", "providers"},
+    "agent_runtime": {"automation", "diagnostics", "persistence", "providers", "security"},
     "automation": {"cognitive", "persistence"},
     "cognitive": {"providers"},
     "diagnostics": set(),
     "intent": {"automation"},
     "providers": set(),
+    "security": {"persistence"},
 }
 LEAF_PACKAGES = {"persistence", "audio", "vision"}
 
