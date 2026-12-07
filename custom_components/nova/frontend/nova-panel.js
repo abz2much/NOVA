@@ -2,7 +2,7 @@
  * frontend/src/. Edit the sources there, then run the build. */
 /*
  * Nova Command Center Panel.
- * v9.5.0
+ * v9.5.1
  *
  * Started life as "Command Center" — a genuinely separate implementation
  * from the original Classic UI, built with full creative freedom over
@@ -83,7 +83,7 @@ class NovaPanel extends HTMLElement {
   connectedCallback() {
     if (!window.__novaBannerLogged) {
       window.__novaBannerLogged = true;
-      console.log("%c Nova Panel %c v9.5.0 ",
+      console.log("%c Nova Panel %c v9.5.1 ",
         "color: #f4b860; background: #1e0d06; padding: 2px 6px;",   // colour-ok: the browser console banner, not the panel
         "color: #e2542f; background: #050403; padding: 2px 6px;");   // colour-ok: the browser console banner, not the panel
     }
@@ -265,7 +265,7 @@ class NovaPanel extends HTMLElement {
   // Attributes that change with the control's state are left out, so an
   // ON button is found again as OFF. Nothing happens when focus was not
   // inside `scope`.
-  static FOCUS_STATE_ATTRS = new Set(["data-cfg-val", "data-current", "data-saved"]);
+  static FOCUS_STATE_ATTRS = new Set(["data-cfg-val", "data-current", "data-saved", "data-choice"]);
   static FOCUS_STATE_CLASSES = new Set(["on", "off", "active", "mode-chip-on", "cred-configured", "fpn-sel"]);
 
   _focusKey(el) {
@@ -1398,33 +1398,54 @@ class NovaPanel extends HTMLElement {
     }[kind] || kind || "Pattern";
   }
 
+  // Two routine patterns can share one sentence and differ only by the hour,
+  // which is the last part of their key (routine:<who>:<entity>|<state>|<hour>).
+  _shadowHour(p, lang) {
+    const m = p.kind === "anticipation_routine" && /\|(\d{1,2})$/.exec(String(p.pattern_key || ""));
+    const hour = m ? Number(m[1]) : NaN;
+    if (!(hour >= 0 && hour <= 23)) return "";
+    const time = new Date(2000, 0, 1, hour).toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });
+    return this._tHtml("around {time}", { time: this._esc(time) });
+  }
+
   _renderShadow() {
     const root = this.shadowRoot;
     const data = this._shadow || {};
     const patterns = data.patterns || [];
-    const btn = (key, choice, label) =>
-      `<button class="mode-chip new-shadow-choice" data-key="${this._esc(key)}" data-choice="${choice}">${label}</button>`;
+    // data-slot names the button's place in its row and stays the same when
+    // the pattern switches, so keyboard focus survives the redraw.
+    const btn = (key, choice, label, slot) =>
+      `<button class="mode-chip new-shadow-choice" data-key="${this._esc(key)}" data-slot="${slot}" data-choice="${choice}">${label}</button>`;
     const asks = patterns.filter(p => p.ask_stop);
     const asksEl = root?.getElementById("shadowAsks");
     if (asksEl) this._setHtml(asksEl, asks.map(p => `
       <div class="panel" style="margin:8px 0">
         <div class="toggle-desc">${this._tHtml("You rated the last two of these Not helpful. Stop this pattern? Only this one stops, and you can restart it here.")}</div>
         <div class="cfg-row"><label>${this._esc(this._shadowKind(p.kind))}</label><span>${this._esc(p.example || p.pattern_key)}</span></div>
-        <div class="mode-grid">${btn(p.pattern_key, "stop", "Stop it")}${btn(p.pattern_key, "keep", "Keep it")}</div>
+        <div class="mode-grid">${btn(p.pattern_key, "stop", "Stop it", "ask-stop")}${btn(p.pattern_key, "keep", "Keep it", "ask-keep")}</div>
       </div>`).join(""));
     const pEl = root?.getElementById("shadowPatterns");
     if (pEl) this._setHtml(pEl, patterns.length ? patterns.map(p => {
-      const state = p.stopped ? "STOPPED BY YOU" : p.active ? "NEW PATH DECIDES" : p.ready ? "READY TO SWITCH" : "SHADOW";
+      const state = p.stopped ? this._tHtml("Stopped by you") : p.active ? this._tHtml("New path decides")
+        : p.ready ? this._tHtml("Ready to switch") : this._tHtml("Shadow");
       const actions = [
-        p.stopped ? btn(p.pattern_key, "restart", "Restart") : "",
-        p.active ? btn(p.pattern_key, "deactivate", "Back to current")
-          : (p.ready && !p.stopped ? btn(p.pattern_key, "activate", "Switch to new") : ""),
+        p.stopped ? btn(p.pattern_key, "restart", "Restart", "restart") : "",
+        p.active ? btn(p.pattern_key, "deactivate", "Back to current", "switch")
+          : (p.ready && !p.stopped ? btn(p.pattern_key, "activate", "Switch to new", "switch") : ""),
       ].join("");
-      return `<div class="new-log-entry">
-          <span class="new-log-cat">${this._esc(this._shadowKind(p.kind))}</span>
-          <span class="new-log-msg">${this._esc(p.example || p.pattern_key)}<br><small>${this._tHtml("{agree} of {n} verdicts agree", { agree: this._esc(p.agree), n: this._esc(p.decisions) })}${p.first_ts ? " · " + this._tHtml("since {date}", { date: this._esc(new Date(p.first_ts * 1000).toLocaleDateString()) }) : ""}</small></span>
-          <span class="diag-idle">${state}</span>
-          <span>${actions}</span>
+      const lang = this._resolveUiLang();
+      const meta = [
+        this._tHtml("{agree} of {n} verdicts agree", { agree: this._esc(p.agree), n: this._esc(p.decisions) }),
+        p.first_ts ? this._tHtml("since {date}", { date: this._esc(new Date(p.first_ts * 1000).toLocaleDateString(lang)) }) : "",
+        this._shadowHour(p, lang),
+      ].filter(Boolean).join(" · ");
+      return `<div class="shadow-row">
+          <div class="shadow-main">
+            <div class="shadow-head"><span class="shadow-kind">${this._esc(this._shadowKind(p.kind))}</span><span class="shadow-state">${state}</span></div>
+            <div class="shadow-msg">${this._esc(p.example || p.pattern_key)}</div>
+            <div class="shadow-meta">${meta}</div>
+          </div>
+          ${actions ? `<div class="shadow-actions">${actions}</div>` : ""}
         </div>`;
     }).join("") + `<div class="toggle-desc" style="margin:8px 0">${this._tHtml("A pattern can switch to the new path after {days} days and {n} comparisons.", { days: this._esc(data.min_days), n: this._esc(data.min_decisions) })}</div>`
       : `<div class="stub-body">No anticipation alerts compared yet.</div>`);
@@ -11594,6 +11615,24 @@ class NovaPanel extends HTMLElement {
         .new-decision-row > span:last-child{grid-column:2;grid-row:2;justify-self:end}
         .new-decision-row .new-log-msg{grid-column:1 / -1;grid-row:3}
       }
+
+      /* Activity, Shadow: one row per pattern. Text on the left, buttons on
+         the right; below 820px (or when HA says narrow) the buttons go under. */
+      .shadow-row{display:flex;align-items:center;gap:8px 16px;padding:12px 8px;border-bottom:1px solid var(--line-soft)}
+      .shadow-main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:4px}
+      .shadow-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+      .shadow-kind{font-size:var(--t-sm);font-weight:600;color:var(--ink)}
+      .shadow-state{font-size:var(--t-cap);padding:2px 8px;border-radius:999px;border:1px solid var(--line-soft);background:var(--surface-2);color:var(--ink-dim);white-space:nowrap}
+      .shadow-msg{font-size:var(--t-sm);color:var(--ink);overflow-wrap:anywhere}
+      .shadow-meta{font-size:var(--t-cap);color:var(--ink-dim)}
+      .shadow-actions{flex:0 0 auto;display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+      .new-shadow-choice{white-space:nowrap;min-height:44px}
+      @media (max-width:819px){
+        .shadow-row{flex-direction:column;align-items:stretch}
+        .shadow-actions{justify-content:flex-start}
+      }
+      .wrap.narrow .shadow-row{flex-direction:column;align-items:stretch}
+      .wrap.narrow .shadow-actions{justify-content:flex-start}
 
       /* Places (9.0.0): the side rail beside the page from 820px up. */
       .skip-link{position:absolute;left:12px;top:-60px;z-index:10;background:var(--surface);color:var(--ink);border:1px solid var(--gold);border-radius:var(--r-ctl);padding:10px 14px;font-size:var(--t-sm);font-weight:600;text-decoration:none}

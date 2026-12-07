@@ -369,9 +369,7 @@
   "Nothing yet.": "Ancora niente.",
   "Nova's anticipation alerts are judged by the current path and, in shadow, by the new one. The new path sends nothing until you switch it on for a pattern.": "Gli avvisi di anticipazione di Nova sono giudicati dal percorso attuale e, in ombra, dal nuovo. Il nuovo percorso non invia nulla finché non lo attivi per uno schema.",
   "Patterns": "Schemi",
-  "READY TO SWITCH": "PRONTO AL PASSAGGIO",
   "Routine start": "Inizio routine",
-  "SHADOW": "OMBRA",
   "Usual activity": "Attività abituale",
   "You rated the last two of these Not helpful. Stop this pattern? Only this one stops, and you can restart it here.": "Hai valutato gli ultimi due Non utile. Fermare questo schema? Si ferma solo questo, e puoi riavviarlo qui.",
   "since {date}": "dal {date}",
@@ -1435,5 +1433,9 @@
   "Send suggestions to my phone": "Invia i suggerimenti al mio telefono",
   "Stop Always": "Interrompi Always",
   "administrators get new suggestions with Approve, Always and Reject buttons, and Undo after an install": "gli amministratori ricevono i nuovi suggerimenti con i pulsanti Approve, Always e Reject, e Undo dopo un'installazione",
-  "Saves energy": "Risparmia energia"
+  "Saves energy": "Risparmia energia",
+  "New path decides": "Decide il nuovo percorso",
+  "Ready to switch": "Pronto per il passaggio",
+  "Stopped by you": "Fermato da te",
+  "around {time}": "verso le {time}"
 }

@@ -369,9 +369,7 @@
   "Nothing yet.": "Henüz bir şey yok.",
   "Nova's anticipation alerts are judged by the current path and, in shadow, by the new one. The new path sends nothing until you switch it on for a pattern.": "Nova'nın öngörü uyarılarını mevcut yol ve gölgede yeni yol değerlendirir. Yeni yol, bir desen için açana kadar hiçbir şey göndermez.",
   "Patterns": "Desenler",
-  "READY TO SWITCH": "GEÇİŞE HAZIR",
   "Routine start": "Rutin başlangıcı",
-  "SHADOW": "GÖLGE",
   "Usual activity": "Olağan etkinlik",
   "You rated the last two of these Not helpful. Stop this pattern? Only this one stops, and you can restart it here.": "Bunların son ikisini Yararlı değil olarak değerlendirdin. Bu deseni durdurmak istiyor musun? Yalnızca bu durur ve buradan yeniden başlatabilirsin.",
   "since {date}": "{date} tarihinden beri",
@@ -1435,5 +1433,9 @@
   "Send suggestions to my phone": "Önerileri telefonuma gönder",
   "Stop Always": "Always'i durdur",
   "administrators get new suggestions with Approve, Always and Reject buttons, and Undo after an install": "yöneticiler yeni önerileri Approve, Always ve Reject düğmeleriyle, kurulumdan sonra da Undo ile alır",
-  "Saves energy": "Enerji tasarrufu"
+  "Saves energy": "Enerji tasarrufu",
+  "New path decides": "Yeni yol karar veriyor",
+  "Ready to switch": "Geçişe hazır",
+  "Stopped by you": "Sizin tarafınızdan durduruldu",
+  "around {time}": "{time} civarında"
 }

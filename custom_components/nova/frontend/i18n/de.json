@@ -1192,9 +1192,7 @@
   "Nothing yet.": "Noch nichts.",
   "Nova's anticipation alerts are judged by the current path and, in shadow, by the new one. The new path sends nothing until you switch it on for a pattern.": "Novas Vorausschau-Hinweise werden vom aktuellen Pfad und im Schattenbetrieb vom neuen beurteilt. Der neue Pfad sendet nichts, bis du ihn für ein Muster einschaltest.",
   "Patterns": "Muster",
-  "READY TO SWITCH": "BEREIT ZUM WECHSEL",
   "Routine start": "Routinebeginn",
-  "SHADOW": "SCHATTEN",
   "Usual activity": "Übliche Aktivität",
   "You rated the last two of these Not helpful. Stop this pattern? Only this one stops, and you can restart it here.": "Du hast die letzten zwei davon als Nicht hilfreich bewertet. Dieses Muster stoppen? Nur dieses stoppt, und du kannst es hier neu starten.",
   "since {date}": "seit {date}",
@@ -1435,5 +1433,9 @@
   "Send suggestions to my phone": "Vorschläge an mein Handy senden",
   "Stop Always": "Always beenden",
   "administrators get new suggestions with Approve, Always and Reject buttons, and Undo after an install": "Administratoren erhalten neue Vorschläge mit den Tasten Approve, Always und Reject und nach einer Installation Undo",
-  "Saves energy": "Spart Energie"
+  "Saves energy": "Spart Energie",
+  "New path decides": "Neuer Pfad entscheidet",
+  "Ready to switch": "Bereit zum Wechsel",
+  "Stopped by you": "Von dir gestoppt",
+  "around {time}": "gegen {time}"
 }

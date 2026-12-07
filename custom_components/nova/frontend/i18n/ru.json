@@ -1192,9 +1192,7 @@
   "Nothing yet.": "Пока ничего.",
   "Nova's anticipation alerts are judged by the current path and, in shadow, by the new one. The new path sends nothing until you switch it on for a pattern.": "Оповещения о предвидении Nova оценивает текущий путь и, в тени, новый. Новый путь ничего не отправляет, пока вы не включите его для шаблона.",
   "Patterns": "Шаблоны",
-  "READY TO SWITCH": "ГОТОВ К ПЕРЕКЛЮЧЕНИЮ",
   "Routine start": "Начало привычки",
-  "SHADOW": "В ТЕНИ",
   "Usual activity": "Обычная активность",
   "You rated the last two of these Not helpful. Stop this pattern? Only this one stops, and you can restart it here.": "Вы оценили два последних из них как Бесполезно. Остановить этот шаблон? Остановится только он, и его можно снова запустить здесь.",
   "since {date}": "с {date}",
@@ -1435,5 +1433,9 @@
   "Send suggestions to my phone": "Отправлять предложения на мой телефон",
   "Stop Always": "Отключить Always",
   "administrators get new suggestions with Approve, Always and Reject buttons, and Undo after an install": "администраторы получают новые предложения с кнопками Approve, Always и Reject, а после установки — Undo",
-  "Saves energy": "Экономит энергию"
+  "Saves energy": "Экономит энергию",
+  "New path decides": "Решает новый путь",
+  "Ready to switch": "Готово к переключению",
+  "Stopped by you": "Остановлено вами",
+  "around {time}": "около {time}"
 }

@@ -1192,9 +1192,7 @@
   "Nothing yet.": "Zatím nic.",
   "Nova's anticipation alerts are judged by the current path and, in shadow, by the new one. The new path sends nothing until you switch it on for a pattern.": "Předvídavá upozornění Novy posuzuje současná cesta a stínově i nová. Nová cesta nic neodesílá, dokud ji pro daný vzor nezapnete.",
   "Patterns": "Vzory",
-  "READY TO SWITCH": "PŘIPRAVENO K PŘEPNUTÍ",
   "Routine start": "Začátek zvyku",
-  "SHADOW": "STÍNOVĚ",
   "Usual activity": "Obvyklá aktivita",
   "You rated the last two of these Not helpful. Stop this pattern? Only this one stops, and you can restart it here.": "Poslední dvě z nich jste ohodnotili jako Neužitečné. Zastavit tento vzor? Zastaví se jen tento a můžete ho zde znovu spustit.",
   "since {date}": "od {date}",
@@ -1435,5 +1433,9 @@
   "Send suggestions to my phone": "Posílat návrhy do mého telefonu",
   "Stop Always": "Zastavit Always",
   "administrators get new suggestions with Approve, Always and Reject buttons, and Undo after an install": "správci dostanou nové návrhy s tlačítky Approve, Always a Reject a po instalaci Undo",
-  "Saves energy": "Šetří energii"
+  "Saves energy": "Šetří energii",
+  "New path decides": "Rozhoduje nová cesta",
+  "Ready to switch": "Připraveno k přepnutí",
+  "Stopped by you": "Zastaveno vámi",
+  "around {time}": "kolem {time}"
 }

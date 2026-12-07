@@ -1187,9 +1187,7 @@
   "Nothing yet.": "暂无内容。",
   "Nova's anticipation alerts are judged by the current path and, in shadow, by the new one. The new path sends nothing until you switch it on for a pattern.": "Nova 的预判提醒由当前路径判定，并由新路径以影子方式判定。在您为某个模式启用新路径之前，它不会发送任何内容。",
   "Patterns": "模式",
-  "READY TO SWITCH": "可以切换",
   "Routine start": "习惯开始",
-  "SHADOW": "影子",
   "Usual activity": "常规活动",
   "You rated the last two of these Not helpful. Stop this pattern? Only this one stops, and you can restart it here.": "您将最近两条此类提醒评为“没帮助”。停止此模式？只会停止这一个，您可以在此重新启动。",
   "since {date}": "自 {date} 起",
@@ -1430,5 +1428,9 @@
   "Send suggestions to my phone": "将建议发送到我的手机",
   "Stop Always": "停止 Always",
   "administrators get new suggestions with Approve, Always and Reject buttons, and Undo after an install": "管理员会收到带有 Approve、Always 和 Reject 按钮的新建议，安装后还有 Undo",
-  "Saves energy": "节省能源"
+  "Saves energy": "节省能源",
+  "New path decides": "由新路径决定",
+  "Ready to switch": "可以切换",
+  "Stopped by you": "已由你停止",
+  "around {time}": "约 {time}"
 }

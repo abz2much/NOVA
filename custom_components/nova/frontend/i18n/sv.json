@@ -1192,9 +1192,7 @@
   "Nothing yet.": "Inget ännu.",
   "Nova's anticipation alerts are judged by the current path and, in shadow, by the new one. The new path sends nothing until you switch it on for a pattern.": "Novas förutseende varningar bedöms av den nuvarande vägen och, i skugga, av den nya. Den nya vägen skickar inget förrän du slår på den för ett mönster.",
   "Patterns": "Mönster",
-  "READY TO SWITCH": "REDO ATT BYTA",
   "Routine start": "Rutinstart",
-  "SHADOW": "SKUGGA",
   "Usual activity": "Vanlig aktivitet",
   "You rated the last two of these Not helpful. Stop this pattern? Only this one stops, and you can restart it here.": "Du gav de två senaste av dessa Inte hjälpsam. Stoppa det här mönstret? Bara det här stoppas, och du kan starta om det här.",
   "since {date}": "sedan {date}",
@@ -1435,5 +1433,9 @@
   "Send suggestions to my phone": "Skicka förslag till min telefon",
   "Stop Always": "Stoppa Always",
   "administrators get new suggestions with Approve, Always and Reject buttons, and Undo after an install": "administratörer får nya förslag med knapparna Approve, Always och Reject, och Undo efter en installation",
-  "Saves energy": "Sparar energi"
+  "Saves energy": "Sparar energi",
+  "New path decides": "Ny väg bestämmer",
+  "Ready to switch": "Redo att byta",
+  "Stopped by you": "Stoppad av dig",
+  "around {time}": "runt {time}"
 }

@@ -1,3 +1,8 @@
+## [9.5.1] - 2026-12-07
+
+### Fixed
+- **Activity, Shadow: each pattern has its own row.** The name no longer runs into the message. The message uses the full width, the stats sit under it, and the button stays on one line beside the row (under it on a phone). The state ("Ready to switch", "Shadow") is a small label beside the name and is translated. The "since" date follows the panel's language. Two routines with the same sentence now show their hour ("around 19:00"), so they can be told apart.
+
 ## [9.5.0] - 2026-12-07
 
 ### Added

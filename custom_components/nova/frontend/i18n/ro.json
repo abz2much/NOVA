@@ -369,9 +369,7 @@
   "Nothing yet.": "Nimic încă.",
   "Nova's anticipation alerts are judged by the current path and, in shadow, by the new one. The new path sends nothing until you switch it on for a pattern.": "Alertele de anticipare ale Novei sunt judecate de calea actuală și, în umbră, de cea nouă. Calea nouă nu trimite nimic până nu o activezi pentru un tipar.",
   "Patterns": "Tipare",
-  "READY TO SWITCH": "GATA DE COMUTARE",
   "Routine start": "Început de rutină",
-  "SHADOW": "UMBRĂ",
   "Usual activity": "Activitate obișnuită",
   "You rated the last two of these Not helpful. Stop this pattern? Only this one stops, and you can restart it here.": "Ai evaluat ultimele două ca Nefolositor. Oprești acest tipar? Se oprește doar acesta și îl poți reporni aici.",
   "since {date}": "din {date}",
@@ -1435,5 +1433,9 @@
   "Send suggestions to my phone": "Trimite sugestiile pe telefonul meu",
   "Stop Always": "Oprește Always",
   "administrators get new suggestions with Approve, Always and Reject buttons, and Undo after an install": "administratorii primesc sugestiile noi cu butoanele Approve, Always și Reject, iar după o instalare Undo",
-  "Saves energy": "Economisește energie"
+  "Saves energy": "Economisește energie",
+  "New path decides": "Decide noua cale",
+  "Ready to switch": "Gata de comutare",
+  "Stopped by you": "Oprit de tine",
+  "around {time}": "în jurul orei {time}"
 }
