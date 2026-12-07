@@ -907,6 +907,36 @@ class SuggestionStore:
         return self._update("UPDATE suggestions SET status = 'dismissed', dismissed_at = ? WHERE id = ?",
                             (datetime.now().isoformat(), suggestion_id), follow_up)
 
+    def _edit_details(self, suggestion_id: int, change) -> bool:
+        conn = self._connect()
+        if not conn:
+            return False
+        try:
+            row = conn.execute("SELECT details FROM suggestions WHERE id = ?",
+                               (suggestion_id,)).fetchone()
+            if row is None:
+                return False
+            details = loads_json(row[0], {})
+            details = change(details if isinstance(details, dict) else {})
+            conn.execute("UPDATE suggestions SET details = ? WHERE id = ?",
+                         (json.dumps(details), suggestion_id))
+            conn.commit()
+            return True
+        except Exception:
+            return False
+        finally:
+            conn.close()
+
+    def set_always(self, suggestion_id: int, on: bool = True) -> bool:
+        """Remember (or forget) that later versions of this suggestion may
+        install without asking (the phone's Always button)."""
+        def change(details: dict) -> dict:
+            details.pop("always", None)
+            if on:
+                details["always"] = True
+            return details
+        return self._edit_details(suggestion_id, change)
+
     def stats(self) -> dict:
         """Counts for the panel, and whether there is enough history yet."""
         conn = self._connect()

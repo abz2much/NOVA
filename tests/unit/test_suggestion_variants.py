@@ -6,6 +6,7 @@ release version can still be proposed. Only one of them may be pending.
 """
 from __future__ import annotations
 
+import json
 import sqlite3
 
 import sys
@@ -226,3 +227,25 @@ def test_sequence_identity_ignores_measured_delay_and_conditions(load):
     other = suggestions.suggestion_identity(
         "sequence", [], {**base, "action": {"entity": "light.hall", "state": "off"}})
     assert other != one
+
+
+# ── Phone approvals (9.3.0): Always, finding an install, Undo ──
+
+def test_phone_store_remembers_always_and_undoes_an_install(load, store_db):
+    store, models = _store(load, store_db)
+    trials = load("automation.trials")
+    phone = load("automation.phone_approvals").DbStore(store_db)
+    store.store(_routine(models, 20))
+    phone.set_always(1)
+    assert json.loads(store.get(1)["details"])["always"] is True
+    assert phone.installed(1) is None                    # still pending
+    conn = sqlite3.connect(store_db)
+    conn.execute("UPDATE suggestions SET status = 'installed' WHERE id = 1")
+    conn.commit()
+    conn.close()
+    trials.create(1, "nova_auto_porch", installed_at=500.0, db_path=store_db)
+    assert phone.installed(1) == ("nova_auto_porch", 500.0)
+    phone.undo(1)
+    row = store.get(1)
+    assert row["status"] == "dismissed" and "always" not in json.loads(row["details"])
+    assert phone.installed(1) is None and trials.for_suggestion(1, db_path=store_db) is None

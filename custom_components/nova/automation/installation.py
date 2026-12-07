@@ -449,6 +449,53 @@ async def create_automation(
         return {"success": False, "error": _reply_text(exc)}
 
 
+async def remove_automation(hass: HomeAssistant, automation_id: str) -> dict[str, Any]:
+    """Take one automation Nova made out of automations.yaml and reload (the
+    Undo after a phone approval). Only ids Nova made are touched; nothing is
+    written when the id is missing. If Home Assistant still has it loaded
+    after the reload, the old bytes are put back.
+
+    Returns {"removed": True, "automation_id": id} or
+    {"removed": False, "reason": "..."}."""
+    def _refused(reason: str) -> dict[str, Any]:
+        return {"removed": False, "automation_id": automation_id, "reason": reason}
+
+    if not str(automation_id or "").startswith(_ID_PREFIX):
+        return _refused(f"{automation_id} was not made by Nova; it is left alone")
+    path = hass.config.path("automations.yaml")
+    try:
+        async with installation_transaction():
+            existing, original = await hass.async_add_executor_job(_read_automations, path)
+            kept = [item for item in existing if str(item.get("id")) != automation_id]
+            if len(kept) == len(existing):
+                return _refused(f"{automation_id} was not found in automations.yaml")
+            await _run_to_completion(hass.async_add_executor_job(
+                _atomic_write_yaml, path, kept))
+            problem = ""
+            try:
+                await hass.services.async_call("automation", "reload", blocking=True)
+                loaded = _confirm_loaded(hass, automation_id)
+                if loaded is None:
+                    problem = "Nova could not confirm Home Assistant unloaded it"
+                elif loaded:
+                    problem = "it is still loaded in Home Assistant"
+            except Exception as exc:
+                problem = f"the reload failed ({exc})"
+            if problem:
+                await _run_to_completion(hass.async_add_executor_job(
+                    _restore_original, path, original))
+                try:
+                    await hass.services.async_call("automation", "reload", blocking=True)
+                except Exception:
+                    _LOGGER.error("Nova could not reload after restoring automations.yaml")
+                return _refused(f"{problem}; automations.yaml was put back")
+    except Exception as exc:
+        _LOGGER.error("Nova automation removal failed: %s", exc)
+        return _refused(_reply_text(exc))
+    _LOGGER.info("Nova removed automation %s", automation_id)
+    return {"removed": True, "automation_id": automation_id}
+
+
 def _named_alias(hass: HomeAssistant, alias: str, details: Any) -> str:
     """`alias` with known entity_ids replaced by friendly names (the names
     learned with the suggestion first, then Home Assistant's current ones).
