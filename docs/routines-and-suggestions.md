@@ -83,8 +83,10 @@ Since 9.3.0, new suggestions also reach your phone, so you don't have to open
 the panel.
 
 - After each analysis pass, administrators get **one** message: the strongest
-  new suggestion, and how many more wait in the panel. Each suggestion is sent
-  once. Nothing is sent in quiet hours; it goes after the next pass instead.
+  new suggestion, and how many more wait in the panel. Tapping the message
+  opens Needs you. Each suggestion is sent once; if no phone took it, it is
+  tried again after the next pass. Nothing is sent in quiet hours; it goes
+  after the next pass instead.
 - **Approve** installs it the same way the panel does, with the same checks.
   Nothing that unlocks, disarms or opens a way in is ever installed.
 - **Reject** dismisses it, and Nova won't suggest it again.

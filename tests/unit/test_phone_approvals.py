@@ -80,8 +80,11 @@ def phone(load):
         removed.append(automation_id)
         return dict(remove_result)
 
+    reach = {"phones": ["mobile_app_alex"]}
+
     async def send(payload):
         sent.append(payload)
+        return list(reach["phones"])
 
     swaps = []
 
@@ -98,7 +101,7 @@ def phone(load):
                                  now=lambda: clock["now"])
     return type("P", (), dict(mod=mod, h=handler, store=store, acts=acts, removed=removed,
                               sent=sent, clock=clock, remove_result=remove_result,
-                              swaps=swaps))
+                              swaps=swaps, reach=reach))
 
 
 def _tap(p, kind, sid=7, token=TOKEN):
@@ -273,3 +276,28 @@ async def test_a_pass_sends_only_when_on_and_not_in_quiet_hours(
     monkeypatch.setattr(mod, "_quiet", lambda hass: quiet)
     await mod.async_after_analysis(object())
     assert done == (["updates", "new"] if sends else [])
+
+
+async def test_the_message_links_to_needs_you(phone):
+    await phone.h.send_new()
+    data = phone.sent[0]["data"]
+    assert data["url"] == data["clickAction"] == "/nova/needs-you"
+
+
+async def test_a_message_no_phone_took_is_sent_after_the_next_pass(phone):
+    phone.reach["phones"] = []                 # no admin has a linked phone yet
+    await phone.h.send_new()
+    phone.reach["phones"] = ["mobile_app_alex"]
+    await phone.h.send_new()
+    assert len(phone.sent) == 2
+    await phone.h.send_new()
+    assert len(phone.sent) == 2
+
+
+async def test_a_second_tap_that_lost_the_race_sends_nothing(phone):
+    async def raced(sid, action):              # the first tap installed it meanwhile
+        phone.store.rows[sid]["status"] = "installed"
+        return {"ok": False, "error": "suggestion #7 is installed and cannot be installed"}
+    phone.h._act = raced
+    await phone.h.handle_action(_tap(phone, "APPROVE"), "admin")
+    assert phone.sent == []

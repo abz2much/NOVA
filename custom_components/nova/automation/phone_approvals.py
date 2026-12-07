@@ -25,6 +25,8 @@ PREFIX = "NOVA_SUGGEST_"
 KINDS = ("APPROVE", "ALWAYS", "REJECT", "UNDO")
 UNDO_WINDOW_S = 24 * 3600.0
 TAG = "nova_suggestion_"
+# Needs you in the panel (panel_register.PANEL_URL_PATH, nav.js "needs-you").
+NEEDS_YOU = "/nova/needs-you"
 
 
 def token_for(secret: str) -> str:
@@ -90,14 +92,17 @@ class PhoneApprovals:
             return fn(*args)
         return await self._io_fn(fn, *args)
 
-    async def _reply(self, sid: int, message: str, buttons: Optional[list] = None) -> None:
-        data: dict = {"tag": f"{TAG}{sid}"}
+    async def _reply(self, sid: int, message: str, buttons: Optional[list] = None) -> list:
+        """Push one message; returns the phones it reached."""
+        data: dict = {"tag": f"{TAG}{sid}", "url": NEEDS_YOU, "clickAction": NEEDS_YOU}
         if buttons:
             data["actions"] = buttons
         try:
-            await self._send({"title": "Nova suggestion", "message": message, "data": data})
+            return list(await self._send({"title": "Nova suggestion", "message": message,
+                                          "data": data}) or [])
         except Exception as exc:
             _LOGGER.warning("phone approvals: reply not sent: %s", exc)
+            return []
 
     async def handle_action(self, action: Any, user_id: Optional[str]) -> bool:
         """One tap. True when it was this install's button from an admin."""
@@ -139,6 +144,12 @@ class PhoneApprovals:
                                    "to remove it.", undo_buttons(self.token, sid))
             return
         reason = done.get("reason") or done.get("error") or "nothing to install"
+        if not done.get("ok"):
+            # Another tap (a double tap, or a second admin) may have handled it
+            # meanwhile: its own message stands, Undo included.
+            row = await self._io(self._store.get, sid)
+            if not row or row.get("status") != "pending":
+                return
         if done.get("ok"):
             await self._reply(sid, f"Approved, but nothing was installed: {reason}.")
         else:
@@ -209,7 +220,8 @@ class PhoneApprovals:
         message = f"New suggestion: {best.get('description')}."
         if len(rows) > 1:
             message += f" And {len(rows) - 1} more in the Nova panel."
-        await self._reply(sid, message, suggestion_buttons(self.token, sid))
+        if not await self._reply(sid, message, suggestion_buttons(self.token, sid)):
+            return          # no phone took it: try again after the next pass
         await self._io(self._store.mark_phoned, [int(r["id"]) for r in rows])
 
 
