@@ -325,6 +325,55 @@ async def relocate_plaintext_credentials(hass) -> int:
     return removed
 
 
+async def relocate_entry_credentials(hass, entry) -> int:
+    """Move plain credentials out of the config entry's data and options,
+    which Home Assistant keeps in plain text in .storage.
+
+    Nova reads keys through nova_config.effective_config, where secrets.yaml
+    wins, so an entry copy is never used once a secret exists. A copy with
+    no secret yet is written, read back, and removed only on a matching read
+    back. A copy that differs from the secret is an older key nobody reads,
+    and is removed too. Returns how many were removed; never raises.
+    """
+    if entry is None:
+        return 0
+    run = hass.async_add_executor_job
+    layers = {"data": dict(getattr(entry, "data", None) or {}),
+              "options": dict(getattr(entry, "options", None) or {})}
+    removed = 0
+    for field in CREDENTIAL_KEYS:
+        values = {layer: held[field] for layer, held in layers.items() if held.get(field)}
+        if not values:
+            continue
+        name = secret_key_for(field)
+        try:
+            stored = await run(get_secret_sync, name, None)
+            if not stored:
+                plain = next(iter(values.values()))
+                if not await run(set_secret_sync, name, plain):
+                    continue
+                if await run(get_secret_sync, name, None) != plain:
+                    continue
+            elif any(value != stored for value in values.values()):
+                _LOGGER.warning("Nova: removed an older plain %s from the config entry; "
+                                "secrets.yaml holds the one in use", field)
+        except Exception as exc:
+            _LOGGER.debug("Nova: relocate entry %s skipped: %s", field, exc)
+            continue
+        for layer in values:
+            layers[layer].pop(field, None)
+        removed += len(values)
+    if removed:
+        try:
+            hass.config_entries.async_update_entry(entry, data=layers["data"],
+                                                   options=layers["options"])
+        except Exception as exc:
+            _LOGGER.warning("Nova: could not clear plain keys from the entry: %s", exc)
+            return 0
+        _LOGGER.info("Nova: moved %d plain credential(s) out of the config entry", removed)
+    return removed
+
+
 # Splitting the old shared credential. Early installs had one ``api_key``
 # (in config.json, or already moved to ``nova_api_key``) used by whichever
 # provider was selected. This moves it to that provider's own field so

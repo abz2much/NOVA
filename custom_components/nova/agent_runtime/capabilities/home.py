@@ -354,15 +354,11 @@ async def _exec_security_audit(hass: HomeAssistant, args: dict,
 
 
 async def _watch_section(hass: HomeAssistant, user_id: Optional[str]) -> dict:
-    """The watch's last report. Details and names only for an administrator;
-    everything passes the address mask."""
-    from ...security.checks import GENERIC_TITLES
-    from ...security.redact import redact
-    from ...security.watch import get_watch
+    """The watch's last report, as the panel gets it (details and names only
+    for an administrator, everything through the address mask), without
+    the panel's own keys."""
+    from ...security.watch import get_watch, report_view
     watch = get_watch(hass)
-    report = getattr(watch, "last_report", None)
-    if report is None:
-        return {"status": "first check still running"}
     admin = False
     if user_id:
         try:
@@ -370,18 +366,13 @@ async def _watch_section(hass: HomeAssistant, user_id: Optional[str]) -> dict:
             admin = bool(user and user.is_admin)
         except Exception:
             admin = False
-    findings = []
-    for f in report.findings:
-        if admin:
-            findings.append({"check": f.check, "severity": f.severity,
-                             "title": redact(f.title), "detail": redact(f.detail),
-                             "fix": redact(f.fix)})
-        else:
-            findings.append({"check": f.check, "severity": f.severity,
-                             "title": GENERIC_TITLES.get(f.check, f.check)})
-    return {"checked_at": report.run_at, "counts": dict(report.counts),
-            "findings": findings,
-            "not_checked": [{"check": c, "reason": r} for c, r in report.not_checked]}
+    view = report_view(getattr(watch, "last_report", None), admin)
+    if "status" in view:
+        return {"status": view["status"]}
+    keep = ("check", "severity", "title", "detail", "fix")
+    return {"checked_at": view["checked_at"], "counts": view["counts"],
+            "findings": [{k: f[k] for k in keep if k in f} for f in view["findings"]],
+            "not_checked": view["not_checked"]}
 
 
 async def _exec_activity_history(hass: HomeAssistant, args: dict) -> str:

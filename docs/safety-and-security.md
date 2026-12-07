@@ -274,7 +274,8 @@ setting, a device or your router.
   found but nobody set up, updates waiting for a lock, alarm or camera, and
   a lock, alarm or camera offline for 30 minutes. It also warns when a
   voice assistant other than Nova can unlock things, and when a lock, door
-  or alarm is exposed to Alexa or Google.
+  or alarm is exposed to Alexa or Google while Home Assistant Cloud is
+  logged in.
 - **Radios:** Zigbee (ZHA or Zigbee2MQTT) or Z-Wave left open to new
   devices, a Z-Wave device that joined without strong security, a new radio
   device, and firmware waiting for a radio stick.
@@ -306,7 +307,9 @@ its devices are never reported as new.
 A new network device is reported after it has been there 5 minutes. It is
 medium, or high when nobody is home or during quiet hours. Its phone
 message has two buttons: **Trust** (it is yours, never report it again)
-and **Snooze 1 day**. Only an administrator's tap counts. A device the
+and **Snooze 1 day**. Only administrators' phones get the buttons, and
+only an administrator's tap counts; other phones get the message alone.
+A tap works straight after a restart. A device the
 router has seen for a week, or one another integration already knows by
 its network address, is never reported as new. Network addresses are
 stored only as keys made with a secret for this home, never as the

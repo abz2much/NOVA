@@ -319,3 +319,18 @@ def test_stopping_always_drops_a_waiting_update(load, store_db):
     assert store.always_updates() and store.always_ids() == {1}
     store.set_always(1, False)
     assert store.always_updates() == [] and store.always_ids() == set()
+
+
+def test_an_install_records_its_trial_so_undo_finds_it(load, store_db):
+    """Live 9.4.0: two installed suggestions and no trial for either, so the
+    phone's Undo answered "nothing to undo". The trial was written on a
+    second connection while the first still held its write (locked), to the
+    default database rather than the store's."""
+    store, models = _store(load, store_db)
+    trials = load("automation.trials")
+    phone = load("automation.phone_approvals").DbStore(store_db)
+    store.store(_routine(models, 20))
+    store.mark_installed(1, "nova_auto_porch")
+    assert store.get(1)["status"] == "installed"
+    assert trials.for_suggestion(1, db_path=store_db)["automation_id"] == "nova_auto_porch"
+    assert phone.installed(1)[0] == "nova_auto_porch"

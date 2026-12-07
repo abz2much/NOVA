@@ -65,8 +65,10 @@ async def async_send_configured_notifications(
     entity_id: str | None = None,
     requested_state: str | None = None,
     requested_by_user_id: str | None = None,
+    payload_for=None,
 ) -> list[str]:
-    """Send one payload to every selected service, isolating failures."""
+    """Send one payload to every selected service, isolating failures.
+    ``payload_for(service)``, when given, gives each service its own payload."""
     effective_config = dict(config or {})
     from .runtime import domain_runtime_config
     runtime = domain_runtime_config(hass)
@@ -108,7 +110,8 @@ async def async_send_configured_notifications(
         action_id = action_ids.get(target)
         try:
             await hass.services.async_call(
-                domain, service, dict(payload), blocking=False)
+                domain, service,
+                dict(payload_for(target) if payload_for else payload), blocking=False)
             sent.append(target)
             if action_id is not None:
                 await hass.async_add_executor_job(

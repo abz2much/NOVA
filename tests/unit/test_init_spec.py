@@ -228,6 +228,7 @@ def _install(monkeypatch, load, world: World):
         "ha_secrets": _mod(
             "ha_secrets", _read_secrets=sync("ha_secrets._read_secrets"),
             relocate_plaintext_credentials=asyn("relocate_plaintext_credentials"),
+            relocate_entry_credentials=asyn("relocate_entry_credentials"),
             split_shared_credential=asyn("split_shared_credential")),
         "modes": _mod("modes", _load=sync("modes._load")),
         "intrusion": _mod("intrusion", _load_log=sync("intrusion._load_log"),
@@ -601,6 +602,7 @@ async def test_setup_order(env):
              "AutomationContextTracker", "register_recognition_listener",
              "adaptive.listen", "ReminderWatcher", "inventory.start",
              "init_from_entry", "get_all", "relocate_plaintext_credentials",
+             "relocate_entry_credentials",
              "split_shared_credential", "migrate_legacy_snapshots", "forward",
              "NovaSentinel.start", "ReminderWatcher.start", "situations.start",
              "restore_from_situations", "effective_config_with_runtime",

@@ -766,9 +766,9 @@ def async_setup_services(hass: HomeAssistant) -> None:
         panel's Trust button does. Writes only Nova's own security store."""
         entry, runtime = async_resolve_loaded(hass)
         from . import nova_state
-        from .security.watch import trust_key
+        from .security.watch import async_trust_key
         await nova_state.async_check_admin(hass, call)
-        await hass.async_add_executor_job(trust_key, hass, call.data["key"])
+        await async_trust_key(hass, call.data["key"])
 
     _register("security_trust_device", _security_trust_device,
               vol.Schema({vol.Required("key"): vol.All(cv.string, vol.Length(min=1, max=64))}))

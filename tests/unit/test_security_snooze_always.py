@@ -38,7 +38,7 @@ def setup(load, tmp_path):
 async def test_snooze_always_is_never_sent_again(setup):
     w, watch, deliver = setup
     await watch.run_once(SETTINGS, T0)
-    watch.snooze_finding(FID, T0 + 60, days=None)
+    await watch.snooze_finding(FID, T0 + 60, days=None)
     for day in range(1, 40, 7):
         await watch.run_once(SETTINGS, T0 + day * DAY)
     assert len(deliver.requests) == 1                      # the summary only
@@ -47,7 +47,7 @@ async def test_snooze_always_is_never_sent_again(setup):
 async def test_a_snoozed_finding_moves_to_the_snoozed_list(setup):
     w, watch, deliver = setup
     await watch.run_once(SETTINGS, T0)
-    watch.snooze_finding(FID, T0 + 60, days=None)
+    await watch.snooze_finding(FID, T0 + 60, days=None)
     for report in (watch.last_report, await watch.run_once(SETTINGS, T0 + 300)):
         admin = w.report_view(report, admin=True)
         assert FID not in [f["fid"] for f in admin["findings"]]
@@ -60,8 +60,8 @@ async def test_a_snoozed_finding_moves_to_the_snoozed_list(setup):
 async def test_unsnooze_brings_it_back(setup):
     w, watch, deliver = setup
     await watch.run_once(SETTINGS, T0)
-    watch.snooze_finding(FID, T0 + 60, days=None)
-    watch.snooze_finding(FID, T0 + 120, days=0)
+    await watch.snooze_finding(FID, T0 + 60, days=None)
+    await watch.snooze_finding(FID, T0 + 120, days=0)
     admin = w.report_view(watch.last_report, admin=True)
     assert [f["fid"] for f in admin["findings"]] == [FID] and admin["snoozed"] == []
     await watch.run_once(SETTINGS, T0 + 2 * DAY)
@@ -71,7 +71,7 @@ async def test_unsnooze_brings_it_back(setup):
 async def test_a_day_snooze_is_listed_with_its_end(setup):
     w, watch, deliver = setup
     await watch.run_once(SETTINGS, T0)
-    watch.snooze_finding(FID, T0 + 60)
+    await watch.snooze_finding(FID, T0 + 60)
     (snoozed,) = w.report_view(watch.last_report, admin=True)["snoozed"]
     assert snoozed["always"] is False and snoozed["until"] == T0 + 60 + DAY
 
@@ -108,15 +108,15 @@ async def test_a_one_off_event_cannot_be_snoozed_for_good(group):
     w, watch, deliver, facts, inv = group
     await watch.run_once(SETTINGS, T0)
     with pytest.raises(ValueError):
-        watch.snooze_finding(FAILED, T0 + 60, days=None)
-    watch.snooze_finding(FAILED, T0 + 60)                 # a day is still fine
+        await watch.snooze_finding(FAILED, T0 + 60, days=None)
+    await watch.snooze_finding(FAILED, T0 + 60)                 # a day is still fine
     assert [f for f, _ in watch.last_report.snoozed if f.fid == FAILED]
 
 
 async def test_a_group_finding_that_changes_speaks_again(group):
     w, watch, deliver, facts, inv = group
     await watch.run_once(SETTINGS, T0)
-    watch.snooze_finding(TOKENS, T0 + 60, days=None)
+    await watch.snooze_finding(TOKENS, T0 + 60, days=None)
     await watch.run_once(SETTINGS, T0 + 2 * DAY)          # unchanged: silent
     sent = len(deliver.requests)
     facts["auth_tokens"] = [_token(1), _token(2)]          # a known token grows old

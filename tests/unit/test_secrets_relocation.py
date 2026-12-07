@@ -316,3 +316,50 @@ async def test_status_lists_every_provider_as_yes_or_no_only(secrets, secrets_fi
     status = await secrets.async_credential_status(fake_hass)
     assert status == {name: name == "anthropic" for name in PROVIDERS}
     assert "ANTHROPIC-TEST-VALUE" not in str(status)
+
+
+class _Entries:
+    """hass.config_entries: async_update_entry records the new data and options."""
+
+    def __init__(self):
+        self.updates: list = []
+
+    def async_update_entry(self, entry, **changes):
+        self.updates.append(changes)
+        for key, value in changes.items():
+            setattr(entry, key, value)
+        return True
+
+
+def _entry(data=None, options=None):
+    return types.SimpleNamespace(data=dict(data or {}), options=dict(options or {}))
+
+
+@pytest.mark.parametrize("stored, kept_secret", [
+    (None, "GKEY"),             # no secret yet: written, read back, then removed
+    ("GKEY", "GKEY"),           # the same: simply removed
+    ("NEWER", "NEWER"),         # different: secrets.yaml is the one read, so the old copy goes
+])
+async def test_plain_keys_leave_the_config_entry(secrets, secrets_file, fake_hass,
+                                                 stored, kept_secret):
+    """A live install kept api_key in the entry data and an older Gemini key
+    in its options, in plain text in .storage, though secrets.yaml is what
+    Nova reads."""
+    if stored:
+        secrets_file.write_text(f'nova_gemini_api_key: "{stored}"\n')
+    fake_hass.config_entries = _Entries()
+    entry = _entry(data={"model": "x", "api_key": ""},
+                   options={"gemini_api_key": "GKEY", "honorific": "Sir"})
+    assert await secrets.relocate_entry_credentials(fake_hass, entry) == 1
+    assert entry.options == {"honorific": "Sir"}
+    assert entry.data == {"model": "x", "api_key": ""}      # a blank one is left alone
+    assert secrets.get_secret_sync("nova_gemini_api_key", path=secrets_file) == kept_secret
+
+
+async def test_an_entry_key_stays_when_it_cannot_be_saved(secrets, secrets_file, fake_hass,
+                                                          monkeypatch):
+    monkeypatch.setattr(secrets, "set_secret_sync", lambda key, value, path=None: False)
+    fake_hass.config_entries = _Entries()
+    entry = _entry(options={"gemini_api_key": "GKEY"})
+    assert await secrets.relocate_entry_credentials(fake_hass, entry) == 0
+    assert entry.options == {"gemini_api_key": "GKEY"} and fake_hass.config_entries.updates == []

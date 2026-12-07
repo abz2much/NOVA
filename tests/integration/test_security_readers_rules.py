@@ -173,3 +173,31 @@ async def test_router_client_fields_and_upnp_values_skipped(hass):
         hass.states.async_set(eid, "unavailable")
     upnp_fact = (await facts_router.collect_router(hass, "s"))["upnp"]
     assert upnp_fact == {"enabled": None, "public_ip_key": None, "port_mappings": None}
+
+
+# ── Home Assistant's device registry, used the supported way ───────────────
+
+async def test_readers_use_no_deprecated_registry_call(hass, monkeypatch):
+    """HA 2027.8 and 2027.9 remove async_get_device and reading
+    device_registry.devices as a mapping. Every reader must avoid both."""
+    reported = []
+    monkeypatch.setattr(dr, "report_usage", lambda what, *a, **kw: reported.append(what))
+    devices, reg = dr.async_get(hass), er.async_get(hass)
+    zw, demo = _entry(hass, "zwave_js"), _entry(hass, "demo")
+    lock = devices.async_get_or_create(config_entry_id=zw.entry_id,
+                                       identifiers={("zwave_js", "77-5")}, name="Door lock")
+    zw.runtime_data = _zwave_client(77, [
+        SimpleNamespace(node_id=5, is_controller_node=False, highest_security_class=7)])
+    plug = devices.async_get_or_create(
+        config_entry_id=demo.entry_id,
+        connections={(dr.CONNECTION_NETWORK_MAC, "aa:bb:cc:00:00:03")}, name="Plug")
+    reg.async_get_or_create("switch", "demo", "plug", device_id=plug.id, config_entry=demo)
+    hass.states.async_set("device_tracker.plug", "home", {
+        "source_type": "router", "mac": "aa:bb:cc:00:00:03"})
+
+    radio = await facts_radio.collect_radio(hass)
+    (client,) = (await facts_router.collect_router(hass, "s"))["router_clients"]
+
+    assert radio["zwave_nodes"] == {lock.id: 7}
+    assert client["trusted_by_registry"] is True
+    assert reported == []

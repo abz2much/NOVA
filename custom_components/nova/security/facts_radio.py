@@ -74,7 +74,7 @@ def _read_devices(hass) -> list:
     entries = {e.entry_id: e.domain for e in hass.config_entries.async_entries()}
     sensitive = _sensitive_devices(hass, er.async_get(hass))
     rows = []
-    for device in dr.async_get(hass).devices.values():
+    for device in dr.async_get(hass).devices:
         domains = {entries.get(eid) for eid in _entry_ids(device)}
         platform = protocol = None
         for domain, proto in _PROTOCOLS:
@@ -133,8 +133,8 @@ def _read_zwave(hass) -> tuple[dict, bool]:
         for node in list(controller.nodes.values()):
             if node.is_controller_node:
                 continue
-            device = devices.async_get_device(
-                identifiers={("zwave_js", f"{controller.home_id}-{node.node_id}")})
+            device = devices.async_get_device_by_identifier(
+                ("zwave_js", f"{controller.home_id}-{node.node_id}"), entry.entry_id)
             if device is None:
                 continue
             level = node.highest_security_class

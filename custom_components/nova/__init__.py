@@ -956,6 +956,9 @@ def _listen_phone_approvals(hass: HomeAssistant, resources: Any) -> None:
     # (9.3.0). Listened for from setup on, so a tap after a restart counts.
     from .automation import phone_approvals
     resources.add_unsub(phone_approvals.async_listen(hass))
+    # The security watch's Trust and Snooze buttons, likewise from setup on.
+    from .security import watch as security_watch
+    resources.add_unsub(security_watch.async_listen(hass))
 
 
 def _start_inventory(hass: HomeAssistant, runtime: NovaRuntime,
@@ -1018,11 +1021,14 @@ async def _restore_panel_settings(hass: HomeAssistant, entry: NovaConfigEntry,
                  "(%d total keys in file)", len(restored), len(saved))
 
 
-async def _relocate_credentials(hass: HomeAssistant) -> None:
+async def _relocate_credentials(hass: HomeAssistant, entry: ConfigEntry) -> None:
     # Plaintext model credentials move to secrets.yaml. Verify before strip:
-    # on any failure config.json is left as it was.
+    # on any failure config.json is left as it was. The config entry's own
+    # copies go too; this runs before the options listener is added, so
+    # clearing them does not reload the entry.
     from . import ha_secrets
     await ha_secrets.relocate_plaintext_credentials(hass)
+    await ha_secrets.relocate_entry_credentials(hass, entry)
 
 
 async def _split_credentials(hass: HomeAssistant) -> None:
@@ -1226,7 +1232,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: NovaConfigEntry) -> bool
                    level=logging.DEBUG)
     await _attempt("Credential relocation failed — credential(s) remain in "
                    "config.json, not moved to secrets.yaml: %s",
-                   partial(_relocate_credentials, hass))
+                   partial(_relocate_credentials, hass, entry))
     await _attempt("Credential provider-split migration failed — the shared "
                    "credential remains in place, unmigrated: %s",
                    partial(_split_credentials, hass))

@@ -39,6 +39,10 @@ def _voice_unlock(facts, ctx):
 
 
 def _cloud_exposed(facts, ctx):
+    # Alexa and Google Assistant reach Home Assistant only through Home
+    # Assistant Cloud. Logged out, nothing exposed there can be used.
+    if facts.get("cloud_logged_in") is False:
+        return []
     out = []
     for assistant, label in _CLOUD_ASSISTANTS.items():
         ids = (facts["exposed_sensitive"] or {}).get(assistant) or []
@@ -169,12 +173,12 @@ def _http(facts, ctx):
         return []
     if not ban:
         return [Finding(
-            "http_proxy_misconfigured", "http", "medium",
+            "ip_ban_off", "http", "medium",
             "Repeated wrong passwords are never blocked",
             "IP banning after failed logins is off.",
             "In Settings > System > Network, open IP banning, turn on Enable IP banning, turn off Unlimited login attempts and set Login attempts before ban to 5.")]
     return [Finding(
-        "http_proxy_misconfigured", "http", "low",
+        "ip_ban_off", "http", "low",
         "No login-attempt limit is set, so IP banning never triggers",
         "IP banning is on but login_attempts_threshold is not set.",
         "In Settings > System > Network, open IP banning, turn off Unlimited login attempts and set Login attempts before ban to 5.")]
@@ -416,7 +420,7 @@ GENERIC_TITLES = {
     "addon_unprotected": "An add-on has protection mode off",
     "webhook_public": "Automation webhooks accept calls from the internet",
     "trusted_networks_bypass_login": "Trusted networks skip the password",
-    "http_proxy_misconfigured": "Failed logins are not blocked",
+    "ip_ban_off": "Failed logins are not blocked",
     "discovered_unconfigured_device": "A new device was found on the network",
     "security_update_pending": "Updates waiting for security devices",
     "security_device_offline": "A security device is offline",
@@ -451,7 +455,7 @@ CHECKS: tuple = (
     _c("addon_unprotected", {"addons"}, _addon_unprotected),
     _c("webhook_public", {"public_webhooks"}, _webhooks),
     _c("trusted_networks_bypass_login", {"trusted_networks_bypass"}, _trusted_networks),
-    _c("http_proxy_misconfigured", {"http"}, _http),
+    _c("ip_ban_off", {"http"}, _http),
     _c("discovered_unconfigured_device", {"discovered_flows"}, _discovered),
     _c("security_update_pending", {"updates"}, _updates),
     _c("security_device_offline", {"security_unavailable"}, _offline),

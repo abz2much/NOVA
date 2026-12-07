@@ -23,6 +23,9 @@ STARTUP_GRACE = 1800.0      # after a start, nothing is marked resolved for this
 RETRY_AFTER = 3600.0
 # Snoozed for good ("Snooze always"): an end no clock reaches. A snooze ending at 0 is no snooze.
 ALWAYS_UNTIL = 1e12
+# Checks renamed since they first shipped: old id -> new id. What was stored
+# or switched off under the old id carries over.
+RENAMED = {"http_proxy_misconfigured": "ip_ban_off"}
 
 
 def fingerprint(finding) -> str:
@@ -97,7 +100,9 @@ def checks_off(settings: dict) -> set:
             value = json.loads(value)
         except ValueError:
             return set()
-    return {v for v in value if isinstance(v, str)} if isinstance(value, list) else set()
+    if not isinstance(value, list):
+        return set()
+    return {RENAMED.get(v, v) for v in value if isinstance(v, str)}
 
 
 def _source_label(source: str) -> str:
@@ -121,6 +126,11 @@ async def _default_notify(hass, config, payload, **kw) -> list:
     return list(await async_send_configured_notifications(hass, config, payload, **kw) or [])
 
 
+async def _default_admin_phones(hass) -> list:
+    from ..voice_confirm import admin_phone_services
+    return ["notify." + s for s in await admin_phone_services(hass)]
+
+
 def _default_collectors() -> dict:
     from .facts_ha import collect_ha
 
@@ -142,8 +152,11 @@ class SecurityWatch:
                  collectors: Optional[dict] = None, run_in_executor: Any = "hass",
                  notify: Optional[Callable] = None,
                  is_admin: Optional[Callable] = None,
+                 admin_phones: Optional[Callable] = None,
                  has_phone: Optional[Callable] = None) -> None:
         self.hass = hass
+        self._admin_phones = admin_phones or _default_admin_phones
+        self._renamed = False
         self._has_phone = has_phone or self._phone_configured
         self._notify = notify or _default_notify
         self._is_admin = is_admin or _user_is_admin
@@ -215,20 +228,32 @@ class SecurityWatch:
                 config = _notify_config(self.hass, req)
             except Exception:
                 config = {}
-            payload = {"title": req.title, "message": req.message,
-                       "data": {"actions": actions}}
-            return await self._notify(self.hass, config, payload, source="security",
-                                      request_id=request_id)
+            try:
+                admins = set(await self._admin_phones(self.hass))
+            except Exception:
+                admins = set()
+            plain = {"title": req.title, "message": req.message}
+            buttons = dict(plain, data={"actions": actions})
+
+            # Only an administrator's tap counts, so only their phones get
+            # the buttons; everyone else gets the same words alone.
+            def payload_for(service: str) -> dict:
+                return dict(buttons if service in admins else plain)
+            return await self._notify(self.hass, config, plain, source="security",
+                                      request_id=request_id, payload_for=payload_for)
         return push
 
-    def trust_device(self, key: str) -> bool:
-        trusted = bool(self.inventory.trust(key))
+    async def trust_device(self, key: str) -> bool:
+        """Trust a network device. The store is written in the executor; the
+        report is changed here, on the event loop."""
+        trusted = bool(await self._io(self.inventory.trust, key))
         self._drop(lambda f: f.device_key == key and f.check == UNKNOWN_CHECK)
         return trusted
 
-    def snooze_finding(self, fid: str, now: float, days: Optional[float] = 1.0) -> None:
+    async def snooze_finding(self, fid: str, now: float, days: Optional[float] = 1.0) -> None:
         """Snooze one finding for some days, for good (None) or no longer
-        (0). The last report moves it between findings and snoozed at once."""
+        (0). The last report moves it between findings and snoozed at once,
+        on the event loop; only the store is written in the executor."""
         until = snooze_until(now, days)
         report = self.last_report
         found = []
@@ -239,7 +264,9 @@ class SecurityWatch:
         # the next one may be an attack.
         if days is None and found and not found[0].standing:
             raise ValueError("A one-off event can only be snoozed for a day.")
-        self.inventory.snooze(fid, until, fingerprint(found[0]) if days is None and found else "")
+        await self._io(self.inventory.snooze, fid, until,
+                       fingerprint(found[0]) if days is None and found else "")
+        report = self.last_report
         if report is None:
             return
         report.findings = [f for f in report.findings if f.fid != fid]
@@ -276,24 +303,9 @@ class SecurityWatch:
             _LOGGER.info("security watch: %s tap from a non-admin ignored", kind)
             return False
         if kind == "trust":
-            return bool(await self._io(self.trust_device, key))
-        await self._io(self.snooze_finding, f"{UNKNOWN_CHECK}:{key}", now)
+            return await self.trust_device(key)
+        await self.snooze_finding(f"{UNKNOWN_CHECK}:{key}", now)
         return True
-
-    def listen(self) -> Callable:
-        """Listen for button taps; returns the unsubscribe."""
-        from homeassistant.core import callback
-
-        @callback
-        def _on_action(event) -> None:
-            action = event.data.get("action")
-            if not isinstance(action, str) or not action.startswith(
-                    (TRUST_PREFIX, SNOOZE_PREFIX)):
-                return
-            import time
-            user_id = getattr(getattr(event, "context", None), "user_id", None)
-            self.hass.async_create_task(self.handle_action(action, user_id, time.time()))
-        return self.hass.bus.async_listen("mobile_app_notification_action", _on_action)
 
     def _collectors_now(self) -> dict:
         return self._collectors if self._collectors is not None else _default_collectors()
@@ -326,16 +338,24 @@ class SecurityWatch:
                     ("public_ip_key", inv.get_meta("public_ip_key")),
                     ("port_mappings", inv.get_meta("port_mappings"))) if v is not None}}
 
-    def _commit_inventory(self, facts: dict, now: float) -> None:
+    def _commit_inventory(self, facts: dict, now: float, held: frozenset = frozenset()) -> None:
+        """Learn what is there now. A new account, token or radio device
+        whose finding is snoozed (``held`` fids) is not learned yet, so it
+        is mentioned again when the snooze ends."""
         inv = self.inventory
+        new = "new_admin_or_token:"
         if facts.get("auth_users") is not None:
-            inv.record_ids("users", [u["id"] for u in facts["auth_users"]], now)
+            inv.record_ids("users", [u["id"] for u in facts["auth_users"]
+                                     if f"{new}user:{u['id']}" not in held], now)
         if facts.get("auth_tokens") is not None:
-            inv.record_ids("tokens", [t["id"] for t in facts["auth_tokens"]], now)
+            inv.record_ids("tokens", [t["id"] for t in facts["auth_tokens"]
+                                      if f"{new}token:{t['id']}" not in held], now)
         if facts.get("radio_devices") is not None:
             inv.upsert_devices("radio", [{"key": d["id"], "name": d.get("name"),
                                           "maker": d.get("maker")}
-                                         for d in facts["radio_devices"]], now)
+                                         for d in facts["radio_devices"]
+                                         if f"radio_new_device_joined:{d['id']}" not in held],
+                               now)
         upnp = facts.get("upnp") or {}
         for key in ("public_ip_key", "port_mappings"):
             if upnp.get(key) is not None:
@@ -376,6 +396,10 @@ class SecurityWatch:
         families = {f for f in FAMILIES if settings.get(_FAMILY_SETTING[f], True)
                     and f in self._collectors_now()}
         inv = self.inventory
+        if not self._renamed:
+            for old, new in RENAMED.items():
+                await self._io(inv.rename_check, old, new)
+            self._renamed = True
         salt = await self._io(inv.salt)
         facts = await self._collect(families, salt)
         try:
@@ -458,8 +482,9 @@ class SecurityWatch:
                 await self._io(inv.mark_bootstrapped, source, now)
 
         due = [f for f in findings if self._due(f, state.get(f.fid), now, quiet=ctx.night)]
+        waiting = frozenset(f.fid for f, _ in report.snoozed)
         if not due and not new_sources:
-            await self._io(self._commit_inventory, facts, now)
+            await self._io(self._commit_inventory, facts, now, waiting)
             return report
         # The push names devices and accounts for its own recipient; the
         # activity log, which every panel user can read, gets the name-free
@@ -493,7 +518,7 @@ class SecurityWatch:
         if delivered:
             self._retry_after = 0.0
             await self._io(inv.mark_alerted, [f.fid for f in due], now)
-            await self._io(self._commit_inventory, facts, now)
+            await self._io(self._commit_inventory, facts, now, waiting)
         else:
             self._retry_after = now + RETRY_AFTER
         return report
@@ -590,50 +615,78 @@ def _inventory(hass):
     return Inventory()
 
 
-def trust_key(hass, key: str) -> bool:
-    """Trust one network device. Runs in the executor."""
+async def async_trust_key(hass, key: str) -> bool:
+    """Trust one network device. Call on the event loop."""
     watch = get_watch(hass)
     if watch is not None:
-        return watch.trust_device(key)
-    return bool(_inventory(hass).trust(key))
+        return await watch.trust_device(key)
+    return bool(await hass.async_add_executor_job(_inventory(hass).trust, key))
 
 
-def snooze_fid(hass, fid: str, now: float, days: Optional[float] = 1.0) -> None:
+async def async_snooze_fid(hass, fid: str, now: float, days: Optional[float] = 1.0) -> None:
     """Snooze one finding for some days, for good (None) or no longer (0).
-    Runs in the executor."""
+    Call on the event loop."""
     watch = get_watch(hass)
     if watch is not None:
-        watch.snooze_finding(fid, now, days)
+        await watch.snooze_finding(fid, now, days)
         return
-    _inventory(hass).snooze(fid, snooze_until(now, days))
+    await hass.async_add_executor_job(_inventory(hass).snooze, fid, snooze_until(now, days))
+
+
+def _runtime(hass):
+    try:
+        from ..runtime import domain_runtime
+        return domain_runtime(hass)
+    except Exception:
+        return None
 
 
 def get_watch(hass) -> Optional[SecurityWatch]:
-    try:
-        from ..runtime import domain_runtime
-        rt = domain_runtime(hass)
-        return getattr(rt, "security_watch", None) if rt else None
-    except Exception:
+    rt = _runtime(hass)
+    return getattr(rt, "security_watch", None) if rt else None
+
+
+def ensure_watch(hass, runtime, factory: Optional[Callable] = None) -> Optional[SecurityWatch]:
+    """The runtime's watch, built the first time it is needed."""
+    if runtime is None:
         return None
+    if getattr(runtime, "security_watch", None) is None:
+        if factory is not None:
+            runtime.security_watch = factory(hass)
+        else:
+            from .inventory import Inventory
+            runtime.security_watch = SecurityWatch(hass, Inventory())
+    return runtime.security_watch
+
+
+def async_listen(hass) -> Callable:
+    """Listen for Trust and Snooze taps from setup on, so a tap right after
+    a restart counts before the first run. Returns the unsubscribe."""
+    try:
+        from homeassistant.core import callback
+    except ImportError:          # tests without Home Assistant
+        def callback(fn):
+            return fn
+
+    @callback
+    def _on_action(event) -> None:
+        action = event.data.get("action")
+        if not isinstance(action, str) or not action.startswith((TRUST_PREFIX, SNOOZE_PREFIX)):
+            return
+        watch = ensure_watch(hass, _runtime(hass))
+        if watch is None:
+            return
+        import time
+        user_id = getattr(getattr(event, "context", None), "user_id", None)
+        hass.async_create_task(watch.handle_action(action, user_id, time.time()))
+    return hass.bus.async_listen("mobile_app_notification_action", _on_action)
 
 
 async def scheduled_run(hass, runtime, settings: dict, now: float,
                         factory: Optional[Callable] = None) -> Optional[Report]:
     """The scheduler's five-minute tick: build the watch once per runtime,
     then run it. None when Nova is not loaded."""
-    if runtime is None:
+    watch = ensure_watch(hass, runtime, factory)
+    if watch is None:
         return None
-    if getattr(runtime, "security_watch", None) is None:
-        if factory is None:
-            from .inventory import Inventory
-            runtime.security_watch = SecurityWatch(hass, Inventory())
-        else:
-            runtime.security_watch = factory(hass)
-        resources = getattr(runtime, "resources", None)
-        try:
-            unsub = runtime.security_watch.listen()
-            if resources is not None:
-                resources.add_unsub(unsub)
-        except Exception as exc:
-            _LOGGER.debug("security watch: buttons not listened for: %s", exc)
-    return await runtime.security_watch.run_once(settings, now)
+    return await watch.run_once(settings, now)

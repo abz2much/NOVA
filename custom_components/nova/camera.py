@@ -1172,7 +1172,7 @@ def _nest_device_to_camera(hass: HomeAssistant, nest_device_id: str) -> Optional
     contains ``nest_device_id``."""
     try:
         owner = next(
-            (device.id for device in dr.async_get(hass).devices.values()
+            (device.id for device in dr.async_get(hass).devices
              if any(len(ident) >= 2 and ident[0] == "nest"
                     and nest_device_id in str(ident[1])
                     for ident in device.identifiers)),

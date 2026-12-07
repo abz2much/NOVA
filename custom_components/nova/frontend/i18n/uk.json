@@ -1434,5 +1434,6 @@
   "Always: newer versions install without asking": "Always: новіші версії встановлюються без запитання",
   "Send suggestions to my phone": "Надсилати пропозиції на мій телефон",
   "Stop Always": "Вимкнути Always",
-  "administrators get new suggestions with Approve, Always and Reject buttons, and Undo after an install": "адміністратори отримують нові пропозиції з кнопками Approve, Always і Reject, а після встановлення — Undo"
+  "administrators get new suggestions with Approve, Always and Reject buttons, and Undo after an install": "адміністратори отримують нові пропозиції з кнопками Approve, Always і Reject, а після встановлення — Undo",
+  "Saves energy": "Економить енергію"
 }

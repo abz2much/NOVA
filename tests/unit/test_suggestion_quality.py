@@ -227,6 +227,7 @@ def world(pa, load, tmp_path, monkeypatch, fake_hass):
                                                                   "matches": []})
     monkeypatch.setattr(an, "_store_person_pattern", lambda p: False)
     monkeypatch.setattr(an, "_promote_to_knowledge", lambda pats: 0)
+    monkeypatch.setattr(an, "_forget_stored_noise", lambda ctx: 0)
     monkeypatch.setattr(pa, "_learned_threshold_delta", lambda: 0.0)
 
     async def _none(hass):
@@ -777,3 +778,69 @@ def test_noise_context_is_built_from_the_registry_and_automations(pa, load, monk
     ctx = pa.PatternAnalyzer._noise_context(hass)
     assert ctx["housekeeping"] == {"event.backup_automatic_backup", "update.router_firmware"}
     assert ctx["schedule"] == {"fan.room_ac": [420], "climate.room_ac": [420]}
+
+
+def test_lights_left_on_while_away_are_read_from_history(pa, load, tmp_path):
+    """9.4.1: everyone leaves at 09:00 with the hall light on, six days."""
+    conn = _db(load, tmp_path / "p.db")
+    start = datetime.now().replace(hour=8, minute=0, second=0, microsecond=0)
+    for day in range(1, 7):
+        t = start - timedelta(days=day)
+        _ins(conn, "light.hall", "on", t)
+        for person in ("person.ann", "person.ben"):
+            _ins(conn, person, "not_home", t + timedelta(hours=1))
+            _ins(conn, person, "home", t + timedelta(hours=5))
+        _ins(conn, "light.hall", "off", t + timedelta(hours=14))
+    conn.commit()
+    found = pa.PatternAnalyzer()._find_away_waste(conn, ["person.ann", "person.ben"])
+    assert [(p.pattern_type, p.entity_ids, p.occurrences) for p in found] == [
+        ("away_waste", ["light.hall"], 6)]
+
+
+def test_stored_noise_is_found_without_detecting_it_again(pa, load, monkeypatch):
+    """9.4.1: routines and facts the analysis no longer finds are still checked."""
+    knowledge, people = load("knowledge"), load("person_patterns")
+    monkeypatch.setattr(people, "read", lambda db_path=None: [
+        {"pattern_type": "time_routine", "routine_key": "light.driveway|on|18", "data": "{}"},
+        {"pattern_type": "time_routine", "routine_key": "light.lamp|off|22", "data": "{}"}])
+    monkeypatch.setattr(knowledge, "all_facts", lambda **k: [
+        {"source": "observed", "kind": "fact", "subject": "abi",
+         "key": "Back Base Guard Mode set to home", "value": "around 07:00 most days"},
+        {"source": "stated", "kind": "fact", "subject": "household",
+         "key": "Trash Day", "value": "is Friday"}])
+    analyzer = pa.PatternAnalyzer()
+    analyzer._names = {"alarm_control_panel.base": "Back Base Guard Mode"}
+    stored = analyzer._stored_routines()
+    assert sorted((p.entity_ids[0], p.details.get("fact")) for p in stored) == [
+        ("alarm_control_panel.base", ("abi", "Back Base Guard Mode set to home")),
+        ("light.driveway", None), ("light.lamp", None)]
+
+
+def test_stored_routines_for_entities_that_are_gone_are_removed(pa, load, monkeypatch):
+    """9.4.1: a routine kept for a renamed or removed entity is stale."""
+    models = load("automation.models")
+
+    def stored(entity):
+        return models.DetectedPattern("time_routine", entity, [entity], 1.0, 1,
+                                      details={"hour": 19, "minute": 0, "state": "on"})
+    old, lamp = stored("switch.old_driveway"), stored("light.lamp")
+    analyzer = pa.PatternAnalyzer()
+    monkeypatch.setattr(analyzer, "_connect", lambda: types.SimpleNamespace(close=lambda: None))
+    monkeypatch.setattr(analyzer, "_stored_routines", lambda: [old, lamp])
+    monkeypatch.setattr(analyzer, "_classify", lambda conn, found, ctx: (list(found), {}))
+    forgotten = []
+    monkeypatch.setattr(analyzer, "_forget_noise", lambda dropped: forgotten.extend(dropped))
+    assert analyzer._forget_stored_noise({"entities": {"light.lamp"}}) == 1
+    assert forgotten == [old] and old.details["not_habit"] == "gone"
+
+
+def test_an_entity_not_loaded_yet_is_not_gone(pa, monkeypatch):
+    """Right after a restart an integration may not have loaded: its entity
+    is in the registry, not in the states, and is not gone."""
+    from fakes import FakeEntityRegistry, FakeHass, FakeRegistryEntry
+    reg = FakeEntityRegistry()
+    reg.add(FakeRegistryEntry("light.late", "hue"))
+    import homeassistant.helpers.entity_registry as er_mod
+    monkeypatch.setattr(er_mod, "async_get", lambda hass: reg)
+    ctx = pa.PatternAnalyzer._noise_context(FakeHass())
+    assert "light.late" in ctx["entities"]

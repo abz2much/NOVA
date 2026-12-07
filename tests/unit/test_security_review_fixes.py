@@ -1,6 +1,8 @@
 """Security watch: the final review's findings, one test each. No phone
 means no retries, a restart never re-alerts, a source seen later is learned
 on its own, and a second router is learned quietly."""
+import types
+
 import pytest
 
 DAY = 86400.0
@@ -163,3 +165,169 @@ async def test_the_activity_log_copy_has_no_names(make, load):
     assert req.log_message and "Intruder" not in req.log_message
     generic = load("security.checks").GENERIC_TITLES
     assert any(t in req.log_message for t in generic.values())
+
+
+# ── The 9.2.0 review's small items ─────────────────────────────────────────
+
+GUEST_ID = "guest-user"
+
+
+class _Notify:
+    """async_send_configured_notifications: each phone gets payload_for(phone)."""
+    def __init__(self, phones):
+        self.phones, self.sent = phones, {}
+
+    async def __call__(self, hass, config, payload, payload_for=None, **kw):
+        for phone in self.phones:
+            self.sent[phone] = payload_for(phone) if payload_for else payload
+        return list(self.phones)
+
+
+class _Deliver:
+    async def __call__(self, hass, req, push=None):
+        pushed = list(await push("rid1")) if push else ["phone"]
+        return type("Outcome", (), {"pushed": pushed})()
+
+
+@pytest.fixture
+def network(load, tmp_path):
+    """A watch on the network that has just alerted about one new device, k9."""
+    w = load("security.watch")
+    inv = load("security.inventory").Inventory(tmp_path / "security.db")
+    net = {"router_clients": [_client("k1")], "upnp": None,
+           "unifi_port_forwards": [], "router_updates": []}
+
+    async def collect(hass, salt):
+        return dict(net)
+
+    async def is_admin(hass, user_id):
+        return user_id == ADMIN["id"]
+
+    async def admin_phones(hass):
+        return ["notify.mobile_app_alex"]
+    notify = _Notify(["notify.mobile_app_alex", "notify.mobile_app_kid"])
+    watch = w.SecurityWatch(object(), inv, deliver=_Deliver(), collectors={"network": collect},
+                            run_in_executor=None, notify=notify, is_admin=is_admin,
+                            admin_phones=admin_phones, has_phone=lambda req: True)
+    watch._context = lambda hass: {"away": False, "night": False, "people_tracked": 1}
+
+    async def alert():
+        settings = dict(SETTINGS, security_watch_ha=False, security_watch_radio=False)
+        await watch.run_once(settings, T0)
+        net["router_clients"] = [_client("k1"), _client("k9")]
+        await watch.run_once(settings, T0 + 60)
+        await watch.run_once(settings, T0 + 400)
+    return types.SimpleNamespace(watch=watch, inv=inv, notify=notify, alert=alert, w=w)
+
+
+async def test_buttons_go_only_to_administrators_phones(network):
+    """A non-admin's tap is ignored, so their phone gets the words alone."""
+    await network.alert()
+    admin, kid = (network.notify.sent[p] for p in ("notify.mobile_app_alex",
+                                                    "notify.mobile_app_kid"))
+    assert len(admin["data"]["actions"]) == 2
+    assert "actions" not in kid.get("data", {}) and kid["message"] == admin["message"]
+
+
+async def test_a_tap_changes_the_report_on_the_event_loop(network):
+    """Only the store is touched in the executor; the panel's report is
+    changed back on the event loop."""
+    import asyncio
+    import threading
+    await network.alert()
+    watch = network.watch
+    loop_thread, touched = threading.get_ident(), []
+
+    class Hass:
+        async def async_add_executor_job(self, fn, *args):
+            return await asyncio.to_thread(fn, *args)
+    watch.hass, watch._executor = Hass(), "hass"
+    report = watch.last_report
+    real = type(report)
+    report.__class__ = type("Watched", (real,), {"__setattr__": lambda self, k, v: (
+        touched.append(threading.get_ident()), real.__setattr__(self, k, v))})
+    token = watch.action_token(network.inv.salt())
+    assert await watch.handle_action(f"NOVA_SEC_SNOOZE_{token}_k9", ADMIN["id"], T0 + 500)
+    assert await watch.handle_action(f"NOVA_SEC_TRUST_{token}_k9", ADMIN["id"], T0 + 600)
+    assert touched and set(touched) == {loop_thread}
+
+
+def test_only_a_network_device_can_be_trusted(load, tmp_path):
+    inv = load("security.inventory").Inventory(tmp_path / "security.db")
+    inv.upsert_devices("radio", [{"key": "z1"}], T0)
+    assert inv.trust("z1") is False and not inv.is_trusted("z1")
+
+
+async def test_taps_are_heard_from_setup_on(network, monkeypatch):
+    """Before the first five-minute run there is no watch yet; a tap must
+    still reach one."""
+    w, heard, tasks = network.w, {}, []
+
+    class Bus:
+        def async_listen(self, event, cb):
+            heard[event] = cb
+            return lambda: None
+
+    class Hass:
+        bus = Bus()
+
+        def async_create_task(self, coro):
+            tasks.append(coro)
+    runtime = types.SimpleNamespace(security_watch=None)
+    monkeypatch.setattr(w, "_runtime", lambda hass: runtime)
+    monkeypatch.setattr(w, "SecurityWatch", lambda hass, inv: network.watch)
+    w.async_listen(Hass())
+    token = network.watch.action_token(network.inv.salt())
+    await network.alert()
+    event = types.SimpleNamespace(data={"action": f"NOVA_SEC_TRUST_{token}_k9"},
+                                  context=types.SimpleNamespace(user_id=ADMIN["id"]))
+    heard["mobile_app_notification_action"](event)
+    for coro in tasks:
+        await coro
+    assert runtime.security_watch is network.watch and network.inv.is_trusted("k9")
+
+
+def test_exposure_to_cloud_assistants_needs_home_assistant_cloud(load):
+    ck = load("security.checks")
+    m = load("security.models")
+    ctx = m.Ctx(settings={}, now=T0, away=False, night=False, known={})
+    exposed = {"exposed_sensitive": {"cloud.alexa": ["lock.front_door"]}}
+    for logged_in, fires in ((False, False), (True, True), (None, True)):
+        found = ck._cloud_exposed(dict(exposed, cloud_logged_in=logged_in), ctx)
+        assert bool(found) is fires, logged_in
+
+
+async def test_the_ip_ban_check_keeps_its_old_state_and_switch(make, load):
+    """The check was named for a proxy but tests IP banning. Its new name
+    keeps what was stored and switched off under the old one."""
+    w = load("security.watch")
+    assert "ip_ban_off" in w.checks_off({"security_checks_off": ["http_proxy_misconfigured"]})
+    deliver = FakeDeliver()
+    facts = {"auth_users": [ADMIN], "auth_tokens": [], "http": {"ip_ban_enabled": False}}
+    watch = make(facts, deliver=deliver)
+    await watch.run_once(SETTINGS, T0)                        # first run: one summary
+    watch.inventory._run("DELETE FROM security_findings")     # as stored before the rename
+    watch.inventory.mark_alerted(["http_proxy_misconfigured:http"], T0)
+    watch = make(facts, deliver=deliver)                      # the restart after the update
+    await watch.run_once(SETTINGS, T0 + 300)
+    assert len(deliver.requests) == 1                         # not alerted again
+    assert "ip_ban_off:http" in watch.inventory.finding_state()
+
+
+async def test_a_snoozed_new_token_comes_back_after_its_day(make):
+    """Snoozed before it was sent: the token must not be learned while it
+    waits, or it is never mentioned again."""
+    deliver = FakeDeliver()
+    token = {"id": "t9", "user_id": "u1", "type": "long_lived_access_token",
+             "client_name": "Unknown script", "created": T0}
+    facts = {"auth_users": [ADMIN], "auth_tokens": [], "failed_login": False}
+    watch = make(facts, deliver=deliver)
+    await watch.run_once(SETTINGS, T0)
+    facts["auth_tokens"] = [token]
+    deliver.pushed = False
+    await watch.run_once(SETTINGS, T0 + 300)                  # not delivered
+    await watch.snooze_finding("new_admin_or_token:token:t9", T0 + 400)
+    deliver.pushed = True
+    await watch.run_once(SETTINGS, T0 + 4000)                 # snoozed: quiet
+    await watch.run_once(SETTINGS, T0 + 400 + DAY + 60)
+    assert len(deliver.requests) == 3 and "Unknown script" in deliver.requests[-1].message

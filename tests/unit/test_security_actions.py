@@ -25,8 +25,8 @@ class FakeNotify:
     def __init__(self):
         self.payloads = []
 
-    async def __call__(self, hass, config, payload, **kw):
-        self.payloads.append(payload)
+    async def __call__(self, hass, config, payload, payload_for=None, **kw):
+        self.payloads.append(payload_for("notify.phone") if payload_for else payload)
         return ["notify.phone"]
 
 
@@ -48,11 +48,14 @@ def setup(load, tmp_path):
 
     async def is_admin(hass, user_id):
         return user_id == ADMIN
+
+    async def admin_phones(hass):
+        return ["notify.phone"]
     notify = FakeNotify()
     deliver = FakeDeliver()
     watch = w.SecurityWatch(object(), inv, deliver=deliver, collectors={"network": collect},
                             run_in_executor=None, notify=notify, is_admin=is_admin,
-                            has_phone=lambda req: True)
+                            admin_phones=admin_phones, has_phone=lambda req: True)
     watch._context = lambda hass: {"away": False, "night": False, "people_tracked": 1}
     return watch, net, deliver, notify, inv
 
@@ -122,27 +125,6 @@ async def test_several_findings_push_without_buttons(setup):
     assert push is None
 
 
-async def test_scheduled_run_listens_for_taps_once(load, tmp_path):
-    w = load("security.watch")
-    inv_mod = load("security.inventory")
-    listened, unsubs = [], []
-
-    class Bus:
-        def async_listen(self, event, cb):
-            listened.append(event)
-            return lambda: None
-    hass = type("H", (), {"bus": Bus()})()
-    resources = type("R", (), {"add_unsub": lambda self, u: unsubs.append(u)})()
-    runtime = type("RT", (), {"security_watch": None, "resources": resources})()
-
-    def factory(h):
-        return w.SecurityWatch(h, inv_mod.Inventory(tmp_path / "s.db"), deliver=FakeDeliver(),
-                               collectors={}, run_in_executor=None)
-    await w.scheduled_run(hass, runtime, SETTINGS, T0, factory=factory)
-    await w.scheduled_run(hass, runtime, SETTINGS, T0 + 300, factory=factory)
-    assert listened == ["mobile_app_notification_action"] and len(unsubs) == 1
-
-
 async def test_report_view_names_only_for_admins(setup):
     watch, net, deliver, notify, inv = setup
     await _new_device_alert(watch, net)
@@ -163,11 +145,11 @@ async def test_trust_and_snooze_leave_the_report_at_once(setup):
     watch, net, deliver, notify, inv = setup
     await _new_device_alert(watch, net)
     assert [f.device_key for f in watch.last_report.findings] == ["k9"]
-    watch.trust_device("k9")
+    await watch.trust_device("k9")
     assert watch.last_report.findings == []
     net["router_clients"] = [_client("k1"), _client("k8")]
     await watch.run_once(SETTINGS, T0 + 800)
     await watch.run_once(SETTINGS, T0 + 1200)
     (finding,) = watch.last_report.findings
-    watch.snooze_finding(finding.fid, T0 + 1300)
+    await watch.snooze_finding(finding.fid, T0 + 1300)
     assert watch.last_report.findings == []

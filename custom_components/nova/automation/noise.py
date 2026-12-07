@@ -146,16 +146,22 @@ def acted_on(pattern: Any) -> Optional[str]:
 
 
 def drop_noise(patterns: list, *, housekeeping: set, self_timed_ids: set,
-               schedule: dict) -> tuple[list, dict]:
+               schedule: dict, is_person: Optional[Callable[[str, str], bool]] = None,
+               ) -> tuple[list, dict]:
     """The patterns that are people's habits, and how many of each kind of
-    noise were left out."""
+    noise were left out. ``is_person(entity_id, state)`` says whether a daily
+    change is one a person makes (a light, a lock), not a sensor seeing
+    people or an alarm mode."""
     kept: list = []
-    dropped = {"self_timed": 0, "housekeeping": 0, "automated": 0}
+    dropped = {"self_timed": 0, "housekeeping": 0, "automated": 0, "not_a_person": 0}
     for pattern in patterns:
         target = acted_on(pattern)
         reason = None
         if any(e in housekeeping for e in (pattern.entity_ids or [])):
             reason = "housekeeping"
+        elif (is_person is not None and target and pattern.pattern_type == "time_routine"
+              and not is_person(target, str(pattern.details.get("state", "")))):
+            reason = "not_a_person"
         elif target and target in self_timed_ids:
             reason = "self_timed"
         elif (target and pattern.pattern_type == "time_routine"
@@ -169,3 +175,65 @@ def drop_noise(patterns: list, *, housekeeping: set, self_timed_ids: set,
         dropped[reason] += 1
         pattern.details["not_habit"] = reason   # what to clean up after it
     return kept, dropped
+
+
+def _clock(value: Any) -> Optional[tuple[int, int]]:
+    import re
+    found = re.search(r"\b(\d{1,2}):(\d{2})\b", str(value or ""))
+    if not found:
+        return None
+    hour, minute = int(found.group(1)), int(found.group(2))
+    return (hour, minute) if hour < 24 and minute < 60 else None
+
+
+def routine_from_fact(key: str, value: str, entity_by_name: dict,
+                      ) -> Optional[tuple[str, str, int, int]]:
+    """(entity, state, hour, minute) of the daily routine an observed fact
+    states ("Driveway Light turns on" / "around 18:50 most days"), or None
+    when it is not one or the name no longer matches an entity."""
+    for verb in (" turns ", " set to "):
+        label, sep, state = str(key or "").rpartition(verb)
+        if sep and label and state:
+            entity = entity_by_name.get(label.strip())
+            when = _clock(value)
+            if entity and when:
+                return (entity, state.strip(), when[0], when[1])
+            return None
+    return None
+
+
+def routine_from_key(routine_key: str, data: Any = None,
+                     ) -> Optional[tuple[str, str, int, int]]:
+    """(entity, state, hour, minute) of a stored daily routine from its key
+    ("light.driveway|on|18") and stored data, or None for another kind."""
+    import json
+    parts = str(routine_key or "").split("|")
+    if len(parts) != 3 or parts[0] == "cmd" or "." not in parts[0]:
+        return None
+    try:
+        hour = int(parts[2])
+    except ValueError:
+        return None
+    details = data
+    if isinstance(data, str):
+        try:
+            details = json.loads(data)
+        except ValueError:
+            details = {}
+    minute = details.get("minute") if isinstance(details, dict) else None
+    return (parts[0], parts[1], hour, int(minute or 0))
+
+
+def entities_by_name(names: dict) -> dict:
+    """Friendly name -> entity, from entity -> friendly name. A name two
+    entities share matches neither, so a fact is never pinned on the wrong
+    one."""
+    seen: dict = {}
+    shared: set = set()
+    for entity, name in names.items():
+        if not name:
+            continue
+        if name in seen:
+            shared.add(name)
+        seen[name] = entity
+    return {name: entity for name, entity in seen.items() if name not in shared}

@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import json
 import types
+
+import pytest
 import yaml
 
 
@@ -241,13 +243,35 @@ def test_metadata_only_record_with_unrelated_references_stays_uncertain(load):
     assert matcher.classify(_PORCH, [meta])["status"] == "unknown_overlap"
 
 
-def test_templated_record_with_literal_targets_stays_uncertain(load):
+_HALL = {"action": "light.turn_on", "entity_id": "light.hall"}
+
+
+@pytest.mark.parametrize("actions, triggers, status", [
+    # A template can only matter when it can choose what is controlled.
+    ([_HALL], [{"trigger": "template",
+                "value_template": "{{ is_state('sun.sun', 'below_horizon') }}"}], "new"),
+    ([_HALL, {"action": "tts.speak", "target": {"entity_id": "tts.cloud"},
+              "data": {"message": "Home at {{ now().hour }}"}}], [], "new"),
+    ([{"if": [{"condition": "template", "value_template": "{{ true }}"}], "then": [_HALL]}],
+     [], "new"),
+    # It can choose here: the action, the target, or an entity inside data.
+    ([{"action": "{{ 'light.turn_on' }}", "entity_id": "light.hall"}], [], "unknown_overlap"),
+    ([{"action": "light.turn_on", "target": {"area_id": "{{ area }}"}}], [], "unknown_overlap"),
+    ([{"action": "light.turn_on", "data": {"entity_id": "{{ x }}"}}], [], "unknown_overlap"),
+    ([{"action": "light.turn_on", "data_template": {"entity_id": "{{ x }}"}}], [],
+     "unknown_overlap"),
+    ([{"repeat": {"for_each": "{{ lights }}", "sequence": [
+        {"action": "light.turn_on", "target": {"entity_id": "{{ repeat.item }}"}}]}}], [],
+     "unknown_overlap"),
+])
+def test_a_template_counts_only_where_it_picks_the_target(load, actions, triggers, status):
+    """Live: 47 automations with a templated spoken message made every
+    suggestion say it "may overlap" with all of them."""
     matcher = load("automation.matching")
-    templated = _record_p5("automation.hall_if", {
-        "triggers": [{"trigger": "template", "value_template": "{{ is_state('sun.sun', 'below_horizon') }}"}],
-        "actions": [{"action": "light.turn_on", "entity_id": "light.hall"}]},
+    record = _record_p5("automation.hall_if", {
+        "triggers": triggers or [{"trigger": "sun", "event": "sunset"}], "actions": actions},
         refs=("light.hall",))
-    assert matcher.classify(_PORCH, [templated])["status"] == "unknown_overlap"
+    assert matcher.classify(_PORCH, [record])["status"] == status
 
 
 def test_identical_template_text_is_an_exact_duplicate(load):

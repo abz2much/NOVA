@@ -677,7 +677,14 @@ async def ws_get_panel_data(
             quiet_start=_entry_opt(entry, CONF_OBSERVER_QUIET_START, DEFAULT_OBSERVER_QUIET_START),
             quiet_end=_entry_opt(entry, CONF_OBSERVER_QUIET_END, DEFAULT_OBSERVER_QUIET_END),
         )
+        # The key is read from secrets.yaml, where Nova keeps it.
         has_gemini = bool(_entry_opt(entry, CONF_GEMINI_API_KEY, ""))
+        if not has_gemini:
+            from . import ha_secrets
+            try:
+                has_gemini = await ha_secrets.async_has_provider_credential(hass, "gemini")
+            except Exception:
+                has_gemini = False
         has_broadcast = bool(_entry_opt(entry, CONF_BROADCAST_GROUP, "") or "")
         has_notify = bool(_chosen_notify_services(hass, entry, as_text=False))
         observer_wanted = bool(_runtime_opt(hass, entry, CONF_OBSERVER_ENABLED, False))

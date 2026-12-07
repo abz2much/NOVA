@@ -180,7 +180,8 @@ your own device or a medical professional.
 - AI provider keys live in Home Assistant's `secrets.yaml`, one per
   provider, never in plain panel settings. Any older plain text key is moved
   there safely when you upgrade, and only removed from the old place once
-  the move is confirmed.
+  the move is confirmed. That includes a copy in the integration's own
+  saved settings, which Home Assistant keeps in plain text.
 - Nova's config file, the copy of `secrets.yaml` it backs up, and its state
   backups are readable only by Home Assistant's own user.
 - Errors shown to the AI and the panel carry only the type of error, not

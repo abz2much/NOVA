@@ -522,6 +522,21 @@ def _presence_automation(d: dict, n) -> str:
     }, indent=2)
 
 
+def _away_automation(pattern: DetectedPattern, n) -> str:
+    """Turn off what was left on, ten minutes after everyone has left."""
+    by_domain: dict = {}
+    for entity in pattern.entity_ids:
+        by_domain.setdefault(str(entity).split(".", 1)[0], []).append(entity)
+    return json.dumps({
+        "alias": "Nova Learned: Turn off lights left on when everyone is out",
+        "description": ", ".join(n(e) for e in pattern.entity_ids),
+        "trigger": [{"trigger": "state", "entity_id": "zone.home", "to": "0",
+                     "for": {"minutes": 10}}],
+        "action": [{"action": f"{domain}.turn_off", "target": {"entity_id": entities}}
+                   for domain, entities in sorted(by_domain.items())],
+    }, indent=2)
+
+
 def generate_automation(pattern: DetectedPattern) -> str:
     """The automation (as JSON text) a detected pattern would become, or a
     manual_review note when it cannot be one."""
@@ -543,6 +558,8 @@ def generate_automation(pattern: DetectedPattern) -> str:
                        f"{d.get('hour', 0):02d}:00", note_first=True)
     if kind == "presence":
         return _presence_automation(d, n)
+    if kind == "away_waste" and pattern.entity_ids:
+        return _away_automation(pattern, n)
     return json.dumps({"note": pattern.description}, indent=2)
 
 
@@ -584,6 +601,8 @@ def suggestion_identity(pattern_type: str, entity_ids, details) -> Optional[tupl
                 return None
             return (pattern_type, str(d["trigger_sensor"]), str(d.get("op")),
                     str(then["entity"]), str(then.get("state")))
+        if pattern_type == "away_waste":
+            return (pattern_type,)      # one suggestion, whichever lights
         if pattern_type == "presence":
             if not (d.get("trigger_person") and d.get("action_entity")):
                 return None
@@ -889,19 +908,22 @@ class SuggestionStore:
 
     def mark_installed(self, suggestion_id: int, automation_id: str) -> None:
         """Record that an approved suggestion became a live automation."""
-        def follow_up():
-            # Installed means it was a useful proposal (the decision record).
-            with _quietly():
-                from .. import decision_record
-                decision_record.set_outcome_by_ref("suggestion:%d" % suggestion_id,
-                                                   "good", "installed")
-            # Whether it then actually runs is a separate question, tracked by
-            # an automation trial.
-            with _quietly():
-                from . import trials
-                trials.create(suggestion_id, automation_id)
-        self._update("UPDATE suggestions SET status = 'installed', approved_at = ? WHERE id = ?",
-                     (datetime.now().isoformat(), suggestion_id), follow_up)
+        if not self._update(
+                "UPDATE suggestions SET status = 'installed', approved_at = ? WHERE id = ?",
+                (datetime.now().isoformat(), suggestion_id)):
+            return
+        # Installed means it was a useful proposal (the decision record).
+        with _quietly():
+            from .. import decision_record
+            decision_record.set_outcome_by_ref("suggestion:%d" % suggestion_id,
+                                               "good", "installed")
+        # Whether it then actually runs is a separate question, tracked by an
+        # automation trial; the phone's Undo finds the install through it. It
+        # is written once the update is committed, in this store's database:
+        # written inside the open update it met that write's lock and was lost.
+        with _quietly():
+            from . import trials
+            trials.create(suggestion_id, automation_id, db_path=self._db)
 
     def mark_covered(self, suggestion_id: int) -> None:
         """Retire a suggestion Home Assistant now has an equal automation for."""

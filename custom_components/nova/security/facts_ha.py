@@ -237,6 +237,16 @@ def _read_cloud(hass) -> bool | None:
     return bool(cloud.client.prefs.remote_enabled and cloud.is_logged_in)
 
 
+def _read_cloud_login(hass) -> bool | None:
+    """Whether Home Assistant Cloud is logged in. None when it cannot be read."""
+    if "cloud" not in hass.config.components:
+        return False
+    cloud = hass.data.get("cloud")
+    if cloud is None:
+        return None
+    return bool(cloud.is_logged_in)
+
+
 def _read_http(hass) -> dict | None:
     """IP banning as the running HTTP server has it."""
     app = getattr(getattr(hass, "http", None), "app", None)
@@ -380,6 +390,7 @@ _SYNC_READERS: tuple[tuple[str, str], ...] = (
     ("exposed_sensitive", "_read_exposed"),
     ("assist_agents_outside_nova", "_read_assist_agents"),
     ("cloud_remote_ui", "_read_cloud"),
+    ("cloud_logged_in", "_read_cloud_login"),
     ("http", "_read_http"),
     ("trusted_networks_bypass", "_read_trusted_networks"),
     ("addons", "_read_addons"),
