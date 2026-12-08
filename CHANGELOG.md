@@ -1,3 +1,9 @@
+## [9.6.2] - 2026-12-08
+
+### Fixed
+- **You can leave Nova on a phone.** Nova filled the screen with no way out but Back. It now has Home Assistant's menu button at the top left on a phone (or whenever Home Assistant's sidebar is hidden), which opens the sidebar as Home Assistant's own pages do.
+- **One Back leaves Nova.** Each tap on a place added a Back step, so after opening five places you pressed Back five times to leave. A tap now changes the address without adding a step. A refresh or a bookmark still opens the same place.
+
 ## [9.6.1] - 2026-12-08
 
 ### Fixed

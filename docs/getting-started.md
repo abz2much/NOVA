@@ -94,9 +94,12 @@ A few advanced settings have no control in either place and are only set in
 The panel has eight places. On a wide screen they sit in a rail down the left,
 in two groups, with Setup apart at the bottom. On a phone, or when Home
 Assistant's layout is narrow, a bar at the bottom holds Home, Needs you, Chat,
-Security and Menu; Menu lists Energy, Activity, Knowledge and Setup. Every
-place has its own address, so Back, a refresh and a bookmark all open the same
-place. Old links to the panel still open Home.
+Security and Menu; Menu lists Energy, Activity, Knowledge and Setup. On a
+phone, the menu button at the top left opens Home Assistant's own sidebar, so
+you can leave Nova from any place. Every place has its own address, so a
+refresh and a bookmark open the same place. Moving between places doesn't add
+Back steps: one Back leaves Nova, however many places you opened. Old links to
+the panel still open Home.
 
 Home group:
 

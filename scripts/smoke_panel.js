@@ -7071,8 +7071,8 @@ if (require.main === module) setTimeout(async () => {
       const jump = pushes.length;
       window.history.pushState = realPush;
       window.history.replaceState(null, "", "/");
-      checks.push([`history: no duplicate entries (same place ${sameTap}, to setup ${toSetup}, jump on setup ${jump})`,
-        sameTap === 0 && toSetup === 1 && jump === 1]);
+      checks.push([`history: a tap or a settings jump never adds a Back step (same place ${sameTap}, to setup ${toSetup}, jump on setup ${jump})`,
+        sameTap === 0 && toSetup === 0 && jump === 0]);
     } catch (err) { checks.push([`review fixes: the checks ran to the end (${err.message})`, false]); }
     N.remove();
   }
@@ -7420,6 +7420,9 @@ if (require.main === module) setTimeout(async () => {
     const pushed = [], events = [];
     const realPush = window.history.pushState.bind(window.history);
     window.history.pushState = (s, t, url) => { pushed.push(String(url)); };
+    const replaced = [];
+    const realReplace = window.history.replaceState.bind(window.history);
+    window.history.replaceState = (s, t, url) => { replaced.push(String(url)); return realReplace(s, t, url); };
     const onLoc = () => events.push("location-changed");
     window.addEventListener("location-changed", onLoc);
     const realScrollTo = window.scrollTo;
@@ -7447,8 +7450,8 @@ if (require.main === module) setTimeout(async () => {
       P._render(); P._render(); P._render();
       checks.push(["route: a background redraw keeps the place and pushes nothing", P._currentTab === "knowledge" && pushed.length === 0]);
       R.querySelector('.nav-tab[data-tab="activity"]').click();
-      checks.push([`route: a click pushes the address (${pushed.join(",")})`,
-        pushed.join() === "/nova/activity" && events.length === 1 && P._currentTab === "activity"]);
+      checks.push([`route: a tap changes the address without adding a Back step (pushed ${pushed.join(",") || "none"}, replaced ${replaced.slice(-1)})`,
+        pushed.length === 0 && replaced[replaced.length - 1] === "/nova/activity" && events.length === 1 && P._currentTab === "activity"]);
       const h = R.querySelector("h1.place-title");
       checks.push(["route: focus moves to the new place's heading after a click",
         !!h && h.getAttribute("tabindex") === "-1" && R.activeElement === h && /Activity/.test(h.textContent)]);
@@ -7469,14 +7472,37 @@ if (require.main === module) setTimeout(async () => {
       await new Promise(r => setTimeout(r, 20));
       checks.push([`route: each place keeps its scroll position (${scrollY})`, scrollY === 400]);
       P.route = { prefix: "/nova", path: "" };
-      pushed.length = 0;
+      pushed.length = 0; replaced.length = 0;
       P._openSettingsCard("Cameras");
       const cam = Array.from(R.querySelectorAll(".settings-card")).find(c => (c.getAttribute("data-search") || "").includes("cameras"));
       checks.push(["route: a jump to a settings card opens Setup at its address",
-        P._currentTab === "setup" && pushed.join() === "/nova/setup" && !!cam && !cam.hidden]);
+        P._currentTab === "setup" && pushed.length === 0 && replaced.join() === "/nova/setup" && !!cam && !cam.hidden]);
+
+      // A phone has Home Assistant's menu button, so you can leave Nova.
+      P.narrow = false;
+      const wideBtn = R.getElementById("haMenuButton");
+      const css = P._css();
+      checks.push(["phone exit: the menu button is hidden on a wide screen",
+        !!wideBtn && /\.ha-menu-btn\{[^}]*display:none/.test(css)
+        && /\.wrap\.narrow \.ha-menu-btn\{[^}]*display:inline-flex/.test(css)]);
+      P.narrow = true;
+      const btn = R.getElementById("haMenuButton");
+      let toggled = null;
+      const onToggle = (e) => { toggled = e; };
+      window.addEventListener("hass-toggle-menu", onToggle);
+      btn?.click();
+      window.removeEventListener("hass-toggle-menu", onToggle);
+      checks.push([`phone exit: the menu button opens Home Assistant's sidebar (${btn?.getAttribute("aria-label")})`,
+        !!toggled && toggled.composed === true && R.querySelector(".wrap")?.classList.contains("narrow")
+        && btn?.tagName === "BUTTON" && btn.getAttribute("aria-label") === "Open Home Assistant menu"
+        && !!btn.querySelector("svg[aria-hidden='true']")]);
+      checks.push(["phone exit: the menu button is a finger's size",
+        /\.ha-menu-btn\{[^}]*min-width:44px[^}]*min-height:44px/.test(css)]);
+      P.narrow = false;
     } catch (err) { checks.push([`route: the checks ran to the end (${err.message})`, false]); }
     P.remove();
     window.history.pushState = realPush;
+    window.history.replaceState = realReplace;
     window.removeEventListener("location-changed", onLoc);
     window.scrollTo = realScrollTo;
   }

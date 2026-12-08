@@ -729,6 +729,7 @@
  "Only applies while that person is home alone. With nobody home, or more than one person home, Nova doesn't guess — it drops the address entirely. Anyone without an override here uses the global \"Address me as\" setting (Settings → Devices & Services → Nova → Configure).",
  "Only when someone's home",
  "Open",
+ "Open Home Assistant menu",
  "Open chat",
  "Open controls",
  "Open in Setup",

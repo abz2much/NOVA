@@ -1424,5 +1424,6 @@
   "around {time}": "noin klo {time}",
   "Alerts Nova learned from your routines. Stop any you don't want, and restart them here at any time.": "Ilmoitukset, jotka Nova on oppinut rutiineistanne. Pysäytä ne, joita et halua, ja käynnistä ne täällä uudelleen milloin tahansa.",
   "Error loading routine alerts: {error}": "Virhe rutiini-ilmoitusten latauksessa: {error}",
-  "No routine alerts yet.": "Ei vielä rutiini-ilmoituksia."
+  "No routine alerts yet.": "Ei vielä rutiini-ilmoituksia.",
+  "Open Home Assistant menu": "Avaa Home Assistantin valikko"
 }

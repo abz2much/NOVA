@@ -1419,5 +1419,6 @@
   "around {time}": "約 {time}",
   "Alerts Nova learned from your routines. Stop any you don't want, and restart them here at any time.": "Nova 從您的作息中學到的提醒。停止不需要的提醒，之後可隨時在這裡重新啟用。",
   "Error loading routine alerts: {error}": "載入作息提醒時發生錯誤：{error}",
-  "No routine alerts yet.": "尚無作息提醒。"
+  "No routine alerts yet.": "尚無作息提醒。",
+  "Open Home Assistant menu": "開啟 Home Assistant 選單"
 }

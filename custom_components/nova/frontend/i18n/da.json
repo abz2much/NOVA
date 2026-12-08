@@ -1424,5 +1424,6 @@
   "around {time}": "omkring {time}",
   "Alerts Nova learned from your routines. Stop any you don't want, and restart them here at any time.": "Advarsler, Nova har lært af jeres rutiner. Stop dem, I ikke vil have, og start dem igen her når som helst.",
   "Error loading routine alerts: {error}": "Fejl ved indlæsning af rutineadvarsler: {error}",
-  "No routine alerts yet.": "Ingen rutineadvarsler endnu."
+  "No routine alerts yet.": "Ingen rutineadvarsler endnu.",
+  "Open Home Assistant menu": "Åbn Home Assistant-menuen"
 }

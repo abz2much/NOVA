@@ -40,6 +40,9 @@
       lockdownBtn.disabled = false;
       this._renderData();
     });
+    // On a phone, Home Assistant's own menu: the way out of Nova.
+    root.getElementById("haMenuButton")?.addEventListener("click", () =>
+      this.dispatchEvent(new Event("hass-toggle-menu", { bubbles: true, composed: true })));
     // The places: the rail, and on a phone the bottom bar.
     root.querySelectorAll(".settings-jump[data-settings-title]").forEach(btn => btn.addEventListener("click", () =>
       this._openSettingsCard(btn.getAttribute("data-settings-title"))));

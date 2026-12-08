@@ -2,7 +2,7 @@
  * frontend/src/. Edit the sources there, then run the build. */
 /*
  * Nova Command Center Panel.
- * v9.6.1
+ * v9.6.2
  *
  * Started life as "Command Center" — a genuinely separate implementation
  * from the original Classic UI, built with full creative freedom over
@@ -83,7 +83,7 @@ class NovaPanel extends HTMLElement {
   connectedCallback() {
     if (!window.__novaBannerLogged) {
       window.__novaBannerLogged = true;
-      console.log("%c Nova Panel %c v9.6.1 ",
+      console.log("%c Nova Panel %c v9.6.2 ",
         "color: #f4b860; background: #1e0d06; padding: 2px 6px;",   // colour-ok: the browser console banner, not the panel
         "color: #e2542f; background: #050403; padding: 2px 6px;");   // colour-ok: the browser console banner, not the panel
     }
@@ -422,6 +422,7 @@ class NovaPanel extends HTMLElement {
           <div class="place-col">
             <div class="topbar">
               <div class="brand">
+                <button class="ha-menu-btn" id="haMenuButton" type="button" aria-label="${this._esc(this._tx("Open Home Assistant menu"))}"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
                 <div class="brand-mark"></div>
                 <div>
                   <div class="brand-name">Nova</div>
@@ -584,9 +585,10 @@ class NovaPanel extends HTMLElement {
     else if (viewChanged) this._render();
   }
 
-  // The one way to change place. `push` is for a user's tap: the new
-  // address goes into the browser history and focus moves to the new
-  // place's heading.
+  // The one way to change place. `push` is for a user's tap: the address
+  // changes and focus moves to the new place's heading. The address is
+  // swapped in place, not added to the history (9.6.2), so one Back
+  // leaves Nova however many places you opened.
   _goPlace(id, opts = {}) {
     const place = NovaPanel.PLACES.find(p => p.id === id) || NovaPanel.PLACES[0];
     const href = this._placeHref(place.id, opts.view);
@@ -594,8 +596,8 @@ class NovaPanel extends HTMLElement {
     try { here = window.location.pathname + window.location.search; } catch (_) { here = ""; }
     if (opts.push && href !== here) {
       try {
-        window.history.pushState(null, "", href);
-        window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
+        window.history.replaceState(null, "", href);
+        window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: true } }));
       } catch (err) { this._fail(err, "change address"); }
     }
     if (place.id === this._currentTab && !opts.force) return;
@@ -7788,6 +7790,9 @@ class NovaPanel extends HTMLElement {
       lockdownBtn.disabled = false;
       this._renderData();
     });
+    // On a phone, Home Assistant's own menu: the way out of Nova.
+    root.getElementById("haMenuButton")?.addEventListener("click", () =>
+      this.dispatchEvent(new Event("hass-toggle-menu", { bubbles: true, composed: true })));
     // The places: the rail, and on a phone the bottom bar.
     root.querySelectorAll(".settings-jump[data-settings-title]").forEach(btn => btn.addEventListener("click", () =>
       this._openSettingsCard(btn.getAttribute("data-settings-title"))));
@@ -11292,6 +11297,9 @@ class NovaPanel extends HTMLElement {
       .topbar{display:flex;align-items:center;justify-content:space-between;gap:12px 24px;margin-bottom:16px;flex-wrap:wrap}
       .topbar .brand-mark{display:none}
       .brand{display:flex;align-items:center;gap:11px}
+      .ha-menu-btn{display:none;align-items:center;justify-content:center;min-width:44px;min-height:44px;padding:0;margin:0 -4px 0 -10px;border:0;border-radius:var(--r-ctl);background:none;color:var(--ink);cursor:pointer}
+      .wrap.narrow .ha-menu-btn{display:inline-flex}
+      .ha-menu-btn:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
       .brand-mark{width:26px;height:26px;border-radius:50%;flex:none;
         background:radial-gradient(circle at 34% 30%, color-mix(in srgb,var(--ember) 45%,var(--on-dark)), var(--ember) 48%, var(--orb-deep) 100%);
         box-shadow:0 0 14px 1px color-mix(in srgb,var(--ember) 33%,transparent);}

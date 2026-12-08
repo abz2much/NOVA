@@ -1424,5 +1424,6 @@
   "around {time}": "близько {time}",
   "Alerts Nova learned from your routines. Stop any you don't want, and restart them here at any time.": "Сповіщення, яких Nova навчилася з ваших звичок. Зупиніть непотрібні та знову ввімкніть їх тут будь-коли.",
   "Error loading routine alerts: {error}": "Помилка завантаження сповіщень про звички: {error}",
-  "No routine alerts yet.": "Сповіщень про звички ще немає."
+  "No routine alerts yet.": "Сповіщень про звички ще немає.",
+  "Open Home Assistant menu": "Відкрити меню Home Assistant"
 }

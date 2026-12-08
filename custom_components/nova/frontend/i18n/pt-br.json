@@ -1424,5 +1424,6 @@
   "around {time}": "por volta das {time}",
   "Alerts Nova learned from your routines. Stop any you don't want, and restart them here at any time.": "Alertas que a Nova aprendeu com suas rotinas. Pare os que você não quiser e reative-os aqui quando quiser.",
   "Error loading routine alerts: {error}": "Erro ao carregar os alertas de rotina: {error}",
-  "No routine alerts yet.": "Ainda não há alertas de rotina."
+  "No routine alerts yet.": "Ainda não há alertas de rotina.",
+  "Open Home Assistant menu": "Abrir o menu do Home Assistant"
 }

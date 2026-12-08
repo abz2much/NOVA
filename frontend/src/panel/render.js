@@ -187,6 +187,7 @@
           <div class="place-col">
             <div class="topbar">
               <div class="brand">
+                <button class="ha-menu-btn" id="haMenuButton" type="button" aria-label="${this._esc(this._tx("Open Home Assistant menu"))}"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
                 <div class="brand-mark"></div>
                 <div>
                   <div class="brand-name">Nova</div>

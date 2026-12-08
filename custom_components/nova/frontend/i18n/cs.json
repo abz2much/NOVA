@@ -1424,5 +1424,6 @@
   "around {time}": "kolem {time}",
   "Alerts Nova learned from your routines. Stop any you don't want, and restart them here at any time.": "Upozornění, která se Nova naučila z vašich zvyků. Zastavte ta, která nechcete, a kdykoli je zde znovu spusťte.",
   "Error loading routine alerts: {error}": "Chyba při načítání upozornění na zvyky: {error}",
-  "No routine alerts yet.": "Zatím žádná upozornění na zvyky."
+  "No routine alerts yet.": "Zatím žádná upozornění na zvyky.",
+  "Open Home Assistant menu": "Otevřít nabídku Home Assistantu"
 }
