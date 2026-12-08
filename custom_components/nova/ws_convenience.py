@@ -1,11 +1,10 @@
-"""The convenience path's panel commands (8.48.0).
+"""The convenience path's panel commands (8.48.0; one path since 9.6.0).
 
-nova/convenience_status   each anticipation pattern with its shadow
-                          comparison, whether it is ready to switch over and
-                          whether to ask about stopping it, plus the latest
-                          pairs of verdicts
-nova/convenience_choice   your choice for one pattern: stop, restart, keep
-                          (no, don't stop it), activate or deactivate
+nova/convenience_status   each anticipation pattern with its latest
+                          message, whether you stopped it and whether to ask
+                          about stopping it
+nova/convenience_choice   your choice for one pattern: stop, restart or keep
+                          (no, don't stop it)
 
 Both are admin only: they show what Nova noticed about the household and
 change what Nova tells it.
@@ -24,7 +23,7 @@ from .safe_errors import safe_error_message
 
 _LOGGER = logging.getLogger(f"{__package__}.websocket")
 
-CHOICES = ("stop", "restart", "keep", "activate", "deactivate")
+CHOICES = ("stop", "restart", "keep")
 
 
 @websocket_api.require_admin

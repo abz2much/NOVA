@@ -1,16 +1,14 @@
-"""8.48.0 (design D2, step 7): the convenience path shadows anticipation alerts.
+"""9.6.0: one path for anticipation alerts, with a per pattern stop.
 
 * Only anticipation alerts are on it. Safety and security alerts (a lock,
   cover or alarm, the "less secure than usual" alert, anything critical)
   never are, so learned stopping can never reach them.
-* Both paths judge the same alert from the same reading. The new path's
-  verdict sends nothing; the current path still delivers, once.
-* Each pair is kept with its reasons and the reading's id.
+* The current path delivers each alert once. There is no second, shadow
+  verdict and no switching over: each alert is kept with what happened
+  and why, for the Routine alerts list and the stop question.
 * After two Not helpful phone ratings in a row on one pattern the panel
   asks whether to stop it. Only that pattern stops, only on your yes, and
   you can restart it.
-* The new path can decide a pattern only after 14 days and 10 comparisons,
-  only when you switch it on, and you can switch it back.
 
 All state is fake. Nothing touches a real speaker or phone.
 """
@@ -70,12 +68,6 @@ def path(load, fake_hass, monkeypatch):
         out["readings"].append(("current", reading))
         return await real_emit(hass, config, action, sleeping, reading=reading)
     monkeypatch.setattr(cd, "_emit_action", _emit)
-    real_decide = cv.decide
-
-    def _decide(hass, config, action, sleeping, reading):
-        out["readings"].append(("new", reading))
-        return real_decide(hass, config, action, sleeping, reading)
-    monkeypatch.setattr(cv, "decide", _decide)
 
     async def handle(action, *, sleeping=False):
         ap = load("alert_path")
@@ -88,7 +80,13 @@ def path(load, fake_hass, monkeypatch):
 
 
 def _rows(cv):
-    return cv.status()["recent"]
+    """The kept alerts, newest first."""
+    conn = cv._connect()
+    try:
+        return [dict(r) for r in conn.execute(
+            "SELECT * FROM convenience_shadow ORDER BY ts DESC, id DESC")]
+    finally:
+        conn.close()
 
 
 # ── what is on the path ─────────────────────────────────────────────────────
@@ -115,54 +113,43 @@ def test_safety_security_and_everything_else_stay_off_it(load, over):
     assert not load("convenience").eligible(_alert(**over))
 
 
-# ── shadow ──────────────────────────────────────────────────────────────────
+# ── one path ────────────────────────────────────────────────────────────────
 
-async def test_the_shadow_sends_nothing_and_the_current_path_delivers_once(path):
+async def test_the_current_path_delivers_once_and_the_alert_is_kept(path):
     reading = await path["handle"](_alert())
     assert path["spoken"] == ["The back door usually has activity by around 07:45."]
     assert path["pushed"] == []
+    assert [w for w, _ in path["readings"]] == ["current"]
+    assert path["readings"][0][1] is reading
     (row,) = _rows(path["cv"])
-    assert (row["actual"], row["shadow"]) == ("said", "said")
+    assert row["actual"] == "said" and row["actual_reason"]
     assert row["decided_by"] == "current"
     assert row["snapshot_id"] == reading.snapshot_id
-    assert row["actual_reason"] and row["shadow_reason"]
 
 
-async def test_both_paths_judge_the_same_reading(path):
-    reading = await path["handle"](_alert())
-    assert [w for w, _ in path["readings"]] == ["new", "current"]   # shadow first
-    assert all(r is reading for _, r in path["readings"])
+def test_there_is_no_second_verdict(load):
+    cv = load("convenience")
+    assert not hasattr(cv, "decide")
+    assert not hasattr(cv, "MIN_DAYS") and not hasattr(cv, "MIN_DECISIONS")
 
 
-async def test_a_held_alert_is_held_by_both_with_their_reasons(path, fake_hass):
+async def test_nothing_is_stored_for_a_second_path(path):
+    await path["handle"](_alert())
+    conn = path["cv"]._connect()
+    try:
+        shadow, why = conn.execute(
+            "SELECT shadow, shadow_reason FROM convenience_shadow").fetchone()
+    finally:
+        conn.close()
+    assert (shadow, why) == ("", "")
+
+
+async def test_a_held_alert_is_kept_with_its_reason(path, fake_hass):
     fake_hass.states.set("person.a", "home")
     await path["handle"](_alert(), sleeping=True)
     assert path["spoken"] == [] and path["pushed"] == []
     (row,) = _rows(path["cv"])
-    assert (row["actual"], row["shadow"]) == ("held", "held")
-    assert row["actual_reason"] == row["shadow_reason"]
-
-
-async def test_a_difference_is_kept_and_shown(path, monkeypatch):
-    cv = path["cv"]
-    monkeypatch.setattr(cv, "decide", lambda *a: cv.Verdict(False, "test hold"))
-    await path["handle"](_alert())
-    assert len(path["spoken"]) == 1                 # the current path still decides
-    (row,) = _rows(cv)
-    assert (row["actual"], row["shadow"]) == ("said", "held")
-    assert row["shadow_reason"] == "test hold"
-    (p,) = cv.status()["patterns"]
-    assert (p["decisions"], p["agree"]) == (1, 0)
-
-
-async def test_a_shadow_that_fails_never_stops_the_alert(path, monkeypatch):
-    def boom(*a, **k):
-        raise RuntimeError("bad reading")
-    monkeypatch.setattr(path["cv"], "decide", boom)
-    await path["handle"](_alert())
-    assert len(path["spoken"]) == 1
-    (row,) = _rows(path["cv"])
-    assert row["shadow_reason"] == "the new path could not decide"
+    assert row["actual"] == "held" and row["actual_reason"]
 
 
 def test_the_tick_sends_anticipation_alerts_through_the_path():
@@ -185,7 +172,7 @@ def _rated(path, verdicts, *, key="overdue:binary_sensor.back_door", source="pho
     for i, v in enumerate(verdicts):
         rid = dr.record("anticipation_overdue", decision="flag overdue activity")
         cv.record(key, "anticipation_overdue", "s", rid, "m", cv.Verdict(True, "spoken"),
-                  cv.Verdict(True, "spoken"), cv.CURRENT, now=t + i)
+                  now=t + i)
         if v:
             dr.set_outcome(rid, v, source, ts=t + i + 0.5)
 
@@ -235,7 +222,7 @@ async def test_a_stopped_pattern_says_nothing_and_can_restart(path, monkeypatch)
     await path["handle"](_alert())
     assert path["spoken"] == [] and path["pushed"] == []
     (row,) = _rows(cv)
-    assert row["actual_reason"] == row["shadow_reason"] == "you stopped this pattern"
+    assert row["actual_reason"] == "you stopped this pattern"
     assert row["decided_by"] == "stopped"
     other = _alert(pattern_key="overdue:binary_sensor.side_door",
                    message="The side door usually has activity by now.")
@@ -261,49 +248,45 @@ def test_a_restart_forgets_the_ratings_before_it(path):
     assert _ask(cv) is False
 
 
-# ── switching a pattern over, on your approval ──────────────────────────────
+# ── no switching over ───────────────────────────────────────────────────────
 
-def _compared(cv, n, days, key="overdue:binary_sensor.back_door"):
-    start = time.time() - days * DAY
-    for i in range(n):
-        cv.record(key, "anticipation_overdue", "s", None, "m", cv.Verdict(True, "spoken"),
-                  cv.Verdict(True, "spoken"), cv.CURRENT, now=start + i)
+@pytest.mark.parametrize("what", ["activate", "deactivate"])
+def test_switching_paths_is_gone(path, what):
+    assert path["cv"].set_choice("overdue:binary_sensor.back_door", what) == "unknown"
 
 
-@pytest.mark.parametrize("n,days,ok", [(10, 14.1, True), (9, 20, False), (30, 13.9, False)])
-def test_switching_over_needs_14_days_and_10_comparisons(path, n, days, ok):
+def test_the_panel_choices_are_stop_restart_and_keep():
+    src = (pathlib.Path(__file__).resolve().parents[2] / "custom_components" / "nova"
+           / "ws_convenience.py").read_text()
+    (node,) = [n for n in ast.parse(src).body if isinstance(n, ast.Assign)
+               and getattr(n.targets[0], "id", "") == "CHOICES"]
+    assert ast.literal_eval(node.value) == ("stop", "restart", "keep")
+
+
+def test_the_list_has_no_comparison_in_it(path):
     cv = path["cv"]
-    _compared(cv, n, days)
-    (p,) = cv.status()["patterns"]
-    assert p["ready"] is ok
-    assert cv.set_choice("overdue:binary_sensor.back_door", "activate") == (
-        "ok" if ok else "not_ready")
+    cv.record("k", "anticipation_overdue", "s", None, "m", cv.Verdict(True, "spoken"))
+    data = cv.status()
+    assert set(data) == {"patterns"}
+    (p,) = data["patterns"]
+    assert {"agree", "ready", "active", "decisions"}.isdisjoint(p)
+    assert {"pattern_key", "kind", "example", "first_ts", "last_ts", "stopped",
+            "ask_stop"} <= set(p)
 
 
-def test_nothing_switches_over_on_its_own(path):
-    cv = path["cv"]
-    _compared(cv, 40, 30)
-    assert cv.choice("overdue:binary_sensor.back_door") == (False, False)
-
-
-async def test_a_switched_pattern_follows_the_new_path_and_switches_back(path, monkeypatch):
+async def test_a_pattern_switched_on_before_now_takes_the_one_path(path):
+    """A pattern someone switched to the new path before 9.6.0 still has
+    active = 1 in its row; that no longer changes anything."""
     cv, key = path["cv"], "overdue:binary_sensor.back_door"
-    _compared(cv, 10, 15)
-    assert cv.set_choice(key, "activate") == "ok"
-    monkeypatch.setattr(cv, "decide", lambda *a: cv.Verdict(False, "test hold"))
+    conn = cv._connect()
+    try:
+        conn.execute("INSERT INTO convenience_patterns (pattern_key, active, updated_ts) "
+                     "VALUES (?, 1, ?)", (key, time.time()))
+        conn.commit()
+    finally:
+        conn.close()
     await path["handle"](_alert())
-    assert path["spoken"] == [] and path["pushed"] == []
-    assert _rows(cv)[0]["decided_by"] == "new"
-    monkeypatch.setattr(cv, "decide", lambda *a: cv.Verdict(True, "spoken"))
-    og = path["og"]
-    monkeypatch.setattr(og, "_STATE", og.GateState())    # not a repeat
-    await path["handle"](_alert())
-    assert len(path["spoken"]) == 1 and _rows(cv)[0]["decided_by"] == "new"
-    assert cv.set_choice(key, "deactivate") == "ok"
-    monkeypatch.setattr(cv, "decide", lambda *a: cv.Verdict(False, "test hold"))
-    monkeypatch.setattr(og, "_STATE", og.GateState())
-    await path["handle"](_alert())
-    assert len(path["spoken"]) == 2 and _rows(cv)[0]["decided_by"] == "current"
+    assert len(path["spoken"]) == 1 and _rows(cv)[0]["decided_by"] == "current"
 
 
 def test_an_unknown_choice_changes_nothing(path):
@@ -312,8 +295,7 @@ def test_an_unknown_choice_changes_nothing(path):
 
 def test_old_rows_are_pruned(path):
     cv = path["cv"]
-    cv.record("k", "anticipation_overdue", "s", None, "m", cv.Verdict(True), cv.Verdict(True),
-              cv.CURRENT, now=time.time() - (cv.KEEP_DAYS + 1) * DAY)
-    cv.record("k", "anticipation_overdue", "s", None, "m", cv.Verdict(True), cv.Verdict(True),
-              cv.CURRENT)
+    cv.record("k", "anticipation_overdue", "s", None, "m", cv.Verdict(True),
+              now=time.time() - (cv.KEEP_DAYS + 1) * DAY)
+    cv.record("k", "anticipation_overdue", "s", None, "m", cv.Verdict(True))
     assert len(_rows(cv)) == 1

@@ -385,9 +385,9 @@ each message goes to the activity log. A few of the rules:
   confidence and the model that decided, and Helpful, Unnecessary or Wrong
   feedback. Observer alert decisions have one compact entry each: alerted,
   suppressed or ignored, with the reading and the facts used.
-- **Shadow** (Activity): how the new path for anticipation alerts would have
-  judged each alert, beside what the current path did. See
-  [Presence and alerts](presence-and-alerts.md#the-new-path-in-shadow).
+- **Routine alerts** (Activity): each alert pattern Nova learned from your
+  routines, with a Stop or Restart button. See
+  [Presence and alerts](presence-and-alerts.md#routine-alerts).
 - **Setup Doctor** (Setup › Health & Diagnostics): a read only health check with a plain
   fix for each problem, never applied for you.
 - **Provider Activity** (Setup › Health & Diagnostics): daily totals of AI calls by

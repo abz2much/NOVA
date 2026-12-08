@@ -86,7 +86,8 @@ CASES = {
         ("INSERT INTO convenience_patterns (pattern_key, updated_ts) VALUES ('a', ?)", (OLD,), False),
         ("INSERT INTO convenience_patterns (pattern_key, updated_ts) VALUES ('b', ?)", (NEW,), True),
         ("INSERT INTO convenience_patterns (pattern_key, stopped, updated_ts) VALUES ('c', 1, ?)", (OLD,), True),
-        ("INSERT INTO convenience_patterns (pattern_key, active, updated_ts) VALUES ('d', 1, ?)", (OLD,), True),
+        # Switching paths is gone (9.6.0): an old switched-on row is pruned too.
+        ("INSERT INTO convenience_patterns (pattern_key, active, updated_ts) VALUES ('d', 1, ?)", (OLD,), False),
     ]),
     "AI use per day": ("provider_activity.db", "provider_activity", "provider_activity_daily", [
         ("INSERT INTO provider_activity_daily (day, provider, model, role, location, data_category) VALUES (?, 'p', 'm', 'r', 'l', 'd')", (OLD_DAY[:10],), False),

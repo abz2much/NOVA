@@ -1,3 +1,9 @@
+## [9.6.0] - 2026-12-08
+
+### Changed
+- **One path for routine alerts; the shadow comparison is gone.** Anticipation alerts ("usually has activity by now", routine start, departure reminder, comings and goings, heading home) were judged twice: by delivery, and in shadow by a "new path" that could be switched on per pattern after 14 days and 10 comparisons. The new path used the same rules as delivery, so it always agreed and switching changed nothing. Each alert now goes through delivery once. **Switch to new**, **Back to current**, "Ready to switch" and the side by side verdicts are removed, and no second verdict is stored. A pattern that was switched on just follows the one path now; in practice nothing it says changes.
+- **Activity, Shadow is now Activity, Routine alerts.** One row per learned pattern, each with a **Stop** button (**Restart** once stopped). The "Stop this pattern?" question after two Not helpful phone ratings in a row stays. Old links to the view still open it.
+
 ## [9.5.1] - 2026-12-07
 
 ### Fixed

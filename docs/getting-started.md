@@ -126,9 +126,9 @@ Nova group:
   thread. See [Safety and security](safety-and-security.md#chat).
 - **Activity.** One card of views at the top: the Nova feed (what Nova did,
   in plain sentences, and the view that opens first), Decisions, Spoken
-  History, Actions, the Intrusion log, System Log and Shadow (the new path for
-  anticipation alerts, see
-  [Presence and alerts](presence-and-alerts.md#the-new-path-in-shadow)).
+  History, Actions, the Intrusion log, System Log and Routine alerts (the
+  alerts Nova learned from your routines, each with a Stop button, see
+  [Presence and alerts](presence-and-alerts.md#routine-alerts)).
 - **Knowledge.** A card at the top with a button for each part, then What
   Nova Knows, Relations, Person Routines, and Goals beside the automations:
   Created by Nova, then Filtered by AI review and your Existing Home Assistant

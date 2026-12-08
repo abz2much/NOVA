@@ -62,7 +62,7 @@
             ${chip("actions", "Actions")}
             ${chip("intrusion", "Intrusion log")}
             ${chip("system", "System log")}
-            ${chip("shadow", "Shadow")}
+            ${chip("shadow", "Routine alerts")}
           </div>
         </div>`;
   }
@@ -72,7 +72,7 @@
       `<button class="mode-chip new-log-filter${(this._logFilter || "all") === f ? " mode-chip-on" : ""}" data-filter="${f}">${f.toUpperCase()}</button>`).join("");
     const view = this._logViewNow();
     const title = view === "decisions" ? "Decisions" : view === "spoken_history" ? "Spoken History"
-      : view === "actions" ? "Actions" : view === "intrusion" ? "Intrusion log" : view === "shadow" ? "New path (shadow)" : "System Log";
+      : view === "actions" ? "Actions" : view === "intrusion" ? "Intrusion log" : view === "shadow" ? "Routine alerts" : "System Log";
     return `
         <div class="panel">
           <div class="panel-head">
@@ -286,23 +286,18 @@
     if (loadMoreRow) loadMoreRow.hidden = !this._actionsCursor;
   }
 
-  // ─── New path in shadow (8.48.0) ────────────────────────────────────────
-  // Anticipation alerts are judged twice from the same reading: by the
-  // current path, which still decides, and by the new convenience path,
-  // which only records what it would have done. This view shows each pair
-  // with its reasons, asks whether to stop a pattern after two Not helpful
-  // ratings in a row, and lets you switch the new path on per pattern once
-  // the comparison is long enough. Patterns, messages and reasons are
-  // household content, so everything goes through _esc().
+  // ─── Routine alerts (8.48.0; one path since 9.6.0) ───────────────────────
+  // The alerts Nova learned from the household's routines, one row per
+  // pattern, each with a Stop (or Restart) button. After two Not helpful
+  // ratings in a row it asks whether to stop that pattern. The view's id
+  // stays "shadow" so old links to it still open it. Patterns and messages
+  // are household content, so everything goes through _esc().
 
   _htmlShadowView() {
     return `
-      <div class="toggle-desc" style="margin:8px 0">Nova's anticipation alerts are judged by the current path and, in shadow, by the new one. The new path sends nothing until you switch it on for a pattern.</div>
+      <div class="toggle-desc" style="margin:8px 0">Alerts Nova learned from your routines. Stop any you don't want, and restart them here at any time.</div>
       <div id="shadowAsks"></div>
-      <div class="mode-bind-head">Patterns</div>
       <div id="shadowPatterns" class="new-log-entries"><div class="stub-body">Loading…</div></div>
-      <div class="mode-bind-head">Latest verdicts: current vs new</div>
-      <div id="shadowRecent" class="new-log-entries"><div class="stub-body">Loading…</div></div>
     `;
   }
 
@@ -313,7 +308,7 @@
       this._renderShadow();
     } catch (err) {
       const c = this.shadowRoot?.getElementById("shadowPatterns");
-      if (c) this._setHtml(c, `<div class="new-log-entry-error" style="padding:12px">${this._tHtml("Error loading the comparison: {error}", { error: this._esc(err) })}</div>`);
+      if (c) this._setHtml(c, `<div class="new-log-entry-error" style="padding:12px">${this._tHtml("Error loading routine alerts: {error}", { error: this._esc(err) })}</div>`);
     }
   }
 
@@ -340,7 +335,7 @@
     const data = this._shadow || {};
     const patterns = data.patterns || [];
     // data-slot names the button's place in its row and stays the same when
-    // the pattern switches, so keyboard focus survives the redraw.
+    // Stop turns into Restart, so keyboard focus survives the redraw.
     const btn = (key, choice, label, slot) =>
       `<button class="mode-chip new-shadow-choice" data-key="${this._esc(key)}" data-slot="${slot}" data-choice="${choice}">${label}</button>`;
     const asks = patterns.filter(p => p.ask_stop);
@@ -352,49 +347,31 @@
         <div class="mode-grid">${btn(p.pattern_key, "stop", "Stop it", "ask-stop")}${btn(p.pattern_key, "keep", "Keep it", "ask-keep")}</div>
       </div>`).join(""));
     const pEl = root?.getElementById("shadowPatterns");
+    const lang = this._resolveUiLang();
     if (pEl) this._setHtml(pEl, patterns.length ? patterns.map(p => {
-      const state = p.stopped ? this._tHtml("Stopped by you") : p.active ? this._tHtml("New path decides")
-        : p.ready ? this._tHtml("Ready to switch") : this._tHtml("Shadow");
-      const actions = [
-        p.stopped ? btn(p.pattern_key, "restart", "Restart", "restart") : "",
-        p.active ? btn(p.pattern_key, "deactivate", "Back to current", "switch")
-          : (p.ready && !p.stopped ? btn(p.pattern_key, "activate", "Switch to new", "switch") : ""),
-      ].join("");
-      const lang = this._resolveUiLang();
+      const state = p.stopped ? `<span class="shadow-state">${this._tHtml("Stopped by you")}</span>` : "";
+      const action = p.stopped ? btn(p.pattern_key, "restart", "Restart", "toggle")
+        : btn(p.pattern_key, "stop", "Stop", "toggle");
       const meta = [
-        this._tHtml("{agree} of {n} verdicts agree", { agree: this._esc(p.agree), n: this._esc(p.decisions) }),
         p.first_ts ? this._tHtml("since {date}", { date: this._esc(new Date(p.first_ts * 1000).toLocaleDateString(lang)) }) : "",
         this._shadowHour(p, lang),
       ].filter(Boolean).join(" · ");
       return `<div class="shadow-row">
           <div class="shadow-main">
-            <div class="shadow-head"><span class="shadow-kind">${this._esc(this._shadowKind(p.kind))}</span><span class="shadow-state">${state}</span></div>
+            <div class="shadow-head"><span class="shadow-kind">${this._esc(this._shadowKind(p.kind))}</span>${state}</div>
             <div class="shadow-msg">${this._esc(p.example || p.pattern_key)}</div>
-            <div class="shadow-meta">${meta}</div>
+            ${meta ? `<div class="shadow-meta">${meta}</div>` : ""}
           </div>
-          ${actions ? `<div class="shadow-actions">${actions}</div>` : ""}
+          <div class="shadow-actions">${action}</div>
         </div>`;
-    }).join("") + `<div class="toggle-desc" style="margin:8px 0">${this._tHtml("A pattern can switch to the new path after {days} days and {n} comparisons.", { days: this._esc(data.min_days), n: this._esc(data.min_decisions) })}</div>`
-      : `<div class="stub-body">No anticipation alerts compared yet.</div>`);
-    const rEl = root?.getElementById("shadowRecent");
-    const recent = data.recent || [];
-    if (rEl) this._setHtml(rEl, recent.length ? recent.map(r => {
-      const same = r.actual === r.shadow;
-      return `<div class="new-log-entry">
-          <span class="new-log-ts">${this._esc(new Date(r.ts * 1000).toLocaleString())}</span>
-          <span class="new-log-msg">${this._esc(r.message)}<br>
-            <small>${this._tHtml("Current: {v} ({why})", { v: this._esc(r.actual), why: this._esc(r.actual_reason) })}</small><br>
-            <small>${this._tHtml("New: {v} ({why})", { v: this._esc(r.shadow), why: this._esc(r.shadow_reason) })}</small></span>
-          <span class="${same ? "diag-ok" : "diag-warn"}">${same ? "Agree" : "Differ"}</span>
-        </div>`;
-    }).join("") : `<div class="stub-body">Nothing yet.</div>`);
+    }).join("") : `<div class="stub-body">No routine alerts yet.</div>`);
     root?.querySelectorAll(".new-shadow-choice").forEach(b => b.addEventListener("click", async () => {
       b.setAttribute("disabled", "disabled");
       try {
         await this._hass.callWS({ type: "nova/convenience_choice",
           pattern_key: b.getAttribute("data-key"), choice: b.getAttribute("data-choice") });
       } catch (err) {
-        this._fail(err, "convenience choice");
+        this._fail(err, "routine alert choice");
       }
       this._fetchShadow();
     }));
