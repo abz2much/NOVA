@@ -28,6 +28,9 @@
       .topbar{display:flex;align-items:center;justify-content:space-between;gap:12px 24px;margin-bottom:16px;flex-wrap:wrap}
       .topbar .brand-mark{display:none}
       .brand{display:flex;align-items:center;gap:11px}
+      .ha-menu-btn{display:none;align-items:center;justify-content:center;min-width:44px;min-height:44px;padding:0;margin:0 -4px 0 -10px;border:0;border-radius:var(--r-ctl);background:none;color:var(--ink);cursor:pointer}
+      .wrap.narrow .ha-menu-btn{display:inline-flex}
+      .ha-menu-btn:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
       .brand-mark{width:26px;height:26px;border-radius:50%;flex:none;
         background:radial-gradient(circle at 34% 30%, color-mix(in srgb,var(--ember) 45%,var(--on-dark)), var(--ember) 48%, var(--orb-deep) 100%);
         box-shadow:0 0 14px 1px color-mix(in srgb,var(--ember) 33%,transparent);}

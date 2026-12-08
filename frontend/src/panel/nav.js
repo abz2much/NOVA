@@ -67,9 +67,10 @@
     else if (viewChanged) this._render();
   }
 
-  // The one way to change place. `push` is for a user's tap: the new
-  // address goes into the browser history and focus moves to the new
-  // place's heading.
+  // The one way to change place. `push` is for a user's tap: the address
+  // changes and focus moves to the new place's heading. The address is
+  // swapped in place, not added to the history (9.6.2), so one Back
+  // leaves Nova however many places you opened.
   _goPlace(id, opts = {}) {
     const place = NovaPanel.PLACES.find(p => p.id === id) || NovaPanel.PLACES[0];
     const href = this._placeHref(place.id, opts.view);
@@ -77,8 +78,8 @@
     try { here = window.location.pathname + window.location.search; } catch (_) { here = ""; }
     if (opts.push && href !== here) {
       try {
-        window.history.pushState(null, "", href);
-        window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
+        window.history.replaceState(null, "", href);
+        window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: true } }));
       } catch (err) { this._fail(err, "change address"); }
     }
     if (place.id === this._currentTab && !opts.force) return;
