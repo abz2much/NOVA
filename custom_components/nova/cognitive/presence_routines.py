@@ -40,6 +40,14 @@ class Departure:
         return f"{self.day_type}:{hhmm(self.mean)}"
 
     @property
+    def slot(self) -> str:
+        """The half hour the usual time falls in ("weekday:08:30"). The mean
+        moves a minute as days are added; the slot does not, so it names the
+        habit in the panel's Routine alerts list and its Stop (9.6.1). Two
+        departures are at least CLUSTER_GAP apart, so never share one."""
+        return f"{self.day_type}:{hhmm((self.mean // 1800) * 1800)}"
+
+    @property
     def late_after(self) -> float:
         return self.mean + min(max(2 * self.spread, LATE_MIN), LATE_MAX)
 

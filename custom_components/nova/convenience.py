@@ -34,6 +34,7 @@ _LOGGER = logging.getLogger(__name__)
 KINDS = ("anticipation_overdue", "anticipation_routine", "anticipation_departure",
          "anticipation_presence", "anticipation_arriving")
 KEEP_DAYS = 90
+QUIET_DAYS = 14   # a pattern with no alert for this long leaves the list (9.6.1)
 
 SAID, HELD = "said", "held"
 CURRENT, STOPPED = "current", "stopped"   # who decided what happened
@@ -162,11 +163,14 @@ def _last_ratings(conn, pattern_key: str, since: Optional[float]) -> list:
 
 def status(db_path: Optional[str] = None, now: Optional[float] = None) -> dict:
     """What the panel shows: each pattern with its latest message, whether
-    you stopped it and whether to ask about stopping it."""
+    you stopped it and whether to ask about stopping it. A pattern with no
+    alert for QUIET_DAYS (a device that went, an event that ended) leaves
+    the list; a stopped one stays, so it can be restarted."""
     now = now or time.time()
     conn = _connect(db_path)
     try:
-        patterns = _patterns(conn)
+        patterns = {k: p for k, p in _patterns(conn).items()
+                    if p["stopped"] or (p["last_ts"] or 0) >= now - QUIET_DAYS * 86400.0}
         last_msgs = {r["pattern_key"]: r["message"] for r in conn.execute(
             "SELECT pattern_key, message FROM convenience_shadow s WHERE ts = "
             "(SELECT MAX(ts) FROM convenience_shadow WHERE pattern_key = s.pattern_key)")}

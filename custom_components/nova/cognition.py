@@ -1081,7 +1081,8 @@ def _departure_followups(hass, now, now_dt, today):
             text = (f"{stage['title']} begins in about {mins_to} minutes and everyone is "
                     f"still home. If you're {_label(group['modes'])}, it's time to leave.")
             return [{"type": "anticipation_departure", "urgency": "low", "message": text,
-                     "pattern_key": ledger, "offer": False, "decision_id": decision_id}]
+                     "pattern_key": f"depart:{stage['title']}", "habit_key": ledger,
+                     "offer": False, "decision_id": decision_id}]
     return []
 
 
@@ -1191,9 +1192,11 @@ async def predict_departure(hass, now: Optional[float] = None) -> list:
             message = _departure_message(title, f" at {loc}" if loc else "", mins_to, groups,
                                          now_dt, lead_default,
                                          failure if "any" in minutes else None)
+            # One Routine alerts row per event name, so Stop covers every
+            # Ballet, not one date; repeats stay per event (9.6.1).
             found.append({"type": "anticipation_departure", "urgency": "low",
-                          "message": message, "pattern_key": key, "offer": False,
-                          "decision_id": decision_id})
+                          "message": message, "pattern_key": f"depart:{title}",
+                          "habit_key": key, "offer": False, "decision_id": decision_id})
             break
     except Exception as exc:
         _LOGGER.debug("predict_departure error: %s", exc)
@@ -1274,6 +1277,11 @@ def predict_routine_start(hass, now: Optional[float] = None) -> list:
             details, hour, state, entity = _routine_details(row)
             if hour is None or not rt.is_person_routine(entity, state):
                 continue
+            # A device Home Assistant no longer has (removed or renamed): its
+            # routine is cleared at the next analysis; until then, say nothing.
+            st = hass.states.get(entity)
+            if st is None:
+                continue
             if not 0 <= minute_of_day - int(hour) * 60 <= ROUTINE_START_TOL_MIN:
                 continue
             routine = rt.routine_key(rt.TIME_ROUTINE, entity, details)
@@ -1281,8 +1289,7 @@ def predict_routine_start(hass, now: Optional[float] = None) -> list:
             if _RECUR_ALERTED.get(key) == today:
                 continue
             _RECUR_ALERTED[key] = today
-            st = hass.states.get(entity)
-            names = naming.names_from_states([] if st is None else [st])
+            names = naming.names_from_states([st])
             addressed = _person_name(hass, person) if home - {person} else ""
             message = rt.routine_sentence(entity, state, names, person_name=addressed)
             decision_id = _log_decision(
@@ -1340,7 +1347,10 @@ def _departure_actions(rt, eid, name, entry, today, clock, lead, who) -> list:
             "remind departure" if remind else "flag still-home",
             "recurring departure pattern", ref=f"entity:{eid}")
         actions.append({"type": "anticipation_presence", "urgency": "low", "message": message,
-                        "pattern_key": f"presence_depart:{eid}:{routine.key}", "offer": False,
+                        # The list row and its Stop: the half hour. Repeats and
+                        # habituation keep the minute, as before 9.6.1.
+                        "pattern_key": f"presence_depart:{eid}:{routine.slot}",
+                        "habit_key": f"presence_depart:{eid}:{routine.key}", "offer": False,
                         "decision_id": decision_id})
     return actions
 

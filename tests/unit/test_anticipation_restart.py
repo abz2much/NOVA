@@ -227,6 +227,7 @@ def test_other_anticipation_types_keep_once_per_day_across_restart(
     monkeypatch.setattr(idm, "_home_people", lambda hass: ["username"])
     monkeypatch.setattr(idm, "normalize", lambda n: n.strip().lower())
     monkeypatch.setattr(jc, "get", lambda k, d=None: d)
+    fake_hass.states.set("light.kitchen_light", "off")
 
     assert len(cog.predict_routine_start(fake_hass, now)) == 1
     cog._RECUR_ALERTED["dep:person.username"] = cog._local_day(now)
