@@ -1,3 +1,11 @@
+## [9.6.1] - 2026-12-08
+
+### Fixed
+- **Stop on a regular departure now sticks.** A departure was named by its usual time to the minute, and that time is an average that moves as days are added, so one habit made a new Routine alerts row every time it moved a minute (04:08, 04:09, 04:10, 04:11) and a stopped one came back. It is now named by its half hour (weekday 04:00). Reminders and their timing are unchanged.
+- **Stop on a calendar leave-time reminder covers every event with that name.** Each date of a weekly event, and each event's second reminder, was its own row, so stopping "Ballet" only stopped one date. Now there is one row per event name.
+- **No routine alert for a device Home Assistant no longer has.** A removed or renamed device could still be named in "you usually turn … on around now" until the next analysis cleared its routine.
+- **Patterns quiet for 14 days leave the Routine alerts list.** Stopped ones stay, so they can be restarted.
+
 ## [9.6.0] - 2026-12-08
 
 ### Changed

@@ -293,6 +293,28 @@ def test_an_unknown_choice_changes_nothing(path):
     assert path["cv"].set_choice("overdue:x", "mute_category") == "unknown"
 
 
+# ── a quiet pattern leaves the list (9.6.1) ─────────────────────────────────
+
+def _keys(cv):
+    return {p["pattern_key"] for p in cv.status()["patterns"]}
+
+
+@pytest.mark.parametrize("days_ago, listed", [(13.9, True), (14.1, False)])
+def test_a_pattern_quiet_for_14_days_leaves_the_list(path, days_ago, listed):
+    cv = path["cv"]
+    cv.record("k", "anticipation_overdue", "s", None, "m", cv.Verdict(True),
+              now=time.time() - days_ago * DAY)
+    assert ("k" in _keys(cv)) is listed
+
+
+def test_a_stopped_pattern_stays_listed_however_quiet(path):
+    cv = path["cv"]
+    cv.record("k", "anticipation_overdue", "s", None, "m", cv.Verdict(True),
+              now=time.time() - 40 * DAY)
+    cv.set_choice("k", "stop")
+    assert "k" in _keys(cv)
+
+
 def test_old_rows_are_pruned(path):
     cv = path["cv"]
     cv.record("k", "anticipation_overdue", "s", None, "m", cv.Verdict(True),

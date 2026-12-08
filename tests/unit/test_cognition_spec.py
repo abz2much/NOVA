@@ -448,7 +448,8 @@ async def test_a_later_leave_time_reminds_only_if_everyone_stayed(cog):
     assert out == [{"type": "anticipation_departure", "urgency": "low",
                     "message": "Lunch begins in about 20 minutes and everyone is still home. "
                                "If you're driving, it's time to leave.",
-                    "pattern_key": "depart:x:1", "offer": False, "decision_id": 77}]
+                    "pattern_key": "depart:Lunch", "habit_key": "depart:x:1",
+                    "offer": False, "decision_id": 77}]
     assert cog._departure_followups(hass, 0, now_dt, 5) == []
     assert cog._departure_followups(hass, 0, start, 5) == []
     assert "depart:x" not in cog._DEPART_STAGES

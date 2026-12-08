@@ -57,6 +57,9 @@ def house(load, monkeypatch, fake_hass):
     # A fresh once-a-day ledger for each test, put back afterwards.
     monkeypatch.setattr(cognition, "_RECUR_ALERTED", {})
     h = Household(cognition, fake_hass)
+    # The routine's device is in the house (9.6.1: none is said for a
+    # device Home Assistant no longer has).
+    fake_hass.states.set(LAMP, "off")
 
     def store_read(person=None, db_path=None):
         return h.rows

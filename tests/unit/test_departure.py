@@ -91,7 +91,10 @@ async def test_the_heads_up_once_it_is_time_to_leave(trip, monkeypatch):
         "type": "anticipation_departure", "urgency": "low",
         "message": f"Heads up — Dentist at {PLACE} begins in about 20 minutes; "
                    "you'll want to head out.",
-        "pattern_key": "depart:Dentist:202603101220", "offer": False, "decision_id": 501,
+        # One Routine alerts row per event name, so Stop covers every
+        # Dentist; repeats are still told apart per event (9.6.1).
+        "pattern_key": "depart:Dentist", "habit_key": "depart:Dentist:202603101220",
+        "offer": False, "decision_id": 501,
     }
     (record,) = trip.decisions
     assert record.kind == "anticipation_departure"
@@ -174,7 +177,8 @@ async def test_started_events_give_way_to_the_next(trip):
     trip.event_in(-5, title="Meeting")
     trip.event_in(20, title="Dentist")
     (alert,) = await trip.tick()
-    assert alert["pattern_key"].startswith("depart:Dentist:")
+    assert alert["pattern_key"] == "depart:Dentist"
+    assert alert["habit_key"].startswith("depart:Dentist:")
 
 
 async def test_only_the_nearest_due_event_alerts_per_tick(trip):

@@ -220,3 +220,12 @@ def test_upgrade_allowlist_matches_the_routine_rule(load):
     mirrored = {d: (None if s is None else frozenset(s))
                 for d, s in schema._PERSON_ROUTINE_STATES.items()}
     assert mirrored == routines.ROUTINE_DOMAINS
+
+
+def test_no_alert_for_a_device_home_assistant_no_longer_has(pa_mod, cog, alerts, tmp_path):
+    """9.6.1: a routine for a removed or renamed device never asks anyone to
+    turn something on that is not there."""
+    p = _detect(pa_mod, tmp_path, "a.db", "light.gone_lamp", "on", 15, 23)
+    pa = _analyzer(pa_mod, tmp_path)
+    assert pa._store_person_pattern(p)
+    assert alerts(cog, pa) == []

@@ -166,7 +166,15 @@ days with what happened and why.
 Open **Activity → Routine alerts** to see each pattern Nova learned, with
 its latest message and when it started.
 
-- **Stop** silences only that pattern and **Restart** brings it back.
+- **Stop** silences only that pattern and **Restart** brings it back. A
+  regular departure is one pattern per half hour (weekday 08:30), so a
+  usual time that moves by a minute stays the same pattern. A calendar
+  leave-time reminder is one pattern per event name: stopping "Ballet"
+  stops it for every Ballet event.
+- A pattern with no alert for 14 days (a device that was removed, an event
+  that ended) leaves the list. A stopped pattern stays, so you can restart
+  it.
+- No routine alert is given for a device Home Assistant no longer has.
 - When your last two phone ratings of one pattern are both Not helpful, the
   view asks whether to stop that pattern. **Keep it** leaves it on and asks
   again only after two more Not helpful ratings in a row. Nothing stops on

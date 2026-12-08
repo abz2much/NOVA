@@ -243,3 +243,30 @@ def test_restart_while_out_is_not_a_departure(cog, tmp_path):
     house.run(mon.replace(hour=14, minute=45), mon.replace(hour=17, minute=45),
               lambda d: [(15, 0, "home"), (17, 0, "not_home")])
     assert _depart_times(cog)[-1] == 17 * 3600
+
+
+# ── 9.6.1: one Routine alerts row per departure habit ───────────────────────
+
+def late_school_run(day):
+    return [(12, 10, "not_home"), (15, 0, "home")] if day.weekday() < 5 else []
+
+
+@pytest.mark.parametrize("hh, mm, slot", [
+    (8, 35, "weekday:08:30"), (8, 36, "weekday:08:30"), (4, 8, "weekday:04:00"),
+    (4, 11, "weekday:04:00"), (13, 43, "weekday:13:30"), (13, 45, "weekday:13:30"),
+    (12, 0, "weekday:12:00"), (23, 59, "weekday:23:30"),
+])
+def test_a_departure_is_named_by_its_half_hour(load, hh, mm, slot):
+    """The usual time is an average that moves a minute as days are added;
+    the half hour it falls in does not, so Stop keeps working."""
+    pr = load("cognitive.presence_routines")
+    assert pr.Departure("weekday", hh * 3600 + mm * 60, 0).slot == slot
+
+
+def test_the_reminder_row_is_the_half_hour_and_repeats_keep_the_minute(cog):
+    house = _learn(cog, late_school_run, days=28, entity="person.sam", name="Sam")
+    mon = MONDAY + dt.timedelta(days=28)
+    house.run(mon, mon.replace(hour=11, minute=55), late_school_run)
+    (action,) = cog.predict_presence(house.hass, mon.replace(hour=11, minute=55).timestamp())
+    assert action["pattern_key"] == "presence_depart:person.sam:weekday:12:00"
+    assert action["habit_key"] == "presence_depart:person.sam:weekday:12:10"
