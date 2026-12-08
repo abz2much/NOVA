@@ -156,30 +156,30 @@ Only in `/config/nova/config.json`:
 |---|---|
 | `cognition_threshold` | How important an event must be before Nova escalates it. |
 
-## The new path, in shadow
+## Routine alerts
 
-Nova is testing a separate path for convenience alerts. It starts with
-anticipation alerts: "usually has activity by now", routine start, departure
-reminder, comings and goings and heading home. For each one, the new path
-works out what it would do from the same alert and the same reading of the
-house, and sends nothing. The current path still decides and delivers.
+Anticipation alerts are convenience, not safety: "usually has activity by
+now", routine start, departure reminder, comings and goings and heading
+home. Each one goes through Nova's normal delivery once, and is kept for 90
+days with what happened and why.
 
-Open **Logs → Shadow** to see each pattern with how many verdicts agree, and
-the latest alerts with both verdicts (said or held) and their reasons side by
-side. The comparison is kept for 90 days.
+Open **Activity → Routine alerts** to see each pattern Nova learned, with
+its latest message and when it started.
 
-- A pattern can switch to the new path only after at least 14 days and 10
-  comparisons, and only when you press **Switch to new**. **Back to current**
-  undoes it.
+- **Stop** silences only that pattern and **Restart** brings it back.
 - When your last two phone ratings of one pattern are both Not helpful, the
-  view asks whether to stop that pattern. **Stop** silences only that pattern
-  and **Restart** brings it back. **Keep** leaves it on and asks again only
-  after two more Not helpful ratings in a row. Nothing stops on its own.
-- Safety and security alerts never go through the new path: anything
-  critical, intrusion, lockdown and freeze alerts, any alert about a lock, a
-  cover or the alarm, and the "less secure than usual" alert.
+  view asks whether to stop that pattern. **Keep it** leaves it on and asks
+  again only after two more Not helpful ratings in a row. Nothing stops on
+  its own.
+- Safety and security alerts are never on this list: anything critical,
+  intrusion, lockdown and freeze alerts, any alert about a lock, a cover or
+  the alarm, and the "less secure than usual" alert.
 - Ratings come only from the Helpful and Not helpful buttons on your phone,
   not from the Decisions view.
+
+Until 9.6.0 a second "new path" judged these alerts in shadow and could be
+switched on per pattern. It used the same rules as delivery, so it always
+agreed, and it was removed.
 
 ## See also
 

@@ -25,8 +25,8 @@ fault history and `nova.log`. Chats and the activity log go after 30 days.
 What you chose stays until you remove it: facts you stated or confirmed,
 links you confirmed, your documents, your face roster, mutes, approvals,
 repeating reminders, open goals, suggestions you installed or dismissed (so
-a dismissed one is never offered again) and convenience patterns you
-stopped or switched on.
+a dismissed one is never offered again) and routine alert patterns you
+stopped.
 
 ## What is stored, and where
 
@@ -105,8 +105,8 @@ bike" or "child's room adjacent_to hallway", in `knowledge.db`.
   feedback you gave. Each Observer alert decision leaves one short entry: the
   event, the reading it used, only the facts it relied on (who was home,
   asleep, quiet hours, with their source and time) and what delivery did. The
-  home's full state is never copied in. The Shadow comparison of anticipation
-  alerts is kept here for 90 days.
+  home's full state is never copied in. Routine alerts (anticipation alerts
+  and what happened to each) are kept here for 90 days.
 - Home's cards are built from live readings and kept in memory
   only. The reminders card uses `nova/get_reminders`, which sends only each
   reminder's label, time and whether it is due.
