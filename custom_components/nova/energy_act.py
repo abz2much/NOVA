@@ -44,7 +44,8 @@ _NAMES = {"ev_charger": "the car charger", "hot_water": "the hot water",
           "heat_pump": "the heat pump"}
 
 _SUN_DEFAULTS = {"hot_water_sun_c": 60.0, "heat_pump_step_c": 2.0, "heat_pump_sun_max_c": 23.0}
-_SUN_ACTIONS = ("sun_start", "sun_stop")
+_SUN_ACTIONS = ("sun_start", "sun_stop", "ev_charge", "ev_pause")
+_EV: dict = {"last": None}    # what the car's mode last did: charge | pause
 
 _HELD: dict[str, dict] = {}
 _SAID: set = set()
@@ -56,6 +57,7 @@ _APPROVED: set = set()
 
 def _reset() -> None:
     """Forget everything in memory (a restart; tests)."""
+    _EV["last"] = None
     for store in (_HELD, _SAID, _LET_GO, _SUN_LET_GO, _GAVE_UP, _APPROVED):
         store.clear()
 
@@ -313,6 +315,64 @@ async def _put_back(hass, kind: str) -> list[str]:
         for said in [k for k in _SAID if len(k) == 2 and k[0] == kind]:
             _SAID.discard(said)
     await _save(hass)
+    return lines
+
+
+async def set_charger(hass, device, want, agency: str) -> list[str]:
+    """Set the car charger to ``want`` (an energy_ev.EvWant; 0 A pauses).
+    A charger the peak has eased is left to the peak. A change under 1 A is
+    not sent. A line is said when it starts or pauses, not as the current
+    follows the sun."""
+    lines: list[str] = []
+    try:
+        if device is None or not device.entity_id or want is None:
+            return lines
+        if any(r.get("kind") == "ev_charger" for r in _HELD.values()):
+            return lines
+        extra = device.extra or {}
+        action = "ev_charge" if want.amps > 0 else "ev_pause"
+        what = (f"charge the car at {_amps(want.amps)}" if want.amps > 0
+                else "pause the car charger")
+        if agency == "advisory":
+            if ("ev_charger", action) not in _SAID:
+                _SAID.add(("ev_charger", action))
+                _SAID.discard(("ev_charger", "ev_pause" if want.amps > 0 else "ev_charge"))
+                lines.append(_say(f"Would {what}: {want.reason}."))
+            return lines
+        if agency not in ("opt_in", "autonomous"):
+            return lines
+        eid = device.entity_id
+        st = _readable(hass, eid)
+        if st is None:
+            return lines
+        switch = extra.get("switch") or ""
+        sw = _readable(hass, switch) if switch else None
+        amps_now = _num(st.state)
+        min_a = _num(extra.get("min_a"))
+        note = ""
+        if want.amps > 0:
+            if sw is not None and str(sw.state).lower() == "off":
+                await _send(hass, ["switch", "turn_on", {"entity_id": switch}], what)
+            if amps_now is None or abs(amps_now - want.amps) >= 1:
+                await _send(hass, ["number", "set_value", {"entity_id": eid, "value": want.amps}], what)
+        elif sw is not None:
+            if str(sw.state).lower() != "off":
+                await _send(hass, ["switch", "turn_off", {"entity_id": switch}], what)
+        elif min_a == 0:
+            if amps_now != 0:
+                await _send(hass, ["number", "set_value", {"entity_id": eid, "value": 0.0}], what)
+        else:
+            low = float(min_a or 6.0)
+            if amps_now is None or abs(amps_now - low) >= 1:
+                await _send(hass, ["number", "set_value", {"entity_id": eid, "value": low}], what)
+            note = f" It has no on/off switch, so it is set to its lowest, {_amps(low)}."
+        if _EV["last"] != action:
+            _EV["last"] = action
+            head = (f"Charging the car at {_amps(want.amps)}" if want.amps > 0
+                    else "Paused the car charger")
+            lines.append(_say(f"{head}: {want.reason}.{note}"))
+    except Exception as exc:  # noqa: BLE001
+        _LOGGER.warning("energy: setting the car charger failed: %s", exc)
     return lines
 
 

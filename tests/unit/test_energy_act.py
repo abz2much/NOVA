@@ -357,3 +357,62 @@ async def test_a_sun_run_is_put_back_after_a_restart(act, load, fake_hass):
     assert fake_hass.service_calls == [("water_heater", "set_temperature", {
         "entity_id": "water_heater.tank", "temperature": 50.0})]
     assert act.held() == {}
+
+
+# ── step 4: the car charger's modes ─────────────────────────────────────────
+
+def _ev(load, amps, reason="2.3 kW of spare sun"):
+    return load("energy_ev").EvWant(amps, reason)
+
+
+async def test_the_car_is_set_to_the_wanted_current_and_said_once(act, load, fake_hass):
+    fake_hass.states.set("switch.garage_charger_enabled", "off")
+    lines = await act.set_charger(fake_hass, _devices()["ev_charger"], _ev(load, 10.0), "autonomous")
+    assert fake_hass.service_calls == [
+        ("switch", "turn_on", {"entity_id": "switch.garage_charger_enabled"}),
+        ("number", "set_value", {"entity_id": "number.garage_charger_current", "value": 10.0})]
+    assert len(lines) == 1 and "10 A" in lines[0] and "spare sun" in lines[0]
+    fake_hass.states.set("switch.garage_charger_enabled", "on")
+    fake_hass.states.set("number.garage_charger_current", "10")
+    fake_hass.service_calls.clear()
+    again = await act.set_charger(fake_hass, _devices()["ev_charger"], _ev(load, 12.0), "autonomous")
+    assert fake_hass.service_calls == [
+        ("number", "set_value", {"entity_id": "number.garage_charger_current", "value": 12.0})]
+    assert again == []
+
+
+async def test_a_change_under_one_amp_is_not_sent(act, load, fake_hass):
+    fake_hass.states.set("number.garage_charger_current", "10")
+    await act.set_charger(fake_hass, _devices()["ev_charger"], _ev(load, 10.4), "autonomous")
+    assert fake_hass.service_calls == []
+
+
+async def test_pausing_the_car_turns_its_switch_off(act, load, fake_hass):
+    lines = await act.set_charger(fake_hass, _devices()["ev_charger"], _ev(load, 0.0, "waiting"),
+                                  "autonomous")
+    assert fake_hass.service_calls == [
+        ("switch", "turn_off", {"entity_id": "switch.garage_charger_enabled"})]
+    assert lines and lines[0].startswith("Paused the car charger")
+
+
+async def test_a_charger_without_a_switch_is_set_to_its_lowest_and_says_why(act, load, fake_hass):
+    dev = D("ev_charger", "number.garage_charger_current", "found", "",
+            {"switch": "", "plugged": "", "power": "", "min_a": 6, "max_a": 32})
+    lines = await act.set_charger(fake_hass, dev, _ev(load, 0.0), "autonomous")
+    assert fake_hass.service_calls == [
+        ("number", "set_value", {"entity_id": "number.garage_charger_current", "value": 6.0})]
+    assert "no on/off switch" in lines[0]
+
+
+async def test_tell_me_only_says_what_it_would_do_with_the_car(act, load, fake_hass):
+    first = await act.set_charger(fake_hass, _devices()["ev_charger"], _ev(load, 10.0), "advisory")
+    again = await act.set_charger(fake_hass, _devices()["ev_charger"], _ev(load, 11.0), "advisory")
+    assert fake_hass.service_calls == [] and again == []
+    assert first[0].startswith("Would charge the car at 10 A")
+
+
+async def test_a_car_eased_at_the_peak_is_left_to_the_peak(act, load, fake_hass):
+    await act.apply(fake_hass, [_want(load, "ev_charger", "set_current", 10.0)], "autonomous", _devices())
+    fake_hass.service_calls.clear()
+    await act.set_charger(fake_hass, _devices()["ev_charger"], _ev(load, 16.0), "autonomous")
+    assert fake_hass.service_calls == []
