@@ -325,8 +325,8 @@ each message goes to the activity log. A few of the rules:
 - With exactly one person home, Nova uses their own form of address. With
   nobody or several people home, it drops the address rather than guessing.
 - An appliance finishing is only announced from real evidence: the
-  appliance's own job state sensor, or one you set up yourself on the Energy
-  page. Guesses from power use help Nova learn but never speak. A status
+  appliance's own job state sensor. Guesses from power use help Nova learn
+  but never speak. A status
   sensor already sitting at "done" when Nova starts is ignored; only a
   change Nova saw happen is announced.
 - "Around this time, X is usually Y" never nags you back towards a less

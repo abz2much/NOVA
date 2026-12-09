@@ -26,7 +26,6 @@ def am(load, fake_hass, monkeypatch):
     mon = mod._MON
     for attr, value in (("hass", fake_hass), ("config", {}), ("entry", None),
                         ("sensors", {}), ("natives", {}), ("delta", None),
-                        ("profile", []), ("disagg", []), ("claimed", set()),
                         ("unsub", None), ("unsub_settle", None), ("running", False)):
         monkeypatch.setattr(mon, attr, value)
     yield mod
@@ -163,7 +162,7 @@ def _event(am, eid, new, unit=None, old=None):
     })
 
 
-def _sensor(am, eid="sensor.washer_power", atype=None, method="declared_entity",
+def _sensor(am, eid="sensor.washer_power", atype=None, method="explicit_config",
             friendly="Washer", **kw):
     return am._SensorState(entity_id=eid, friendly_name=friendly,
                            appliance=atype or am.ApplianceType.WASHER,
@@ -209,7 +208,7 @@ def test_the_settle_recheck_runs_every_thirty_seconds(am):
 def test_monitor_state_starts_empty_and_has_no_guessing_switches(am):
     s = am._MonitorState()
     assert s.running is False and s.sensors == {} and s.natives == {}
-    assert s.delta is None and s.profile == [] and s.disagg == [] and s.claimed == set()
+    assert s.delta is None and not hasattr(s, "profile")
     assert s.entry is None and s.hass is None
     assert not hasattr(s, "power_guessing") and not hasattr(s, "announce_unknown")
 
@@ -232,13 +231,6 @@ def test_names_are_classified_most_specific_keyword_first(am, eid, fname, expect
     assert got == (am.ApplianceType[expected] if expected else None)
 
 
-@pytest.mark.parametrize("text,expected", [
-    ("dishwasher", "DISHWASHER"), (" Dryer ", "DRYER"), ("tumble_dryer", "DRYER"),
-    ("microwave oven", "MICROWAVE"), ("oven", "OVEN"), ("washer", "WASHER"),
-    ("appliance", "GENERIC"), ("", "GENERIC"), (None, "GENERIC"), ("kettle", "GENERIC"),
-])
-def test_declared_type_strings_map_to_a_type(am, text, expected):
-    assert am._type_to_appliance(text) == am.ApplianceType[expected]
 
 
 @pytest.mark.parametrize("watts,expected", [
@@ -259,84 +251,24 @@ def test_peak_power_fingerprints(am, watts, expected):
 
 # ── the declared appliance profile ──────────────────────────────────────────
 
-def test_profile_entries_are_normalised(am):
-    out = am._normalize_profile({"appliance_profile": [
-        {"name": "  Washer ", "type": " Washer ", "entity": " sensor.washer_power ", "watts": "500"},
-        {"name": "Kettle"},
-        {"name": "Bad watts", "watts": "lots"},
-        {"name": "", "watts": 100},
-        "not a dict",
-        {"type": "dryer"},
-    ]})
-    assert out == [
-        {"name": "Washer", "type": "washer", "entity": "sensor.washer_power",
-         "watts": 500.0, "learned_w": 500.0, "observed_n": 0},
-        {"name": "Kettle", "type": "appliance", "entity": "", "watts": 0.0,
-         "learned_w": 0.0, "observed_n": 0},
-        {"name": "Bad watts", "type": "appliance", "entity": "", "watts": 0.0,
-         "learned_w": 0.0, "observed_n": 0},
-    ]
 
 
-@pytest.mark.parametrize("raw,names", [
-    ('[{"name": "Dryer", "watts": 4200}]', ["Dryer"]),
-    ("", []), ("   ", []), ("{not json", []), ('{"name": "x"}', []), (None, []),
-])
-def test_profile_accepts_a_json_string(am, raw, names):
-    cfg = {} if raw is None else {"appliance_profile": raw}
-    assert [a["name"] for a in am._normalize_profile(cfg)] == names
 
 
-def _decl(name, watts, type_="appliance"):
-    return {"name": name, "type": type_, "entity": "", "watts": float(watts),
-            "learned_w": float(watts), "observed_n": 0}
 
 
-def test_a_load_matches_the_closest_declared_appliance(am):
-    am._MON.disagg = [_decl("Dryer", 4000), _decl("Kettle", 2000)]
-    best, err, ambiguous = am._match_declared(3800)
-    assert best["name"] == "Dryer" and err == pytest.approx(0.05) and ambiguous is False
 
 
-def test_small_appliances_get_a_250_watt_window(am):
-    am._MON.disagg = [_decl("Fan heater", 300)]
-    assert am._match_declared(540)[0]["name"] == "Fan heater"   # 80% off, inside 250 W
-    assert am._match_declared(560)[0] is None
 
 
-def test_a_load_matching_nothing_returns_none(am):
-    am._MON.disagg = [_decl("Dryer", 4000), _decl("No watts", 0)]
-    assert am._match_declared(900) == (None, None, False)
 
 
-def test_two_close_candidates_are_ambiguous(am):
-    am._MON.disagg = [_decl("A", 1000), _decl("B", 1050)]
-    best, _err, ambiguous = am._match_declared(1020)
-    assert best["name"] == "A" and ambiguous is True
 
 
-def test_a_load_already_explained_by_a_running_claimed_sensor_matches_nothing(am):
-    am._MON.disagg = [_decl("Dryer", 4000)]
-    s = _sensor(am, "sensor.dryer_power", am.ApplianceType.DRYER)
-    s.phase, s.peak_power, s.last_power = "running", 4100.0, 3900.0
-    am._MON.sensors[s.entity_id] = s
-    am._MON.claimed = {s.entity_id}
-    assert am._match_declared(4000) == (None, None, False)
-    am._MON.claimed = set()                     # not claimed: no longer explains it
-    assert am._match_declared(4000)[0]["name"] == "Dryer"
 
 
-def test_learning_moves_the_wattage_toward_a_confident_observation(am):
-    ap = _decl("Dryer", 4000)
-    am._learn_watts(ap, 4500, ambiguous=False)
-    assert ap["learned_w"] == 4100.0 and ap["observed_n"] == 1
 
 
-@pytest.mark.parametrize("observed,ambiguous", [(4500, True), (5100, False), (0, False), (-5, False)])
-def test_learning_ignores_ambiguous_or_far_off_observations(am, observed, ambiguous):
-    ap = _decl("Dryer", 4000)
-    am._learn_watts(ap, observed, ambiguous=ambiguous)
-    assert ap["learned_w"] == 4000.0 and ap["observed_n"] == 0
 
 
 # ── the per-sensor state machine ────────────────────────────────────────────
@@ -671,8 +603,8 @@ def test_a_jump_without_a_profile_is_fingerprinted(am, meter):
     (did, d), = meter.active_deltas.items()
     assert did == "delta_1"
     assert d["delta_w"] == pytest.approx(1900) and d["peak_w"] == 2500
-    assert d["appliance_guess"] == "dryer" and d["matched"] is None
-    assert d["announced"] is False and d["ambiguous"] is False and d["reason"]
+    assert d["appliance_guess"] == "dryer"
+    assert d["announced"] is False and d["reason"]
 
 
 def test_a_mid_range_jump_without_a_profile_is_guessed_a_washer(am, meter):
@@ -681,21 +613,8 @@ def test_a_mid_range_jump_without_a_profile_is_guessed_a_washer(am, meter):
     assert d["delta_w"] == pytest.approx(285) and d["appliance_guess"] == "washer"
 
 
-def test_a_jump_matching_a_declared_appliance_is_named(am, meter):
-    am._MON.profile = [_decl("Kettle", 1900, "appliance")]
-    am._MON.disagg = list(am._MON.profile)
-    _feed(am, *([500.0] * 19), 2500)
-    (d,) = meter.active_deltas.values()
-    assert d["appliance_guess"] == "Kettle" and d["matched"] is am._MON.disagg[0]
-    assert "Kettle" in d["reason"]
 
 
-def test_a_jump_matching_nothing_declared_is_unknown(am, meter):
-    am._MON.profile = [_decl("Dryer", 4500)]
-    am._MON.disagg = list(am._MON.profile)
-    _feed(am, *([500.0] * 19), 2500)
-    (d,) = meter.active_deltas.values()
-    assert d["appliance_guess"] == "unknown" and d["matched"] is None
 
 
 def test_a_similar_jump_is_not_tracked_twice_and_raises_the_peak(am, meter):
@@ -717,20 +636,6 @@ def _age(meter, seconds):
         d["start_time"] = time.time() - seconds
 
 
-def test_a_matched_load_that_ends_is_announced_by_name_and_learned(am, meter, scheduled):
-    ap = _decl("Kettle", 1900, "kettle")
-    am._MON.profile = [ap]
-    am._MON.disagg = [ap]
-    _feed(am, *([500.0] * 19), 2500)
-    _age(meter, 31)
-    _feed(am, 550)
-    assert meter.active_deltas == {}
-    (synth, label), = scheduled
-    assert label == "Kettle" and synth.friendly_name == "Kettle"
-    assert synth.entity_id == "sensor.home_power"
-    assert synth.discovery_method == "whole_home_match:1900W"
-    assert synth.appliance == am.ApplianceType.GENERIC and synth.peak_power == 2500
-    assert ap["observed_n"] == 1 and ap["learned_w"] == pytest.approx(1900.0)
 
 
 def test_a_load_that_ends_within_thirty_seconds_is_held(am, meter, scheduled):
@@ -750,13 +655,6 @@ def test_a_load_still_drawing_is_not_ended(am, meter, scheduled):
     assert len(meter.active_deltas) == 1 and scheduled == []
 
 
-def test_an_unmatched_load_with_a_profile_is_dropped_silently(am, meter, scheduled):
-    am._MON.profile = [_decl("Dryer", 4500)]
-    am._MON.disagg = list(am._MON.profile)
-    _feed(am, *([500.0] * 19), 2500)
-    _age(meter, 31)
-    _feed(am, 500)
-    assert meter.active_deltas == {} and scheduled == []
 
 
 def test_a_fingerprinted_load_without_a_profile_is_passed_on_as_a_guess(am, meter, scheduled):
@@ -793,7 +691,7 @@ def test_a_load_older_than_four_hours_is_forgotten(am, meter, scheduled):
 async def test_a_trusted_completion_is_delivered_with_the_appliance_request(
         am, delivered, honorific):
     am._MON.config = {"notify_service": "notify.phone"}
-    s = _sensor(am, "sensor.dryer_power", am.ApplianceType.DRYER, "declared_entity",
+    s = _sensor(am, "sensor.dryer_power", am.ApplianceType.DRYER, "explicit_config",
                 friendly="Dryer", peak_power=3000.0)
     assert await am._announce_done(s, "dryer") is None
     (req,) = delivered
@@ -806,8 +704,7 @@ async def test_a_trusted_completion_is_delivered_with_the_appliance_request(
     assert req.speakers == () and req.quiet_ok is False and req.phone_only is False
 
 
-@pytest.mark.parametrize("method", ["native_status", "declared_entity", "explicit_config",
-                                    "whole_home_match:420W", "native_status_extra"])
+@pytest.mark.parametrize("method", ["native_status", "explicit_config", "native_status_extra"])
 async def test_trusted_provenances_speak(am, delivered, honorific, method):
     await am._announce_done(_sensor(am, method=method), "washer")
     assert len(delivered) == 1
@@ -1023,14 +920,8 @@ def test_no_whole_home_meter(am, fake_hass):
 
 # ── live settings ───────────────────────────────────────────────────────────
 
-def test_live_settings_without_an_owner_are_empty(am):
-    assert am._live_runtime_config() == {}
 
 
-def test_live_settings_come_from_the_owner_runtime(am, fake_hass):
-    live = {"appliance_profile": [{"name": "Dryer"}]}
-    am._MON.entry = _install_nova_runtime(fake_hass, live)
-    assert am._live_runtime_config() is live
 
 
 # ── start / stop / status ───────────────────────────────────────────────────
@@ -1058,9 +949,8 @@ async def test_start_follows_the_picked_meter(am, fake_hass, timers, listens, no
 
 
 async def test_start_with_nothing_to_watch_does_not_run(am, fake_hass, timers, listens, no_persisted):
-    await am.start(fake_hass, {"appliance_profile": [{"name": "Kettle", "watts": 2000}]})
+    await am.start(fake_hass, {})
     assert am.is_running() is False and listens == [] and timers == []
-    assert [a["name"] for a in am._MON.profile] == ["Kettle"]
 
 
 async def test_start_watches_power_sensors_with_a_settle_timer(
@@ -1126,77 +1016,14 @@ async def test_starting_again_stops_the_previous_run(am, fake_hass, timers, list
     assert len(listens) == 2 and am.is_running()
 
 
-async def test_the_live_profile_wins_over_the_saved_one(am, fake_hass, timers, listens, no_persisted):
-    no_persisted["cfg"] = {"appliance_profile": [{"name": "Saved", "watts": 100}]}
-    entry = _install_nova_runtime(fake_hass, {"appliance_profile": '[{"name": "Live", "watts": 900}]'})
-    cfg = {"appliance_profile": [{"name": "Boot", "watts": 1}], "honorific": "sir"}
-    await am.start(fake_hass, cfg, entry=entry)
-    assert [a["name"] for a in am._MON.profile] == ["Live"]
-    assert am._MON.config["appliance_profile"] == '[{"name": "Live", "watts": 900}]'
-    assert am._MON.config["honorific"] == "sir"
-    assert cfg["appliance_profile"] == [{"name": "Boot", "watts": 1}]     # caller's dict untouched
 
 
-async def test_the_saved_profile_is_used_when_the_live_one_is_absent(
-        am, fake_hass, timers, listens, no_persisted):
-    no_persisted["cfg"] = {"appliance_profile": [{"name": "Saved", "watts": 100}]}
-    await am.start(fake_hass, {"appliance_profile": [{"name": "Boot", "watts": 1}]})
-    assert [a["name"] for a in am._MON.profile] == ["Saved"]
 
 
-async def test_the_boot_profile_is_the_last_resort(am, fake_hass, timers, listens, load, monkeypatch):
-    def _broken():
-        raise OSError("disk")
-    monkeypatch.setattr(load("nova_config"), "get_all", _broken)
-    await am.start(fake_hass, {"appliance_profile": [{"name": "Boot", "watts": 1}]})
-    assert [a["name"] for a in am._MON.profile] == ["Boot"]
 
 
-async def test_the_saved_config_is_read_in_the_executor(am, fake_hass, timers, listens,
-                                                         load, monkeypatch):
-    jobs = []
-    real = fake_hass.async_add_executor_job
-
-    async def _job(func, *args):
-        jobs.append(func)
-        return await real(func, *args)
-    monkeypatch.setattr(fake_hass, "async_add_executor_job", _job)
-    monkeypatch.setattr(load("nova_config"), "get_all", lambda: {})
-    await am.start(fake_hass, {})
-    assert load("nova_config").get_all in jobs
-    assert len(jobs) >= 4       # saved config + three discovery passes
 
 
-async def test_declared_appliances_are_wired_by_kind(am, fake_hass, timers, listens, no_persisted):
-    # "total" keeps discovery off it, so the declared mapping is what adds it
-    _power(fake_hass, "sensor.plug_9_total_power", "0", friendly_name="Plug 9")
-    fake_hass.states.set("binary_sensor.tumble_done", "off")
-    fake_hass.states.set("select.lg_job_state", "idle")    # a domain discovery never scans
-    await am.start(fake_hass, {"appliance_profile": [
-        {"name": "Dryer", "type": "dryer", "entity": "sensor.plug_9_total_power", "watts": 0},
-        {"name": "Tumble", "type": "dryer", "entity": "binary_sensor.tumble_done"},
-        {"name": "Washer", "type": "washer", "entity": "select.lg_job_state"},
-        {"name": "Missing", "type": "washer", "entity": "sensor.not_there_power"},
-        {"name": "Kettle", "type": "appliance", "watts": 2000},
-        {"name": "Toaster"},
-    ]})
-    s = am._MON.sensors["sensor.plug_9_total_power"]
-    assert s.discovery_method == "declared_entity" and s.appliance == am.ApplianceType.DRYER
-    assert s.friendly_name == "Plug 9" and s.identified is True
-    tumble = am._MON.natives["binary_sensor.tumble_done"]
-    assert tumble.trigger_states == frozenset({"on"}) and tumble.device_name == "Tumble"
-    assert tumble.appliance == am.ApplianceType.DRYER and tumble.last_state == "off"
-    washer = am._MON.natives["select.lg_job_state"]
-    assert "finish" in washer.trigger_states and washer.device_name == "Washer"
-    assert washer.last_state == "idle" and washer.seeded is True
-    # a declared entity with no state yet is taken for a completion entity
-    missing = am._MON.natives["sensor.not_there_power"]
-    assert missing.trigger_states == frozenset({"on"}) and missing.last_state == ""
-    assert "sensor.not_there_power" not in am._MON.sensors
-    assert am._MON.claimed == {"sensor.plug_9_total_power", "binary_sensor.tumble_done",
-                               "select.lg_job_state", "sensor.not_there_power"}
-    assert [a["name"] for a in am._MON.disagg] == ["Kettle"]
-    assert am.status()["profile"][-1]["mode"] == "declared"
 
 
 async def test_explicit_sensors_from_config(am, fake_hass, timers, listens, no_persisted):
@@ -1233,7 +1060,7 @@ async def test_start_discovers_with_the_current_exclusions(am, fake_hass, timers
 
 
 def test_status_when_idle(am):
-    assert am.status() == {"running": False, "profile": [], "sensors": {},
+    assert am.status() == {"running": False, "sensors": {},
                            "native_appliances": {}, "whole_home_delta": None}
 
 
@@ -1245,24 +1072,15 @@ async def test_status_shape(am, fake_hass, timers, listens, no_persisted, regist
     _power(fake_hass, "sensor.washer_power", "0", friendly_name="Washer Power")
     _power(fake_hass, "sensor.main_power", "450")
     fake_hass.states.set("sensor.dryer_job_state", "Drying")
-    await am.start(fake_hass, {"appliance_profile": [
-        {"name": "Washer", "type": "washer", "entity": "sensor.washer_power"},
-        {"name": "Kettle", "watts": 1999.6},
-    ]})
+    await am.start(fake_hass, {})
     am._MON.delta.active_deltas["delta_1"] = {
         "start_time": time.time() - 65, "delta_w": 2000.0, "peak_w": 2450.0,
         "appliance_guess": "Kettle"}
     st = am.status()
     assert st["running"] is True
-    assert st["profile"] == [
-        {"name": "Washer", "type": "washer", "entity": "sensor.washer_power", "watts": 0.0,
-         "learned_w": 0, "observed_n": 0, "mode": "entity"},
-        {"name": "Kettle", "type": "appliance", "entity": "", "watts": 1999.6,
-         "learned_w": 2000, "observed_n": 0, "mode": "disaggregation"},
-    ]
     w = st["sensors"]["sensor.washer_power"]
     assert w == {"appliance": "washer", "phase": "idle", "power_w": 0.0, "peak_w": 0.0,
-                 "friendly_name": "Washer Power", "discovery": "declared_entity",
+                 "friendly_name": "Washer Power", "discovery": "keyword",
                  "identified": True, "siblings": [f"switch.s{i}" for i in range(5)]}
     assert st["native_appliances"]["sensor.dryer_job_state"] == {
         "appliance": "dryer", "device_name": "sensor.dryer_job_state",
@@ -1278,16 +1096,6 @@ async def test_status_shape(am, fake_hass, timers, listens, no_persisted, regist
 
 # ── 8.49.22 regressions ─────────────────────────────────────────────────────
 
-async def test_a_declared_entity_already_found_by_keyword_is_announced(
-        am, fake_hass, timers, listens, no_persisted, delivered, honorific):
-    """Bug 1: the declaration must win over discovery's untrusted guess."""
-    _power(fake_hass, "sensor.washer_power", "0", friendly_name="Washer Power")
-    await am.start(fake_hass, {"appliance_profile": [
-        {"name": "Washer", "type": "washer", "entity": "sensor.washer_power"}]})
-    s = am._MON.sensors["sensor.washer_power"]
-    assert s.discovery_method == "declared_entity" and s.identified is True
-    await am._announce_done(s, "washer")
-    assert len(delivered) == 1
 
 
 async def test_a_cycle_under_way_when_the_monitor_starts_is_announced(
@@ -1304,40 +1112,6 @@ async def test_a_cycle_under_way_when_the_monitor_starts_is_announced(
     assert _settle(am, washer) == "washer"
 
 
-def test_the_whole_home_meter_sees_overlapping_loads_and_heater_pauses(
-        am, meter, scheduled):
-    """Bug 3: a kettle during a dryer cycle is seen, and a washer heater
-    switching off mid-cycle is not a finish."""
-    dryer, kettle, washer = (_decl("Dryer", 2400, "dryer"), _decl("Kettle", 2000, "kettle"),
-                             _decl("Washer", 2000, "washer"))
-    am._MON.profile = [dryer, kettle]
-    am._MON.disagg = [dryer, kettle]
-    _feed(am, *([500.0] * 19), 3000)           # dryer: ~2375 W over the baseline
-    _age(meter, 60)
-    _feed(am, 5000)                            # kettle on top: a 2000 W step
-    assert sorted(d["appliance_guess"] for d in meter.active_deltas.values()) == [
-        "Dryer", "Kettle"]
-    _age(meter, 60)
-    _feed(am, 3000)                            # kettle off, dryer still on
-    assert [label for _s, label in scheduled] == ["Kettle"]
-    assert [d["appliance_guess"] for d in meter.active_deltas.values()] == ["Dryer"]
-
-    meter.active_deltas.clear()
-    scheduled.clear()
-    am._MON.profile = [washer]
-    am._MON.disagg = [washer]
-    _feed(am, 2600)                            # washer heater on
-    _age(meter, 60)
-    _feed(am, 650)                             # heater off: a pause, not a finish
-    assert scheduled == [] and len(meter.active_deltas) == 1
-    _feed(am, 2600)                            # heater back on: the same cycle
-    (d,) = meter.active_deltas.values()
-    assert "ended_at" not in d
-    _feed(am, 650)
-    d["ended_at"] -= am._CYCLE_PAUSE_S + 1
-    _feed(am, 640)                             # off for the whole pause: finished
-    assert [label for _s, label in scheduled] == ["Washer"]
-    assert meter.active_deltas == {}
 
 
 async def test_the_whole_home_meter_is_not_also_an_appliance(
@@ -1392,3 +1166,23 @@ def test_appliance_type_values_and_order(am):
     assert (t.label, t.run_threshold, t.idle_threshold, t.sustained_seconds,
             t.settle_seconds) == ("oven", 500, 20, 180, 120)
     assert all(type(v) is int for t in am.ApplianceType for v in t.value[1:])
+
+
+# ── the Appliances list is gone (energy control, step 1) ───────────────────
+
+async def test_a_saved_appliance_list_is_ignored(am, fake_hass, timers, listens, no_persisted):
+    # An old saved list names a sensor and a whole-home kettle; neither is used.
+    _power(fake_hass, "sensor.plug_9_total_power", "0", friendly_name="Plug 9")
+    fake_hass.states.set("sensor.home_consumption", "500", device_class="power",
+                         unit_of_measurement="W", friendly_name="Home Consumption")
+    no_persisted["cfg"] = {"appliance_profile": [{"name": "Kettle", "watts": 1900}]}
+    await am.start(fake_hass, {"appliance_profile": [
+        {"name": "Dryer", "type": "dryer", "entity": "sensor.plug_9_total_power"},
+        {"name": "Kettle", "watts": 1900}]})
+    assert "sensor.plug_9_total_power" not in am._MON.sensors
+    _feed(am, *([500.0] * 19), 2500)
+    (d,) = am._MON.delta.active_deltas.values()
+    assert d["appliance_guess"] != "Kettle"
+    assert "profile" not in am.status()
+    await am.stop()
+

@@ -1,9 +1,8 @@
   // ─── Energy ───────────────────────────────────────────────────────────
-  // Energy Management, Solar and Appliances on one tab. Energy status is
+  // Energy Management and Solar on one tab. Energy status is
   // fetched on every entry to the tab, after set_agency and on Refresh. It
   // is not polled. A fetch redraws only #energyStatusBody, never the whole
-  // tab: a full _render() would wire the tab again, fetch again and loop,
-  // and it would wipe an appliance row that has not been saved yet. Solar
+  // tab: a full _render() would wire the tab again, fetch again and loop. Solar
   // comes from this._solar, which _fetchLiveData already refreshes.
   //
   // The Live panel polls nova/energy_flow every 5 seconds, only while this
@@ -20,7 +19,7 @@
               <dd class="energy-tile-w">—</dd>
               <dd class="energy-tile-state"></dd>
             </div>`;
-    // 9.1.0: Today beside Battery, Outlook beside Appliances, the settings last.
+    // Today beside Battery, Outlook full width, the settings last.
     return `
         <div class="panel" id="energyLivePanel">
           <div class="panel-head">
@@ -79,7 +78,6 @@
         </div>
         </div>
 
-        <div class="place-pair">
         <div class="panel" id="energyOutlookPanel" hidden>
           <div class="panel-head">
             <div class="panel-title">Outlook</div>
@@ -105,13 +103,6 @@
           <ul class="outlook-advice" id="outlookAdvice" hidden></ul>
           <div class="outlook-line" id="outlookWindow" hidden></div>
           <div class="outlook-learned" id="outlookLearned" hidden></div>
-        </div>
-        <div class="panel">
-          <div class="panel-head">
-            <div class="panel-title">Appliances</div>
-          </div>
-          ${this._appliancesCardBody()}
-        </div>
         </div>
 
         <div class="panel">
@@ -274,108 +265,6 @@
     }
   }
 
-  // Appliances — batch-edit-then-save, like Classic (see nova-panel.js's own
-  // #appliance-save comment): rows are added/removed/edited locally and only
-  // written on "Save appliances", so this deliberately does NOT go through
-  // _saveSetting/_render on every keystroke — that would wipe an unsaved,
-  // just-added row.
-  _applianceTypes() {
-    return ["washer", "dryer", "dishwasher", "oven", "microwave", "appliance"];
-  }
-
-  _applianceEntityOptions(selected) {
-    const states = this._hass?.states || {};
-    const cands = [];
-    Object.keys(states).forEach(eid => {
-      const s = states[eid];
-      const dom = eid.split(".")[0];
-      const dc = (s.attributes && s.attributes.device_class) || "";
-      const unit = ((s.attributes && s.attributes.unit_of_measurement) || "").toLowerCase();
-      const isPower = dc === "power" || dc === "energy" || unit === "w" || unit === "kw";
-      const isStatus = (dom === "binary_sensor" || dom === "sensor") &&
-        /(washer|dryer|dishwash|laundry|appliance|run_complete|cycle_complete|job_state|machine_state)/i.test(eid);
-      if (isPower || isStatus) cands.push(eid);
-    });
-    cands.sort();
-    if (selected && !cands.includes(selected)) cands.unshift(selected);
-    return [["", "— no entity (use watts) —"], ...cands.map(eid => {
-      const fn = (states[eid] && states[eid].attributes && states[eid].attributes.friendly_name) || eid;
-      return [eid, fn];
-    })];
-  }
-
-  _applianceRowHtml(a) {
-    const t = a.type || "appliance";
-    return `
-      <div class="new-appliance-row">
-        <label class="field"><span>Name (e.g. Washer)</span><input class="new-appliance-name cfg-field" type="text" value="${this._esc(a.name || "")}"></label>
-        <label class="field"><span>Type</span><select class="new-appliance-type cfg-field">${this._optSelect(this._applianceTypes().map(x => [x, x]), t)}</select></label>
-        <label class="field"><span>Entity</span><select class="new-appliance-entity cfg-field">${this._optSelect(this._applianceEntityOptions(a.entity || ""), a.entity || "")}</select></label>
-        <label class="field"><span>watts</span><input class="new-appliance-watts cfg-field cfg-num" type="number" min="0" step="10" value="${a.watts || ""}"></label>
-        <button class="new-appliance-remove mode-chip" title="Remove appliance" aria-label="Remove appliance">✕</button>
-      </div>`;
-  }
-
-  _appliancesCardBody() {
-    const cfg = this._data()?.config || {};
-    const prof = cfg.appliance_profile || [];
-    const rows = prof.map(a => this._applianceRowHtml(a)).join("")
-      || `<div class="stub-body">No appliances declared yet. Nova still tracks unidentified power sensors in the background, but only a declared or native appliance ever announces a finished cycle.</div>`;
-    return `
-      <div class="stub-body">Tell Nova which appliances exist so it names cycles correctly instead of guessing from the whole-home meter. Map a dedicated power or status entity when one exists; otherwise set typical running watts.</div>
-      <div class="new-appliance-list" id="newApplianceList">${rows}</div>
-      <div class="mode-grid">
-        <button class="mode-chip" id="newApplianceAdd">+ Add appliance</button>
-        <button class="mode-chip mode-chip-on" id="newApplianceSave">Save appliances</button>
-      </div>`;
-  }
-
-  _wireAppliances() {
-    const root = this.shadowRoot;
-    const apList = root.getElementById("newApplianceList");
-    const apAdd = root.getElementById("newApplianceAdd");
-    const apSave = root.getElementById("newApplianceSave");
-    if (apAdd && apList) {
-      apAdd.addEventListener("click", () => {
-        const empty = apList.querySelector(".stub-body");
-        if (empty) empty.remove();
-        const tmp = document.createElement("div");
-        this._setHtml(tmp, this._applianceRowHtml({ name: "", type: "appliance", entity: "", watts: "" }));
-        const row = tmp.firstElementChild;
-        if (row) apList.appendChild(row);
-      });
-    }
-    if (apList) {
-      apList.addEventListener("click", (e) => {
-        const rm = e.target.closest(".new-appliance-remove");
-        if (rm) {
-          e.preventDefault();
-          rm.closest(".new-appliance-row")?.remove();
-        }
-      });
-    }
-    if (apSave) {
-      apSave.addEventListener("click", async () => {
-        const rows = Array.from(root.querySelectorAll(".new-appliance-row"));
-        const out = [];
-        rows.forEach(r => {
-          const name = (r.querySelector(".new-appliance-name")?.value || "").trim();
-          if (!name) return;
-          out.push({
-            name,
-            type: r.querySelector(".new-appliance-type")?.value || "appliance",
-            entity: r.querySelector(".new-appliance-entity")?.value || "",
-            watts: parseFloat(r.querySelector(".new-appliance-watts")?.value || "0") || 0,
-          });
-        });
-        await this._rawSaveConfig("appliance_profile", JSON.stringify(out));
-        try { await this._hass.callWS({ type: "nova/reload_appliances" }); } catch (err) { this._fail(err, "appliance reload"); }
-        await this._fetchLiveData();
-        if (this._shows("energy")) this._render();
-      });
-    }
-  }
-
   _wireEnergy() {
     const root = this.shadowRoot;
     root.getElementById("energyRefresh")?.addEventListener("click", () => this._fetchEnergyStatus());
@@ -421,7 +310,6 @@
         await this._saveSetting("energy_peak_watts", watts);
       });
     }
-    this._wireAppliances();
     this._renderSolarPanel();
     if (this._energy) this._renderEnergyStatus();
     this._fetchEnergyStatus();

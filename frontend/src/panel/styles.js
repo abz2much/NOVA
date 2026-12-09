@@ -474,19 +474,6 @@ ${this._phoneBarCss(".wrap.narrow ")}
         background:var(--surface-2);border:1px solid var(--line-soft);color:var(--ink);
         font-family:var(--font-body);font-size:var(--t-sm);border-radius:var(--r-ctl)}
       .cred-input:focus{border-color:var(--gold)}
-      .new-appliance-list{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
-      .new-appliance-row{display:grid;grid-template-columns:1.1fr .9fr 1.3fr 72px auto;gap:6px;align-items:end}
-      /* After the rule above, so a phone gets two columns: the name on its own row. */
-      @media (max-width:640px){
-        .new-appliance-row{grid-template-columns:1fr 1fr}
-        .new-appliance-row > .field:first-child{grid-column:1 / -1}
-      }
-      .new-appliance-row input,.new-appliance-row select{background:var(--surface-2);border:1px solid var(--line-soft);
-        color:var(--ink);font-family:var(--font-body);font-size:var(--t-cap);padding:5px 7px;border-radius:var(--r-ctl);min-width:0;width:100%;box-sizing:border-box}
-      .new-appliance-row input:focus,.new-appliance-row select:focus{border-color:var(--gold)}
-      .new-appliance-remove{flex:none;width:26px;height:26px;padding:0;font-size:var(--t-cap);color:var(--bad-ink);
-        border:1px solid color-mix(in srgb,var(--bad-strong) 30%,transparent);background:transparent;border-radius:var(--r-ctl);cursor:pointer}
-      .new-appliance-remove:hover{border-color:var(--bad-strong);background:color-mix(in srgb,var(--bad-strong) 8%,transparent)}
       .new-pl-chip{display:inline-flex;align-items:center;gap:5px;font-family:var(--font-body);font-size:var(--t-cap);
         padding:5px 8px;border-radius:var(--r-ctl);border:1px solid var(--line-soft);background:var(--surface-2);color:var(--ink-dim)}
       .new-pl-del,.new-excl-ent-del,.new-excl-dom-del,.new-excl-lab-del,.new-dep-cal-del,.new-mem-forget{background:none;border:none;color:var(--ink-faint);cursor:pointer;font-size:var(--t-sm);padding:0}

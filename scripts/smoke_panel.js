@@ -2952,49 +2952,17 @@ if (require.main === module) setTimeout(async () => {
       })()],
   );
 
-  // Appliances: batch-edit-then-save, like Classic and AI Models — add a
-  // row, fill it in, Save persists the WHOLE list as one JSON array plus a
-  // nova/reload_appliances call, without wiping the row mid-edit (the
-  // reason this card deliberately avoids _saveSetting's auto-render).
-  checks.push(
-    ["energy tab: Appliances panel is real with the declared row present",
-      (() => {
-        const ac = energyPanel("Appliances");
-        return !!ac && !ac.querySelector(".stub-tag")
-          && ac.querySelectorAll(".new-appliance-row").length === 1
-          && ac.querySelector(".new-appliance-name")?.value === "Dryer";
-      })()],
-  );
-  // Regression guard: the dead "Announce unidentified loads" toggle (backed
-  // by appliance_announce_unknown, which the announce chokepoint no longer
-  // reads at all) was removed rather than left as a control with no effect.
-  checks.push(["energy tab: Appliances panel no longer has the dead 'Announce unidentified loads' toggle",
-    (() => {
-      const ac = energyPanel("Appliances");
-      return !!ac && !ac.querySelector("#newApplianceUnknown")
-        && !/loads matching no declared appliance/.test(ac.textContent || "");
-    })()],
-  );
-  const applianceAddBtn = sRoot.getElementById("newApplianceAdd");
-  applianceAddBtn.click();
-  const newRows = sRoot.querySelectorAll(".new-appliance-row");
-  checks.push(["energy tab: Appliances + Add appliance inserts a new row without wiping the existing one",
-    newRows.length === 2 && newRows[0].querySelector(".new-appliance-name").value === "Dryer"]);
-  newRows[1].querySelector(".new-appliance-name").value = "Oven";
-  newRows[1].querySelector(".new-appliance-watts").value = "3000";
+  // The Appliances list is gone (energy control): no card, no add or save.
+  checks.push(["energy: there is no Appliances card",
+    !energyPanel("Appliances") && !sRoot.getElementById("newApplianceList")
+    && !/Add appliance/.test(sRoot.getElementById("placeMain")?.textContent || "")]);
 
-  // Changing the agency redraws only the status box: the unsaved Oven row
-  // above must survive it.
+  // Changing the agency redraws only the status box.
   const autonomousChip = sRoot.querySelector('.mode-chip[data-agency="autonomous"]');
   autonomousChip.click();
   await new Promise(r => setTimeout(r, 20));
   checks.push(["energy tab: Energy Management agency change reflects live via nova/energy",
     elNew.shadowRoot.querySelector('.mode-chip[data-agency="autonomous"]')?.classList.contains("mode-chip-on")]);
-  checks.push(["energy tab: set_agency updates the chips without wiping an unsaved appliance row",
-    elNew.shadowRoot === sRoot
-    && sRoot.querySelectorAll(".new-appliance-row").length === 2
-    && sRoot.querySelectorAll(".new-appliance-name")[1]?.value === "Oven"]);
-
   // Fetching energy status must never call _render(): on this tab that
   // would loop (render, wire, fetch, render) and wipe unsaved rows.
   {
@@ -3006,16 +2974,9 @@ if (require.main === module) setTimeout(async () => {
     await new Promise(r => setTimeout(r, 20));
     elNew._render = realRender;
     checks.push(["energy tab: fetching energy status does not trigger a full re-render",
-      renders === 0 && /9\.2 kW/.test(sRoot.getElementById("energyStatusBody")?.textContent || "")
-      && sRoot.querySelectorAll(".new-appliance-name")[1]?.value === "Oven"]);
+      renders === 0 && /9\.2 kW/.test(sRoot.getElementById("energyStatusBody")?.textContent || "")]);
   }
 
-  const applianceSaveBtn = sRoot.getElementById("newApplianceSave");
-  applianceSaveBtn.click();
-  await new Promise(r => setTimeout(r, 20));
-  checks.push(["energy tab: Appliances Save persists the whole list as one JSON array",
-    _updateConfigCalls.some(c => c.key === "appliance_profile"
-      && c.value === JSON.stringify([{ name: "Dryer", type: "dryer", entity: "", watts: 4200 }, { name: "Oven", type: "appliance", entity: "", watts: 3000 }]))]);
   sRoot = elNew.shadowRoot;
 
   // Peak threshold: shown in kW from nova/energy's peak_watts, saved in
@@ -3356,8 +3317,8 @@ if (require.main === module) setTimeout(async () => {
     // at most once a minute on the same single timer.
     {
       const titles = Array.from(sRoot.querySelectorAll(".panel > .panel-head .panel-title")).map(t => t.textContent);
-      checks.push(["energy tab: panel order is Live, Today, Battery, Outlook, Appliances, Energy Management (9.1.0)",
-        titles.join(",") === "Live,Today,Battery,Outlook,Appliances,Energy Management"]);
+      checks.push(["energy tab: panel order is Live, Today, Battery, Outlook, Energy Management",
+        titles.join(",") === "Live,Today,Battery,Outlook,Energy Management"]);
     }
     const todayText = (k) => sRoot.querySelector(`#energyToday .energy-tile[data-today="${k}"] .energy-tile-w`)?.textContent;
     _todayResp = _todayFull;
@@ -6006,11 +5967,6 @@ if (require.main === module) setTimeout(async () => {
     const hero = R.querySelector(".hero"), welcome = R.getElementById("onboardingMount");
     checks.push(["layout: the head comes before the welcome card, so a phone shows it first",
       !!hero && !!welcome && !!(hero.compareDocumentPosition(welcome) & window.Node.DOCUMENT_POSITION_FOLLOWING)]);
-    const phoneRows = mediaRuleAt("(max-width:640px)", ".new-appliance-row");
-    const baseRows = css.search(/\n\s*\.new-appliance-row\{display:grid/);
-    checks.push(["phone: appliance rows stack instead of five squeezed columns",
-      /grid-template-columns:1fr 1fr/.test(phoneRows.body) && baseRows >= 0 && phoneRows.at > baseRows]);
-
     // Activity, Routine alerts (one path since 9.6.0): each pattern has its
     // own row (title, message at full width, small stats) and one Stop or
     // Restart button. Nothing about a second path or switching is left.
@@ -7246,12 +7202,12 @@ if (require.main === module) setTimeout(async () => {
       checks.push(["9.1 security: Faces and Residents side by side",
         !!pairOf(panelByTitle("Faces")) && pairOf(panelByTitle("Faces")) === pairOf(panelByTitle("Residents"))]);
       E._goPlace("energy");
-      const energyOrder = titles().filter(t => ["Live", "Today", "Battery", "Outlook", "Appliances", "Energy Management"].includes(t));
-      checks.push([`9.1 energy: Live, Today, Battery, Outlook, Appliances, then Energy Management (${energyOrder.join(",")})`,
-        energyOrder.join() === "Live,Today,Battery,Outlook,Appliances,Energy Management"]);
-      checks.push(["9.1 energy: Today beside Battery, Outlook beside Appliances",
+      const energyOrder = titles().filter(t => ["Live", "Today", "Battery", "Outlook", "Energy Management"].includes(t));
+      checks.push([`9.1 energy: Live, Today, Battery, Outlook, then Energy Management (${energyOrder.join(",")})`,
+        energyOrder.join() === "Live,Today,Battery,Outlook,Energy Management"]);
+      checks.push(["9.1 energy: Today beside Battery, Outlook full width",
         !!pairOf(panelByTitle("Today")) && pairOf(panelByTitle("Today")) === pairOf(panelByTitle("Battery"))
-        && !!pairOf(panelByTitle("Outlook")) && pairOf(panelByTitle("Outlook")) === pairOf(panelByTitle("Appliances"))]);
+        && !pairOf(panelByTitle("Outlook"))]);
       E._goPlace("knowledge");
       const auto = R.getElementById("knowAutomations");
       checks.push(["9.1 knowledge: Goals beside the automation lists",

@@ -19,8 +19,6 @@ it needs, what it learns, and what it will not do.
   energy stored, and roughly how long until empty or full.
 - **Energy Management.** Whole home power, the peak threshold, how much say
   Nova has over high draw loads, and optional cost sensors.
-- **Appliances.** The appliances Nova should know by name, so it can announce
-  a finished cycle.
 
 Home also shows an energy card (solar made today, live solar
 power, battery, sold to grid and home used) after you ask Nova about energy,

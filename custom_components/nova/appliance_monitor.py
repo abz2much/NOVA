@@ -9,12 +9,13 @@ proactive delivery path (delivery.async_deliver). Three sources feed it:
   cycles whose sensor has stopped reporting;
 * native completion entities (an appliance's own "run completed" or "job
   state" entity);
-* a whole-home meter, whose sudden rises and drops are matched against the
-  user's declared appliance wattages.
+* a whole-home meter, whose sudden rises and drops are fingerprinted by
+  size and logged.
 
-Only a trusted provenance is ever announced: native, user-declared or
-explicitly configured, or a whole-home load matched to a declared
-appliance. Everything else is tracked and logged but stays silent.
+Only a trusted provenance is ever announced: native, or explicitly
+configured. Everything else is tracked and logged but stays silent. The
+declared Appliances list was removed with energy control; a saved one is
+ignored.
 
 Nothing is persisted here: all state lives in _MON and is lost on restart.
 Nova modules are imported lazily, inside the functions that need them.
@@ -144,10 +145,6 @@ _DELTA_SUSTAIN_S = 30.0
 _WINDOW = 20
 _DELTA_TIMEOUT_S = 14400.0
 _SAME_LOAD_W = 300.0
-# A declared washer, dryer or dishwasher pauses mid-cycle (a heater switching
-# off, the drum resting), so its load must stay off this long to be finished.
-_CYCLE_PAUSE_S = 600.0
-_PAUSING_TYPES = frozenset({"WASHER", "DRYER", "DISHWASHER"})
 
 # Loads Nova must never call "done" (always on, or a safety concern).
 _NEVER_ANNOUNCE = (
@@ -159,8 +156,7 @@ _NEVER_ANNOUNCE = (
 _NEVER_ANNOUNCE_TOKENS = frozenset({"ac", "a/c"})
 
 # Discovery methods whose completions may be spoken.
-_TRUSTED_METHODS = ("native_status", "declared_entity", "explicit_config",
-                    "whole_home_match")
+_TRUSTED_METHODS = ("native_status", "explicit_config")
 
 
 # ── state ───────────────────────────────────────────────────────────────────
@@ -222,9 +218,6 @@ class _MonitorState:
         self.sensors: dict[str, _SensorState] = {}
         self.natives: dict[str, _NativeAppliance] = {}
         self.delta: Optional[_DeltaTracker] = None
-        self.profile: list = []
-        self.disagg: list = []
-        self.claimed: set = set()
         self.unsub: Any = None
         self.unsub_settle: Any = None
         self.running: bool = False
@@ -253,101 +246,6 @@ def _fingerprint_from_power(peak_w: float) -> Optional[tuple[ApplianceType, str]
     if peak_w > 6000:
         return ApplianceType.OVEN, f"very high draw, typical of an oven ({peak_w:.0f}W)"
     return None
-
-
-def _type_to_appliance(type_str: Optional[str]) -> ApplianceType:
-    """A declared type string as an ApplianceType (GENERIC when unknown)."""
-    s = (type_str or "").strip().lower()
-    if s:
-        for word, atype in sorted(_KEYWORDS, key=lambda kw: -len(kw[0])):
-            if word == s or word in s:
-                return atype
-    for atype in ApplianceType:
-        if atype.label == s:
-            return atype
-    return ApplianceType.GENERIC
-
-
-def _as_watts(value: Any) -> float:
-    try:
-        return float(value)
-    except (TypeError, ValueError):
-        return 0.0
-
-
-def _normalize_profile(config: dict) -> list[dict]:
-    """The declared appliance profile as clean dicts."""
-    raw = config.get("appliance_profile")
-    if isinstance(raw, str):
-        if not raw.strip():
-            return []
-        import json
-        try:
-            raw = json.loads(raw)
-        except (ValueError, TypeError):
-            return []
-    if not isinstance(raw, list):
-        return []
-    out: list[dict] = []
-    for item in raw:
-        if not isinstance(item, dict):
-            continue
-        name = str(item.get("name") or "").strip()
-        if not name:
-            continue
-        watts = _as_watts(item.get("watts"))
-        out.append({
-            "name": name,
-            "type": str(item.get("type") or "appliance").strip().lower(),
-            "entity": str(item.get("entity") or "").strip(),
-            "watts": watts,
-            "learned_w": watts,
-            "observed_n": 0,
-        })
-    return out
-
-
-def _claimed_running_near(delta_w: float) -> bool:
-    """True when a running, user-claimed power sensor already explains a load."""
-    for eid in _MON.claimed:
-        sensor = _MON.sensors.get(eid)
-        if sensor is None or sensor.phase != "running":
-            continue
-        ref = max(sensor.peak_power, sensor.last_power)
-        if ref > 0 and abs(delta_w - ref) / max(ref, 1) <= 0.5:
-            return True
-    return False
-
-
-def _match_declared(delta_w: float) -> tuple[Optional[dict], Optional[float], bool]:
-    """The declared appliance closest to a whole-home load, if one is close."""
-    if _claimed_running_near(delta_w):
-        return None, None, False
-    candidates: list[tuple[float, dict]] = []
-    for ap in _MON.disagg:
-        w = ap.get("learned_w") or ap.get("watts")
-        if not w or w <= 0:
-            continue
-        err = abs(delta_w - w) / w
-        if err <= max(0.35, 250.0 / w):
-            candidates.append((err, ap))
-    if not candidates:
-        return None, None, False
-    candidates.sort(key=lambda c: c[0])
-    best_err, best = candidates[0]
-    ambiguous = len(candidates) > 1 and (candidates[1][0] - best_err) < 0.10
-    return best, best_err, ambiguous
-
-
-def _learn_watts(ap: dict, observed_w: float, ambiguous: bool) -> None:
-    """Nudge a declared appliance's wattage toward a confident observation."""
-    if ambiguous or observed_w <= 0:
-        return
-    base = ap.get("learned_w") or ap.get("watts") or observed_w
-    if abs(observed_w - base) / base > 0.25:
-        return
-    ap["learned_w"] = round(0.8 * base + 0.2 * observed_w, 1)
-    ap["observed_n"] = ap.get("observed_n", 0) + 1
 
 
 def _is_never_announce(appliance: ApplianceType, label: str, friendly: str) -> bool:
@@ -635,48 +533,21 @@ def _settle_tick(_now: Any = None) -> None:
 # ── whole-home delta tracking ───────────────────────────────────────────────
 
 def _new_delta(tracker: _DeltaTracker, reading: float, diff: float) -> None:
-    matched: Optional[dict] = None
-    ambiguous = False
-    if _MON.profile:
-        best, _err, ambiguous = _match_declared(diff)
-        if best is not None:
-            matched = best
-            guess = best["name"]
-            w = best.get("learned_w") or best.get("watts") or 0
-            reason = f"matches declared {best['name']} (~{w:.0f}W)"
-        else:
-            guess, reason = "unknown", "no declared appliance matches"
+    fp = _fingerprint_from_power(diff)
+    if fp is not None:
+        guess, reason = fp[0].label, fp[1]
     else:
-        fp = _fingerprint_from_power(diff)
-        if fp is not None:
-            guess, reason = fp[0].label, fp[1]
-        else:
-            guess, reason = "unknown", "no fingerprint matches"
+        guess, reason = "unknown", "no fingerprint matches"
     did = tracker.next_id()
     tracker.active_deltas[did] = dict(
         delta_w=diff, peak_w=reading, start_time=time.time(),
-        appliance_guess=guess, matched=matched, ambiguous=ambiguous,
-        reason=reason, announced=False,
+        appliance_guess=guess, reason=reason, announced=False,
     )
     _LOGGER.debug("Whole-home load %s: +%.0fW (%s: %s)", did, diff, guess, reason)
 
 
 def _end_delta(tracker: _DeltaTracker, did: str, d: dict) -> None:
     delta_w = d["delta_w"]
-    matched = d.get("matched")
-    if matched is not None:
-        _learn_watts(matched, delta_w, d.get("ambiguous", False))
-        synth = _SensorState(
-            entity_id=tracker.entity_id, friendly_name=matched["name"],
-            appliance=_type_to_appliance(matched.get("type")),
-            discovery_method=f"whole_home_match:{delta_w:.0f}W",
-            peak_power=d["peak_w"])
-        _schedule(synth, matched["name"])
-        return
-    if _MON.profile:
-        _LOGGER.info("Whole-home load %s ended (%.0fW) matching no declared "
-                     "appliance; not announced", did, delta_w)
-        return
     guess = d.get("appliance_guess", "unknown")
     if guess == "unknown":
         return
@@ -687,15 +558,6 @@ def _end_delta(tracker: _DeltaTracker, did: str, d: dict) -> None:
         appliance=atype, discovery_method=f"whole_home_delta:{delta_w:.0f}W",
         peak_power=d["peak_w"])
     _schedule(synth, atype.label)
-
-
-def _pause_s(d: dict) -> float:
-    """How long a load must stay off before it counts as finished."""
-    matched = d.get("matched")
-    if matched is None:
-        return 0.0
-    atype = _type_to_appliance(matched.get("type"))
-    return _CYCLE_PAUSE_S if atype.name in _PAUSING_TYPES else 0.0
 
 
 def _process_delta(power_w: float) -> None:
@@ -763,7 +625,7 @@ def _process_delta(power_w: float) -> None:
             continue
         if ended_at != now and power_w - _level() >= _DROP_W:
             d.pop("ended_at", None)          # its draw came back: same cycle
-        elif now - ended_at >= _pause_s(d):
+        else:
             d["announced"] = True
             tracker.active_deltas.pop(did, None)
             _end_delta(tracker, did, d)
@@ -880,34 +742,7 @@ async def _announce_done(sensor: _SensorState, appliance_label: str) -> None:
     ))
 
 
-# ── live settings ───────────────────────────────────────────────────────────
-
-def _live_runtime_config() -> dict:
-    """The owner entry's live runtime_config ({} without an entry)."""
-    entry = _MON.entry
-    if entry is None:
-        return {}
-    from .runtime import lifecycle_runtime_config
-    return lifecycle_runtime_config(entry)
-
-
 # ── start / stop ────────────────────────────────────────────────────────────
-
-async def _resolve_config(hass: HomeAssistant, config: dict) -> dict:
-    """A copy of config whose appliance_profile follows live > saved > given."""
-    resolved = dict(config)
-    live = _live_runtime_config()
-    try:
-        from . import nova_config
-        saved = await hass.async_add_executor_job(nova_config.get_all)
-    except Exception:  # noqa: BLE001 - the saved file is optional here
-        saved = None
-    if live.get("appliance_profile") is not None:
-        resolved["appliance_profile"] = live["appliance_profile"]
-    elif isinstance(saved, dict) and saved.get("appliance_profile") is not None:
-        resolved["appliance_profile"] = saved["appliance_profile"]
-    return resolved
-
 
 def _drop_superseded_sensors(hass: HomeAssistant) -> None:
     """A native completion entity beats a power sensor on the same device."""
@@ -942,41 +777,6 @@ def _add_explicit_sensors(hass: HomeAssistant) -> None:
             identified=atype != ApplianceType.GENERIC)
 
 
-def _wire_profile(hass: HomeAssistant) -> None:
-    """Attach each declared appliance to its entity, or to the meter."""
-    _MON.profile = _normalize_profile(_MON.config)
-    _MON.claimed = set()
-    _MON.disagg = []
-    for ap in _MON.profile:
-        eid = ap["entity"]
-        if not eid:
-            if ap["watts"] > 0:
-                _MON.disagg.append(ap)
-            continue
-        _MON.claimed.add(eid)
-        atype = _type_to_appliance(ap["type"])
-        state = hass.states.get(eid)
-        if state is not None and _looks_like_power(state):
-            found = _MON.sensors.get(eid)
-            if found is None:
-                _MON.sensors[eid] = _SensorState(
-                    entity_id=eid,
-                    friendly_name=_friendly(state) or eid or ap["name"],
-                    appliance=atype, discovery_method="declared_entity")
-            else:
-                # The user's declaration outranks discovery's guess.
-                found.discovery_method = "declared_entity"
-                found.identified = True
-                if atype != ApplianceType.GENERIC:
-                    found.appliance = atype
-        elif eid not in _MON.natives:
-            pattern = _native_pattern(eid.lower())
-            _MON.natives[eid] = _seeded(_NativeAppliance(
-                entity_id=eid, device_name=ap["name"], appliance=atype,
-                trigger_states=pattern[1] if pattern else _DONE_ON,
-                last_state=str(state.state).lower() if state is not None else ""))
-
-
 def _seed_running_sensors(hass: HomeAssistant) -> None:
     """A sensor already drawing a running load when the monitor starts is
     mid-cycle (Nova restarted, or appliances were saved), so its cycle is
@@ -999,7 +799,7 @@ async def start(hass: HomeAssistant, config: dict, entry: Any = None) -> None:
         await stop()
     _MON.hass = hass
     _MON.entry = entry
-    _MON.config = await _resolve_config(hass, config)
+    _MON.config = dict(config)
 
     from .entity_filter import exclusion_snapshot
     _MON.sensors = await hass.async_add_executor_job(
@@ -1015,7 +815,6 @@ async def start(hass: HomeAssistant, config: dict, entry: Any = None) -> None:
         _MON.sensors.pop(_MON.delta.entity_id, None)
     _drop_superseded_sensors(hass)
     _add_explicit_sensors(hass)
-    _wire_profile(hass)
     _seed_running_sensors(hass)
 
     if not _MON.sensors and not _MON.natives and _MON.delta is None:
@@ -1032,9 +831,9 @@ async def start(hass: HomeAssistant, config: dict, entry: Any = None) -> None:
         _MON.unsub_settle = async_track_time_interval(
             hass, callback(_settle_tick), timedelta(seconds=SETTLE_CHECK_SECONDS))
     _LOGGER.info("Appliance monitor running: %d power sensor(s), %d completion "
-                 "entit(ies), whole-home meter %s, %d declared appliance(s)",
+                 "entit(ies), whole-home meter %s",
                  len(_MON.sensors), len(_MON.natives),
-                 _MON.delta.entity_id if _MON.delta else "none", len(_MON.profile))
+                 _MON.delta.entity_id if _MON.delta else "none")
 
 
 async def stop() -> None:
@@ -1060,19 +859,6 @@ def is_running() -> bool:
 def status() -> dict:
     """What the monitor is watching, for the panel and diagnostics."""
     now = time.time()
-    profile = []
-    for ap in _MON.profile:
-        watts = ap.get("watts") or 0
-        profile.append({
-            "name": ap.get("name"),
-            "type": ap.get("type"),
-            "entity": ap.get("entity"),
-            "watts": ap.get("watts"),
-            "learned_w": round(ap.get("learned_w") or ap.get("watts") or 0),
-            "observed_n": ap.get("observed_n"),
-            "mode": ("entity" if ap.get("entity")
-                     else "disaggregation" if watts > 0 else "declared"),
-        })
     sensors = {}
     for eid, s in _MON.sensors.items():
         sensors[eid] = dict(
@@ -1111,7 +897,6 @@ def status() -> dict:
         }
     return {
         "running": _MON.running,
-        "profile": profile,
         "sensors": sensors,
         "native_appliances": natives,
         "whole_home_delta": whole_home,
