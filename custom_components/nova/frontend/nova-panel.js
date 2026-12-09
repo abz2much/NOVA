@@ -2960,6 +2960,14 @@ class NovaPanel extends HTMLElement {
           <div class="stub-body">When there is spare sun, Nova gives it out from the top of this list. Only devices set to Run on spare sun take part.</div>
           <div id="energySunOrder"><div class="stub-body">Loading…</div></div>
         </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <div class="panel-title">Home battery</div>
+          </div>
+          <div class="stub-body">Follow the outlook: Nova charges the battery from the grid in the cheap window before a dull day, and holds it for the expensive hours. It starts Off.</div>
+          <div id="energyBattery"><div class="stub-body">Loading…</div></div>
+        </div>
     `;
   }
 
@@ -3103,6 +3111,8 @@ class NovaPanel extends HTMLElement {
       held: this._tHtml("Eased by Nova until the peak passes."),
       sun_running: this._tHtml("Running on spare sun."),
       sun_waiting: this._tHtml("Run on spare sun: Nova starts it when the spare sun covers what it draws."),
+      ev_charging: this._tHtml("Charging the car for its mode."),
+      ev_waiting: this._tHtml("Waiting: Nova charges the car when its mode says so."),
       ready: this._tHtml("Peak only: Nova eases it when the house goes over the peak."),
       off: this._tHtml("Off: Nova never touches it."),
     }[d.now] || "";
@@ -3119,7 +3129,9 @@ class NovaPanel extends HTMLElement {
       const key = keys[d.kind];
       const saved = cfg[key] || "";
       const sunKind = d.kind === "hot_water" || d.kind === "heat_pump";
-      const modes = [["off", "Off"], ["peak", "Peak only"]].concat(sunKind ? [["sun", "Run on spare sun"]] : []);
+      const modes = [["off", "Off"], ["peak", "Peak only"]].concat(sunKind
+        ? [["sun", "Run on spare sun"], ["sun_battery", "Run on spare sun, battery may help"]]
+        : [["ev_sun", "Sun"], ["ev_cheap", "Sun + cheap hours"], ["ev_now", "Now"]]);
       const chips = modes.map(([mode, label]) =>
         `<button class="mode-chip ${d.mode === mode ? "mode-chip-on" : ""}" data-device-kind="${d.kind}" data-device-mode="${mode}">${label}</button>`).join("");
       const num = (label, k, fallback, min, max, step) => `
@@ -3145,10 +3157,25 @@ class NovaPanel extends HTMLElement {
         + num("Run at least (hours a day)", `energy_${d.kind}_run_min_h`, 0, 0, 24, 0.5)
         + num("Run at most (hours a day, 0 for no limit)", `energy_${d.kind}_run_max_h`, 0, 0, 24, 0.5)
         + sel("Finish overnight from", `energy_${d.kind}_overnight`,
-          [["off", this._tx("Off")], ["cheap", this._tx("Cheap hours")]]);
+          [["off", this._tx("Off")], ["cheap", this._tx("Cheap hours")], ["battery", this._tx("Battery")]]);
+      const helpOn = cfg.energy_ev_battery_help !== false && cfg.energy_ev_battery_help !== "false";
+      const carRows = `
+          <div class="cfg-row">
+            <label>Charge by</label>
+            <input class="cfg-field" type="time" data-cfg-key="energy_ev_charge_by" value="${this._esc(String(cfg.energy_ev_charge_by || "07:00"))}">
+          </div>
+          <div class="cfg-row">
+            <label>Battery may help the car</label>
+            <button class="toggle-btn ${helpOn ? "on" : "off"}" data-cfg-key="energy_ev_battery_help" data-cfg-val="${helpOn ? "false" : "true"}">${helpOn ? "ON" : "OFF"}</button>
+          </div>`;
       const coldRow = {
         ev_charger: pick("On/off switch", "energy_ev_switch_entity", "ev_switch")
-          + pick("Plugged-in sensor", "energy_ev_plugged_entity", "ev_plugged"),
+          + pick("Plugged-in sensor", "energy_ev_plugged_entity", "ev_plugged")
+          + num("At least (kWh this plug-in, 0 for none)", "energy_ev_at_least_kwh", 0, 0, 200, 1)
+          + num("Up to (kWh this plug-in, 0 for no limit)", "energy_ev_up_to_kwh", 0, 0, 200, 1)
+          + carRows
+          + num("Lowest current (A)", "energy_ev_min_a", 6, 0, 16, 1)
+          + num("Highest current (A, 0 for the charger's own)", "energy_ev_max_a", 0, 0, 80, 1),
         hot_water: num("Never colder than (°C)", "energy_hot_water_min_c", 48, 30, 75, 1),
         heat_pump: num("Lower by (°C)", "energy_heat_pump_step_c", 2, 0.5, 5, 0.5)
           + num("Never lower than (°C)", "energy_heat_pump_floor_c", 16, 10, 25, 0.5),
@@ -3196,9 +3223,79 @@ class NovaPanel extends HTMLElement {
     }).join("");
     return `${rows}
         <div class="cfg-row">
+          <label>Battery helps only above (%)</label>
+          <input class="cfg-field cfg-num" type="number" data-cfg-key="energy_battery_buffer_pct" min="0" max="100" step="5" value="${this._esc(String(cfg.energy_battery_buffer_pct ?? 50))}">
+        </div>
+        <div class="cfg-row">
+          <label>Spare sun before the battery helps (W)</label>
+          <input class="cfg-field cfg-num" type="number" data-cfg-key="energy_battery_help_gate_w" min="0" max="10000" step="100" value="${this._esc(String(cfg.energy_battery_help_gate_w ?? 1200))}">
+        </div>
+        <div class="cfg-row">
           <label>Battery fills first below (%)</label>
           <input class="cfg-field cfg-num" type="number" data-cfg-key="energy_battery_floor_pct" min="0" max="100" step="5" value="${this._esc(String(cfg.energy_battery_floor_pct ?? 30))}">
         </div>`;
+  }
+
+  // The home battery: Off or Follow the outlook, its mode select (found or
+  // picked) and which of its options means Normal, Charge from the grid
+  // and Hold. Every setting is on the page.
+  _homeBatteryHtml() {
+    const cfg = this._data()?.config || {};
+    const b = (this._energy || {}).battery || {};
+    const states = this._hass?.states || {};
+    const mode = cfg.energy_battery_mode || b.mode || "off";
+    const chips = [["off", "Off"], ["outlook", "Follow the outlook"]].map(([m, label]) =>
+      `<button class="mode-chip ${mode === m ? "mode-chip-on" : ""}" data-battery-mode="${m}">${label}</button>`).join("");
+    const picked = cfg.energy_battery_select_entity || "";
+    const selects = Object.keys(states).filter(e => e.startsWith("select.")).sort()
+      .map(e => [e, (states[e].attributes || {}).friendly_name ? `${states[e].attributes.friendly_name} (${e})` : e]);
+    if (picked && !selects.some(([v]) => v === picked)) selects.unshift([picked, this._t("{entity} (not found)", { entity: picked })]);
+    const using = picked || b.entity_id || "";
+    const options = ((states[using] || {}).attributes || {}).options || [];
+    const opt = (label, key) => {
+      const saved = cfg[key] || "";
+      const list = [["", this._tx("Not set")]].concat(options.map(o => [o, o]));
+      if (saved && !options.includes(saved)) list.push([saved, this._t("{entity} (not found)", { entity: saved })]);
+      return `
+        <div class="cfg-row">
+          <label>${label}</label>
+          <select class="cfg-field" data-cfg-key="${key}">${this._optSelect(list, saved)}</select>
+        </div>`;
+    };
+    const now = {
+      off: this._tHtml("Off: Nova never touches the battery."),
+      missing: this._tHtml("No battery mode select found. Pick one above."),
+      normal: this._tHtml("Following the outlook: nothing planned now."),
+      charge: this._tHtml("Charging from the grid in the cheap window."),
+      hold: this._tHtml("Holding the charge for the expensive hours."),
+    }[b.now] || "";
+    const found = using ? `<div class="stub-body">${picked
+      ? this._tHtml("In use: {entity} (picked)", { entity: this._esc(using) })
+      : this._tHtml("In use: {entity} (found)", { entity: this._esc(using) })}</div>` : "";
+    return `
+        <div class="mode-grid">${chips}</div>
+        <div class="cfg-row">
+          <label>Battery mode control</label>
+          <select class="cfg-field" data-cfg-key="energy_battery_select_entity">${this._optSelect([["", this._tx("Find it for me")]].concat(selects), picked)}</select>
+        </div>
+        ${found}
+        ${opt("Normal option", "energy_battery_option_normal")}
+        ${opt("Charge from the grid option", "energy_battery_option_charge")}
+        ${opt("Hold option", "energy_battery_option_hold")}
+        <div class="stub-body">${now}</div>`;
+  }
+
+  _renderHomeBattery() {
+    const box = this.shadowRoot?.getElementById("energyBattery");
+    if (!box || !this._energy) return;
+    this._setHtml(box, this._homeBatteryHtml());
+    this._localizeDOM(box);
+    box.querySelectorAll(".mode-chip[data-battery-mode]").forEach(btn => {
+      btn.addEventListener("click", () => this._saveSetting("energy_battery_mode", btn.getAttribute("data-battery-mode")));
+    });
+    box.querySelectorAll("select.cfg-field[data-cfg-key]").forEach(sel => {
+      sel.addEventListener("change", () => this._saveSetting(sel.getAttribute("data-cfg-key"), sel.value));
+    });
   }
 
   _renderEnergySunOrder() {
@@ -3238,6 +3335,7 @@ class NovaPanel extends HTMLElement {
     this._setHtml(box, this._energyDevicesHtml());
     this._localizeDOM(box);
     this._renderEnergySunOrder();
+    this._renderHomeBattery();
     box.querySelectorAll("select.cfg-field[data-cfg-key]").forEach(sel => {
       sel.addEventListener("change", async () => {
         await this._saveSetting(sel.getAttribute("data-cfg-key"), sel.value);
@@ -3246,9 +3344,13 @@ class NovaPanel extends HTMLElement {
     });
     box.querySelectorAll("input.cfg-field[data-cfg-key]").forEach(inp => {
       inp.addEventListener("change", async () => {
-        const value = inp.value === "" ? null : Number(inp.value);
+        const value = inp.type === "time" ? inp.value : (inp.value === "" ? null : Number(inp.value));
         await this._saveSetting(inp.getAttribute("data-cfg-key"), value);
       });
+    });
+    box.querySelectorAll(".toggle-btn[data-cfg-key]").forEach(btn => {
+      btn.addEventListener("click", () =>
+        this._saveSetting(btn.getAttribute("data-cfg-key"), btn.getAttribute("data-cfg-val") === "true"));
     });
     box.querySelectorAll(".mode-chip[data-device-mode]").forEach(btn => {
       btn.addEventListener("click", async () => {

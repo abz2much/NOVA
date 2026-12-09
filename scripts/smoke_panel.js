@@ -307,7 +307,8 @@ const _vpState = { enabled: true, entries: [{
 const hass = {
   config: { location_name: "Springfield IL", latitude: 39.78, longitude: -89.65 },
   states: { "lock.keypad": { state: "unlocked", attributes: { friendly_name: "Keypad Lock" } }, "lock.side_door": { state: "locked", attributes: { friendly_name: "Side Door" } }, "calendar.family": { state: "off", attributes: { friendly_name: "Family" } }, "calendar.birthdays": { state: "off", attributes: { friendly_name: "Birthdays" } }, "assist_satellite.a": { state: "idle", attributes: {} }, "camera.front": { attributes: { access_token: "tok123" } }, "camera.back": { attributes: { access_token: "tok456" } },
-    "binary_sensor.mailbox": { state: "off", attributes: { friendly_name: "Mailbox" } } },
+    "binary_sensor.mailbox": { state: "off", attributes: { friendly_name: "Mailbox" } },
+    "select.house_battery_mode": { state: "Self-consumption", attributes: { friendly_name: "House battery mode", options: ["Self-consumption", "Force charge", "Backup"] } } },
   callWS: async (m) => {
     if (m.type === "nova/update_config") {
       _updateConfigCalls.push({ key: m.key, value: m.value });
@@ -402,7 +403,8 @@ const hass = {
       if (m.action === "set_device_mode") { _deviceModeCalls.push({ kind: m.kind, mode: m.mode }); _energyDevices.find(d => d.kind === m.kind).mode = m.mode; }
       if (m.action === "set_agency") _energyAgency = m.agency;
       return { watts: 9200, kw: 9.2, meter: "sensor.home_power", peak_watts: 8000, over_peak: true, agency: _energyAgency, configured_agency: _energyAgency,
-        advice: ["Drawing 9.2 kW, above the 8.0 kW peak."], devices: _energyDevices.map(d => Object.assign({}, d)) };
+        advice: ["Drawing 9.2 kW, above the 8.0 kW peak."], devices: _energyDevices.map(d => Object.assign({}, d)),
+        battery: { mode: "off", entity_id: "select.house_battery_mode", now: "off" } };
     }
     if (m.type === "nova/energy_flow" && m.action === "today") {
       _todayCalls++;
@@ -2974,8 +2976,8 @@ if (require.main === module) setTimeout(async () => {
       && rows.length === 3 && rows.slice(0, 2).every(r =>
         r.querySelector('.mode-chip[data-device-mode="off"]').classList.contains("mode-chip-on")
         && !r.querySelector('.mode-chip[data-device-mode="peak"]').classList.contains("mode-chip-on"))]);
-    checks.push(["energy: Run on spare sun is offered for hot water and the heat pump only",
-      modesOf(rows[0]) === "off|peak" && modesOf(rows[1]) === "off|peak|sun" && modesOf(rows[2]) === "off|peak|sun"
+    checks.push(["energy: each device offers its own modes (car: Sun, Sun + cheap hours, Now; loads: battery may help)",
+      modesOf(rows[0]) === "off|peak|ev_sun|ev_cheap|ev_now" && modesOf(rows[1]) === "off|peak|sun|sun_battery" && modesOf(rows[2]) === "off|peak|sun|sun_battery"
       && /Run on spare sun/.test(rows[2].querySelector('.mode-chip[data-device-mode="sun"]')?.textContent || "")
       && rows[2].querySelector('.mode-chip[data-device-mode="sun"]').classList.contains("mode-chip-on")]);
     checks.push(["energy: a device running on spare sun says so",
@@ -3003,8 +3005,14 @@ if (require.main === module) setTimeout(async () => {
       && ["hot_water", "heat_pump"].every(k => field(`energy_${k}_run_min_h`)?.value === "0"
         && field(`energy_${k}_run_max_h`)?.value === "0" && inRow(`energy_${k}_run_min_h`, k)
         && field(`energy_${k}_overnight`)?.tagName === "SELECT" && field(`energy_${k}_overnight`).value === "off"
-        && Array.from(field(`energy_${k}_overnight`).options).map(o => o.value).join("|") === "off|cheap")
+        && Array.from(field(`energy_${k}_overnight`).options).map(o => o.value).join("|") === "off|cheap|battery")
       && !field("energy_ev_charger_run_min_h")]);
+    checks.push(["energy: every car setting is on the page with its default",
+      field("energy_ev_at_least_kwh")?.value === "0" && field("energy_ev_up_to_kwh")?.value === "0"
+      && field("energy_ev_charge_by")?.type === "time" && field("energy_ev_charge_by").value === "07:00"
+      && field("energy_ev_min_a")?.value === "6" && field("energy_ev_max_a")?.value === "0"
+      && field("energy_ev_battery_help")?.classList.contains("on")
+      && ["energy_ev_at_least_kwh", "energy_ev_charge_by", "energy_ev_battery_help"].every(k => inRow(k, "ev_charger"))]);
     const order = sRoot.getElementById("energySunOrder");
     const orderNames = () => Array.from(order?.querySelectorAll("[data-sun-kind]") || []).map(r => r.getAttribute("data-sun-kind")).join("|");
     checks.push(["energy: the priority card lists the battery, hot water and heat pump in order, with the battery floor at 30",
@@ -3018,6 +3026,24 @@ if (require.main === module) setTimeout(async () => {
     const saved = _updateConfigCalls.slice(before).find(c => c.key === "energy_sun_order");
     checks.push(["energy: moving a device up saves the new order",
       !!saved && saved.value === JSON.stringify(["battery", "heat_pump", "hot_water"])]);
+    const help = (k) => sRoot.querySelector(`#energySunOrder input.cfg-field[data-cfg-key="${k}"]`);
+    checks.push(["energy: the battery buffer and the spare sun before it helps are on the page",
+      help("energy_battery_buffer_pct")?.value === "50" && help("energy_battery_help_gate_w")?.value === "1200"]);
+    const bat = sRoot.getElementById("energyBattery");
+    const batChips = Array.from(bat?.querySelectorAll(".mode-chip[data-battery-mode]") || []);
+    const opt = (k) => bat?.querySelector(`select.cfg-field[data-cfg-key="${k}"]`);
+    checks.push(["energy: the battery card has Off and Follow the outlook, Off chosen, its select and its three options",
+      batChips.map(b => b.getAttribute("data-battery-mode")).join("|") === "off|outlook"
+      && batChips[0].classList.contains("mode-chip-on")
+      && opt("energy_battery_select_entity")?.tagName === "SELECT"
+      && ["normal", "charge", "hold"].every(m => Array.from(opt(`energy_battery_option_${m}`)?.options || [])
+        .map(o => o.value).includes("Force charge"))
+      && /select\.house_battery_mode/.test(bat.textContent)]);
+    const beforeBat = _updateConfigCalls.length;
+    batChips[1].click();
+    await new Promise(r => setTimeout(r, 20));
+    checks.push(["energy: Follow the outlook saves the battery mode",
+      _updateConfigCalls.slice(beforeBat).some(c => c.key === "energy_battery_mode" && c.value === "outlook")]);
     box.querySelector('[data-device-kind="ev_charger"] .mode-chip[data-device-mode="peak"]').click();
     await new Promise(r => setTimeout(r, 20));
     checks.push(["energy: Peak only saves the device mode and shows it chosen",
@@ -3390,8 +3416,8 @@ if (require.main === module) setTimeout(async () => {
     // at most once a minute on the same single timer.
     {
       const titles = Array.from(sRoot.querySelectorAll(".panel > .panel-head .panel-title")).map(t => t.textContent);
-      checks.push(["energy tab: panel order is Live, Today, Battery, Outlook, Energy Management, Energy devices, Spare sun priority",
-        titles.join(",") === "Live,Today,Battery,Outlook,Energy Management,Energy devices,Spare sun priority"]);
+      checks.push(["energy tab: panel order is Live, Today, Battery, Outlook, Energy Management, Energy devices, Spare sun priority, Home battery",
+        titles.join(",") === "Live,Today,Battery,Outlook,Energy Management,Energy devices,Spare sun priority,Home battery"]);
     }
     const todayText = (k) => sRoot.querySelector(`#energyToday .energy-tile[data-today="${k}"] .energy-tile-w`)?.textContent;
     _todayResp = _todayFull;

@@ -93,7 +93,8 @@ Nothing else. Household appliances (washer, dryer, oven, fridge) are never
 touched.
 
 **Every device starts Off.** Nova does nothing to a device until you choose
-**Peak only** for it under Energy devices.
+a mode for it under Energy devices. Every mode but Off lets Nova ease it at
+the peak: the peak wins.
 
 **How much say Nova has** is the level in Energy Management:
 
@@ -151,8 +152,14 @@ not pause it, and says so in Activity.
 
 Hot water and a heat pump can soak up sun you would otherwise send to the
 grid. Choose **Run on spare sun** for the device under Energy devices. It
-starts Off like every other mode. (The car charger's sun modes are not here
-yet.)
+starts Off like every other mode. (The car charger has its own modes: see
+Charging the car.)
+
+**Run on spare sun, battery may help** is the same, except that the home
+battery may help. Above **Battery helps only above** (50%), once at least
+**Spare sun before the battery helps** (1200 W) goes to the grid, Nova may
+start the device even if the sun alone does not cover it, and a short sun
+does not stop it. Below that level it runs on the sun alone.
 
 **What "run" means:**
 
@@ -185,12 +192,17 @@ battery row shows only when the Energy dashboard has one.
 The day starts again at sunrise (by Home Assistant's sun entity), or at
 midnight if that entity has been removed.
 
-**Finish overnight from.** Off (the default), or **Cheap hours**: if the
-device has not run its daily least by sunset, Nova runs it in your tariff's
-cheapest hours, until it has. It waits instead when the solar forecast says
-the sun still to come can cover it. This needs a price that changes by time
-of day (see the Outlook). Without one there are no cheap hours, and nothing
-runs overnight.
+**Finish overnight from.** If the device has not run its daily least by
+sunset:
+
+- **Off** (the default): it waits for the sun.
+- **Cheap hours**: Nova runs it in your tariff's cheapest hours, until it
+  has. It waits instead when the solar forecast says the sun still to come
+  can cover it. This needs a price that changes by time of day (see the
+  Outlook). Without one there are no cheap hours, and nothing runs.
+- **Battery**: Nova runs it on the home battery. It stops when the battery
+  is down to **Battery fills first below** (30%), does not start again
+  below it, and stops at sunrise.
 
 **The level.** Tell me only writes in Activity what Nova would start, once
 a day. Ask first and Do it both run it: choosing Run on spare sun is your
@@ -200,6 +212,60 @@ yes, so there is no phone question for the sun.
 turned off by Nova. At the peak, a device running on sun is eased like any
 other, and later put back to your own setting. After a restart, a device Nova
 was running is put back the same way as an eased one.
+
+## Charging the car
+
+The car charger has three more modes. Like every mode, it starts Off.
+
+| Mode | What Nova does |
+| --- | --- |
+| **Sun** | Charges on spare sun only. The current follows the spare sun, between the lowest and highest current; below the lowest it pauses. At night it waits, unless **At least** is set: then it charges to it from the grid, at the current that finishes by **Charge by**. |
+| **Sun + cheap hours** | Spare sun by day, as Sun. **At least** comes from the grid in your tariff's cheap hours before **Charge by**. If those are too short for it, Nova charges at the lowest current now. Without a price that changes by time of day, it charges at the current that finishes by Charge by. |
+| **Now** | Full speed until **Up to**, or until the car is unplugged or you change the mode. |
+
+- **At least** and **Up to** are kWh this time the car is plugged in (0
+  means none and no limit). Nova counts them from the charger's power
+  reading. They start again at zero when the plugged-in sensor goes off, or
+  at sunrise on a charger without one. Up to stops every mode.
+- **Battery may help the car** (on by default): in Sun and Sun + cheap
+  hours, above **Battery helps only above** (50%) and once at least 1200 W of
+  spare sun goes to the grid, Nova charges at the highest current and the
+  battery covers the rest. Nova sends the battery nothing for this.
+- Nova starts or pauses the charger at most once every 5 minutes. A change
+  under 1 A is not sent.
+- Setting the charger to **Off** pauses a running charge once. After that
+  Nova sends it nothing.
+- During a peak, the charger is left to the peak.
+- Activity gets a line when charging starts or pauses, not each time the
+  current follows the sun.
+
+## The home battery
+
+The battery has one mode, **Follow the outlook**. It starts Off. Nova then
+carries out the Outlook's two battery moves:
+
+- **Top up in the cheap window** before a dull day: the battery charges from
+  the grid from the window's start to its end, or until it has the kWh the
+  Outlook asked for.
+- **Hold the battery for the expensive hours**: the battery keeps its charge
+  until they start.
+
+The rest of the time the battery is in its normal mode. It never charges
+from the grid during a peak.
+
+Nova sets the battery through its mode select. **Battery mode control** is
+found when one select with "mode" in its name sits on the device of the
+Energy dashboard's battery; otherwise pick it. Then pick which of its options
+means **Normal**, **Charge from the grid** and **Hold**. An option the
+battery doesn't have is said once in Activity and never sent.
+
+Nova puts the battery back to the option it had when the move ends, after a
+restart, when you lower the level or when you turn Follow the outlook off.
+If you change the battery yourself, Nova leaves it until the next day. As
+with spare sun, choosing the mode is your yes: Tell me only says what it
+would do, and Ask first and Do it both act.
+
+Nova never sells battery power to the grid.
 
 ## What the Outlook will and will not do
 
@@ -268,10 +334,13 @@ All on the Energy page, in Energy Management, unless noted.
 | `energy_cost_today_entity` / `energy_cost_net_entity` | Optional sensors of your own for today's cost and net cost, picked from the sensors in a currency (€, EUR, £ and so on, or `monetary`). A price per kWh is not a cost: if one is saved here, Nova ignores it, shows a warning, and uses its own estimate. Without them, the daily report estimates cost from the Energy dashboard's price. |
 | `energy_ev_current_entity`, `energy_hot_water_entity`, `energy_heat_pump_entity` | In Energy devices: the entity for each device. Left on "Find it for me", Nova finds it. |
 | `energy_ev_switch_entity`, `energy_ev_plugged_entity` | In Energy devices: the charger's **On/off switch** and **Plugged-in sensor**. Left on "Find it for me", Nova finds them from the charger's device. |
-| `energy_device_modes` | Each device's mode: Off (the default), Peak only, or for hot water and the heat pump Run on spare sun. |
+| `energy_device_modes` | Each device's mode: Off (the default) or Peak only; for hot water and the heat pump also Run on spare sun, and Run on spare sun, battery may help; for the car charger also Sun, Sun + cheap hours and Now. |
 | `energy_hot_water_min_c` | In Energy devices: **Never colder than**, 48 °C by default. Nova never pauses a tank below it. |
 | `energy_heat_pump_step_c` / `energy_heat_pump_floor_c` | In Energy devices: **Lower by** (2 °C) and **Never lower than** (16 °C) for the heat pump. The step is also how far it goes up on spare sun. |
 | `energy_hot_water_sun_c` / `energy_heat_pump_sun_max_c` | In Energy devices: the hot water's **Sun target** (60 °C) and the heat pump's **Sun ceiling** (23 °C). |
 | `energy_hot_water_run_min_h`, `energy_hot_water_run_max_h`, `energy_heat_pump_run_min_h`, `energy_heat_pump_run_max_h` | In Energy devices: **Run at least** and **Run at most**, hours a day on spare sun (0 means none and no limit). |
-| `energy_hot_water_overnight` / `energy_heat_pump_overnight` | In Energy devices: **Finish overnight from**, Off (the default) or Cheap hours. |
+| `energy_hot_water_overnight` / `energy_heat_pump_overnight` | In Energy devices: **Finish overnight from**, Off (the default), Cheap hours or Battery. |
+| `energy_ev_at_least_kwh`, `energy_ev_up_to_kwh`, `energy_ev_charge_by`, `energy_ev_min_a`, `energy_ev_max_a`, `energy_ev_battery_help` | In Energy devices, for the car: **At least** and **Up to** (kWh this plug-in, 0 means none), **Charge by** (07:00), **Lowest current** (6 A), **Highest current** (0 means the charger's own), **Battery may help the car** (on). |
+| `energy_battery_buffer_pct` / `energy_battery_help_gate_w` | In Spare sun priority: **Battery helps only above** (50%) and **Spare sun before the battery helps** (1200 W). |
+| `energy_battery_mode`, `energy_battery_select_entity`, `energy_battery_option_normal`, `energy_battery_option_charge`, `energy_battery_option_hold` | In Home battery: Off (the default) or Follow the outlook, the battery's mode select (found when empty), and its options for Normal, Charge from the grid and Hold. |
 | `energy_sun_order` / `energy_battery_floor_pct` | In Spare sun priority: the order of the battery, hot water and heat pump (battery first by default), and **Battery fills first below** (30%). |
