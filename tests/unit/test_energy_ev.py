@@ -86,7 +86,7 @@ def test_cheap_waits_for_the_cheap_bands_when_they_are_long_enough(ev):
 
 
 def test_cheap_charges_at_the_lowest_now_when_the_cheap_bands_are_too_short(ev):
-    want = ev.decide_ev(_view(ev, mode="ev_cheap", day=False, tariff=True, high_now=True,
+    want = ev.decide_ev(_view(ev, mode="ev_cheap", day=False, tariff=True, high_now=False,
                               at_least_kwh=20.0, cheap_hours_left=1.0))
     assert want.amps == 6.0 and "too short" in want.reason
 
@@ -148,3 +148,21 @@ def test_with_help_the_gate_is_the_sun_over_the_house_not_the_export(ev):
 def test_without_a_tariff_at_least_is_not_bought_by_day(ev):
     want = ev.decide_ev(_view(ev, mode="ev_cheap", day=True, at_least_kwh=10.0, hours_left=20.0))
     assert want.amps == 0.0
+
+
+def test_no_grid_charge_starts_in_a_high_price_band(ev):
+    short = dict(mode="ev_cheap", day=False, at_least_kwh=20.0, hours_left=8.0, tariff=True,
+                 cheap_hours_left=1.0)
+    assert ev.decide_ev(_view(ev, **short)).amps == 6.0
+    assert ev.decide_ev(_view(ev, high_now=True, **short)).amps == 0.0
+
+
+def test_battery_help_turns_down_by_what_is_bought_from_the_grid(ev):
+    helping = dict(battery_help=True, battery_pct=70.0, surplus_w=1500.0, charging=True,
+                   changed_ts=NOW - 900, max_a=32.0, draw_w=7360.0)
+    want = ev.decide_ev(_view(ev, amps_now=32.0, import_w=2900.0, **helping))
+    assert want.amps == 19.0 and "battery" in want.reason
+    steady = ev.decide_ev(_view(ev, amps_now=19.0, import_w=0.0, **helping))
+    assert steady is None or steady.amps == 19.0
+    more = ev.decide_ev(_view(ev, amps_now=19.0, export_w=700.0, **helping))
+    assert more.amps == 22.0

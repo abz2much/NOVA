@@ -431,11 +431,81 @@ async def test_sun_plus_cheap_hours_charges_in_a_cheap_band(ctl, car, fake_hass)
     assert ("number", "set_value", {"entity_id": "number.ev_current", "value": 16.0}) in fake_hass.service_calls
 
 
-async def test_setting_the_car_to_off_pauses_it_once(ctl, car, fake_hass, load, monkeypatch):
+async def _nova_started_the_car(ctl, fake_hass):
+    """Nova turns the paused charger (off, 6 A) on at 10 A on spare sun."""
+    await ctl.energy_tick(fake_hass, {}, now=NOW)
+    assert ("switch", "turn_on", {"entity_id": "switch.ev_enabled"}) in fake_hass.service_calls
     fake_hass.states.set("switch.ev_enabled", "on")
+    fake_hass.states.set("number.ev_current", "10")
+    fake_hass.service_calls.clear()
+
+
+_PUT_BACK = [("switch", "turn_off", {"entity_id": "switch.ev_enabled"}),
+             ("number", "set_value", {"entity_id": "number.ev_current", "value": 6.0})]
+
+
+async def test_setting_the_car_to_off_puts_it_back_and_then_sends_nothing(ctl, car, fake_hass, load,
+                                                                         monkeypatch):
     monkeypatch.setattr(load("nova_config"), "set", lambda k, v: None)
+    await _nova_started_the_car(ctl, fake_hass)
     await ctl.set_device_mode(fake_hass, "ev_charger", "off")
-    assert ("switch", "turn_off", {"entity_id": "switch.ev_enabled"}) in fake_hass.service_calls
+    assert fake_hass.service_calls == _PUT_BACK
+    car["modes"]["ev_charger"] = "off"
+    fake_hass.states.set("switch.ev_enabled", "off")
+    fake_hass.states.set("number.ev_current", "6")
+    fake_hass.service_calls.clear()
+    await ctl.energy_tick(fake_hass, {}, now=NOW + 30)
+    assert fake_hass.service_calls == []
+
+
+async def test_off_sends_nothing_to_a_charger_nova_never_changed(ctl, car, fake_hass, load, monkeypatch):
+    monkeypatch.setattr(load("nova_config"), "set", lambda k, v: None)
+    fake_hass.states.set("switch.ev_enabled", "on")
+    await ctl.set_device_mode(fake_hass, "ev_charger", "off")
+    assert fake_hass.service_calls == []
+
+
+async def test_leaving_a_car_mode_puts_the_charger_back(ctl, car, fake_hass):
+    await _nova_started_the_car(ctl, fake_hass)
+    car["modes"]["ev_charger"] = "peak"
+    await ctl.energy_tick(fake_hass, {}, now=NOW + 30)
+    assert fake_hass.service_calls == _PUT_BACK
+
+
+async def test_lowering_the_level_puts_the_charger_back(ctl, car, fake_hass):
+    await _nova_started_the_car(ctl, fake_hass)
+    await ctl.level_set(fake_hass, "advisory")
+    assert fake_hass.service_calls == _PUT_BACK
+
+
+async def test_how_the_charger_was_is_kept_over_a_restart(ctl, car, fake_hass):
+    await _nova_started_the_car(ctl, fake_hass)
+    ctl.stop()
+    await ctl.async_start(fake_hass)
+    car["modes"]["ev_charger"] = "peak"
+    await ctl.energy_tick(fake_hass, {}, now=NOW + 30)
+    assert fake_hass.service_calls == _PUT_BACK
+
+
+async def test_a_hand_change_lets_go_of_the_car_until_it_is_unplugged(ctl, car, fake_hass, load,
+                                                                     monkeypatch):
+    said = []
+    monkeypatch.setattr(load("energy_act"), "nova_log", lambda cat, msg: said.append(msg))
+    await _nova_started_the_car(ctl, fake_hass)
+    fake_hass.states.set("switch.ev_enabled", "off")          # the owner
+    await ctl.energy_tick(fake_hass, {}, now=NOW + 900)
+    await ctl.energy_tick(fake_hass, {}, now=NOW + 1800)
+    assert fake_hass.service_calls == []
+    assert sum("until it is unplugged" in m for m in said) == 1
+    car["modes"]["ev_charger"] = "peak"                     # the owner has it: nothing put back
+    await ctl.energy_tick(fake_hass, {}, now=NOW + 1830)
+    assert fake_hass.service_calls == []
+    car["modes"]["ev_charger"] = "ev_sun"
+    fake_hass.states.set("binary_sensor.ev_plug", "off")
+    await ctl.energy_tick(fake_hass, {}, now=NOW + 1860)
+    fake_hass.states.set("binary_sensor.ev_plug", "on")
+    await ctl.energy_tick(fake_hass, {}, now=NOW + 2400)
+    assert ("switch", "turn_on", {"entity_id": "switch.ev_enabled"}) in fake_hass.service_calls
 
 
 # ── step 4: the battery on the tick ─────────────────────────────────────────
@@ -546,3 +616,43 @@ async def test_the_battery_covering_the_car_lowers_it(ctl, car, fake_hass):
     ctl._STATE["ev_ts"] = NOW - 900
     await ctl.energy_tick(fake_hass, {}, now=NOW)
     assert ("switch", "turn_off", {"entity_id": "switch.ev_enabled"}) in fake_hass.service_calls
+
+
+async def test_a_charger_power_sensor_in_kw_is_read_as_watts(ctl, car, fake_hass):
+    await ctl.energy_tick(fake_hass, {}, now=NOW)
+    fake_hass.states.set("sensor.ev_power", "2.3", unit_of_measurement="kW")
+    await ctl.energy_tick(fake_hass, {}, now=NOW + 1800)
+    assert ctl._STATE["ev_kwh"] == pytest.approx(1.15)
+
+
+def test_a_device_power_reading_in_kw_is_read_as_watts(ctl, fake_hass):
+    fake_hass.states.set("sensor.tank_power", "3", unit_of_measurement="kW")
+    assert ctl._power_w(fake_hass, "sensor.tank_power") == 3000.0
+    fake_hass.states.set("sensor.tank_power", "450", unit_of_measurement="W")
+    assert ctl._power_w(fake_hass, "sensor.tank_power") == 450.0
+    assert ctl._power_w(fake_hass, "") is None
+
+
+async def test_time_outside_a_car_mode_is_not_counted(ctl, car, fake_hass):
+    await ctl.energy_tick(fake_hass, {}, now=NOW)
+    car["modes"]["ev_charger"] = "peak"
+    fake_hass.states.set("sensor.ev_power", "7000")
+    await ctl.energy_tick(fake_hass, {}, now=NOW + 30)
+    car["modes"]["ev_charger"] = "ev_sun"
+    await ctl.energy_tick(fake_hass, {}, now=NOW + 2 * 86400)
+    assert ctl._STATE["ev_kwh"] < 1.0
+
+
+async def test_spare_sun_a_load_starts_on_is_not_given_to_the_car_too(ctl, car, fake_hass):
+    car["modes"]["hot_water"] = "sun"
+    await ctl.energy_tick(fake_hass, {}, now=NOW)
+    assert any(c[0] in ("water_heater", "switch") and c[2].get("entity_id") != "switch.ev_enabled"
+               for c in fake_hass.service_calls), fake_hass.service_calls
+    assert ("switch", "turn_on", {"entity_id": "switch.ev_enabled"}) not in fake_hass.service_calls
+
+
+async def test_a_charger_slow_to_show_nova_s_change_is_not_a_hand_change(ctl, car, fake_hass):
+    await ctl.energy_tick(fake_hass, {}, now=NOW)            # Nova turns it on; the state still says off
+    fake_hass.service_calls.clear()
+    await ctl.energy_tick(fake_hass, {}, now=NOW + 60)
+    assert ctl._STATE["ev_let_go"] is False

@@ -88,3 +88,10 @@ async def test_two_mode_selects_leave_it_to_the_owner(eb, battery_device, fake_h
 async def test_a_picked_battery_select_wins(eb, battery_device, fake_hass):
     battery_device["settings"]["energy_battery_select_entity"] = "select.other_mode"
     assert await eb.find_select(fake_hass) == "select.other_mode"
+
+
+async def test_a_picked_battery_select_on_a_security_device_is_refused(eb, battery_device, fake_hass):
+    battery_device["entity"]("select.alarm_mode", "dev_alarm")
+    battery_device["entity"]("alarm_control_panel.house", "dev_alarm")
+    battery_device["settings"]["energy_battery_select_entity"] = "select.alarm_mode"
+    assert await eb.find_select(fake_hass) == ""

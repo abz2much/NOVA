@@ -71,12 +71,25 @@ def _kw(watts: float) -> str:
     return f"{watts / 1000:.1f} kW"
 
 
+BUYING_W = 100.0     # more than this from the grid is buying
+
+
 def _sun(v: EvView) -> tuple[float, str]:
     if not v.day:
         return 0.0, ""
     if (v.battery_help and v.battery_pct is not None and v.battery_pct >= v.buffer_pct
             and v.surplus_w >= v.gate_w):
-        return v.max_a, f"spare sun and the battery, above its {v.buffer_pct:g}% buffer"
+        why = f"spare sun and the battery, above its {v.buffer_pct:g}% buffer"
+        if not v.charging or v.watts_per_amp <= 0:
+            return v.max_a, why
+        # The battery covers what it can: turn down by what is bought from
+        # the grid, and up only by what still goes to it.
+        if v.import_w > BUYING_W:
+            helped = float(math.floor(v.amps_now - v.import_w / v.watts_per_amp))
+        else:
+            helped = float(math.floor(v.amps_now + v.export_w / v.watts_per_amp))
+        if helped >= v.min_a:
+            return min(helped, v.max_a), why
     # What the battery gives the house is not spare sun.
     spare = v.export_w - v.import_w - v.discharge_w + (v.draw_w if v.charging else 0.0)
     amps = math.floor(spare / v.watts_per_amp) if v.watts_per_amp > 0 else 0.0
@@ -107,6 +120,8 @@ def _floor(v: EvView) -> tuple[float, str]:
         return _by_charge_by(v, owed), f"to reach At least ({v.at_least_kwh:g} kWh) by Charge by"
     if v.cheap_now:
         return v.max_a, f"cheap hours, to reach At least ({v.at_least_kwh:g} kWh)"
+    if v.high_now and not v.charging:
+        return 0.0, ""              # no grid charge starts in a high price band
     if v.cheap_hours_left * v.max_a * v.watts_per_amp / 1000 < owed:
         return v.min_a, "the cheap hours before Charge by are too short for At least"
     return 0.0, ""

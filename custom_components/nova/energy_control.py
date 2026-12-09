@@ -33,6 +33,10 @@ _ORDER = {"advisory": 0, "opt_in": 1, "autonomous": 2}
 _UNREADABLE = ("unavailable", "unknown")
 _DAY = timedelta(hours=24)
 
+# How long a charger may take to show what Nova sent before a difference
+# is taken as the owner's hand.
+OWNER_GRACE_S = 180.0
+
 _STATE: dict[str, Any] = {}
 
 
@@ -41,7 +45,7 @@ def _reset() -> None:
     _STATE.update(spell="", asked=False, under_since=None, restoring=False, restored={},
                   ran={}, last_t=None, day=None, date=None, max_w={}, sun_ts={},
                   ev_kwh=0.0, ev_plugged=None, ev_ts=0.0, ev_t=None, ev_left=None, ev_wpa=None,
-                  ev_saved=0.0, battery_plan=None, battery_now="off")
+                  ev_saved=0.0, ev_let_go=False, ev_snap=None, ev_sent_t=0.0, battery_plan=None, battery_now="off")
 
 
 _reset()
@@ -52,6 +56,18 @@ def _num(value: Any) -> Optional[float]:
         return float(value)
     except (TypeError, ValueError):
         return None
+
+
+def _power_w(hass, entity_id: str) -> Optional[float]:
+    """A power sensor in watts (a kW sensor is multiplied), None when
+    there is no reading."""
+    st = _state(hass, entity_id)
+    if st is None:
+        return None
+    value = _num(st.state)
+    if value is not None and str((st.attributes or {}).get("unit_of_measurement") or "").lower() == "kw":
+        value *= 1000.0
+    return value
 
 
 def _state(hass, entity_id: str):
@@ -79,7 +95,7 @@ def _view_of(hass, dev, mode: str, held: dict, now: float, hot_min: float = 48.0
     kind, eid, extra = dev.kind, dev.entity_id, dev.extra or {}
     st = _state(hass, eid)
     held_eid, rec = held.get(kind, ("", None))
-    power = _num(getattr(_state(hass, extra.get("power", "")), "state", None))
+    power = _power_w(hass, extra.get("power", ""))
     base = dict(kind=kind, entity_id=eid, mode=mode, available=st is not None,
                 held=rec is not None,
                 normal=None if rec is None else (_num(rec.get("normal")) or 1.0),
@@ -229,10 +245,12 @@ def _ev_path(hass) -> str:
 async def _ev_save(hass) -> None:
     """Keep the car's count (and what it draws per amp) over a restart."""
     from . import energy_act
-    data = {"kwh": _STATE["ev_kwh"], "wpa": _STATE["ev_wpa"]}
+    data = {"kwh": _STATE["ev_kwh"], "wpa": _STATE["ev_wpa"], "let_go": _STATE["ev_let_go"],
+            "before": energy_act._EV["before"], "set": energy_act._EV["set"]}
     try:
         await hass.async_add_executor_job(energy_act._write, _ev_path(hass), data)
         _STATE["ev_saved"] = _STATE["ev_kwh"]
+        _STATE["ev_snap"] = _ev_snap()
     except Exception as exc:  # noqa: BLE001
         _LOGGER.warning("energy: could not save the car's count: %s", exc)
 
@@ -245,6 +263,19 @@ async def _ev_load(hass) -> None:
         data = {}
     _STATE["ev_kwh"] = _STATE["ev_saved"] = float(_num(data.get("kwh")) or 0.0)
     _STATE["ev_wpa"] = _num(data.get("wpa"))
+    _STATE["ev_let_go"] = bool(data.get("let_go"))
+    for key in ("before", "set"):
+        if isinstance(data.get(key), dict):
+            energy_act._EV[key] = data[key]
+    _STATE["ev_snap"] = _ev_snap()
+
+
+def _ev_snap() -> str:
+    """What about the car must survive a restart, to see when it changed."""
+    import json
+    from . import energy_act
+    return json.dumps([_STATE["ev_let_go"], energy_act._EV["before"], energy_act._EV["set"]],
+                      sort_keys=True)
 
 
 def _cheap_now(out: dict, t: float) -> bool:
@@ -293,7 +324,7 @@ def _sun_device(hass, dev, mode: str, sun_held: dict, t: float):
     kind, eid, extra = dev.kind, dev.entity_id, dev.extra or {}
     st = _state(hass, eid)
     running = kind in sun_held
-    power = _num(getattr(_state(hass, extra.get("power", "")), "state", None))
+    power = _power_w(hass, extra.get("power", ""))
     if running and power:
         _STATE["max_w"][kind] = max(_STATE["max_w"].get(kind, 0.0), power)
     # Only a switch can be seen to be on by its owner; a setpoint cannot.
@@ -311,8 +342,9 @@ def _sun_device(hass, dev, mode: str, sun_held: dict, t: float):
 
 
 async def _sun_tick(hass, found: dict, t: float, agency: str, skip: set, step: float,
-                    flow: dict) -> None:
-    """Run on spare sun: after the peak, with what the peak left alone."""
+                    flow: dict) -> float:
+    """Run on spare sun: after the peak, with what the peak left alone.
+    Returns the watts the loads it started will take."""
     from . import energy_act, energy_devices
     from .energy_sun import SunView, decide_sun
     held = energy_act.held()
@@ -325,7 +357,7 @@ async def _sun_tick(hass, found: dict, t: float, agency: str, skip: set, step: f
              and k not in skip and k not in peak_held]
     modes = {k: energy_devices.device_mode(k) for k in kinds}
     if not any(m in energy_devices.SUN_MODES for m in modes.values()) and not sun_held:
-        return
+        return 0.0
     devices = tuple(_sun_device(hass, found[k], modes[k], sun_held, t) for k in kinds)
     export, imp, charge, pct, solar = _flow_readings(flow)
     cheap = False
@@ -348,15 +380,19 @@ async def _sun_tick(hass, found: dict, t: float, agency: str, skip: set, step: f
         # Never add load while the peak is being eased.
         wants = [w for w in wants if w.action != "sun_start"]
     if not wants:
-        return
+        return 0.0
+    need = {d.kind: d.need_w for d in devices}
+    taken = sum(need.get(w.kind, 0.0) for w in wants if w.action == "sun_start")
     await energy_act.apply(
         hass, wants, agency, found,
         hot_water_sun_c=float(_num(energy_devices._cfg("energy_hot_water_sun_c", 60.0)) or 60.0),
         heat_pump_step_c=step,
         heat_pump_sun_max_c=float(_num(energy_devices._cfg("energy_heat_pump_sun_max_c", 23.0)) or 23.0))
-    if agency != "advisory":
-        for w in wants:
-            _STATE["sun_ts"][w.kind] = t
+    if agency == "advisory":
+        return 0.0
+    for w in wants:
+        _STATE["sun_ts"][w.kind] = t
+    return taken
 
 
 def _buffer_pct() -> float:
@@ -411,18 +447,22 @@ def _bands_view(out: dict, t: float, hours_left: float) -> tuple[bool, bool, boo
 
 
 async def _ev_tick(hass, found: dict, t: float, agency: str, skip: set, flow: dict,
-                   day: bool) -> None:
+                   day: bool, taken_w: float = 0.0) -> None:
     """The car charger's mode: after the peak, never during one."""
     from . import energy_act, energy_devices
     from .energy_ev import EvView, decide_ev
     dev = found.get("ev_charger")
     mode = energy_devices.device_mode("ev_charger")
     if dev is None or not dev.entity_id or mode not in energy_devices.EV_MODES:
+        _STATE["ev_t"] = None       # nothing is counted outside a car mode
+        if dev is not None and "ev_charger" not in _held_by_kind(energy_act.held()):
+            await energy_act.charger_put_back(hass, dev, "it left its car mode")
+        await _ev_save_if_changed(hass)
         return
     extra = dev.extra or {}
     plug = _state(hass, extra.get("plugged", ""))
     plugged = None if plug is None else str(plug.state).lower() == "on"
-    power = _num(getattr(_state(hass, extra.get("power", "")), "state", None))
+    power = _power_w(hass, extra.get("power", ""))
     last = _STATE.get("ev_t")
     if last is not None and t > last and power:
         _STATE["ev_kwh"] += power * (t - last) / 3.6e6
@@ -430,10 +470,11 @@ async def _ev_tick(hass, found: dict, t: float, agency: str, skip: set, flow: di
     cfg = energy_devices._cfg
     hours_left = _hours_until(hass, t, str(cfg("energy_ev_charge_by", "07:00") or "07:00"))
     if plugged is False and _STATE["ev_plugged"]:
-        _STATE["ev_kwh"] = 0.0
+        _STATE.update(ev_kwh=0.0, ev_let_go=False)
     prev = _STATE.get("ev_left")
     if plugged is None and prev is not None and hours_left > prev:
-        _STATE["ev_kwh"] = 0.0      # no plugged-in sensor: a new count at Charge by
+        # No plugged-in sensor: a new count, and a new say, at Charge by.
+        _STATE.update(ev_kwh=0.0, ev_let_go=False)
     _STATE["ev_plugged"] = plugged
     _STATE["ev_left"] = hours_left
     if abs(_STATE["ev_kwh"] - _STATE["ev_saved"]) >= 0.05:
@@ -442,7 +483,17 @@ async def _ev_tick(hass, found: dict, t: float, agency: str, skip: set, flow: di
     if _STATE["spell"] or "ev_charger" in skip or "ev_charger" in held:
         return
     st = _state(hass, dev.entity_id)
-    if st is None:
+    if st is None or _STATE["ev_let_go"]:
+        return
+    # A charger's state can lag Nova's command (a cloud poll): only a
+    # difference that lasts counts as the owner's.
+    if t - _STATE["ev_sent_t"] >= OWNER_GRACE_S and energy_act.charger_owner_changed(hass, dev):
+        # The owner wins: leave the car until it is unplugged.
+        energy_act.charger_let_go()
+        _STATE["ev_let_go"] = True
+        until = "it is unplugged" if plugged is not None else "Charge by"
+        energy_act._say(f"You changed the car charger, so Nova leaves it until {until}.")
+        await _ev_save_if_changed(hass)
         return
     switch = _state(hass, extra.get("switch", ""))
     amps = _num(st.state) or 0.0
@@ -468,18 +519,29 @@ async def _ev_tick(hass, found: dict, t: float, agency: str, skip: set, flow: di
         watts_per_amp=float(_STATE["ev_wpa"] or VOLTS),
         min_a=min_a, max_a=max(max_a, min_a), at_least_kwh=at_least,
         up_to_kwh=float(_num(cfg("energy_ev_up_to_kwh", 0.0)) or 0.0),
-        got_kwh=_STATE["ev_kwh"], export_w=export or 0.0, import_w=imp or 0.0,
+        # Spare sun a load was just started on is not the car's as well.
+        got_kwh=_STATE["ev_kwh"], export_w=max((export or 0.0) - taken_w, 0.0),
+        import_w=imp or 0.0,
         battery_pct=pct, buffer_pct=_buffer_pct(), gate_w=_gate_w(),
         battery_help=bool(cfg("energy_ev_battery_help", True)), day=day,
         discharge_w=_discharge_w(flow),
-        surplus_w=_surplus_w(flow, (power or 0.0) if charging else 0.0),
+        surplus_w=_surplus_w(flow, (power or 0.0) if charging else 0.0) - taken_w,
         hours_left=hours_left, tariff=tariff, cheap_now=cheap, high_now=high,
         cheap_hours_left=cheap_left, changed_ts=_STATE["ev_ts"]))
     if want is None:
         return
+    done = energy_act._EV["set"]
     await energy_act.set_charger(hass, dev, want, agency)
+    if energy_act._EV["set"] != done:
+        _STATE["ev_sent_t"] = t
     if agency != "advisory" and (want.amps > 0) != charging:
         _STATE["ev_ts"] = t
+    await _ev_save_if_changed(hass)
+
+
+async def _ev_save_if_changed(hass) -> None:
+    if _ev_snap() != _STATE["ev_snap"]:
+        await _ev_save(hass)
 
 
 def _battery_options() -> dict:
@@ -578,8 +640,8 @@ async def energy_tick(hass, config: Optional[dict] = None, *, now: Optional[floa
         from . import energy_flow
         flow = await energy_flow.energy_flow_status(hass)
         skip = {w.kind for w in wants}
-        await _sun_tick(hass, found, t, agency, skip, step, flow)
-        await _ev_tick(hass, found, t, agency, skip, flow, _is_day(hass))
+        taken = await _sun_tick(hass, found, t, agency, skip, step, flow)
+        await _ev_tick(hass, found, t, agency, skip, flow, _is_day(hass), taken)
         await _battery_tick(hass, t, agency, flow)
     except Exception as exc:  # noqa: BLE001
         _LOGGER.debug("energy control tick failed: %s", exc)
@@ -625,6 +687,11 @@ async def level_set(hass, level: str) -> None:
         old = energy.effective_agency()
         if _ORDER.get(str(level), 0) < _ORDER.get(old, 0):
             await energy_act.restore_all(hass, "the energy level was lowered")
+            from . import energy_devices
+            await energy_act.charger_put_back(
+                hass, energy_devices.find_devices(hass).get("ev_charger"),
+                "the energy level was lowered")
+            await _ev_save_if_changed(hass)
     except Exception as exc:  # noqa: BLE001
         _LOGGER.debug("energy level change failed: %s", exc)
 
@@ -676,14 +743,12 @@ async def set_device_mode(hass, kind: str, mode: str) -> bool:
     if mode == energy_devices.MODE_OFF and any(
             rec.get("kind") == kind for rec in energy_act.held().values()):
         await energy_act._put_back(hass, kind)
-    if (kind == "ev_charger" and mode == energy_devices.MODE_OFF
-            and was in energy_devices.EV_MODES):
-        # Off stops a running charge once; after that Nova sends nothing.
-        from . import energy
-        from .energy_ev import EvWant
-        await energy_act.set_charger(
-            hass, energy_devices.find_devices(hass).get("ev_charger"),
-            EvWant(0.0, "the car charger was set to Off"), energy.effective_agency())
+    if (kind == "ev_charger" and was in energy_devices.EV_MODES
+            and mode not in energy_devices.EV_MODES):
+        # Leaving a car mode puts the charger back; after that, Off sends nothing.
+        await energy_act.charger_put_back(
+            hass, energy_devices.find_devices(hass).get("ev_charger"), "it left its car mode")
+        await _ev_save_if_changed(hass)
     return True
 
 

@@ -45,7 +45,9 @@ _NAMES = {"ev_charger": "the car charger", "hot_water": "the hot water",
 
 _SUN_DEFAULTS = {"hot_water_sun_c": 60.0, "heat_pump_step_c": 2.0, "heat_pump_sun_max_c": 23.0}
 _SUN_ACTIONS = ("sun_start", "sun_stop", "ev_charge", "ev_pause")
-_EV: dict = {"last": None}    # what the car's mode last did: charge | pause
+# The car's mode: what it last did (charge | pause), how the charger was
+# before the mode first changed it, and what Nova last made it.
+_EV: dict = {"last": None, "before": None, "set": None}
 
 _HELD: dict[str, dict] = {}
 _SAID: set = set()
@@ -57,7 +59,7 @@ _APPROVED: set = set()
 
 def _reset() -> None:
     """Forget everything in memory (a restart; tests)."""
-    _EV["last"] = None
+    _EV.update(last=None, before=None, set=None)
     for store in (_HELD, _SAID, _LET_GO, _SUN_LET_GO, _GAVE_UP, _APPROVED):
         store.clear()
 
@@ -420,29 +422,83 @@ async def set_charger(hass, device, want, agency: str) -> list[str]:
                 return True
             return await _send(hass, ["number", "set_value", {"entity_id": eid, "value": low}], what)
 
+        if _EV["before"] is None:
+            _EV["before"] = {"switch": None if sw is None else str(sw.state).lower(),
+                             "amps": amps_now}
+        sw_after = None if sw is None else str(sw.state).lower()
+        amps_after = amps_now
         ok = True
         if want.amps > 0:
             if sw is not None and str(sw.state).lower() == "off":
                 ok = await _send(hass, ["switch", "turn_on", {"entity_id": switch}], what)
+                sw_after = "on" if ok else sw_after
             if ok and (amps_now is None or abs(amps_now - want.amps) >= 1):
                 ok = await _send(hass, ["number", "set_value", {"entity_id": eid, "value": want.amps}], what)
+                amps_after = want.amps if ok else amps_after
         elif sw is not None:
-            if str(sw.state).lower() != "off" and not await _send(
-                    hass, ["switch", "turn_off", {"entity_id": switch}], what):
+            if str(sw.state).lower() != "off":
+                if await _send(hass, ["switch", "turn_off", {"entity_id": switch}], what):
+                    sw_after = "off"
+                else:
+                    ok = False
+            if not ok:
                 # The gate refused the switch: turn it down instead.
                 ok = await to_low()
+                amps_after = low if ok else amps_after
                 head = f"Turned the car charger down to {_amps(low)}"
                 note = " It could not pause: the safety check refused its switch."
         else:
             ok = await to_low()
+            amps_after = low if ok else amps_after
             if min_a != 0:
                 note = f" It has no on/off switch, so it is set to its lowest, {_amps(low)}."
+        _EV["set"] = {"switch": sw_after, "amps": amps_after}
         if ok and _EV["last"] != action:
             _EV["last"] = action
             lines.append(_say(f"{head}: {want.reason}.{note}"))
     except Exception as exc:  # noqa: BLE001
         _LOGGER.warning("energy: setting the car charger failed: %s", exc)
     return lines
+
+
+def charger_owner_changed(hass, device) -> bool:
+    """Someone changed the charger by hand since Nova last set it."""
+    done = _EV.get("set")
+    if not done or device is None:
+        return False
+    extra = device.extra or {}
+    sw = _readable(hass, extra.get("switch") or "") if extra.get("switch") else None
+    if done.get("switch") and sw is not None and str(sw.state).lower() != done["switch"]:
+        return True
+    st = _readable(hass, device.entity_id)
+    now, was = (_num(st.state) if st is not None else None), done.get("amps")
+    return now is not None and was is not None and abs(now - was) >= 1
+
+
+def charger_let_go() -> None:
+    """The owner has the charger now: nothing to put back."""
+    _EV.update(last=None, before=None, set=None)
+
+
+async def charger_put_back(hass, device, reason: str) -> list[str]:
+    """Put the charger back to how it was before its mode first changed it.
+    Nothing when the mode never changed it."""
+    before = _EV.get("before")
+    if not before or device is None or not device.entity_id:
+        return []
+    extra = device.extra or {}
+    switch, eid = extra.get("switch") or "", device.entity_id
+    sw = _readable(hass, switch) if switch else None
+    st = _readable(hass, eid)
+    what = "put the car charger back"
+    if before.get("switch") in ("on", "off") and sw is not None \
+            and str(sw.state).lower() != before["switch"]:
+        await _send(hass, ["switch", f"turn_{before['switch']}", {"entity_id": switch}], what)
+    amps, now = before.get("amps"), (_num(st.state) if st is not None else None)
+    if amps is not None and (now is None or abs(now - amps) >= 1):
+        await _send(hass, ["number", "set_value", {"entity_id": eid, "value": amps}], what)
+    charger_let_go()
+    return [_say(f"Put the car charger back as it was: {reason}.")]
 
 
 async def _sun_stop(hass, want) -> list[str]:

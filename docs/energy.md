@@ -220,7 +220,7 @@ The car charger has three more modes. Like every mode, it starts Off.
 | Mode | What Nova does |
 | --- | --- |
 | **Sun** | Charges on spare sun only. The current follows the spare sun, between the lowest and highest current; below the lowest it pauses. At night it waits, unless **At least** is set: then it charges to it from the grid, at the current that finishes by **Charge by**. |
-| **Sun + cheap hours** | Spare sun by day, as Sun. **At least** comes from the grid in your tariff's cheap hours before **Charge by**. If those are too short for it, Nova charges at the lowest current now. Without a price that changes by time of day, it charges at night, at the current that finishes by Charge by. |
+| **Sun + cheap hours** | Spare sun by day, as Sun. **At least** comes from the grid in your tariff's cheap hours before **Charge by**. If those are too short for it, Nova charges at the lowest current now, but never starts a grid charge in a high price band. Without a price that changes by time of day, it charges at night, at the current that finishes by Charge by. |
 | **Now** | Full speed until **Up to**, or until the car is unplugged or you change the mode. |
 
 - **At least** and **Up to** are kWh this time the car is plugged in (0
@@ -231,8 +231,9 @@ The car charger has three more modes. Like every mode, it starts Off.
 - **Battery may help the car** (on by default): in Sun and Sun + cheap
   hours, above **Battery helps only above** (50%) and while the sun makes at
   least 1200 W more than the house uses without the car, Nova charges at the
-  highest current and the battery covers the rest. Nova sends the battery
-  nothing for this. Otherwise what the battery gives is never counted as
+  highest current and the battery covers the rest. If the house then buys
+  from the grid, Nova turns the car down by that much. Nova sends the
+  battery nothing for this. Otherwise what the battery gives is never counted as
   spare sun, so the car never runs the battery down.
 - Nova learns what the charger draws per amp (one phase or three) while it
   charges, and uses that to decide when to start again.
@@ -240,8 +241,15 @@ The car charger has three more modes. Like every mode, it starts Off.
   it down to its lowest current instead and says so once.
 - Nova starts or pauses the charger at most once every 5 minutes. A change
   under 1 A is not sent.
-- Setting the charger to **Off** pauses a running charge once. After that
-  Nova sends it nothing.
+- **You always win.** If you change the charger yourself (its switch or
+  its current), Nova leaves it until the car is unplugged (or until Charge
+  by, without a plugged-in sensor) and says so once. A charger that takes a
+  while to show what Nova sent is given 3 minutes first.
+- Leaving a car mode (another mode, **Off**, or the level lowered to Tell me
+  only) puts the charger back to how it was before the mode changed it.
+  After that, Off sends it nothing. This is kept over a restart.
+- Spare sun that hot water or the heat pump has just started on is not
+  given to the car as well.
 - During a peak, the charger is left to the peak.
 - Activity gets a line when charging starts or pauses, not each time the
   current follows the sun.

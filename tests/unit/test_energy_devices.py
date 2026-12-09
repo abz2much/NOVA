@@ -223,3 +223,13 @@ def test_the_car_and_battery_settings_exist_with_their_defaults(load):
                          ("energy_battery_option_normal", ""), ("energy_battery_option_charge", ""),
                          ("energy_battery_option_hold", "")):
         assert schema.default(key) == default, key
+
+
+def test_a_picked_charger_switch_on_a_security_device_is_refused(ed, fake_hass, reg):
+    _charger(fake_hass, reg)
+    reg.device("dev_gate", "Gate")
+    reg.entity("switch.gate_power", "dev_gate")
+    reg.entity("lock.gate", "dev_gate")
+    fake_hass.states.set("switch.gate_power", "on")
+    ed._test_settings["energy_ev_switch_entity"] = "switch.gate_power"
+    assert ed.find_devices(fake_hass)["ev_charger"].extra["switch"] == "switch.garage_charger_enabled"

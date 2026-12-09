@@ -188,7 +188,10 @@ def _charger_extra(hass, ents, current: str) -> dict:
     def _only(items: list[str]) -> str:
         return items[0] if len(items) == 1 else ""
 
-    switch = str(_cfg(EV_SWITCH_KEY, "") or "") or _only(
+    picked_switch = str(_cfg(EV_SWITCH_KEY, "") or "")
+    if picked_switch and is_security_device(hass, picked_switch):
+        picked_switch = ""          # never accepted in a picker
+    switch = picked_switch or _only(
         [s.entity_id for s in states if s.entity_id.startswith("switch.")])
     plugged = str(_cfg(EV_PLUGGED_KEY, "") or "") or _only(
         [s.entity_id for s in states if s.entity_id.startswith("binary_sensor.")

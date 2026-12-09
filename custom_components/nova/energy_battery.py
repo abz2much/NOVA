@@ -105,6 +105,8 @@ async def find_select(hass) -> str:
                              if e.entity_id.startswith("select.") and "mode" in e.entity_id
                              and e.device_id in devices)
             found = selects[0] if len(selects) == 1 else ""
+        if found and energy_devices.is_security_device(hass, found):
+            found = ""              # never a select on a camera, alarm, lock or siren device
     except Exception:  # noqa: BLE001
         found = ""
     _FOUND["entity_id"] = found
