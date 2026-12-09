@@ -1430,5 +1430,19 @@
   "Lower by (°C)": "Şu kadar düşür (°C)",
   "Never lower than (°C)": "Asla şunun altında değil (°C)",
   "On/off switch": "Açma/kapama anahtarı",
-  "Plugged-in sensor": "Takılı sensörü"
+  "Plugged-in sensor": "Takılı sensörü",
+  "Battery fills first below (%)": "Batarya önce şunun altında dolar (%)",
+  "Cheap hours": "Ucuz saatler",
+  "Finish overnight from": "Gece şununla bitir",
+  "Move {name} down": "{name} aşağı taşı",
+  "Move {name} up": "{name} yukarı taşı",
+  "Run at least (hours a day)": "En az çalış (günde saat)",
+  "Run at most (hours a day, 0 for no limit)": "En çok çalış (günde saat, 0 sınırsız)",
+  "Run on spare sun": "Güneş fazlasıyla",
+  "Run on spare sun: Nova starts it when the spare sun covers what it draws.": "Güneş fazlasıyla: Nova, fazla güneş çektiğini karşıladığında onu başlatır.",
+  "Running on spare sun.": "Güneş fazlasıyla çalışıyor.",
+  "Spare sun priority": "Güneş fazlası sırası",
+  "Sun ceiling (°C)": "Güneş tavanı (°C)",
+  "Sun target (°C)": "Güneş hedefi (°C)",
+  "When there is spare sun, Nova gives it out from the top of this list. Only devices set to Run on spare sun take part.": "Güneş fazlası olduğunda Nova onu bu listenin en üstünden başlayarak dağıtır. Yalnızca Güneş fazlasıyla modundaki cihazlar katılır."
 }

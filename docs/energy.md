@@ -147,6 +147,57 @@ check never lets Nova turn off a switch whose name sounds like security
 is called something like "Garage charger", Nova can turn the charger down but
 not pause it, and says so in Activity.
 
+## Running on spare sun
+
+Hot water and a heat pump can soak up sun you would otherwise send to the
+grid. Choose **Run on spare sun** for the device under Energy devices. It
+starts Off like every other mode. (The car charger's sun modes are not here
+yet.)
+
+**What "run" means:**
+
+- Hot water: a switch is turned on; a water heater is set to its **Sun
+  target** (60 °C unless you change it).
+- Heat pump: while it is heating, its setting goes up by 2 °C, never above
+  its **Sun ceiling** (23 °C unless you change it).
+
+When it stops, each goes back to the setting it had.
+
+**When it starts.** Spare sun is what the house is sending to the grid,
+read from the Energy dashboard. A device starts when that covers what it
+draws: its largest draw Nova has seen, or 1 kW until Nova has seen one.
+Nothing ever starts on the battery, and nothing starts during a peak.
+
+**When it stops.** When the house starts buying from the grid, the device
+lowest in the priority list stops first. It also stops when the sun goes
+down, at its daily most, or when you change its mode. It runs at least 10
+minutes once started and rests 5 minutes before starting again.
+
+**Spare sun priority.** One list of the battery, hot water and heat pump,
+moved with the up and down buttons. Nova gives the spare sun out from the
+top. A device below the battery waits while the battery is charging. Below
+**Battery fills first below** (30%), the battery always goes first. The
+battery row shows only when the Energy dashboard has one.
+
+**Daily run time.** **Run at least** and **Run at most** set hours a day
+(0 means none and no limit). Nova counts only the time it ran the device.
+The day starts again at sunrise.
+
+**Finish overnight from.** Off (the default), or **Cheap hours**: if the
+device has not run its daily least by sunset, Nova runs it in your tariff's
+cheapest hours, until it has. This needs a price that changes by time of
+day (see the Outlook). Without one there are no cheap hours, and nothing
+runs overnight.
+
+**The level.** Tell me only writes in Activity what Nova would start, once
+a day. Ask first and Do it both run it: choosing Run on spare sun is your
+yes, so there is no phone question for the sun.
+
+**You always win.** A hot water switch you turned on yourself is never
+turned off by Nova. At the peak, a device running on sun is eased like any
+other, and later put back to your own setting. After a restart, a device Nova
+was running is put back the same way as an eased one.
+
 ## What the Outlook will and will not do
 
 Advice only. Nova never changes a device for the Outlook's advice, whatever
@@ -178,6 +229,10 @@ cheapest time to run the dishwasher?"
 - **Battery advice** needs the battery capacity, so Home Assistant 2026.8 or
   newer.
 - Only the first grid source's price is used.
+- **Run on spare sun** needs a grid reading in the Energy dashboard. Without
+  one nothing starts, and anything running stops.
+- Nova can only see that you turned hot water on yourself when it is a
+  switch. A water heater you boosted yourself may be raised to its Sun target.
 
 ## Troubleshooting
 
@@ -191,6 +246,7 @@ cheapest time to run the dishwasher?"
 | "Couldn't read energy data." | Reading the recorder failed. | Check the Recorder integration is running, then reopen the page. |
 | Current draw reads 0 kW at night, or the wrong sensor is "In use". | The name guess picked the wrong sensor. Some systems (EcoFlow PowerOcean cloud, for one) have a "Home Consumption" sensor that only updates while the panels make power. | Pick the right sensor under Home load sensor. |
 | "Several fit, so Nova won't guess. Pick one above." | More than one device fits, for example two water heaters. | Pick the right one under Energy devices. |
+| "Run on spare sun: Nova starts it when the spare sun covers what it draws." but it never starts | Not enough goes to the grid, a device above it in Spare sun priority took the sun, the battery is charging and sits above it, or it has run its most today. | Check the Live panel's Grid reading and the order under Spare sun priority. |
 | "Refused: it shares a device with a camera, alarm, lock or siren." | The picked entity is on a device with a security part. | Nova will not use it. Pick another, or leave it empty. |
 | "Nova can't use this sensor as a cost, so it uses its own estimate." | The cost field holds a price per kWh, or a sensor that is gone. | Pick a sensor in a currency, or leave it on "Use Nova's estimate". |
 
@@ -208,7 +264,11 @@ All on the Energy page, in Energy Management, unless noted.
 | `energy_home_meter_entity` | **Home load sensor**: the sensor that shows your whole home's power use (W or kW). Left on "Guess from sensor names", Nova looks for one named like "Home Consumption" or "Mains Power". Pick one when you have more than one, or when the guess is wrong. The status line under Current draw says which sensor is in use and whether it was picked or guessed. A picked sensor that stops reporting shows as no reading; Nova never falls back to a guess. |
 | `energy_cost_today_entity` / `energy_cost_net_entity` | Optional sensors of your own for today's cost and net cost, picked from the sensors in a currency (€, EUR, £ and so on, or `monetary`). A price per kWh is not a cost: if one is saved here, Nova ignores it, shows a warning, and uses its own estimate. Without them, the daily report estimates cost from the Energy dashboard's price. |
 | `energy_ev_current_entity`, `energy_hot_water_entity`, `energy_heat_pump_entity` | In Energy devices: the entity for each device. Left on "Find it for me", Nova finds it. |
-| `energy_ev_switch_entity`, `energy_ev_plugged_entity` | The charger's on/off switch and plugged-in sensor. Found from the charger's device; not on the page. |
-| `energy_device_modes` | Each device's mode: Off (the default) or Peak only. |
+| `energy_ev_switch_entity`, `energy_ev_plugged_entity` | In Energy devices: the charger's **On/off switch** and **Plugged-in sensor**. Left on "Find it for me", Nova finds them from the charger's device. |
+| `energy_device_modes` | Each device's mode: Off (the default), Peak only, or for hot water and the heat pump Run on spare sun. |
 | `energy_hot_water_min_c` | In Energy devices: **Never colder than**, 48 °C by default. Nova never pauses a tank below it. |
-| `energy_heat_pump_step_c` / `energy_heat_pump_floor_c` | How far Nova lowers the heat pump (2 °C) and its lowest setting (16 °C). Not on the page. |
+| `energy_heat_pump_step_c` / `energy_heat_pump_floor_c` | In Energy devices: **Lower by** (2 °C) and **Never lower than** (16 °C) for the heat pump. The step is also how far it goes up on spare sun. |
+| `energy_hot_water_sun_c` / `energy_heat_pump_sun_max_c` | In Energy devices: the hot water's **Sun target** (60 °C) and the heat pump's **Sun ceiling** (23 °C). |
+| `energy_hot_water_run_min_h`, `energy_hot_water_run_max_h`, `energy_heat_pump_run_min_h`, `energy_heat_pump_run_max_h` | In Energy devices: **Run at least** and **Run at most**, hours a day on spare sun (0 means none and no limit). |
+| `energy_hot_water_overnight` / `energy_heat_pump_overnight` | In Energy devices: **Finish overnight from**, Off (the default) or Cheap hours. |
+| `energy_sun_order` / `energy_battery_floor_pct` | In Spare sun priority: the order of the battery, hot water and heat pump (battery first by default), and **Battery fills first below** (30%). |

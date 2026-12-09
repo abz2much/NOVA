@@ -292,6 +292,8 @@ async def test_cheap_hours_finish_the_daily_minimum_overnight(ctl, sun, fake_has
     start = datetime.fromtimestamp(NOW - 3600, timezone.utc).isoformat()
     end = datetime.fromtimestamp(NOW + 3600, timezone.utc).isoformat()
     sun["bands"].append({"start": start, "end": end, "price": 0.07, "label": "low"})
+    sun["bands"].append({"start": end, "end": datetime.fromtimestamp(NOW + 7200, timezone.utc).isoformat(),
+                         "price": 0.30, "label": "high"})
     await ctl.energy_tick(fake_hass, {}, now=NOW)
     assert _temps(fake_hass) == [60.0]
 
@@ -308,3 +310,15 @@ async def test_run_on_spare_sun_can_be_chosen_for_hot_water_and_heat_pump_only(
     saved = {}
     monkeypatch.setattr(load("nova_config"), "set", lambda k, v: saved.update({k: v}))
     assert await ctl.set_device_mode(fake_hass, kind, "sun") is ok
+
+
+async def test_one_price_all_day_has_no_cheap_hours(ctl, sun, fake_hass):
+    from datetime import datetime, timezone
+    sun["settings"].update(energy_hot_water_overnight="cheap", energy_hot_water_run_min_h=2)
+    fake_hass.states.set("sun.sun", "below_horizon")
+    sun["flow"]["grid"] = {"w": 600, "state": "importing"}
+    start = datetime.fromtimestamp(NOW - 3600, timezone.utc).isoformat()
+    end = datetime.fromtimestamp(NOW + 3600, timezone.utc).isoformat()
+    sun["bands"].append({"start": start, "end": end, "price": 0.25, "label": "low"})
+    await ctl.energy_tick(fake_hass, {}, now=NOW)
+    assert fake_hass.service_calls == []

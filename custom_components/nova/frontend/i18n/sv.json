@@ -1430,5 +1430,19 @@
   "Lower by (°C)": "Sänk med (°C)",
   "Never lower than (°C)": "Aldrig lägre än (°C)",
   "On/off switch": "Av/på-brytare",
-  "Plugged-in sensor": "Ansluten-sensor"
+  "Plugged-in sensor": "Ansluten-sensor",
+  "Battery fills first below (%)": "Batteriet laddas först under (%)",
+  "Cheap hours": "Billiga timmar",
+  "Finish overnight from": "Avsluta över natten med",
+  "Move {name} down": "Flytta ner {name}",
+  "Move {name} up": "Flytta upp {name}",
+  "Run at least (hours a day)": "Kör minst (timmar per dag)",
+  "Run at most (hours a day, 0 for no limit)": "Kör högst (timmar per dag, 0 för ingen gräns)",
+  "Run on spare sun": "På solöverskott",
+  "Run on spare sun: Nova starts it when the spare sun covers what it draws.": "På solöverskott: Nova startar den när överskottet täcker vad den drar.",
+  "Running on spare sun.": "Går på solöverskott.",
+  "Spare sun priority": "Ordning för solöverskott",
+  "Sun ceiling (°C)": "Soltak (°C)",
+  "Sun target (°C)": "Sol-mål (°C)",
+  "When there is spare sun, Nova gives it out from the top of this list. Only devices set to Run on spare sun take part.": "När det finns solöverskott delar Nova ut det från toppen av listan. Bara enheter inställda på På solöverskott är med."
 }

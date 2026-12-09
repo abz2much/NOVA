@@ -1430,5 +1430,19 @@
   "Lower by (°C)": "Laske (°C)",
   "Never lower than (°C)": "Ei koskaan alle (°C)",
   "On/off switch": "Virtakytkin",
-  "Plugged-in sensor": "Kytketty-anturi"
+  "Plugged-in sensor": "Kytketty-anturi",
+  "Battery fills first below (%)": "Akku latautuu ensin alle (%)",
+  "Cheap hours": "Halvat tunnit",
+  "Finish overnight from": "Viimeistele yöllä",
+  "Move {name} down": "Siirrä {name} alas",
+  "Move {name} up": "Siirrä {name} ylös",
+  "Run at least (hours a day)": "Käy vähintään (tuntia päivässä)",
+  "Run at most (hours a day, 0 for no limit)": "Käy enintään (tuntia päivässä, 0 ilman rajaa)",
+  "Run on spare sun": "Aurinkoylijäämällä",
+  "Run on spare sun: Nova starts it when the spare sun covers what it draws.": "Aurinkoylijäämällä: Nova käynnistää sen, kun ylijäämä kattaa sen kulutuksen.",
+  "Running on spare sun.": "Käy aurinkoylijäämällä.",
+  "Spare sun priority": "Aurinkoylijäämän järjestys",
+  "Sun ceiling (°C)": "Aurinkokatto (°C)",
+  "Sun target (°C)": "Aurinkotavoite (°C)",
+  "When there is spare sun, Nova gives it out from the top of this list. Only devices set to Run on spare sun take part.": "Kun aurinkoa on yli, Nova jakaa sen listan yläpäästä alkaen. Vain laitteet, joiden tila on Aurinkoylijäämällä, ovat mukana."
 }

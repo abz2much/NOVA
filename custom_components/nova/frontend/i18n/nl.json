@@ -1430,5 +1430,19 @@
   "Lower by (°C)": "Verlagen met (°C)",
   "Never lower than (°C)": "Nooit lager dan (°C)",
   "On/off switch": "Aan/uit-schakelaar",
-  "Plugged-in sensor": "Aangesloten-sensor"
+  "Plugged-in sensor": "Aangesloten-sensor",
+  "Battery fills first below (%)": "Batterij laadt eerst onder (%)",
+  "Cheap hours": "Goedkope uren",
+  "Finish overnight from": "'s Nachts afmaken met",
+  "Move {name} down": "{name} omlaag",
+  "Move {name} up": "{name} omhoog",
+  "Run at least (hours a day)": "Minstens draaien (uren per dag)",
+  "Run at most (hours a day, 0 for no limit)": "Hoogstens draaien (uren per dag, 0 voor geen grens)",
+  "Run on spare sun": "Op zonne-overschot",
+  "Run on spare sun: Nova starts it when the spare sun covers what it draws.": "Op zonne-overschot: Nova zet het aan als het overschot dekt wat het verbruikt.",
+  "Running on spare sun.": "Draait op zonne-overschot.",
+  "Spare sun priority": "Volgorde zonne-overschot",
+  "Sun ceiling (°C)": "Zonplafond (°C)",
+  "Sun target (°C)": "Zondoel (°C)",
+  "When there is spare sun, Nova gives it out from the top of this list. Only devices set to Run on spare sun take part.": "Bij zonne-overschot verdeelt Nova het vanaf de top van deze lijst. Alleen apparaten op Op zonne-overschot doen mee."
 }

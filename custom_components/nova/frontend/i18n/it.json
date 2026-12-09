@@ -1430,5 +1430,19 @@
   "Lower by (°C)": "Abbassa di (°C)",
   "Never lower than (°C)": "Mai sotto (°C)",
   "On/off switch": "Interruttore",
-  "Plugged-in sensor": "Sensore di collegamento"
+  "Plugged-in sensor": "Sensore di collegamento",
+  "Battery fills first below (%)": "La batteria si carica prima sotto (%)",
+  "Cheap hours": "Ore economiche",
+  "Finish overnight from": "Finire di notte con",
+  "Move {name} down": "Sposta giù {name}",
+  "Move {name} up": "Sposta su {name}",
+  "Run at least (hours a day)": "Funziona almeno (ore al giorno)",
+  "Run at most (hours a day, 0 for no limit)": "Funziona al massimo (ore al giorno, 0 senza limite)",
+  "Run on spare sun": "Con sole in eccesso",
+  "Run on spare sun: Nova starts it when the spare sun covers what it draws.": "Con sole in eccesso: Nova lo avvia quando l'eccesso copre ciò che consuma.",
+  "Running on spare sun.": "In funzione con sole in eccesso.",
+  "Spare sun priority": "Priorità del sole in eccesso",
+  "Sun ceiling (°C)": "Tetto solare (°C)",
+  "Sun target (°C)": "Obiettivo solare (°C)",
+  "When there is spare sun, Nova gives it out from the top of this list. Only devices set to Run on spare sun take part.": "Quando c'è sole in eccesso, Nova lo assegna dall'alto di questa lista. Partecipano solo i dispositivi impostati su Con sole in eccesso."
 }

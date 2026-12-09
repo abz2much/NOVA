@@ -1430,5 +1430,19 @@
   "Lower by (°C)": "Coboară cu (°C)",
   "Never lower than (°C)": "Niciodată sub (°C)",
   "On/off switch": "Comutator",
-  "Plugged-in sensor": "Senzor de conectare"
+  "Plugged-in sensor": "Senzor de conectare",
+  "Battery fills first below (%)": "Bateria se încarcă întâi sub (%)",
+  "Cheap hours": "Ore ieftine",
+  "Finish overnight from": "Termină noaptea din",
+  "Move {name} down": "Mută {name} în jos",
+  "Move {name} up": "Mută {name} în sus",
+  "Run at least (hours a day)": "Funcționează cel puțin (ore pe zi)",
+  "Run at most (hours a day, 0 for no limit)": "Funcționează cel mult (ore pe zi, 0 fără limită)",
+  "Run on spare sun": "Pe surplus solar",
+  "Run on spare sun: Nova starts it when the spare sun covers what it draws.": "Pe surplus solar: Nova îl pornește când surplusul acoperă ce consumă.",
+  "Running on spare sun.": "Funcționează pe surplus solar.",
+  "Spare sun priority": "Prioritatea surplusului solar",
+  "Sun ceiling (°C)": "Plafon solar (°C)",
+  "Sun target (°C)": "Țintă solară (°C)",
+  "When there is spare sun, Nova gives it out from the top of this list. Only devices set to Run on spare sun take part.": "Când există surplus solar, Nova îl împarte de sus în jos în această listă. Participă doar aparatele setate pe Pe surplus solar."
 }

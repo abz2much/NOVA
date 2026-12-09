@@ -1430,5 +1430,19 @@
   "Lower by (°C)": "Знизити на (°C)",
   "Never lower than (°C)": "Ніколи нижче (°C)",
   "On/off switch": "Вимикач",
-  "Plugged-in sensor": "Датчик підключення"
+  "Plugged-in sensor": "Датчик підключення",
+  "Battery fills first below (%)": "Батарея спочатку заряджається нижче (%)",
+  "Cheap hours": "Дешеві години",
+  "Finish overnight from": "Доробити вночі за рахунок",
+  "Move {name} down": "Перемістити {name} вниз",
+  "Move {name} up": "Перемістити {name} вгору",
+  "Run at least (hours a day)": "Працювати щонайменше (годин на день)",
+  "Run at most (hours a day, 0 for no limit)": "Працювати щонайбільше (годин на день, 0 — без обмеження)",
+  "Run on spare sun": "На надлишку сонця",
+  "Run on spare sun: Nova starts it when the spare sun covers what it draws.": "На надлишку сонця: Nova вмикає його, коли надлишок покриває його споживання.",
+  "Running on spare sun.": "Працює на надлишку сонця.",
+  "Spare sun priority": "Черговість надлишку сонця",
+  "Sun ceiling (°C)": "Сонячна стеля (°C)",
+  "Sun target (°C)": "Сонячна ціль (°C)",
+  "When there is spare sun, Nova gives it out from the top of this list. Only devices set to Run on spare sun take part.": "Коли є надлишок сонця, Nova роздає його згори цього списку. Беруть участь лише пристрої в режимі «На надлишку сонця»."
 }

@@ -1425,5 +1425,19 @@
   "Lower by (°C)": "降低（°C）",
   "Never lower than (°C)": "最低設定（°C）",
   "On/off switch": "開關",
-  "Plugged-in sensor": "插槍感測器"
+  "Plugged-in sensor": "插槍感測器",
+  "Battery fills first below (%)": "電池低於此值時先充 (%)",
+  "Cheap hours": "便宜時段",
+  "Finish overnight from": "夜間補足用",
+  "Move {name} down": "下移{name}",
+  "Move {name} up": "上移{name}",
+  "Run at least (hours a day)": "每天至少運行（小時）",
+  "Run at most (hours a day, 0 for no limit)": "每天最多運行（小時，0 為不限）",
+  "Run on spare sun": "用富餘陽光運行",
+  "Run on spare sun: Nova starts it when the spare sun covers what it draws.": "用富餘陽光運行：富餘陽光夠它用時，Nova 才會啟動它。",
+  "Running on spare sun.": "正在用富餘陽光運行。",
+  "Spare sun priority": "富餘陽光優先順序",
+  "Sun ceiling (°C)": "陽光上限（°C）",
+  "Sun target (°C)": "陽光目標（°C）",
+  "When there is spare sun, Nova gives it out from the top of this list. Only devices set to Run on spare sun take part.": "有富餘陽光時，Nova 從這個清單頂部開始分配。只有設為「用富餘陽光運行」的裝置參與。"
 }

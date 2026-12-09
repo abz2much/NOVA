@@ -133,6 +133,14 @@
           <div class="stub-body">Nova can ease these when the house goes over the peak. Each one starts Off: choose Peak only to let Nova use it. Household appliances are never touched.</div>
           <div id="energyDevices"><div class="stub-body">Loading…</div></div>
         </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <div class="panel-title">Spare sun priority</div>
+          </div>
+          <div class="stub-body">When there is spare sun, Nova gives it out from the top of this list. Only devices set to Run on spare sun take part.</div>
+          <div id="energySunOrder"><div class="stub-body">Loading…</div></div>
+        </div>
     `;
   }
 
@@ -274,6 +282,8 @@
       : this._tHtml("In use: {entity} (found)", { entity });
     const now = {
       held: this._tHtml("Eased by Nova until the peak passes."),
+      sun_running: this._tHtml("Running on spare sun."),
+      sun_waiting: this._tHtml("Run on spare sun: Nova starts it when the spare sun covers what it draws."),
       ready: this._tHtml("Peak only: Nova eases it when the house goes over the peak."),
       off: this._tHtml("Off: Nova never touches it."),
     }[d.now] || "";
@@ -289,7 +299,9 @@
     return e.devices.filter(d => keys[d.kind]).map(d => {
       const key = keys[d.kind];
       const saved = cfg[key] || "";
-      const chips = [["off", "Off"], ["peak", "Peak only"]].map(([mode, label]) =>
+      const sunKind = d.kind === "hot_water" || d.kind === "heat_pump";
+      const modes = [["off", "Off"], ["peak", "Peak only"]].concat(sunKind ? [["sun", "Run on spare sun"]] : []);
+      const chips = modes.map(([mode, label]) =>
         `<button class="mode-chip ${d.mode === mode ? "mode-chip-on" : ""}" data-device-kind="${d.kind}" data-device-mode="${mode}">${label}</button>`).join("");
       const num = (label, k, fallback, min, max, step) => `
           <div class="cfg-row">
@@ -303,6 +315,18 @@
           </div>`;
       // Every setting is on the page: the charger's switch and plug sensor,
       // the hot water floor, the heat pump's step and floor.
+      const sel = (label, k, options) => `
+          <div class="cfg-row">
+            <label>${label}</label>
+            <select class="cfg-field" data-cfg-key="${k}">${this._optSelect(options, cfg[k] || options[0][0])}</select>
+          </div>`;
+      const sunRows = !sunKind ? "" : (d.kind === "hot_water"
+        ? num("Sun target (°C)", "energy_hot_water_sun_c", 60, 40, 75, 1)
+        : num("Sun ceiling (°C)", "energy_heat_pump_sun_max_c", 23, 16, 28, 0.5))
+        + num("Run at least (hours a day)", `energy_${d.kind}_run_min_h`, 0, 0, 24, 0.5)
+        + num("Run at most (hours a day, 0 for no limit)", `energy_${d.kind}_run_max_h`, 0, 0, 24, 0.5)
+        + sel("Finish overnight from", `energy_${d.kind}_overnight`,
+          [["off", this._tx("Off")], ["cheap", this._tx("Cheap hours")]]);
       const coldRow = {
         ev_charger: pick("On/off switch", "energy_ev_switch_entity", "ev_switch")
           + pick("Plugged-in sensor", "energy_ev_plugged_entity", "ev_plugged"),
@@ -318,9 +342,73 @@
             <select class="cfg-field" data-cfg-key="${key}">${this._optSelect(this._energyDeviceOptions(d.kind, saved), saved)}</select>
           </div>
           <div class="mode-grid">${chips}</div>
-          ${this._energyDeviceNow(d)}${coldRow}
+          ${this._energyDeviceNow(d)}${coldRow}${sunRows}
         </div>`;
     }).join("");
+  }
+
+  // The spare sun priority list: the saved order (a JSON setting may come
+  // back as text), the battery row only when the Energy dashboard has one.
+  _energySunOrder() {
+    let order = (this._data()?.config || {}).energy_sun_order;
+    if (typeof order === "string") { try { order = JSON.parse(order); } catch (_) { order = null; } }
+    const known = ["battery", "hot_water", "heat_pump"];
+    const out = (Array.isArray(order) ? order : known).filter(k => known.includes(k));
+    known.forEach(k => { if (!out.includes(k)) out.push(k); });
+    const b = this._flow?.battery;
+    const noBattery = this._flow?.configured && b && b.w == null && b.pct == null;
+    return noBattery ? out.filter(k => k !== "battery") : out;
+  }
+
+  _energySunOrderHtml() {
+    const cfg = this._data()?.config || {};
+    const names = { battery: "Battery", hot_water: "Hot water", heat_pump: "Heat pump" };
+    const order = this._energySunOrder();
+    const rows = order.map((k, i) => {
+      const name = this._tx(names[k]);
+      return `
+        <div class="cfg-row sun-order-row" data-sun-kind="${k}">
+          <span class="sun-order-name">${i + 1}. ${this._esc(name)}</span>
+          <span class="sun-order-moves">
+            <button class="btn" data-sun-move="up" aria-label="${this._esc(this._t("Move {name} up", { name }))}" ${i === 0 ? "disabled" : ""}>↑</button>
+            <button class="btn" data-sun-move="down" aria-label="${this._esc(this._t("Move {name} down", { name }))}" ${i === order.length - 1 ? "disabled" : ""}>↓</button>
+          </span>
+        </div>`;
+    }).join("");
+    return `${rows}
+        <div class="cfg-row">
+          <label>Battery fills first below (%)</label>
+          <input class="cfg-field cfg-num" type="number" data-cfg-key="energy_battery_floor_pct" min="0" max="100" step="5" value="${this._esc(String(cfg.energy_battery_floor_pct ?? 30))}">
+        </div>`;
+  }
+
+  _renderEnergySunOrder() {
+    const box = this.shadowRoot?.getElementById("energySunOrder");
+    if (!box) return;
+    this._setHtml(box, this._energySunOrderHtml());
+    this._localizeDOM(box);
+    box.querySelectorAll("button[data-sun-move]").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        const kind = btn.closest("[data-sun-kind]")?.getAttribute("data-sun-kind");
+        let order = (this._data()?.config || {}).energy_sun_order;
+        if (typeof order === "string") { try { order = JSON.parse(order); } catch (_) { order = null; } }
+        const full = ["battery", "hot_water", "heat_pump"];
+        const list = (Array.isArray(order) ? order : full).filter(k => full.includes(k));
+        full.forEach(k => { if (!list.includes(k)) list.push(k); });
+        const shown = this._energySunOrder();
+        const i = shown.indexOf(kind);
+        const other = shown[btn.getAttribute("data-sun-move") === "up" ? i - 1 : i + 1];
+        if (!kind || !other) return;
+        const a = list.indexOf(kind), b = list.indexOf(other);
+        [list[a], list[b]] = [list[b], list[a]];
+        await this._saveSetting("energy_sun_order", JSON.stringify(list));
+      });
+    });
+    box.querySelectorAll("input.cfg-field[data-cfg-key]").forEach(inp => {
+      inp.addEventListener("change", async () => {
+        await this._saveSetting(inp.getAttribute("data-cfg-key"), inp.value === "" ? null : Number(inp.value));
+      });
+    });
   }
 
   // Draws the energy devices card and wires its pickers, mode chips and
@@ -330,6 +418,7 @@
     if (!box || !this._energy) return;
     this._setHtml(box, this._energyDevicesHtml());
     this._localizeDOM(box);
+    this._renderEnergySunOrder();
     box.querySelectorAll("select.cfg-field[data-cfg-key]").forEach(sel => {
       sel.addEventListener("change", async () => {
         await this._saveSetting(sel.getAttribute("data-cfg-key"), sel.value);

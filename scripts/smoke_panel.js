@@ -241,12 +241,12 @@ const _docDeleteCalls = [];
 const _intrLabelCalls = [];
 let _energyAgency = "advisory";
 // Energy devices (energy control): a found charger, a picked hot water tank
-// refused as a security device, and no heat pump.
+// refused as a security device, and a heat pump Nova runs on spare sun.
 const _deviceModeCalls = [];
 const _energyDevices = [
   { kind: "ev_charger", entity_id: "number.garage_charger_current", source: "found", reason: "the only current setting on a device that reads its power", mode: "off", now: "off" },
   { kind: "hot_water", entity_id: "", source: "", reason: "security device", mode: "off", now: "refused" },
-  { kind: "heat_pump", entity_id: "", source: "", reason: "none found", mode: "off", now: "missing" },
+  { kind: "heat_pump", entity_id: "climate.heat_pump", source: "found", reason: "", mode: "sun", now: "sun_running" },
 ];
 const _flowCharging = { configured: true, solar: { w: 3200 }, house: { w: 2100 },
   battery: { w: 450, state: "charging", pct: 82 }, grid: { w: 650, state: "exporting" }, direction_source: "totals" };
@@ -2968,12 +2968,18 @@ if (require.main === module) setTimeout(async () => {
     const box = sRoot.getElementById("energyDevices");
     const keys = Array.from(box?.querySelectorAll(".energy-device") || []).map(r => r.querySelector("select.cfg-field[data-cfg-key]")?.getAttribute("data-cfg-key"));
     const rows = Array.from(box?.querySelectorAll(".energy-device[data-device-kind]") || []);
-    checks.push(["energy: each device kind has a picker and Off / Peak only, Off chosen by default",
+    const modesOf = r => Array.from(r.querySelectorAll(".mode-chip[data-device-mode]")).map(b => b.getAttribute("data-device-mode")).join("|");
+    checks.push(["energy: each device kind has a picker and its modes, Off chosen by default",
       keys.join("|") === "energy_ev_current_entity|energy_hot_water_entity|energy_heat_pump_entity"
-      && rows.length === 3 && rows.every(r =>
-        r.querySelectorAll(".mode-chip[data-device-mode]").length === 2
-        && r.querySelector('.mode-chip[data-device-mode="off"]').classList.contains("mode-chip-on")
+      && rows.length === 3 && rows.slice(0, 2).every(r =>
+        r.querySelector('.mode-chip[data-device-mode="off"]').classList.contains("mode-chip-on")
         && !r.querySelector('.mode-chip[data-device-mode="peak"]').classList.contains("mode-chip-on"))]);
+    checks.push(["energy: Run on spare sun is offered for hot water and the heat pump only",
+      modesOf(rows[0]) === "off|peak" && modesOf(rows[1]) === "off|peak|sun" && modesOf(rows[2]) === "off|peak|sun"
+      && /Run on spare sun/.test(rows[2].querySelector('.mode-chip[data-device-mode="sun"]')?.textContent || "")
+      && rows[2].querySelector('.mode-chip[data-device-mode="sun"]').classList.contains("mode-chip-on")]);
+    checks.push(["energy: a device running on spare sun says so",
+      /Running on spare sun/.test(rows[2].textContent)]);
     const water = box?.querySelector('[data-device-kind="hot_water"]')?.textContent || "";
     checks.push(["energy: a security device picked shows why it was refused",
       /camera, alarm, lock or siren/.test(water)]);
@@ -2990,6 +2996,28 @@ if (require.main === module) setTimeout(async () => {
         && field(k).closest('[data-device-kind="ev_charger"]'))
       && field("energy_heat_pump_step_c")?.value === "2" && field("energy_heat_pump_floor_c")?.value === "16"
       && !!field("energy_heat_pump_floor_c").closest('[data-device-kind="heat_pump"]')]);
+    const inRow = (key, kind) => !!field(key)?.closest(`[data-device-kind="${kind}"]`);
+    checks.push(["energy: every spare sun setting is on the page with its default",
+      field("energy_hot_water_sun_c")?.value === "60" && inRow("energy_hot_water_sun_c", "hot_water")
+      && field("energy_heat_pump_sun_max_c")?.value === "23" && inRow("energy_heat_pump_sun_max_c", "heat_pump")
+      && ["hot_water", "heat_pump"].every(k => field(`energy_${k}_run_min_h`)?.value === "0"
+        && field(`energy_${k}_run_max_h`)?.value === "0" && inRow(`energy_${k}_run_min_h`, k)
+        && field(`energy_${k}_overnight`)?.tagName === "SELECT" && field(`energy_${k}_overnight`).value === "off"
+        && Array.from(field(`energy_${k}_overnight`).options).map(o => o.value).join("|") === "off|cheap")
+      && !field("energy_ev_charger_run_min_h")]);
+    const order = sRoot.getElementById("energySunOrder");
+    const orderNames = () => Array.from(order?.querySelectorAll("[data-sun-kind]") || []).map(r => r.getAttribute("data-sun-kind")).join("|");
+    checks.push(["energy: the priority card lists the battery, hot water and heat pump in order, with the battery floor at 30",
+      orderNames() === "battery|hot_water|heat_pump"
+      && sRoot.querySelector('input.cfg-field[data-cfg-key="energy_battery_floor_pct"]')?.value === "30"
+      && order.querySelectorAll("button[data-sun-move]").length === 6
+      && Array.from(order.querySelectorAll("button[data-sun-move]")).every(b => b.getAttribute("aria-label"))]);
+    const before = _updateConfigCalls.length;
+    order.querySelector('[data-sun-kind="heat_pump"] button[data-sun-move="up"]').click();
+    await new Promise(r => setTimeout(r, 20));
+    const saved = _updateConfigCalls.slice(before).find(c => c.key === "energy_sun_order");
+    checks.push(["energy: moving a device up saves the new order",
+      !!saved && saved.value === JSON.stringify(["battery", "heat_pump", "hot_water"])]);
     box.querySelector('[data-device-kind="ev_charger"] .mode-chip[data-device-mode="peak"]').click();
     await new Promise(r => setTimeout(r, 20));
     checks.push(["energy: Peak only saves the device mode and shows it chosen",
@@ -3362,8 +3390,8 @@ if (require.main === module) setTimeout(async () => {
     // at most once a minute on the same single timer.
     {
       const titles = Array.from(sRoot.querySelectorAll(".panel > .panel-head .panel-title")).map(t => t.textContent);
-      checks.push(["energy tab: panel order is Live, Today, Battery, Outlook, Energy Management, Energy devices",
-        titles.join(",") === "Live,Today,Battery,Outlook,Energy Management,Energy devices"]);
+      checks.push(["energy tab: panel order is Live, Today, Battery, Outlook, Energy Management, Energy devices, Spare sun priority",
+        titles.join(",") === "Live,Today,Battery,Outlook,Energy Management,Energy devices,Spare sun priority"]);
     }
     const todayText = (k) => sRoot.querySelector(`#energyToday .energy-tile[data-today="${k}"] .energy-tile-w`)?.textContent;
     _todayResp = _todayFull;

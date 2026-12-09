@@ -1430,5 +1430,19 @@
   "Lower by (°C)": "Snížit o (°C)",
   "Never lower than (°C)": "Nikdy níž než (°C)",
   "On/off switch": "Vypínač",
-  "Plugged-in sensor": "Senzor připojení"
+  "Plugged-in sensor": "Senzor připojení",
+  "Battery fills first below (%)": "Baterie se nabíjí nejdřív pod (%)",
+  "Cheap hours": "Levné hodiny",
+  "Finish overnight from": "Dokončit v noci z",
+  "Move {name} down": "Posunout {name} dolů",
+  "Move {name} up": "Posunout {name} nahoru",
+  "Run at least (hours a day)": "Běžet aspoň (hodin denně)",
+  "Run at most (hours a day, 0 for no limit)": "Běžet nejvýš (hodin denně, 0 bez limitu)",
+  "Run on spare sun": "Na přebytek slunce",
+  "Run on spare sun: Nova starts it when the spare sun covers what it draws.": "Na přebytek slunce: Nova ho zapne, když přebytek pokryje jeho odběr.",
+  "Running on spare sun.": "Běží na přebytek slunce.",
+  "Spare sun priority": "Pořadí přebytku slunce",
+  "Sun ceiling (°C)": "Sluneční strop (°C)",
+  "Sun target (°C)": "Sluneční cíl (°C)",
+  "When there is spare sun, Nova gives it out from the top of this list. Only devices set to Run on spare sun take part.": "Když je přebytek slunce, Nova ho rozdělí od vrchu tohoto seznamu. Účastní se jen zařízení nastavená na Na přebytek slunce."
 }

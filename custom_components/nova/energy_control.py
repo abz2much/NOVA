@@ -183,12 +183,16 @@ def _flow_readings(flow: dict) -> tuple:
 
 
 async def _cheap_now(hass, t: float) -> bool:
-    """Whether now is in one of the tariff's low price bands."""
+    """Whether now is in one of the tariff's low price bands. One price all
+    day is all "low" in the outlook, but nothing is cheaper then."""
     from datetime import datetime, timezone
     from . import energy_outlook
     out = await energy_outlook.energy_outlook_status(hass)
+    bands = out.get("bands") or []
+    if len({b.get("price") for b in bands}) < 2:
+        return False
     now = datetime.fromtimestamp(t, timezone.utc)
-    for band in out.get("bands") or []:
+    for band in bands:
         try:
             start = datetime.fromisoformat(band["start"])
             end = datetime.fromisoformat(band["end"])

@@ -1430,5 +1430,19 @@
   "Lower by (°C)": "Senk med (°C)",
   "Never lower than (°C)": "Aldri lavere enn (°C)",
   "On/off switch": "Av/på-bryter",
-  "Plugged-in sensor": "Tilkoblet-sensor"
+  "Plugged-in sensor": "Tilkoblet-sensor",
+  "Battery fills first below (%)": "Batteriet lades først under (%)",
+  "Cheap hours": "Billige timer",
+  "Finish overnight from": "Fullfør over natten med",
+  "Move {name} down": "Flytt {name} ned",
+  "Move {name} up": "Flytt {name} opp",
+  "Run at least (hours a day)": "Kjør minst (timer per dag)",
+  "Run at most (hours a day, 0 for no limit)": "Kjør høyst (timer per dag, 0 for ingen grense)",
+  "Run on spare sun": "På overskuddssol",
+  "Run on spare sun: Nova starts it when the spare sun covers what it draws.": "På overskuddssol: Nova starter den når overskuddet dekker det den trekker.",
+  "Running on spare sun.": "Går på overskuddssol.",
+  "Spare sun priority": "Rekkefølge for overskuddssol",
+  "Sun ceiling (°C)": "Soltak (°C)",
+  "Sun target (°C)": "Solmål (°C)",
+  "When there is spare sun, Nova gives it out from the top of this list. Only devices set to Run on spare sun take part.": "Når det er overskuddssol, deler Nova den ut fra toppen av listen. Bare enheter satt til På overskuddssol er med."
 }

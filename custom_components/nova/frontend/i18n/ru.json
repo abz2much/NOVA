@@ -1430,5 +1430,19 @@
   "Lower by (°C)": "Понизить на (°C)",
   "Never lower than (°C)": "Никогда ниже (°C)",
   "On/off switch": "Выключатель",
-  "Plugged-in sensor": "Датчик подключения"
+  "Plugged-in sensor": "Датчик подключения",
+  "Battery fills first below (%)": "Батарея сначала заряжается ниже (%)",
+  "Cheap hours": "Дешёвые часы",
+  "Finish overnight from": "Доделать ночью за счёт",
+  "Move {name} down": "Переместить {name} вниз",
+  "Move {name} up": "Переместить {name} вверх",
+  "Run at least (hours a day)": "Работать не меньше (часов в день)",
+  "Run at most (hours a day, 0 for no limit)": "Работать не больше (часов в день, 0 — без ограничения)",
+  "Run on spare sun": "На избытке солнца",
+  "Run on spare sun: Nova starts it when the spare sun covers what it draws.": "На избытке солнца: Nova включает его, когда избыток покрывает его потребление.",
+  "Running on spare sun.": "Работает на избытке солнца.",
+  "Spare sun priority": "Очерёдность избытка солнца",
+  "Sun ceiling (°C)": "Солнечный потолок (°C)",
+  "Sun target (°C)": "Солнечная цель (°C)",
+  "When there is spare sun, Nova gives it out from the top of this list. Only devices set to Run on spare sun take part.": "Когда есть избыток солнца, Nova раздаёт его сверху этого списка. Участвуют только устройства в режиме «На избытке солнца»."
 }
