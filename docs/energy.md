@@ -169,8 +169,9 @@ draws: its largest draw Nova has seen, or 1 kW until Nova has seen one.
 Nothing ever starts on the battery, and nothing starts during a peak.
 
 **When it stops.** When the house starts buying from the grid, the device
-lowest in the priority list stops first. It also stops when the sun goes
-down, at its daily most, or when you change its mode. It runs at least 10
+lowest in the priority list stops first. It also stops when the panels make
+less than it draws (even if the battery is covering the gap), at its daily
+most, or when you change its mode. It runs at least 10
 minutes once started and rests 5 minutes before starting again.
 
 **Spare sun priority.** One list of the battery, hot water and heat pump,
@@ -181,12 +182,14 @@ battery row shows only when the Energy dashboard has one.
 
 **Daily run time.** **Run at least** and **Run at most** set hours a day
 (0 means none and no limit). Nova counts only the time it ran the device.
-The day starts again at sunrise.
+The day starts again at sunrise (by Home Assistant's sun entity), or at
+midnight if that entity has been removed.
 
 **Finish overnight from.** Off (the default), or **Cheap hours**: if the
 device has not run its daily least by sunset, Nova runs it in your tariff's
-cheapest hours, until it has. This needs a price that changes by time of
-day (see the Outlook). Without one there are no cheap hours, and nothing
+cheapest hours, until it has. It waits instead when the solar forecast says
+the sun still to come can cover it. This needs a price that changes by time
+of day (see the Outlook). Without one there are no cheap hours, and nothing
 runs overnight.
 
 **The level.** Tell me only writes in Activity what Nova would start, once

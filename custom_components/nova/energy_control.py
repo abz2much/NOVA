@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import logging
 import time
+from datetime import timedelta
 from typing import Any, Optional
 
 _LOGGER = logging.getLogger(__name__)
@@ -30,6 +31,7 @@ VOLTS = 230.0
 NOMINAL_W = {"hot_water": 3000.0, "heat_pump": 1500.0}
 _ORDER = {"advisory": 0, "opt_in": 1, "autonomous": 2}
 _UNREADABLE = ("unavailable", "unknown")
+_DAY = timedelta(hours=24)
 
 _STATE: dict[str, Any] = {}
 
@@ -37,7 +39,7 @@ _STATE: dict[str, Any] = {}
 def _reset() -> None:
     _STATE.clear()
     _STATE.update(spell="", asked=False, under_since=None, restoring=False, restored={},
-                  ran={}, last_t=None, day=None, max_w={}, sun_ts={})
+                  ran={}, last_t=None, day=None, date=None, max_w={}, sun_ts={})
 
 
 _reset()
@@ -151,24 +153,38 @@ def _is_day(hass) -> bool:
     return st is None or str(st.state).lower() != "below_horizon"
 
 
+def _local_date(hass, t: float) -> str:
+    from datetime import datetime
+    from . import energy_outlook
+    return datetime.fromtimestamp(t, energy_outlook._tz(hass)).date().isoformat()
+
+
 def _count_run_time(hass, t: float, sun_held: dict, day: bool) -> None:
-    """Add the time since the last look to each device Nova runs on sun;
-    the day restarts at sunrise."""
+    """Add the time since the last look to each device Nova runs on sun.
+    The day restarts after sunrise; a house without HA's sun entity
+    restarts it at local midnight."""
     from . import energy_act
     last = _STATE["last_t"]
     if last is not None and t > last:
         for kind in sun_held:
             _STATE["ran"][kind] = _STATE["ran"].get(kind, 0.0) + (t - last)
     _STATE["last_t"] = t
-    if day and _STATE["day"] is False:
+    if hass.states.get("sun.sun") is None:
+        date = _local_date(hass, t)
+        new_day = _STATE["date"] is not None and date != _STATE["date"]
+        _STATE["date"] = date
+    else:
+        new_day = day and _STATE["day"] is False
+    if new_day:
         _STATE["ran"].clear()
         energy_act.new_day()
     _STATE["day"] = day
 
 
 def _flow_readings(flow: dict) -> tuple:
-    """(export W, import W, battery charge W, battery %); export and import
-    are None without a grid reading, charge None without a battery one."""
+    """(export W, import W, battery charge W, battery %, solar W); export
+    and import are None without a grid reading, charge None without a
+    battery one, solar None without a solar one."""
     grid = flow.get("grid") or {}
     gw = _num(grid.get("w"))
     if not flow.get("configured") or flow.get("error") or gw is None:
@@ -179,15 +195,13 @@ def _flow_readings(flow: dict) -> tuple:
     bat = flow.get("battery") or {}
     bw = _num(bat.get("w"))
     charge = None if bw is None else (bw if bat.get("state") == "charging" else 0.0)
-    return export, imp, charge, _num(bat.get("pct"))
+    return export, imp, charge, _num(bat.get("pct")), _num((flow.get("solar") or {}).get("w"))
 
 
-async def _cheap_now(hass, t: float) -> bool:
+def _cheap_now(out: dict, t: float) -> bool:
     """Whether now is in one of the tariff's low price bands. One price all
     day is all "low" in the outlook, but nothing is cheaper then."""
     from datetime import datetime, timezone
-    from . import energy_outlook
-    out = await energy_outlook.energy_outlook_status(hass)
     bands = out.get("bands") or []
     if len({b.get("price") for b in bands}) < 2:
         return False
@@ -201,6 +215,23 @@ async def _cheap_now(hass, t: float) -> bool:
         if band.get("label") == "low" and start <= now < end:
             return True
     return False
+
+
+def _sun_ahead_s(out: dict, t: float, need_w: float) -> float:
+    """Forecast time in the next 24 hours whose spare sun (forecast solar
+    less usual use) covers ``need_w``: what the sun can still do."""
+    from datetime import datetime, timezone
+    now = datetime.fromtimestamp(t, timezone.utc)
+    total = 0.0
+    for p in out.get("points") or []:
+        try:
+            at = datetime.fromisoformat(p["t"])
+            spare_kw = float(p.get("solar_kwh") or 0) - float(p.get("load_kwh") or 0)
+        except (KeyError, TypeError, ValueError):
+            continue
+        if now < at <= now + _DAY and spare_kw * 1000 >= need_w:
+            total += 3600.0
+    return total
 
 
 def _sun_cfg(kind: str, key: str, default):
@@ -246,12 +277,18 @@ async def _sun_tick(hass, found: dict, t: float, agency: str, skip: set, step: f
     if not any(m == energy_devices.MODE_SUN for m in modes.values()) and not sun_held:
         return
     devices = tuple(_sun_device(hass, found[k], modes[k], sun_held, t) for k in kinds)
-    export, imp, charge, pct = _flow_readings(await energy_flow.energy_flow_status(hass))
-    cheap = (not day and any(d.overnight == "cheap" and d.mode == "sun" for d in devices)
-             and await _cheap_now(hass, t))
+    export, imp, charge, pct, solar = _flow_readings(await energy_flow.energy_flow_status(hass))
+    cheap = False
+    if not day and any(d.overnight == "cheap" and d.mode == "sun" for d in devices):
+        from dataclasses import replace
+        from . import energy_outlook
+        out = await energy_outlook.energy_outlook_status(hass)
+        cheap = _cheap_now(out, t)
+        devices = tuple(replace(d, sun_ahead_s=_sun_ahead_s(out, t, d.need_w)) for d in devices)
     order = energy_devices._cfg("energy_sun_order", ["battery", "hot_water", "heat_pump"])
     wants = decide_sun(SunView(
-        now=t, export_w=export, import_w=imp, battery_charge_w=charge, battery_pct=pct,
+        now=t, export_w=export, import_w=imp, battery_charge_w=charge, solar_w=solar,
+        battery_pct=pct,
         floor_pct=float(_num(energy_devices._cfg("energy_battery_floor_pct", 30.0)) or 30.0),
         order=tuple(order) if isinstance(order, (list, tuple)) else (),
         day=day, cheap_now=bool(cheap), devices=devices))

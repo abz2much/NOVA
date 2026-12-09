@@ -322,3 +322,30 @@ async def test_one_price_all_day_has_no_cheap_hours(ctl, sun, fake_hass):
     sun["bands"].append({"start": start, "end": end, "price": 0.25, "label": "low"})
     await ctl.energy_tick(fake_hass, {}, now=NOW)
     assert fake_hass.service_calls == []
+
+
+async def test_without_a_sun_entity_the_day_restarts_at_midnight(ctl, sun, fake_hass, monkeypatch, load):
+    from datetime import timezone
+    monkeypatch.setattr(load("energy_outlook"), "_tz", lambda hass: timezone.utc)
+    fake_hass.states.remove("sun.sun")
+    ctl._STATE["ran"]["hot_water"] = 3600.0
+    ctl._STATE["date"] = "2000-01-01"
+    await ctl.energy_tick(fake_hass, {}, now=NOW)
+    assert ctl._STATE["ran"].get("hot_water", 0) == 0
+
+
+async def test_cheap_hours_wait_when_the_forecast_sun_can_cover_it(ctl, sun, fake_hass, load, monkeypatch):
+    from datetime import datetime, timezone
+    sun["settings"].update(energy_hot_water_overnight="cheap", energy_hot_water_run_min_h=2)
+    fake_hass.states.set("sun.sun", "below_horizon")
+    sun["flow"]["grid"] = {"w": 600, "state": "importing"}
+    iso = lambda dt: datetime.fromtimestamp(NOW + dt, timezone.utc).isoformat()  # noqa: E731
+    sun["bands"] += [{"start": iso(-3600), "end": iso(3600), "price": 0.07, "label": "low"},
+                     {"start": iso(3600), "end": iso(7200), "price": 0.30, "label": "high"}]
+    points = [{"t": iso(h * 3600), "solar_kwh": 3.0, "load_kwh": 0.5} for h in range(6, 9)]
+
+    async def _outlook(hass, hours=2):
+        return {"configured": True, "bands": sun["bands"], "points": points}
+    monkeypatch.setattr(load("energy_outlook"), "energy_outlook_status", _outlook)
+    await ctl.energy_tick(fake_hass, {}, now=NOW)
+    assert fake_hass.service_calls == []

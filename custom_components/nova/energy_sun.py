@@ -9,13 +9,15 @@ cannot start leaves the sun to the next. Below its floor the battery
 charges first, wherever it sits. Nothing starts on the battery.
 
 A device Nova started stops when the house buys from the grid (the lowest
-in the list first), when the sun has gone, at its daily maximum, or when
-it leaves Run on spare sun. Minimum run and pause times stop flicking; the
+in the list first), when the panels make less than it draws (even if the
+battery covers the gap), when the sun has gone, at its daily maximum, or
+when it leaves Run on spare sun. Minimum run and pause times stop flicking; the
 daily maximum ends a run even inside its minimum. A device its owner
 turned on is never touched.
 
 Overnight, a device set to finish from cheap hours runs in a cheap band
-while its daily minimum is still owed. The day restarts at sunrise, so the
+while its daily minimum is still owed and the forecast sun still to come
+cannot cover it. The day restarts at sunrise, so the
 morning sun is a new day.
 """
 from __future__ import annotations
@@ -46,6 +48,7 @@ class SunDevice:
     max_s: float           # daily maximum, 0 = no limit
     overnight: str         # off | cheap
     can_run: bool          # e.g. a heat pump that is heating
+    sun_ahead_s: float = 0.0   # forecast time with enough spare sun before the next sunset
 
 
 @dataclass(frozen=True)
@@ -54,6 +57,7 @@ class SunView:
     export_w: Optional[float]          # None: no grid reading
     import_w: Optional[float]
     battery_charge_w: Optional[float]  # None: no battery reading
+    solar_w: Optional[float]
     battery_pct: Optional[float]
     floor_pct: float
     order: tuple
@@ -144,6 +148,20 @@ def _buying_stop(view: SunView, running: list, order: list) -> list[Want]:
     return [_stop(lowest, f"the house is buying {_kw(view.import_w or 0.0)} from the grid")]
 
 
+def _short_sun_stop(view: SunView, running: list, order: list) -> list[Want]:
+    """A device started on sun stops when the panels make less than it
+    draws, even if the battery covers the gap and the grid reads 0 W."""
+    if view.solar_w is None:
+        return []
+    for kind in reversed(order):
+        d = next((r for r in running if r.kind == kind), None)
+        if d is None or not _ran_enough(d, view.now):
+            continue
+        if view.solar_w < (d.draw_w or d.need_w):
+            return [_stop(d, f"the sun makes {_kw(view.solar_w)}, less than it draws")]
+    return []
+
+
 def _may_start(d: SunDevice, now: float) -> bool:
     return (d.mode == "sun" and d.available and d.can_run and not d.running
             and not d.owner_on and not _maxed(d) and _rested(d, now))
@@ -154,7 +172,9 @@ def _night_start(view: SunView, order: list, by_kind: dict) -> list[Want]:
         return []
     for kind in order:
         d = by_kind.get(kind)
-        if d is not None and d.overnight == "cheap" and _owed(d) and _may_start(d, view.now):
+        # Only when the sun still to come cannot cover what is owed.
+        if (d is not None and d.overnight == "cheap" and _owed(d) and _may_start(d, view.now)
+                and d.sun_ahead_s < d.min_s - d.ran_s):
             return [_start(d, f"cheap hours, to finish its {_hours(d.min_s)} for today")]
     return []
 
@@ -186,5 +206,5 @@ def decide_sun(view: SunView) -> list[Want]:
         return stops
     if not view.day:
         return _night_stops(view, running) or _night_start(view, order, by_kind)
-    stops = _buying_stop(view, running, order)
+    stops = _buying_stop(view, running, order) or _short_sun_stop(view, running, order)
     return stops or _day_start(view, order, by_kind)

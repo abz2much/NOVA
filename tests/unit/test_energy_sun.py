@@ -15,14 +15,14 @@ def _dev(es, kind, **kw):
                                       "heat_pump": "climate.heat_pump"}[kind],
                 mode="sun", available=True, running=False, owner_on=False,
                 need_w=2000.0, draw_w=0.0, changed_ts=0.0, ran_s=0.0, min_s=0.0,
-                max_s=0.0, overnight="off", can_run=True)
+                max_s=0.0, overnight="off", can_run=True, sun_ahead_s=0.0)
     base.update(kw)
     return es.SunDevice(**base)
 
 
 def _view(es, *devices, export=2500.0, imp=0.0, charge=0.0, pct=80.0, day=True,
-          cheap=False, order=("hot_water", "heat_pump", "battery")):
-    return es.SunView(now=NOW, export_w=export, import_w=imp, battery_charge_w=charge,
+          cheap=False, order=("hot_water", "heat_pump", "battery"), solar=5000.0):
+    return es.SunView(now=NOW, export_w=export, import_w=imp, battery_charge_w=charge, solar_w=solar,
                       battery_pct=pct, floor_pct=30.0, order=tuple(order), day=day,
                       cheap_now=cheap, devices=tuple(devices))
 
@@ -167,3 +167,25 @@ def test_buying_waits_for_the_lowest_device_rather_than_stopping_a_higher_one(es
                  _dev(es, "heat_pump", running=True, changed_ts=NOW - 120),
                  export=0.0, imp=800.0)
     assert es.decide_sun(view) == []
+
+
+def test_a_device_stops_when_the_sun_makes_less_than_it_draws(es):
+    view = _view(es, _dev(es, "hot_water", running=True, changed_ts=NOW - 900, draw_w=2000.0),
+                 export=0.0, imp=0.0, solar=1200.0)
+    wants = es.decide_sun(view)
+    assert _acts(wants) == [("hot_water", "sun_stop")] and "less" in wants[0].reason
+
+
+def test_with_the_battery_covering_a_gap_it_runs_on_while_the_sun_covers_its_draw(es):
+    view = _view(es, _dev(es, "hot_water", running=True, changed_ts=NOW - 900, draw_w=2000.0),
+                 export=0.0, imp=0.0, solar=2400.0)
+    assert es.decide_sun(view) == []
+
+
+def test_cheap_hours_wait_when_the_sun_ahead_can_cover_what_is_owed(es):
+    owed = dict(overnight="cheap", min_s=7200.0, ran_s=3600.0)
+    covered = _dev(es, "hot_water", sun_ahead_s=3600.0, **owed)
+    assert es.decide_sun(_view(es, covered, day=False, export=0.0, cheap=True)) == []
+    short = _dev(es, "hot_water", sun_ahead_s=1800.0, **owed)
+    assert _acts(es.decide_sun(_view(es, short, day=False, export=0.0, cheap=True))) == [
+        ("hot_water", "sun_start")]
