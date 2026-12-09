@@ -1,3 +1,17 @@
+## [9.7.0] - 2026-12-09
+
+### Added
+- **Nova can ease the peak with your energy devices.** Under Energy devices, Nova finds a car charger, hot water and a heat pump (or you pick them). At the peak it turns the charger down, then pauses it; sets hot water to its Never colder than (48 °C by default); and lowers the heat pump 2 °C (never below 16 °C). It never touches household appliances, or a device that shares a device with a camera, alarm, lock or siren. Every device starts **Off**. Tell me only says what Nova would do; Ask first asks one question per peak, and only an admin's Yes counts; Do it acts. Every change goes through Nova's safety check and is saved, so a restart puts things back. If you change a device yourself, Nova leaves it.
+- **Run on spare sun.** Hot water and the heat pump can run on sun you would otherwise send to the grid, in the order you set under Spare sun priority, with hours a day at least and at most. If the least isn't met by sunset, **Finish overnight from** can run them in your cheap hours or on the home battery. **Run on spare sun, battery may help** lets the battery help above its buffer (50%).
+- **Charging the car.** The car charger has **Sun**, **Sun + cheap hours** and **Now**, with **At least** and **Up to** (kWh per plug-in, kept over a restart), **Charge by**, the lowest and highest current, and **Battery may help the car**. The current follows the spare sun; the battery is never counted as spare sun unless it may help. No grid charge starts in a high price band. If you change the charger yourself, Nova leaves it until the car is unplugged. Leaving a car mode puts the charger back as it was.
+- **The home battery can follow the outlook.** A new Home battery card: **Follow the outlook** charges the battery from the grid in the cheap window before a dull day and holds its charge for the expensive hours, through the battery's mode select (found, or picked) and the options you choose for Normal, Charge and Hold. During a peak it does neither. Nova never sells battery power.
+- Every energy setting is on the Energy page, in all 20 languages. See [Energy](docs/energy.md).
+
+### Removed
+- **The Appliances list** and its card on the Energy page. A saved list is ignored. Finished cycles are still announced from an appliance's own status entity and from sensors you set up.
+- **The wording-only peak offer.** It is replaced by the real easing above.
+- **A mode no longer raises the energy level.** The hidden setting that did this is gone; only you set the level.
+
 ## [9.6.2] - 2026-12-08
 
 ### Fixed
