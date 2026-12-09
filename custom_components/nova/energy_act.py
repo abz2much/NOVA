@@ -1,0 +1,389 @@
+"""The one place Nova changes an energy device.
+
+``apply`` takes the wanted changes from energy_decide and the control level:
+
+* advisory (Tell me only): says "Would …" once per change, sends nothing;
+* opt_in (Ask first): eases only after a yes for this peak spell; putting
+  things back never needs a yes;
+* autonomous (Do it): sends.
+
+Every command goes through ``policy.authorize_now`` as Nova acting on its
+own; a refusal sends nothing. A device reading unavailable is not touched.
+
+Before a device is eased its record is saved (what to put back, and what
+Nova set), and the record is dropped the moment it is put back, so the
+saved file only ever holds what is eased right now. ``check`` compares each
+device with what Nova set: a change that never shows is sent again, at most
+three times, then Nova stops and says so once; a device that later shows
+something else was changed by hand, so Nova lets go of it for the rest of
+the spell. After a restart ``load_and_restore`` puts back each saved
+device that still shows Nova's setting, and drops the rest.
+
+No public function raises.
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import os
+import time
+from typing import Any, Callable, Optional
+
+from .ws_log import nova_log
+
+_LOGGER = logging.getLogger(__name__)
+
+CHECK_AFTER_S = 60
+MAX_TRIES = 3
+RESTORE_PASSES = 20
+RESTORE_PAUSE_S = 30
+WRITE_TIMEOUT_S = 10
+_UNREADABLE = ("unavailable", "unknown")
+_NAMES = {"ev_charger": "the car charger", "hot_water": "the hot water",
+          "heat_pump": "the heat pump"}
+
+_HELD: dict[str, dict] = {}
+_SAID: set = set()
+_LET_GO: set = set()
+_GAVE_UP: set = set()
+_APPROVED: set = set()
+
+
+def _reset() -> None:
+    """Forget everything in memory (a restart; tests)."""
+    for store in (_HELD, _SAID, _LET_GO, _GAVE_UP, _APPROVED):
+        store.clear()
+
+
+def _now() -> float:
+    return time.time()
+
+
+def _store_path(hass) -> str:
+    return hass.config.path("nova", "energy_held.json")
+
+
+def _write(path: str, data: dict) -> None:
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = f"{path}.tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(data, fh)
+    os.replace(tmp, path)
+
+
+def _read(path: str) -> dict:
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+async def _save(hass) -> None:
+    try:
+        await hass.async_add_executor_job(_write, _store_path(hass), dict(_HELD))
+    except Exception as exc:  # noqa: BLE001
+        _LOGGER.warning("energy: could not save what is eased: %s", exc)
+
+
+def held() -> dict[str, dict]:
+    """What Nova has eased right now, by the entity it changed."""
+    return {k: dict(v) for k, v in _HELD.items()}
+
+
+def let_go(entity_id: str) -> bool:
+    return entity_id in _LET_GO
+
+
+def approve(spell_id: str) -> None:
+    """A yes to the Ask first question for this peak spell."""
+    if spell_id:
+        _APPROVED.add(spell_id)
+
+
+def end_spell() -> None:
+    """The peak spell is over: forget what was said, let go of and given up."""
+    for store in (_SAID, _LET_GO, _GAVE_UP, _APPROVED):
+        store.clear()
+
+
+def _name(kind: Any, fallback: str = "") -> str:
+    return _NAMES.get(str(kind or ""), fallback or str(kind or ""))
+
+
+def _say(line: str) -> str:
+    nova_log("ENERGY", line)
+    return line
+
+
+def _num(value: Any) -> Optional[float]:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _amps(value: Optional[float]) -> str:
+    return f"{value:g} A" if value is not None else "its minimum"
+
+
+def _readable(hass, entity_id: str):
+    st = hass.states.get(entity_id) if entity_id else None
+    if st is None or str(st.state).lower() in _UNREADABLE:
+        return None
+    return st
+
+
+# ── what a change is: the call, what to expect, how to put it back ─────────
+
+def _plan(hass, want, device, hot_water_min_c: float) -> Optional[dict]:
+    """The record for easing ``want``, or None when it cannot be done.
+    ``expect`` is what the device shows once Nova's change took."""
+    eid = want.entity_id
+    domain = eid.split(".", 1)[0]
+    st = _readable(hass, eid)
+    if st is None:
+        return None
+    if want.kind == "ev_charger" and want.action == "set_current":
+        return {"entity": eid, "call": ["number", "set_value", {"entity_id": eid, "value": want.value}],
+                "restore": ["number", "set_value", {"entity_id": eid, "value": _num(st.state)}],
+                "normal": _num(st.state), "expect": {"state": want.value}}
+    if want.kind == "ev_charger" and want.action == "pause":
+        switch = (device.extra or {}).get("switch") if device else ""
+        sw = _readable(hass, switch) if switch else None
+        if sw is not None:
+            return {"entity": switch, "call": ["switch", "turn_off", {"entity_id": switch}],
+                    "restore": ["switch", "turn_on", {"entity_id": switch}],
+                    "normal": "on", "expect": {"state": "off"}}
+        if _num((device.extra or {}).get("min_a") if device else None) == 0:
+            return {"entity": eid, "call": ["number", "set_value", {"entity_id": eid, "value": 0.0}],
+                    "restore": ["number", "set_value", {"entity_id": eid, "value": _num(st.state)}],
+                    "normal": _num(st.state), "expect": {"state": 0.0}}
+        return None
+    if want.kind == "hot_water" and want.action == "pause":
+        if domain == "switch":
+            return {"entity": eid, "call": ["switch", "turn_off", {"entity_id": eid}],
+                    "restore": ["switch", "turn_on", {"entity_id": eid}],
+                    "normal": "on", "expect": {"state": "off"}}
+        if domain in ("water_heater", "climate"):
+            normal = _num(st.attributes.get("temperature"))
+            if normal is None:
+                return None
+            return {"entity": eid,
+                    "call": [domain, "set_temperature", {"entity_id": eid, "temperature": hot_water_min_c}],
+                    "restore": [domain, "set_temperature", {"entity_id": eid, "temperature": normal}],
+                    "normal": normal, "expect": {"temperature": hot_water_min_c}}
+        return None
+    if want.kind == "heat_pump" and want.action == "set_setpoint" and domain == "climate":
+        normal = _num(st.attributes.get("temperature"))
+        if normal is None:
+            return None
+        return {"entity": eid,
+                "call": ["climate", "set_temperature", {"entity_id": eid, "temperature": want.value}],
+                "restore": ["climate", "set_temperature", {"entity_id": eid, "temperature": normal}],
+                "normal": normal, "expect": {"temperature": want.value}}
+    return None
+
+
+def _shows(hass, entity_id: str, expect: dict) -> Optional[bool]:
+    """Whether the device shows ``expect``; None while it cannot be read."""
+    st = _readable(hass, entity_id)
+    if st is None:
+        return None
+    if "temperature" in expect:
+        got = _num(st.attributes.get("temperature"))
+        return got is not None and abs(got - float(expect["temperature"])) < 0.01
+    want = expect.get("state")
+    if isinstance(want, (int, float)):
+        got = _num(st.state)
+        return got is not None and abs(got - float(want)) < 0.01
+    return str(st.state).lower() == str(want).lower()
+
+
+def _line(kind: str, action: str, value: Optional[float], reason: str, would: bool) -> str:
+    name = _NAMES.get(kind, kind)
+    if action == "set_current":
+        what = f"turn {name} down to {_amps(value)}"
+    elif action == "pause":
+        what = f"pause {name}"
+    elif action == "set_setpoint":
+        what = f"lower {name} to {value:g} °C"
+    else:
+        what = f"put {name} back"
+    text = f"{what}: {reason}." if reason else f"{what}."
+    if would:
+        return f"Would {text}"
+    return text[0].upper() + text[1:]
+
+
+async def _send(hass, call: list, label: str) -> bool:
+    """One command through the safety gate. False when refused or failed."""
+    from . import policy
+    domain, service, data = call
+    try:
+        decision = policy.authorize_now(hass, policy.AuthorityRequest(
+            domain=domain, service=service, entity_id=str(data.get("entity_id", "")),
+            source=policy.SOURCE_AUTOMATIC, label=label))
+    except Exception as exc:  # noqa: BLE001 - fail closed
+        _LOGGER.warning("energy: safety gate failed for %s.%s: %s", domain, service, exc)
+        return False
+    if not decision.allowed:
+        return False
+    try:
+        await asyncio.wait_for(
+            hass.services.async_call(domain, service, dict(data), blocking=True),
+            WRITE_TIMEOUT_S)
+        return True
+    except Exception as exc:  # noqa: BLE001
+        _LOGGER.warning("energy: %s.%s on %s failed: %s", domain, service,
+                        data.get("entity_id"), exc)
+        return False
+
+
+async def _put_back(hass, kind: str) -> list[str]:
+    lines = []
+    for eid, rec in list(_HELD.items()):
+        if rec.get("kind") != kind:
+            continue
+        if await _send(hass, rec["restore"], f"put {_NAMES.get(kind, kind)} back"):
+            _HELD.pop(eid, None)
+    if not any(r.get("kind") == kind for r in _HELD.values()):
+        lines.append(_say(_line(kind, "restore", None, "", False)))
+    await _save(hass)
+    return lines
+
+
+async def apply(hass, wants: list, agency: str, devices: dict, *,
+                spell_id: str = "", hot_water_min_c: float = 48.0) -> list[str]:
+    """Carry out ``wants`` at ``agency``; returns the Activity lines said."""
+    lines: list[str] = []
+    try:
+        for want in wants:
+            key = (want.kind, want.action, want.value)
+            if agency == "advisory":
+                if key not in _SAID:
+                    _SAID.add(key)
+                    lines.append(_say(_line(want.kind, want.action, want.value, want.reason, True)))
+                continue
+            if want.action == "restore":
+                lines += await _put_back(hass, want.kind)
+                continue
+            if agency == "opt_in" and spell_id not in _APPROVED:
+                continue
+            if agency not in ("opt_in", "autonomous"):
+                continue
+            device = (devices or {}).get(want.kind)
+            rec = _plan(hass, want, device, hot_water_min_c)
+            if rec is None:
+                if key not in _SAID:
+                    _SAID.add(key)
+                    lines.append(_say(f"Couldn't {_line(want.kind, want.action, want.value, '', False).rstrip('.').lower()}: "
+                                      "it cannot be read or has no way to do that."))
+                continue
+            eid = rec["entity"]
+            if eid in _LET_GO or eid in _GAVE_UP:
+                continue
+            old = _HELD.get(eid)
+            if old is not None and old.get("expect") == rec["expect"] and not old.get("resend"):
+                continue
+            if old is not None:
+                rec["restore"], rec["normal"] = old["restore"], old["normal"]
+                rec["tries"] = old.get("tries", 0) if old.get("expect") == rec["expect"] else 0
+            rec.update(kind=want.kind, eased_ts=_now(), sent_ts=_now(), confirmed=False,
+                       resend=False, tries=rec.get("tries", 0))
+            _HELD[eid] = rec
+            await _save(hass)
+            if await _send(hass, rec["call"], _line(want.kind, want.action, want.value, "", False)):
+                if old is None or key not in _SAID:
+                    _SAID.add(key)
+                    lines.append(_say(_line(want.kind, want.action, want.value, want.reason, False)))
+            else:
+                if old is None:
+                    _HELD.pop(eid, None)
+                    await _save(hass)
+                if ("refused",) + key not in _SAID:
+                    _SAID.add(("refused",) + key)
+                    lines.append(_say(f"Not allowed to {_line(want.kind, want.action, want.value, '', False).rstrip('.').lower()}."))
+    except Exception as exc:  # noqa: BLE001
+        _LOGGER.warning("energy: apply failed: %s", exc)
+    return lines
+
+
+def check(hass, now: Optional[float] = None) -> None:
+    """Compare each eased device with what Nova set (see the module note)."""
+    t = _now() if now is None else now
+    for eid, rec in list(_HELD.items()):
+        shows = _shows(hass, eid, rec.get("expect") or {})
+        if shows is None:
+            continue
+        if rec.get("confirmed"):
+            if not shows:
+                _HELD.pop(eid, None)
+                _LET_GO.add(eid)
+                _say(f"{_name(rec.get('kind'), eid).capitalize()} was changed by hand, "
+                     "so Nova has let go of it.")
+            continue
+        if shows:
+            rec["confirmed"] = True
+            continue
+        if t - rec.get("sent_ts", t) < CHECK_AFTER_S:
+            continue
+        rec["tries"] = rec.get("tries", 0) + 1
+        if rec["tries"] >= MAX_TRIES:
+            _HELD.pop(eid, None)
+            _GAVE_UP.add(eid)
+            _say(f"Couldn't change {_name(rec.get('kind'), eid)}: it did not respond "
+                 f"after {MAX_TRIES} tries.")
+        else:
+            rec["resend"] = True
+            rec["sent_ts"] = t
+
+
+async def restore_all(hass, reason: str) -> None:
+    """Put back everything Nova has eased (the level was lowered; unload)."""
+    try:
+        for kind in {str(rec.get("kind") or "") for rec in _HELD.values()}:
+            await _put_back(hass, kind)
+        if reason:
+            nova_log("ENERGY", f"Put everything back: {reason}.")
+    except Exception as exc:  # noqa: BLE001
+        _LOGGER.warning("energy: restore_all failed: %s", exc)
+
+
+async def load_and_restore(hass, *, passes: int = RESTORE_PASSES,
+                           pause_s: float = RESTORE_PAUSE_S,
+                           on_pass: Optional[Callable[[int], Any]] = None) -> None:
+    """After a restart: put back each saved device that still shows Nova's
+    setting; drop one that shows anything else (its owner changed it). A
+    device not loaded yet is tried again, up to ``passes`` times."""
+    try:
+        pending = await hass.async_add_executor_job(_read, _store_path(hass))
+    except Exception:  # noqa: BLE001
+        pending = {}
+    pending = {k: v for k, v in pending.items() if isinstance(v, dict)}
+    if not pending:
+        return
+    for n in range(passes):
+        for eid, rec in list(pending.items()):
+            shows = _shows(hass, eid, rec.get("expect") or {})
+            if shows is None:
+                continue
+            pending.pop(eid)
+            if shows:
+                if not await _send(hass, rec.get("restore") or [], "put back after a restart"):
+                    nova_log("ENERGY", f"Couldn't put {_name(rec.get('kind'), eid)} back after a restart.")
+            else:
+                nova_log("ENERGY", f"{_name(rec.get('kind'), eid).capitalize()} was changed "
+                                   "while Home Assistant was off, so it was left as it is.")
+        if on_pass is not None:
+            on_pass(n + 1)
+        if not pending:
+            break
+        if pause_s:
+            await asyncio.sleep(pause_s)
+    for eid, rec in pending.items():
+        nova_log("ENERGY", f"Nova gave up putting {_name(rec.get('kind'), eid)} back: "
+                           "it did not come back after the restart.")
+    await _save(hass)

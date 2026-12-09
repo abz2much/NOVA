@@ -1,0 +1,196 @@
+"""The one place Nova changes an energy device (energy_act.py).
+
+Tell me only sends nothing and says what it would do, once. Do it sends
+through the safety gate. Every eased device is saved first and put back
+after a restart if it still shows Nova's setting. A device changed by hand
+is let go. Three failed tries stop and say so once.
+"""
+import json
+
+import pytest
+
+D = None  # energy_devices.Device, set by the fixture
+
+
+@pytest.fixture
+def act(load, monkeypatch, tmp_path, fake_hass):
+    global D
+    mod = load("energy_act")
+    D = load("energy_devices").Device
+    lines = []
+    monkeypatch.setattr(mod, "nova_log", lambda cat, msg: lines.append(msg))
+    monkeypatch.setattr(mod, "_store_path", lambda hass: str(tmp_path / "energy_held.json"))
+    mod._reset()
+    policy = load("policy")
+    asked = []
+
+    def _authorize_now(hass, req, live=True):
+        asked.append(req)
+        return policy.AuthorityDecision(True, "not_required", "", "low", req.source)
+    monkeypatch.setattr(policy, "authorize_now", _authorize_now)
+    mod._test = {"lines": lines, "asked": asked, "policy": policy, "file": tmp_path / "energy_held.json"}
+    fake_hass.states.set("number.garage_charger_current", "16", unit_of_measurement="A", min=6, max=32)
+    fake_hass.states.set("switch.garage_charger_enabled", "on")
+    fake_hass.states.set("water_heater.tank", "eco", temperature=60, current_temperature=55)
+    fake_hass.states.set("climate.heat_pump", "heat", temperature=21)
+    return mod
+
+
+def _devices():
+    return {
+        "ev_charger": D("ev_charger", "number.garage_charger_current", "found", "",
+                        {"switch": "switch.garage_charger_enabled", "plugged": "", "power": "",
+                         "min_a": 6, "max_a": 32}),
+        "hot_water": D("hot_water", "water_heater.tank", "found", ""),
+        "heat_pump": D("heat_pump", "climate.heat_pump", "found", ""),
+    }
+
+
+def _want(load, kind, action, value, eid=None):
+    W = load("energy_decide").Want
+    eid = eid or _devices()[kind].entity_id
+    return W(kind, eid, action, value, "over your 8.0 kW peak")
+
+
+async def test_tell_me_only_sends_nothing_and_says_would(act, load, fake_hass):
+    lines = await act.apply(fake_hass, [_want(load, "ev_charger", "set_current", 10.0)],
+                            "advisory", _devices())
+    assert fake_hass.service_calls == []
+    assert len(lines) == 1 and lines[0].startswith("Would ") and "10 A" in lines[0]
+    assert act.held() == {}
+
+
+async def test_the_same_would_is_said_once(act, load, fake_hass):
+    want = [_want(load, "hot_water", "pause", 0.0)]
+    first = await act.apply(fake_hass, want, "advisory", _devices())
+    again = await act.apply(fake_hass, want, "advisory", _devices())
+    assert len(first) == 1 and again == []
+
+
+async def test_do_it_sends_through_the_safety_gate(act, load, fake_hass):
+    await act.apply(fake_hass, [_want(load, "ev_charger", "set_current", 10.0)],
+                    "autonomous", _devices())
+    (req,) = act._test["asked"]
+    assert req.source == act._test["policy"].SOURCE_AUTOMATIC
+    assert (req.domain, req.service, req.entity_id) == ("number", "set_value",
+                                                        "number.garage_charger_current")
+    assert fake_hass.service_calls == [("number", "set_value", {
+        "entity_id": "number.garage_charger_current", "value": 10.0})]
+    assert act.held()["number.garage_charger_current"]["normal"] == 16.0
+
+
+async def test_each_kind_is_eased_with_its_own_service(act, load, fake_hass):
+    await act.apply(fake_hass, [_want(load, "ev_charger", "pause", 0.0),
+                                _want(load, "hot_water", "pause", 0.0),
+                                _want(load, "heat_pump", "set_setpoint", 19.0)],
+                    "autonomous", _devices(), hot_water_min_c=48.0)
+    assert fake_hass.service_calls == [
+        ("switch", "turn_off", {"entity_id": "switch.garage_charger_enabled"}),
+        ("water_heater", "set_temperature", {"entity_id": "water_heater.tank", "temperature": 48.0}),
+        ("climate", "set_temperature", {"entity_id": "climate.heat_pump", "temperature": 19.0}),
+    ]
+
+
+async def test_a_refused_call_sends_nothing(act, load, fake_hass, monkeypatch):
+    policy = act._test["policy"]
+    monkeypatch.setattr(policy, "authorize_now", lambda hass, req, live=True:
+                        policy.AuthorityDecision(False, "denied", "no", "high", req.source))
+    lines = await act.apply(fake_hass, [_want(load, "heat_pump", "set_setpoint", 19.0)],
+                            "autonomous", _devices())
+    assert fake_hass.service_calls == [] and act.held() == {}
+    assert any("not allowed" in line.lower() for line in lines)
+
+
+async def test_ask_first_sends_only_after_a_yes(act, load, fake_hass):
+    want = [_want(load, "hot_water", "pause", 0.0)]
+    await act.apply(fake_hass, want, "opt_in", _devices(), spell_id="s1")
+    assert fake_hass.service_calls == []
+    act.approve("s1")
+    await act.apply(fake_hass, want, "opt_in", _devices(), spell_id="s1")
+    assert len(fake_hass.service_calls) == 1
+
+
+async def test_three_failed_tries_stop_and_say_so_once(act, load, fake_hass):
+    want = [_want(load, "heat_pump", "set_setpoint", 19.0)]
+    for _ in range(6):
+        await act.apply(fake_hass, want, "autonomous", _devices())
+        act.check(fake_hass, now=act._now() + 120)   # the setpoint never moved
+    sends = [c for c in fake_hass.service_calls if c[1] == "set_temperature"]
+    assert len(sends) == 3
+    gave_up = [line for line in act._test["lines"] if "did not respond" in line]
+    assert len(gave_up) == 1
+
+
+async def test_a_hand_change_lets_go(act, load, fake_hass):
+    await act.apply(fake_hass, [_want(load, "heat_pump", "set_setpoint", 19.0)],
+                    "autonomous", _devices())
+    fake_hass.states.set("climate.heat_pump", "heat", temperature=19)
+    act.check(fake_hass, now=act._now() + 60)                 # Nova's change took
+    fake_hass.states.set("climate.heat_pump", "heat", temperature=23)
+    act.check(fake_hass, now=act._now() + 120)                # then someone turned it up
+    assert act.held() == {} and act.let_go("climate.heat_pump")
+    await act.apply(fake_hass, [_want(load, "heat_pump", "set_setpoint", 21.0)],
+                    "autonomous", _devices())
+    assert len([c for c in fake_hass.service_calls if c[0] == "climate"]) == 1
+
+
+async def test_an_unavailable_device_is_not_commanded(act, load, fake_hass):
+    fake_hass.states.set("water_heater.tank", "unavailable")
+    await act.apply(fake_hass, [_want(load, "hot_water", "pause", 0.0)],
+                    "autonomous", _devices())
+    assert fake_hass.service_calls == [] and act.held() == {}
+
+
+async def test_eased_devices_are_saved_and_put_back_after_a_restart(act, load, fake_hass):
+    await act.apply(fake_hass, [_want(load, "heat_pump", "set_setpoint", 19.0)],
+                    "autonomous", _devices())
+    saved = json.loads(act._test["file"].read_text())
+    assert saved["climate.heat_pump"]["normal"] == 21.0
+    fake_hass.states.set("climate.heat_pump", "heat", temperature=19)
+    act._reset()                                   # Home Assistant restarted
+    fake_hass.service_calls.clear()
+    await act.load_and_restore(fake_hass, pause_s=0)
+    assert fake_hass.service_calls == [("climate", "set_temperature", {
+        "entity_id": "climate.heat_pump", "temperature": 21.0})]
+
+
+async def test_the_saved_file_is_empty_once_everything_is_put_back(act, load, fake_hass):
+    await act.apply(fake_hass, [_want(load, "heat_pump", "set_setpoint", 19.0)],
+                    "autonomous", _devices())
+    await act.apply(fake_hass, [_want(load, "heat_pump", "restore", 21.0)],
+                    "autonomous", _devices())
+    assert json.loads(act._test["file"].read_text()) == {} and act.held() == {}
+
+
+async def test_after_a_restart_a_device_changed_by_hand_is_left_alone(act, load, fake_hass):
+    await act.apply(fake_hass, [_want(load, "heat_pump", "set_setpoint", 19.0)],
+                    "autonomous", _devices())
+    fake_hass.states.set("climate.heat_pump", "heat", temperature=22)   # owner changed it
+    act._reset()
+    fake_hass.service_calls.clear()
+    await act.load_and_restore(fake_hass, pause_s=0)
+    assert fake_hass.service_calls == []
+    assert json.loads(act._test["file"].read_text()) == {}
+
+
+async def test_a_device_not_back_yet_is_tried_again_then_given_up_after_20(act, load, fake_hass):
+    await act.apply(fake_hass, [_want(load, "heat_pump", "set_setpoint", 19.0)],
+                    "autonomous", _devices())
+    fake_hass.states.remove("climate.heat_pump")                       # not loaded yet
+    act._reset()
+    fake_hass.service_calls.clear()
+    passes = []
+    await act.load_and_restore(fake_hass, pause_s=0, on_pass=passes.append)
+    assert len(passes) == 20 and fake_hass.service_calls == []
+    assert json.loads(act._test["file"].read_text()) == {}
+    assert any("gave up" in line for line in act._test["lines"])
+
+
+async def test_restore_all_puts_everything_back(act, load, fake_hass):
+    await act.apply(fake_hass, [_want(load, "heat_pump", "set_setpoint", 19.0),
+                                _want(load, "ev_charger", "set_current", 10.0)],
+                    "autonomous", _devices())
+    fake_hass.service_calls.clear()
+    await act.restore_all(fake_hass, "level lowered")
+    assert sorted(c[0] for c in fake_hass.service_calls) == ["climate", "number"]
+    assert act.held() == {}

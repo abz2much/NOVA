@@ -111,6 +111,12 @@
     ],
     "tables": []
   },
+  "energy_act": {
+    "paths": [
+      "nova/energy_held.json"
+    ],
+    "tables": []
+  },
   "followups": {
     "paths": [
       "nova/patterns.db"
