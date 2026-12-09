@@ -189,3 +189,34 @@ def test_cheap_hours_wait_when_the_sun_ahead_can_cover_what_is_owed(es):
     short = _dev(es, "hot_water", sun_ahead_s=1800.0, **owed)
     assert _acts(es.decide_sun(_view(es, short, day=False, export=0.0, cheap=True))) == [
         ("hot_water", "sun_start")]
+
+
+# ── step 4: battery help and Finish overnight from Battery ──────────────────
+
+def test_battery_may_help_start_a_load_above_its_buffer_once_the_gate_is_met(es):
+    dev = _dev(es, "hot_water", mode="sun_battery", need_w=3000.0)
+    wants = es.decide_sun(_view(es, dev, export=1300.0, pct=70.0))
+    assert _acts(wants) == [("hot_water", "sun_start")] and "battery" in wants[0].reason
+    assert es.decide_sun(_view(es, dev, export=1300.0, pct=40.0)) == []
+    assert es.decide_sun(_view(es, dev, export=1000.0, pct=70.0)) == []
+    plain = _dev(es, "hot_water", need_w=3000.0)
+    assert es.decide_sun(_view(es, plain, export=1300.0, pct=70.0)) == []
+
+
+def test_with_battery_help_a_short_sun_does_not_stop_it_above_the_buffer(es):
+    running = dict(mode="sun_battery", running=True, changed_ts=NOW - 900, draw_w=3000.0)
+    above = _view(es, _dev(es, "hot_water", **running), export=0.0, solar=1500.0, pct=70.0)
+    assert es.decide_sun(above) == []
+    below = _view(es, _dev(es, "hot_water", **running), export=0.0, solar=1500.0, pct=45.0)
+    assert _acts(es.decide_sun(below)) == [("hot_water", "sun_stop")]
+
+
+def test_battery_finishes_what_is_owed_overnight_down_to_the_floor(es):
+    owed = dict(overnight="battery", min_s=7200.0, ran_s=3600.0)
+    start = es.decide_sun(_view(es, _dev(es, "hot_water", **owed), day=False, export=0.0, pct=60.0))
+    assert _acts(start) == [("hot_water", "sun_start")] and "battery" in start[0].reason
+    assert es.decide_sun(_view(es, _dev(es, "hot_water", **owed), day=False, export=0.0, pct=25.0)) == []
+    run = dict(owed, running=True, changed_ts=NOW - 900)
+    assert es.decide_sun(_view(es, _dev(es, "hot_water", **run), day=False, export=0.0, pct=60.0)) == []
+    assert _acts(es.decide_sun(_view(es, _dev(es, "hot_water", **run), day=False, export=0.0,
+                                     pct=29.0))) == [("hot_water", "sun_stop")]
