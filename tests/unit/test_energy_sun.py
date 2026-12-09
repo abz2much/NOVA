@@ -160,3 +160,10 @@ def test_no_battery_reading_means_no_battery_row(es):
     view = _view(es, _dev(es, "hot_water"), charge=None, pct=None,
                  order=("battery", "hot_water", "heat_pump"))
     assert _acts(es.decide_sun(view)) == [("hot_water", "sun_start")]
+
+
+def test_buying_waits_for_the_lowest_device_rather_than_stopping_a_higher_one(es):
+    view = _view(es, _dev(es, "hot_water", running=True, changed_ts=NOW - 900),
+                 _dev(es, "heat_pump", running=True, changed_ts=NOW - 120),
+                 export=0.0, imp=800.0)
+    assert es.decide_sun(view) == []

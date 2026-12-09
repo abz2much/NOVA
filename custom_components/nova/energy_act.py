@@ -49,13 +49,14 @@ _SUN_ACTIONS = ("sun_start", "sun_stop")
 _HELD: dict[str, dict] = {}
 _SAID: set = set()
 _LET_GO: set = set()
+_SUN_LET_GO: set = set()   # let go from a sun run: until the next day
 _GAVE_UP: set = set()
 _APPROVED: set = set()
 
 
 def _reset() -> None:
     """Forget everything in memory (a restart; tests)."""
-    for store in (_HELD, _SAID, _LET_GO, _GAVE_UP, _APPROVED):
+    for store in (_HELD, _SAID, _LET_GO, _SUN_LET_GO, _GAVE_UP, _APPROVED):
         store.clear()
 
 
@@ -108,15 +109,21 @@ def approve(spell_id: str) -> None:
 
 def end_spell() -> None:
     """The peak spell is over: forget what was said, let go of and given up.
-    What was said about spare sun is kept until the next day."""
+    What was said about spare sun, and a sun run let go, last until the
+    next day."""
     sun = {k for k in _SAID if len(k) == 2 and k[1] in _SUN_ACTIONS}
     for store in (_SAID, _LET_GO, _GAVE_UP, _APPROVED):
         store.clear()
     _SAID.update(sun)
+    _LET_GO.update(_SUN_LET_GO)
 
 
 def new_day() -> None:
-    """Sunrise: spare sun lines may be said again."""
+    """Sunrise: spare sun lines may be said again, and a sun run its owner
+    changed may run again."""
+    for eid in list(_SUN_LET_GO):
+        _LET_GO.discard(eid)
+    _SUN_LET_GO.clear()
     for said in [k for k in _SAID if len(k) == 2 and k[1] in _SUN_ACTIONS]:
         _SAID.discard(said)
 
@@ -402,6 +409,8 @@ def check(hass, now: Optional[float] = None) -> None:
             if not shows:
                 _HELD.pop(eid, None)
                 _LET_GO.add(eid)
+                if rec.get("why") == "sun":
+                    _SUN_LET_GO.add(eid)
                 _say(f"{_name(rec.get('kind'), eid).capitalize()} was changed by hand, "
                      "so Nova has let go of it.")
             continue

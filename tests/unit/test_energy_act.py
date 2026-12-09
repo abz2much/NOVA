@@ -212,6 +212,9 @@ async def test_a_change_that_did_not_show_is_sent_again(act, load, fake_hass):
     ("switch", "turn_off", "switch.ev_charger_enabled"),
     ("water_heater", "set_temperature", "water_heater.tank"),
     ("climate", "set_temperature", "climate.heat_pump"),
+    ("switch", "turn_on", "switch.immersion"),        # spare sun: start
+    ("switch", "turn_off", "switch.immersion"),       # spare sun: stop
+    ("switch", "turn_on", "switch.ev_charger_enabled"),  # put a paused charger back
 ])
 def test_the_real_safety_gate_allows_each_energy_command(load, fake_hass, domain, service, entity_id):
     policy = load("policy")
@@ -324,3 +327,33 @@ async def test_the_peak_pauses_a_sun_run_and_puts_back_the_owners_setting(act, l
     fake_hass.service_calls.clear()
     await act.apply(fake_hass, [_sun(load, "hot_water", "sun_stop")], "autonomous", _devices())
     assert fake_hass.service_calls == []           # the peak holds it now, not the sun
+
+
+async def test_a_hand_change_to_a_sun_run_is_let_go_until_the_next_day(act, load, fake_hass):
+    fake_hass.states.set("water_heater.tank", "eco", temperature=50, current_temperature=45)
+    start = [_sun(load, "hot_water", "sun_start")]
+    await act.apply(fake_hass, start, "autonomous", _devices())
+    fake_hass.states.set("water_heater.tank", "eco", temperature=60, current_temperature=45)
+    act.check(fake_hass)
+    fake_hass.states.set("water_heater.tank", "eco", temperature=55, current_temperature=45)
+    act.check(fake_hass)
+    act.end_spell()                    # a peak ending does not end it
+    fake_hass.service_calls.clear()
+    await act.apply(fake_hass, start, "autonomous", _devices())
+    assert fake_hass.service_calls == []
+    act.new_day()
+    await act.apply(fake_hass, start, "autonomous", _devices())
+    assert len(fake_hass.service_calls) == 1
+
+
+async def test_a_sun_run_is_put_back_after_a_restart(act, load, fake_hass):
+    fake_hass.states.set("water_heater.tank", "eco", temperature=50, current_temperature=45)
+    await act.apply(fake_hass, [_sun(load, "hot_water", "sun_start")], "autonomous", _devices())
+    assert json.loads(act._test["file"].read_text())["water_heater.tank"]["why"] == "sun"
+    fake_hass.states.set("water_heater.tank", "eco", temperature=60, current_temperature=50)
+    act._reset()                                   # Home Assistant restarted
+    fake_hass.service_calls.clear()
+    await act.load_and_restore(fake_hass, pause_s=0)
+    assert fake_hass.service_calls == [("water_heater", "set_temperature", {
+        "entity_id": "water_heater.tank", "temperature": 50.0})]
+    assert act.held() == {}

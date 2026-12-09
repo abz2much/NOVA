@@ -136,11 +136,12 @@ def _night_stops(view: SunView, running: list) -> list[Want]:
 def _buying_stop(view: SunView, running: list, order: list) -> list[Want]:
     if (view.import_w or 0.0) <= BUYING_W:
         return []
-    for kind in reversed(order):
-        d = next((r for r in running if r.kind == kind), None)
-        if d is not None and _ran_enough(d, view.now):
-            return [_stop(d, f"the house is buying {_kw(view.import_w or 0.0)} from the grid")]
-    return []
+    # Only the lowest running device; inside its minimum run, nothing stops
+    # this look (the last one started is usually the one that tipped it).
+    lowest = next((r for kind in reversed(order) for r in running if r.kind == kind), None)
+    if lowest is None or not _ran_enough(lowest, view.now):
+        return []
+    return [_stop(lowest, f"the house is buying {_kw(view.import_w or 0.0)} from the grid")]
 
 
 def _may_start(d: SunDevice, now: float) -> bool:
