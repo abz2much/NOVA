@@ -36,7 +36,8 @@ _STATE: dict[str, Any] = {}
 
 def _reset() -> None:
     _STATE.clear()
-    _STATE.update(spell="", asked=False, under_since=None, restoring=False, restored={})
+    _STATE.update(spell="", asked=False, under_since=None, restoring=False, restored={},
+                  ran={}, last_t=None, day=None, max_w={}, sun_ts={})
 
 
 _reset()
@@ -56,10 +57,13 @@ def _state(hass, entity_id: str):
     return st
 
 
-def _held_by_kind(held: dict) -> dict:
+def _held_by_kind(held: dict, sun: bool = False) -> dict:
+    """Nova's records by device kind: those eased at the peak, or with
+    ``sun`` those started on spare sun."""
     out: dict = {}
     for eid, rec in held.items():
-        out[str(rec.get("kind") or "")] = (eid, rec)
+        if (rec.get("why") == "sun") == sun:
+            out[str(rec.get("kind") or "")] = (eid, rec)
     return out
 
 
@@ -136,6 +140,132 @@ def _track_spell(house: Optional[float], peak: float, now: float, held: dict) ->
         energy_act.end_spell()
 
 
+def _peak_mode(mode: str) -> str:
+    return "peak" if mode == "sun" else mode
+
+
+def _is_day(hass) -> bool:
+    """Sun up by HA's sun entity; without one, assume day (spare sun can
+    only be there by day anyway)."""
+    st = hass.states.get("sun.sun")
+    return st is None or str(st.state).lower() != "below_horizon"
+
+
+def _count_run_time(hass, t: float, sun_held: dict, day: bool) -> None:
+    """Add the time since the last look to each device Nova runs on sun;
+    the day restarts at sunrise."""
+    from . import energy_act
+    last = _STATE["last_t"]
+    if last is not None and t > last:
+        for kind in sun_held:
+            _STATE["ran"][kind] = _STATE["ran"].get(kind, 0.0) + (t - last)
+    _STATE["last_t"] = t
+    if day and _STATE["day"] is False:
+        _STATE["ran"].clear()
+        energy_act.new_day()
+    _STATE["day"] = day
+
+
+def _flow_readings(flow: dict) -> tuple:
+    """(export W, import W, battery charge W, battery %); export and import
+    are None without a grid reading, charge None without a battery one."""
+    grid = flow.get("grid") or {}
+    gw = _num(grid.get("w"))
+    if not flow.get("configured") or flow.get("error") or gw is None:
+        export = imp = None
+    else:
+        export = gw if grid.get("state") == "exporting" else 0.0
+        imp = gw if grid.get("state") == "importing" else 0.0
+    bat = flow.get("battery") or {}
+    bw = _num(bat.get("w"))
+    charge = None if bw is None else (bw if bat.get("state") == "charging" else 0.0)
+    return export, imp, charge, _num(bat.get("pct"))
+
+
+async def _cheap_now(hass, t: float) -> bool:
+    """Whether now is in one of the tariff's low price bands."""
+    from datetime import datetime, timezone
+    from . import energy_outlook
+    out = await energy_outlook.energy_outlook_status(hass)
+    now = datetime.fromtimestamp(t, timezone.utc)
+    for band in out.get("bands") or []:
+        try:
+            start = datetime.fromisoformat(band["start"])
+            end = datetime.fromisoformat(band["end"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if band.get("label") == "low" and start <= now < end:
+            return True
+    return False
+
+
+def _sun_cfg(kind: str, key: str, default):
+    from . import energy_devices
+    return energy_devices._cfg(f"energy_{kind}_{key}", default)
+
+
+def _sun_device(hass, dev, mode: str, sun_held: dict, t: float):
+    from .energy_sun import SunDevice
+    kind, eid, extra = dev.kind, dev.entity_id, dev.extra or {}
+    st = _state(hass, eid)
+    running = kind in sun_held
+    power = _num(getattr(_state(hass, extra.get("power", "")), "state", None))
+    if running and power:
+        _STATE["max_w"][kind] = max(_STATE["max_w"].get(kind, 0.0), power)
+    # Only a switch can be seen to be on by its owner; a setpoint cannot.
+    owner_on = (not running and eid.startswith("switch.") and st is not None
+                and str(st.state).lower() == "on")
+    can_run = st is not None and (kind != "heat_pump" or str(st.state).lower() == "heat")
+    return SunDevice(
+        kind=kind, entity_id=eid, mode=mode, available=st is not None, running=running,
+        owner_on=owner_on, need_w=_STATE["max_w"].get(kind) or 1000.0,
+        draw_w=power or 0.0, changed_ts=_STATE["sun_ts"].get(kind, 0.0),
+        ran_s=_STATE["ran"].get(kind, 0.0),
+        min_s=(_num(_sun_cfg(kind, "run_min_h", 0.0)) or 0.0) * 3600,
+        max_s=(_num(_sun_cfg(kind, "run_max_h", 0.0)) or 0.0) * 3600,
+        overnight=str(_sun_cfg(kind, "overnight", "off") or "off").lower(), can_run=can_run)
+
+
+async def _sun_tick(hass, found: dict, t: float, agency: str, skip: set, step: float) -> None:
+    """Run on spare sun: after the peak, with what the peak left alone."""
+    from . import energy_act, energy_devices, energy_flow
+    from .energy_sun import SunView, decide_sun
+    held = energy_act.held()
+    sun_held = _held_by_kind(held, sun=True)
+    peak_held = _held_by_kind(held)
+    day = _is_day(hass)
+    _count_run_time(hass, t, sun_held, day)
+    kinds = [k for k in energy_devices.SUN_KINDS
+             if found.get(k) is not None and found[k].entity_id
+             and k not in skip and k not in peak_held]
+    modes = {k: energy_devices.device_mode(k) for k in kinds}
+    if not any(m == energy_devices.MODE_SUN for m in modes.values()) and not sun_held:
+        return
+    devices = tuple(_sun_device(hass, found[k], modes[k], sun_held, t) for k in kinds)
+    export, imp, charge, pct = _flow_readings(await energy_flow.energy_flow_status(hass))
+    cheap = (not day and any(d.overnight == "cheap" and d.mode == "sun" for d in devices)
+             and await _cheap_now(hass, t))
+    order = energy_devices._cfg("energy_sun_order", ["battery", "hot_water", "heat_pump"])
+    wants = decide_sun(SunView(
+        now=t, export_w=export, import_w=imp, battery_charge_w=charge, battery_pct=pct,
+        floor_pct=float(_num(energy_devices._cfg("energy_battery_floor_pct", 30.0)) or 30.0),
+        order=tuple(order) if isinstance(order, (list, tuple)) else (),
+        day=day, cheap_now=bool(cheap), devices=devices))
+    if _STATE["spell"]:
+        # Never add load while the peak is being eased.
+        wants = [w for w in wants if w.action != "sun_start"]
+    if not wants:
+        return
+    await energy_act.apply(
+        hass, wants, agency, found,
+        hot_water_sun_c=float(_num(energy_devices._cfg("energy_hot_water_sun_c", 60.0)) or 60.0),
+        heat_pump_step_c=step,
+        heat_pump_sun_max_c=float(_num(energy_devices._cfg("energy_heat_pump_sun_max_c", 23.0)) or 23.0))
+    if agency != "advisory":
+        for w in wants:
+            _STATE["sun_ts"][w.kind] = t
+
+
 async def _ask(hass, config: Optional[dict], wants: list) -> None:
     from . import energy_act, notify_targets
     names = sorted({energy_act._name(w.kind) for w in wants})
@@ -165,27 +295,28 @@ async def energy_tick(hass, config: Optional[dict] = None, *, now: Optional[floa
         await energy_act.resend(hass)
         agency = energy.effective_agency()
         found = energy_devices.find_devices(hass)
-        held = _held_by_kind(energy_act.held())
+        held = _held_by_kind(energy_act.held())   # a sun run is not a peak hold
         house, _meter = energy._read_whole_home_watts(hass)
         peak = energy._peak_threshold()
         _track_spell(house, peak, t, held)
         hot_min, step, floor = _settings()
-        devices = tuple(_view_of(hass, d, energy_devices.device_mode(k), held, t, hot_min)
+        # A device on Run on spare sun is eased at the peak like Peak only.
+        devices = tuple(_view_of(hass, d, _peak_mode(energy_devices.device_mode(k)), held, t, hot_min)
                         for k, d in found.items() if d.entity_id)
         wants = decide_peak(PeakView(
             house_w=house, peak_w=peak, now=t, under_since=_STATE["under_since"],
             devices=devices, hot_water_min_c=hot_min, heat_pump_step_c=step,
             heat_pump_floor_c=floor))
-        if not wants:
-            return
-        eases = [w for w in wants if w.action != "restore"]
-        if eases and agency == "opt_in" and not _STATE["asked"]:
-            await _ask(hass, config, eases)
-        await energy_act.apply(hass, wants, agency, found, spell_id=_STATE["spell"],
-                               hot_water_min_c=hot_min)
-        for w in wants:
-            if w.action == "restore":
-                _STATE["restored"][w.kind] = t
+        if wants:
+            eases = [w for w in wants if w.action != "restore"]
+            if eases and agency == "opt_in" and not _STATE["asked"]:
+                await _ask(hass, config, eases)
+            await energy_act.apply(hass, wants, agency, found, spell_id=_STATE["spell"],
+                                   hot_water_min_c=hot_min)
+            for w in wants:
+                if w.action == "restore":
+                    _STATE["restored"][w.kind] = t
+        await _sun_tick(hass, found, t, agency, {w.kind for w in wants}, step)
     except Exception as exc:  # noqa: BLE001
         _LOGGER.debug("energy control tick failed: %s", exc)
 
@@ -236,11 +367,15 @@ async def level_set(hass, level: str) -> None:
 
 def devices_status(hass) -> list[dict]:
     """Each energy device for the Energy page. ``now`` is a short code:
-    held (Nova has eased it), off (mode Off), ready (Peak only, waiting for
-    a peak), missing (nothing found or picked), refused (a security
+    held (Nova has eased it), sun_running (Nova runs it on spare sun),
+    sun_waiting (Run on spare sun, waiting for sun), off (mode Off), ready
+    (Peak only, waiting for a peak), missing (nothing found or picked), refused (a security
     device)."""
     from . import energy_act, energy_devices
-    held = {str(rec.get("kind") or "") for rec in energy_act.held().values()}
+    held = {str(rec.get("kind") or "") for rec in energy_act.held().values()
+            if rec.get("why") != "sun"}
+    on_sun = {str(rec.get("kind") or "") for rec in energy_act.held().values()
+              if rec.get("why") == "sun"}
     out = []
     for kind, dev in energy_devices.find_devices(hass).items():
         mode = energy_devices.device_mode(kind)
@@ -250,6 +385,10 @@ def devices_status(hass) -> list[dict]:
             now = "missing"
         elif kind in held:
             now = "held"
+        elif kind in on_sun:
+            now = "sun_running"
+        elif mode == energy_devices.MODE_SUN:
+            now = "sun_waiting"
         else:
             now = "ready" if mode == energy_devices.MODE_PEAK else "off"
         out.append({"kind": kind, "entity_id": dev.entity_id, "source": dev.source,
@@ -262,6 +401,8 @@ async def set_device_mode(hass, kind: str, mode: str) -> bool:
     eased on it. False for an unknown device or mode."""
     from . import energy_act, energy_devices, nova_config
     if kind not in energy_devices.KINDS or mode not in energy_devices.MODES:
+        return False
+    if mode == energy_devices.MODE_SUN and kind not in energy_devices.SUN_KINDS:
         return False
     saved = energy_devices._cfg(energy_devices.MODES_KEY, {})
     modes = dict(saved) if isinstance(saved, dict) else {}

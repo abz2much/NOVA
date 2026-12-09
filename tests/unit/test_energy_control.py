@@ -199,3 +199,112 @@ async def test_a_new_peak_after_five_minutes_well_under_is_asked_again(ctl, fake
     house["w"] = 11500.0
     await ctl.energy_tick(fake_hass, {}, now=NOW + 360)
     assert len(ctl._test["sent"]) == 2
+
+
+# ── step 3: spare sun on the tick ───────────────────────────────────────────
+
+@pytest.fixture
+def sun(ctl, load, monkeypatch, fake_hass):
+    """Hot water on Run on spare sun, a quiet house, 2.5 kW to the grid."""
+    flow = load("energy_flow")
+    outlook = load("energy_outlook")
+    devices = load("energy_devices")
+    reading = {"grid": {"w": 2500, "state": "exporting"},
+               "battery": {"w": None, "state": None, "pct": None}}
+
+    async def _flow(hass):
+        return {"configured": True, **reading}
+    monkeypatch.setattr(flow, "energy_flow_status", _flow)
+    bands = []
+
+    async def _outlook(hass, hours=2):
+        return {"configured": True, "bands": bands}
+    monkeypatch.setattr(outlook, "energy_outlook_status", _outlook)
+    settings = {}
+    real_cfg = devices._cfg
+    monkeypatch.setattr(devices, "_cfg", lambda key, default=None: settings.get(key, real_cfg(key, default)))
+    ctl._test["house"]["w"] = 2000.0
+    ctl._test["level"]["agency"] = "autonomous"
+    fake_hass.states.set("sun.sun", "above_horizon")
+    fake_hass.states.set("water_heater.tank", "eco", temperature=50, current_temperature=45)
+    modes = {"hot_water": "sun"}
+    monkeypatch.setattr(devices, "device_mode", lambda kind: modes.get(kind, "off"))
+    return {"flow": reading, "bands": bands, "settings": settings, "modes": modes}
+
+
+def _temps(fake_hass):
+    return [c[2].get("temperature") for c in fake_hass.service_calls if c[1] == "set_temperature"]
+
+
+async def test_spare_sun_starts_the_hot_water_on_the_tick(ctl, sun, fake_hass):
+    await ctl.energy_tick(fake_hass, {}, now=NOW)
+    assert _temps(fake_hass) == [60.0]
+    assert [d["now"] for d in ctl.devices_status(fake_hass) if d["kind"] == "hot_water"] == ["sun_running"]
+
+
+async def test_a_device_waiting_for_sun_says_so(ctl, sun, fake_hass):
+    sun["flow"]["grid"] = {"w": 300, "state": "exporting"}
+    await ctl.energy_tick(fake_hass, {}, now=NOW)
+    assert fake_hass.service_calls == []
+    assert [d["now"] for d in ctl.devices_status(fake_hass) if d["kind"] == "hot_water"] == ["sun_waiting"]
+
+
+async def test_nothing_starts_on_sun_during_a_peak(ctl, sun, fake_hass):
+    ctl._test["house"]["w"] = 11500.0
+    await ctl.energy_tick(fake_hass, {}, now=NOW)
+    assert 60.0 not in _temps(fake_hass)
+
+
+async def test_the_peak_eases_a_device_running_on_sun(ctl, sun, fake_hass):
+    await ctl.energy_tick(fake_hass, {}, now=NOW)
+    fake_hass.states.set("water_heater.tank", "eco", temperature=60, current_temperature=50)
+    ctl._test["house"]["w"] = 11500.0
+    await ctl.energy_tick(fake_hass, {}, now=NOW + 30)
+    assert _temps(fake_hass) == [60.0, 48.0]
+    assert ctl._test["act"].held()["water_heater.tank"]["normal"] == 50.0
+
+
+async def test_run_time_is_counted_and_starts_again_at_sunrise(ctl, sun, fake_hass):
+    await ctl.energy_tick(fake_hass, {}, now=NOW)
+    fake_hass.states.set("water_heater.tank", "eco", temperature=60, current_temperature=50)
+    await ctl.energy_tick(fake_hass, {}, now=NOW + 600)
+    assert ctl._STATE["ran"]["hot_water"] == 600
+    fake_hass.states.set("sun.sun", "below_horizon")
+    await ctl.energy_tick(fake_hass, {}, now=NOW + 1200)
+    fake_hass.states.set("sun.sun", "above_horizon")
+    await ctl.energy_tick(fake_hass, {}, now=NOW + 40000)
+    assert ctl._STATE["ran"].get("hot_water", 0) == 0
+
+
+async def test_the_daily_maximum_stops_a_sun_run(ctl, sun, fake_hass):
+    sun["settings"]["energy_hot_water_run_max_h"] = 0.25
+    await ctl.energy_tick(fake_hass, {}, now=NOW)
+    fake_hass.states.set("water_heater.tank", "eco", temperature=60, current_temperature=50)
+    await ctl.energy_tick(fake_hass, {}, now=NOW + 900)
+    assert _temps(fake_hass) == [60.0, 50.0]
+
+
+async def test_cheap_hours_finish_the_daily_minimum_overnight(ctl, sun, fake_hass):
+    from datetime import datetime, timezone
+    sun["settings"].update(energy_hot_water_overnight="cheap", energy_hot_water_run_min_h=2)
+    fake_hass.states.set("sun.sun", "below_horizon")
+    sun["flow"]["grid"] = {"w": 600, "state": "importing"}
+    start = datetime.fromtimestamp(NOW - 3600, timezone.utc).isoformat()
+    end = datetime.fromtimestamp(NOW + 3600, timezone.utc).isoformat()
+    sun["bands"].append({"start": start, "end": end, "price": 0.07, "label": "low"})
+    await ctl.energy_tick(fake_hass, {}, now=NOW)
+    assert _temps(fake_hass) == [60.0]
+
+
+async def test_tell_me_only_does_not_start_on_sun(ctl, sun, fake_hass):
+    ctl._test["level"]["agency"] = "advisory"
+    await ctl.energy_tick(fake_hass, {}, now=NOW)
+    assert fake_hass.service_calls == []
+
+
+@pytest.mark.parametrize("kind, ok", [("hot_water", True), ("heat_pump", True), ("ev_charger", False)])
+async def test_run_on_spare_sun_can_be_chosen_for_hot_water_and_heat_pump_only(
+        ctl, fake_hass, load, monkeypatch, kind, ok):
+    saved = {}
+    monkeypatch.setattr(load("nova_config"), "set", lambda k, v: saved.update({k: v}))
+    assert await ctl.set_device_mode(fake_hass, kind, "sun") is ok
