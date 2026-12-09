@@ -40,7 +40,8 @@ def plan_from_advice(plan: Optional[dict], advice: list, now: datetime) -> Optio
         if kind == "cheap_topup" and _at(a.get("when")) and _at(a.get("until")):
             return {"move": CHARGE, "start": a["when"], "end": a["until"],
                     "kwh": float(a.get("kwh") or 0), "from": None}
-        if kind == "battery_hold" and _at(a.get("when")) and now < _at(a["when"]):
+        hold_end = _at(a.get("when")) if kind == "battery_hold" else None
+        if hold_end is not None and now < hold_end:
             return {"move": HOLD, "start": now.isoformat(), "end": a["when"],
                     "kwh": float(a.get("kwh") or 0), "from": None}
     return None
@@ -55,7 +56,8 @@ def move(plan: Optional[dict], now: datetime, stored_kwh: Optional[float]) -> tu
         return NORMAL, "the planned move has not started"
     if plan["move"] == HOLD:
         return HOLD, f"power costs more from {_at(plan['end']):%H:%M}"
-    got = (stored_kwh or 0.0) - (plan.get("from") if plan.get("from") is not None else (stored_kwh or 0.0))
+    began = plan.get("from")
+    got = (stored_kwh or 0.0) - (float(began) if began is not None else (stored_kwh or 0.0))
     if plan.get("kwh") and got >= plan["kwh"]:
         return NORMAL, f"it has the {plan['kwh']:g} kWh from the cheap window"
     return CHARGE, f"the cheap window until {_at(plan['end']):%H:%M}, before a dull day"

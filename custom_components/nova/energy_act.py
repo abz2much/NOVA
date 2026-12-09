@@ -355,7 +355,7 @@ async def set_battery(hass, entity_id: str, move: str, options: dict, reason: st
             return lines
         if str(st.state) == option and rec is None:
             return lines
-        new = {"entity": entity_id, "kind": "battery", "why": "battery",
+        new: dict[str, Any] = {"entity": entity_id, "kind": "battery", "why": "battery",
                "call": ["select", "select_option", {"entity_id": entity_id, "option": option}],
                "restore": (rec or {}).get("restore") or
                ["select", "select_option", {"entity_id": entity_id, "option": str(st.state)}],
