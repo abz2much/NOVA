@@ -47,6 +47,11 @@ def ctl(load, monkeypatch, tmp_path, fake_hass):
         return ["notify.mobile_app_phone"]
     monkeypatch.setattr(notify, "async_send_configured_notifications", _send)
     fake_hass.states.set("water_heater.tank", "eco", temperature=60, current_temperature=55)
+    admins = {"admin_user"}
+
+    async def _is_admin(hass, user_id):
+        return user_id in admins
+    monkeypatch.setattr(mod, "_is_admin", _is_admin)
     mod._test = {"sent": sent, "level": level, "house": house, "act": act}
     return mod
 
@@ -66,8 +71,8 @@ async def test_a_yes_eases_and_no_answer_does_nothing(ctl, fake_hass):
     await ctl.energy_tick(fake_hass, {}, now=NOW + 30)
     assert fake_hass.service_calls == []
     action = ctl._test["sent"][0]["data"]["actions"][0]["action"]
-    assert ctl.on_phone_action(action) is True
-    assert ctl.on_phone_action("SOMETHING_ELSE") is False
+    assert await ctl.on_phone_action(fake_hass, action, "admin_user") is True
+    assert await ctl.on_phone_action(fake_hass, "SOMETHING_ELSE", "admin_user") is False
     await ctl.energy_tick(fake_hass, {}, now=NOW + 60)
     assert fake_hass.service_calls == [("water_heater", "set_temperature", {
         "entity_id": "water_heater.tank", "temperature": 48.0})]
@@ -159,3 +164,38 @@ async def test_unload_forgets_in_memory_but_keeps_the_saved_file(ctl, fake_hass,
     assert ctl._test["act"].held() == {} and ctl._STATE["spell"] == ""
     saved = json.loads((tmp_path / "held.json").read_text())
     assert saved["water_heater.tank"]["normal"] == 60.0
+
+
+async def test_a_yes_from_someone_who_is_not_an_admin_is_ignored(ctl, fake_hass):
+    await ctl.energy_tick(fake_hass, {}, now=NOW)
+    action = ctl._test["sent"][0]["data"]["actions"][0]["action"]
+    assert await ctl.on_phone_action(fake_hass, action, "guest_user") is True
+    assert await ctl.on_phone_action(fake_hass, action, None) is True
+    await ctl.energy_tick(fake_hass, {}, now=NOW + 30)
+    assert fake_hass.service_calls == []
+
+
+async def test_hovering_round_the_peak_asks_only_once(ctl, fake_hass):
+    house = ctl._test["house"]
+    await ctl.energy_tick(fake_hass, {}, now=NOW)
+    house["w"] = 7900.0                       # just under, not 10% under
+    await ctl.energy_tick(fake_hass, {}, now=NOW + 30)
+    house["w"] = 11500.0
+    await ctl.energy_tick(fake_hass, {}, now=NOW + 60)
+    house["w"] = 7000.0                       # 10% under, but only 4 minutes
+    await ctl.energy_tick(fake_hass, {}, now=NOW + 90)
+    await ctl.energy_tick(fake_hass, {}, now=NOW + 330)
+    house["w"] = 11500.0
+    await ctl.energy_tick(fake_hass, {}, now=NOW + 360)
+    assert len(ctl._test["sent"]) == 1
+
+
+async def test_a_new_peak_after_five_minutes_well_under_is_asked_again(ctl, fake_hass):
+    house = ctl._test["house"]
+    await ctl.energy_tick(fake_hass, {}, now=NOW)
+    house["w"] = 7000.0
+    await ctl.energy_tick(fake_hass, {}, now=NOW + 30)
+    await ctl.energy_tick(fake_hass, {}, now=NOW + 330)
+    house["w"] = 11500.0
+    await ctl.energy_tick(fake_hass, {}, now=NOW + 360)
+    assert len(ctl._test["sent"]) == 2

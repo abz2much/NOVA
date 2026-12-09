@@ -7,9 +7,10 @@ that to energy_act.apply at the control level the owner set.
 
 A peak spell starts when the house goes over the peak and ends once it is
 back under with nothing still eased. In Ask first, Nova sends one phone
-question per spell ("Ease the peak?") with a Yes button; a Yes lets it
-ease for the rest of the spell, no answer means nothing is eased. Putting
-things back never needs a yes.
+question per spell ("Ease the peak?") with a Yes button; an admin's Yes
+lets it ease for the rest of the spell, no answer means nothing is eased.
+Putting things back never needs a yes. A spell ends once the house has
+been 10% under the peak for five minutes with nothing still eased.
 
 While a restart's saved changes are being put back, nothing is decided.
 No public function raises.
@@ -23,6 +24,7 @@ from typing import Any, Optional
 _LOGGER = logging.getLogger(__name__)
 
 ACTION_PREFIX = "NOVA_ENERGY_YES_"
+RESTORE_AFTER_S = 300
 VOLTS = 230.0
 # What a device draws when it has no power sensor of its own and is on.
 NOMINAL_W = {"hot_water": 3000.0, "heat_pump": 1500.0}
@@ -124,7 +126,12 @@ def _track_spell(house: Optional[float], peak: float, now: float, held: dict) ->
         _STATE["under_since"] = _STATE["under_since"] or now
     else:
         _STATE["under_since"] = None
-    if _STATE["spell"] and not held:
+    # A peak ends only once the house has been 10% under for five minutes
+    # with nothing still eased, so a house hovering round the line is one
+    # peak and one question.
+    settled = (_STATE["under_since"] is not None
+               and now - _STATE["under_since"] >= RESTORE_AFTER_S)
+    if _STATE["spell"] and not held and settled:
         _STATE.update(spell="", asked=False)
         energy_act.end_spell()
 
@@ -183,12 +190,21 @@ async def energy_tick(hass, config: Optional[dict] = None, *, now: Optional[floa
         _LOGGER.debug("energy control tick failed: %s", exc)
 
 
-def on_phone_action(action: str) -> bool:
-    """A tap on the Ask first question's Yes. True when it was ours."""
+async def _is_admin(hass, user_id: Optional[str]) -> bool:
+    from .automation.phone_approvals import _is_admin as is_admin
+    return await is_admin(hass, user_id)
+
+
+async def on_phone_action(hass, action: Any, user_id: Optional[str]) -> bool:
+    """A tap on the Ask first question's Yes. True when the action was ours;
+    only an active admin's tap approves."""
     if not isinstance(action, str) or not action.startswith(ACTION_PREFIX):
         return False
     from . import energy_act
-    energy_act.approve(action[len(ACTION_PREFIX):])
+    if await _is_admin(hass, user_id):
+        energy_act.approve(action[len(ACTION_PREFIX):])
+    else:
+        _LOGGER.info("energy: ignored a Yes from someone who is not an admin")
     return True
 
 
@@ -198,7 +214,11 @@ def async_listen(hass):
 
     @callback
     def _on_action(event) -> None:
-        on_phone_action(event.data.get("action"))
+        action = event.data.get("action")
+        if not isinstance(action, str) or not action.startswith(ACTION_PREFIX):
+            return
+        user_id = getattr(getattr(event, "context", None), "user_id", None)
+        hass.async_create_task(on_phone_action(hass, action, user_id))
     return hass.bus.async_listen("mobile_app_notification_action", _on_action)
 
 

@@ -100,7 +100,7 @@ touched.
 | Level | What happens at the peak |
 | --- | --- |
 | Tell me only (the default) | Nova writes in Activity what it would do, once per peak. Nothing is changed. |
-| Ask first | Nova sends one "Ease the peak?" question to your phone per peak. Tap **Yes** and it eases. No answer, nothing happens. |
+| Ask first | Nova sends one "Ease the peak?" question to your phone per peak. An admin taps **Yes** and it eases. No answer, nothing happens. A peak counts as over once the house has been 10% under it for five minutes, so a house hovering round the line gets one question. |
 | Do it | Nova eases without asking. |
 
 **What it does, in order**, and only as much as the house is over:
