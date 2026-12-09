@@ -126,7 +126,7 @@
     const groups = state.groups || {}, people = Object.keys(groups).sort();
     if (!people.length) {
       this._setHtml(box, this._personRoutinesLoaded
-        ? `<div class="stub-body">Nothing person-specific learned yet — Nova needs a few weeks of sole-occupant data before routines are confidently individual.</div>`
+        ? `<div class="stub-body">No personal routines yet</div>`
         : `<div class="stub-body">Loading…</div>`);
       return;
     }
@@ -175,7 +175,7 @@
     }
     if (!facts.length) {
       this._setHtml(box, this._knowledgeLoaded
-        ? `<div class="stub-body">Nothing yet. Say "remember that…" to Nova, or teach it above.</div>`
+        ? `<div class="stub-body">No memories yet</div>`
         : `<div class="stub-body">Loading…</div>`);
       return;
     }

@@ -534,7 +534,7 @@
         const spk = cfg.announcement_speakers;
         const hasTargets = (Array.isArray(spk) && spk.length > 0) || !!cfg.broadcast_group;
         if (!hasTargets) {
-          this._notice(this._tx("Choose announcement speakers first, in Settings → Announcement Speakers."), "error");
+          this._notice(this._tx("Choose announcement speakers first, in Setup → Announcement Speakers."), "error");
           return;
         }
         briefNow.disabled = true;

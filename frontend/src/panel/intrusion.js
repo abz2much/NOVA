@@ -74,7 +74,7 @@
         <div class="toggle-desc">${this._esc(camName)} · ${this._esc(taken)}</div>
       </div>`);
     } else {
-      parts.push(`<div class="stub-body">No intrusion snapshots captured. This stays empty unless Nova confirms an intruder on camera.</div>`);
+      parts.push(`<div class="stub-body">No intrusion snapshots</div>`);
     }
     const falseAlarms = s.false_alarms_24h;
     if (falseAlarms) {
@@ -86,7 +86,7 @@
     const vision = this._liveData?.config?.intrusion_vision_confirm !== false;
     parts.push(`
       <div class="cfg-row">
-        <label>Auto-escalate if no response after</label>
+        <label>Escalation timeout</label>
         <select class="cfg-field" data-cfg-key="intrusion_response_timeout">${this._optSelect(waits, String(this._intrTimeout || 120))}</select>
       </div>
       <div class="cfg-row">
@@ -146,7 +146,7 @@
     const events = (res && res.events) || [];
     // Only events still waiting for a label come back: a labelled or
     // called-off one is handled, so it is not shown.
-    if (!events.length) return `<div class="stub-body">${this._tHtml("ALL QUIET · NOTHING NEEDS YOU RIGHT NOW")}</div>`;
+    if (!events.length) return `<div class="stub-body">${this._tHtml("ALL CLEAR")}</div>`;
     const quiet = ((res.learning || {}).damped_patterns || []).length;
     const head = quiet
       ? `<div class="stub-body">${this._tHtml(quiet === 1 ? "Nova has learned {count} benign pattern — low-confidence alerts for these stay quiet." : "Nova has learned {count} benign patterns — low-confidence alerts for these stay quiet.", { count: quiet })}</div>`

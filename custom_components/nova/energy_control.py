@@ -456,7 +456,7 @@ async def _ev_tick(hass, found: dict, t: float, agency: str, skip: set, flow: di
     if dev is None or not dev.entity_id or mode not in energy_devices.EV_MODES:
         _STATE["ev_t"] = None       # nothing is counted outside a car mode
         if dev is not None and "ev_charger" not in _held_by_kind(energy_act.held()):
-            await energy_act.charger_put_back(hass, dev, "it left its car mode")
+            await energy_act.charger_put_back(hass, dev, "mode changed")
         await _ev_save_if_changed(hass)
         return
     extra = dev.extra or {}
@@ -491,8 +491,8 @@ async def _ev_tick(hass, found: dict, t: float, agency: str, skip: set, flow: di
         # The owner wins: leave the car until it is unplugged.
         energy_act.charger_let_go()
         _STATE["ev_let_go"] = True
-        until = "it is unplugged" if plugged is not None else "Charge by"
-        energy_act._say(f"You changed the car charger, so Nova leaves it until {until}.")
+        until = "it is unplugged" if plugged is not None else "Ready by"
+        energy_act._say(f"Car charger changed by hand: left until {until}.")
         await _ev_save_if_changed(hass)
         return
     switch = _state(hass, extra.get("switch", ""))
@@ -563,7 +563,7 @@ async def _battery_tick(hass, t: float, agency: str, flow: dict) -> None:
         _STATE.update(battery_plan=None, battery_now="off")
         if eid in energy_act.held():
             await energy_act.set_battery(hass, eid, "normal", _battery_options(),
-                                         "Follow the outlook was turned off", agency)
+                                         "Forecast turned off", agency)
         return
     from . import energy_outlook
     out = await energy_outlook.energy_outlook_status(hass)
@@ -686,11 +686,11 @@ async def level_set(hass, level: str) -> None:
         from . import energy, energy_act
         old = energy.effective_agency()
         if _ORDER.get(str(level), 0) < _ORDER.get(old, 0):
-            await energy_act.restore_all(hass, "the energy level was lowered")
+            await energy_act.restore_all(hass, "level lowered")
             from . import energy_devices
             await energy_act.charger_put_back(
                 hass, energy_devices.find_devices(hass).get("ev_charger"),
-                "the energy level was lowered")
+                "level lowered")
             await _ev_save_if_changed(hass)
     except Exception as exc:  # noqa: BLE001
         _LOGGER.debug("energy level change failed: %s", exc)
@@ -747,7 +747,7 @@ async def set_device_mode(hass, kind: str, mode: str) -> bool:
             and mode not in energy_devices.EV_MODES):
         # Leaving a car mode puts the charger back; after that, Off sends nothing.
         await energy_act.charger_put_back(
-            hass, energy_devices.find_devices(hass).get("ev_charger"), "it left its car mode")
+            hass, energy_devices.find_devices(hass).get("ev_charger"), "mode changed")
         await _ev_save_if_changed(hass)
     return True
 

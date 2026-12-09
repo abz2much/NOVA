@@ -247,7 +247,7 @@ fills a field that is empty or still holds what it filled in last time.
 
 ### Telling who is speaking
 
-**Use voice to tell who is speaking** in the Voice ID card is off by default.
+**Speaker recognition** in the Voice ID card is off by default.
 With it off, Nova behaves as before and the VOICE lines just collect scores. Turn it on once the scores look right (see "Tuning" below). Then, on a
 voice turn:
 
@@ -274,7 +274,7 @@ logs anyone in, and typed Chat always uses the person you are logged in as.
 ### Learning from everyday use
 
 **Improve voices from everyday use** sits under the identity switch and is off
-by default. It needs "Use voice to tell who is speaking" on and the Nova Voice
+by default. It needs "Speaker recognition" on and the Nova Voice
 ID app 0.3.0 or newer. When it's on, Nova adds a sample from an ordinary voice
 command to that person's voice, so it keeps up with how they sound day to day
 (a cold, a new room, the morning voice). It only does this when it is very
@@ -442,7 +442,7 @@ Panel, **Setup → Voice & Speakers → Voice ID**:
 | App address (`voice_id_uri`) | The Nova Voice ID app's address. Filled in by the app; a value you type wins. |
 | App token | The app's token, kept in `secrets.yaml`. Filled in by the app; a value you type wins. |
 | Fallback speech to text (`voice_id_fallback_stt`) | Used when the app can't be reached. |
-| Use voice to tell who is speaking (`voice_id_identity`) | A known voice helps decide who is talking. A hint, never a key. Off by default. |
+| Speaker recognition (`voice_id_identity`) | A known voice helps decide who is talking. A hint, never a key. Off by default. |
 | Improve voices from everyday use (`voice_id_learning`) | Adds a sample from everyday use when Nova is very sure who spoke. Needs the switch above and app 0.3.0. Off by default. |
 
 In **Configure → Core**, "Call me" is the default address when no person

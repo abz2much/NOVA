@@ -75,7 +75,7 @@ def _check_entity_references(hass) -> dict:
     if missing:
         out["status"] = _WARN
         out["detail"] = f"{len(missing)} configured entity(ies) no longer exist: {', '.join(missing)}"
-        out["suggested_fix"] = "Reassign or remove the missing entity in Settings, then re-check."
+        out["suggested_fix"] = "Reassign or remove the missing entity in Setup, then re-check."
     else:
         out["status"] = _OK
         out["detail"] = f"{len(configured)} configured entity reference(s) all resolve"

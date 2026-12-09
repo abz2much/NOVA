@@ -191,7 +191,7 @@
           <div class="panel-head">
             <div class="panel-title">Created by Nova</div>
           </div>
-          <div class="stub-body">No tracked Nova automations yet. Automations installed from new suggestions will appear here.</div>
+          <div class="stub-body">No tracked automations</div>
         </div>`;
     }
     const rows = trials.map(t => {

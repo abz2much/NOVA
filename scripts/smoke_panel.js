@@ -263,7 +263,7 @@ let _todayCalls = 0;
 // nova/energy_outlook (8.12.0): generated from energy_outlook.build_outlook
 // with the unit tests' household fixtures (19:00, a dull day tomorrow, the
 // battery at 30 percent), so the shape is the backend's real one.
-const _outlookOk = {"configured":true,"error":false,"status":"ok","currency":"EUR","points":[{"t":"2026-10-14T19:00:00+01:00","price":0.4047,"solar_kwh":0.0,"load_kwh":1.4,"soc_pct":16.0,"grid_import_kwh":0.0,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":1.4,"cost":0.0},{"t":"2026-10-14T20:00:00+01:00","price":0.4047,"solar_kwh":0.0,"load_kwh":1.4,"soc_pct":10.0,"grid_import_kwh":0.8,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.6,"cost":0.3238},{"t":"2026-10-14T21:00:00+01:00","price":0.4047,"solar_kwh":0.0,"load_kwh":1.4,"soc_pct":10.0,"grid_import_kwh":1.4,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.5666},{"t":"2026-10-14T22:00:00+01:00","price":0.4047,"solar_kwh":0.0,"load_kwh":0.6,"soc_pct":10.0,"grid_import_kwh":0.6,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.2428},{"t":"2026-10-14T23:00:00+01:00","price":0.2146,"solar_kwh":0.0,"load_kwh":0.6,"soc_pct":10.0,"grid_import_kwh":0.6,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.1288},{"t":"2026-10-15T00:00:00+01:00","price":0.2146,"solar_kwh":0.0,"load_kwh":0.35,"soc_pct":10.0,"grid_import_kwh":0.35,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.0751},{"t":"2026-10-15T01:00:00+01:00","price":0.2146,"solar_kwh":0.0,"load_kwh":0.35,"soc_pct":10.0,"grid_import_kwh":0.35,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.0751},{"t":"2026-10-15T02:00:00+01:00","price":0.0859,"solar_kwh":0.0,"load_kwh":0.35,"soc_pct":10.0,"grid_import_kwh":0.35,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.0301},{"t":"2026-10-15T03:00:00+01:00","price":0.0859,"solar_kwh":0.0,"load_kwh":0.35,"soc_pct":10.0,"grid_import_kwh":0.35,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.0301},{"t":"2026-10-15T04:00:00+01:00","price":0.0859,"solar_kwh":0.0,"load_kwh":0.35,"soc_pct":10.0,"grid_import_kwh":0.35,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.0301},{"t":"2026-10-15T05:00:00+01:00","price":0.0859,"solar_kwh":0.0,"load_kwh":0.35,"soc_pct":10.0,"grid_import_kwh":0.35,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.0301},{"t":"2026-10-15T06:00:00+01:00","price":0.2146,"solar_kwh":0.0,"load_kwh":0.6,"soc_pct":10.0,"grid_import_kwh":0.6,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.1288},{"t":"2026-10-15T07:00:00+01:00","price":0.2146,"solar_kwh":0.0,"load_kwh":0.6,"soc_pct":10.0,"grid_import_kwh":0.6,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.1288},{"t":"2026-10-15T08:00:00+01:00","price":0.4047,"solar_kwh":0.076,"load_kwh":0.6,"soc_pct":10.0,"grid_import_kwh":0.524,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.2123},{"t":"2026-10-15T09:00:00+01:00","price":0.4047,"solar_kwh":0.22,"load_kwh":0.6,"soc_pct":10.0,"grid_import_kwh":0.38,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.1538},{"t":"2026-10-15T10:00:00+01:00","price":0.4047,"solar_kwh":0.345,"load_kwh":0.6,"soc_pct":10.0,"grid_import_kwh":0.255,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.1033},{"t":"2026-10-15T11:00:00+01:00","price":0.4047,"solar_kwh":0.439,"load_kwh":0.6,"soc_pct":10.0,"grid_import_kwh":0.161,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.0652},{"t":"2026-10-15T12:00:00+01:00","price":0.4047,"solar_kwh":0.494,"load_kwh":0.6,"soc_pct":10.0,"grid_import_kwh":0.106,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.0429},{"t":"2026-10-15T13:00:00+01:00","price":0.4047,"solar_kwh":0.505,"load_kwh":0.6,"soc_pct":10.0,"grid_import_kwh":0.095,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.0383},{"t":"2026-10-15T14:00:00+01:00","price":0.4047,"solar_kwh":0.472,"load_kwh":0.6,"soc_pct":10.0,"grid_import_kwh":0.128,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.0519},{"t":"2026-10-15T15:00:00+01:00","price":0.4047,"solar_kwh":0.396,"load_kwh":0.6,"soc_pct":10.0,"grid_import_kwh":0.204,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.0825},{"t":"2026-10-15T16:00:00+01:00","price":0.4047,"solar_kwh":0.285,"load_kwh":0.6,"soc_pct":10.0,"grid_import_kwh":0.315,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.1273},{"t":"2026-10-15T17:00:00+01:00","price":0.4538,"solar_kwh":0.149,"load_kwh":1.4,"soc_pct":10.0,"grid_import_kwh":1.251,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.5675},{"t":"2026-10-15T18:00:00+01:00","price":0.4538,"solar_kwh":0.019,"load_kwh":1.4,"soc_pct":10.0,"grid_import_kwh":1.381,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.6267},{"t":"2026-10-15T19:00:00+01:00","price":0.4047,"solar_kwh":0.0,"load_kwh":1.4,"soc_pct":10.0,"grid_import_kwh":1.4,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.5666},{"t":"2026-10-15T20:00:00+01:00","price":0.4047,"solar_kwh":0.0,"load_kwh":1.4,"soc_pct":10.0,"grid_import_kwh":1.4,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.5666},{"t":"2026-10-15T21:00:00+01:00","price":0.4047,"solar_kwh":0.0,"load_kwh":1.4,"soc_pct":10.0,"grid_import_kwh":1.4,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.5666},{"t":"2026-10-15T22:00:00+01:00","price":0.4047,"solar_kwh":0.0,"load_kwh":0.6,"soc_pct":10.0,"grid_import_kwh":0.6,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.2428},{"t":"2026-10-15T23:00:00+01:00","price":0.2146,"solar_kwh":0.0,"load_kwh":0.6,"soc_pct":10.0,"grid_import_kwh":0.6,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.1288},{"t":"2026-10-16T00:00:00+01:00","price":0.2146,"solar_kwh":0.0,"load_kwh":0.35,"soc_pct":10.0,"grid_import_kwh":0.35,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.0751},{"t":"2026-10-16T01:00:00+01:00","price":0.2146,"solar_kwh":0.0,"load_kwh":0.35,"soc_pct":10.0,"grid_import_kwh":0.35,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.0751},{"t":"2026-10-16T02:00:00+01:00","price":0.0859,"solar_kwh":0.0,"load_kwh":0.35,"soc_pct":10.0,"grid_import_kwh":0.35,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.0301},{"t":"2026-10-16T03:00:00+01:00","price":0.0859,"solar_kwh":0.0,"load_kwh":0.35,"soc_pct":10.0,"grid_import_kwh":0.35,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.0301},{"t":"2026-10-16T04:00:00+01:00","price":0.0859,"solar_kwh":0.0,"load_kwh":0.35,"soc_pct":10.0,"grid_import_kwh":0.35,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.0301},{"t":"2026-10-16T05:00:00+01:00","price":0.0859,"solar_kwh":0.0,"load_kwh":0.35,"soc_pct":10.0,"grid_import_kwh":0.35,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.0301},{"t":"2026-10-16T06:00:00+01:00","price":0.2146,"solar_kwh":0.0,"load_kwh":0.6,"soc_pct":10.0,"grid_import_kwh":0.6,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.1288}],"bands":[{"start":"2026-10-14T00:00:00+01:00","end":"2026-10-14T02:00:00+01:00","price":0.2146,"label":"mid"},{"start":"2026-10-14T02:00:00+01:00","end":"2026-10-14T06:00:00+01:00","price":0.0859,"label":"low"},{"start":"2026-10-14T06:00:00+01:00","end":"2026-10-14T08:00:00+01:00","price":0.2146,"label":"mid"},{"start":"2026-10-14T08:00:00+01:00","end":"2026-10-14T17:00:00+01:00","price":0.4047,"label":"high"},{"start":"2026-10-14T17:00:00+01:00","end":"2026-10-14T19:00:00+01:00","price":0.4538,"label":"high"},{"start":"2026-10-14T19:00:00+01:00","end":"2026-10-14T23:00:00+01:00","price":0.4047,"label":"high"},{"start":"2026-10-14T23:00:00+01:00","end":"2026-10-15T02:00:00+01:00","price":0.2146,"label":"mid"},{"start":"2026-10-15T02:00:00+01:00","end":"2026-10-15T06:00:00+01:00","price":0.0859,"label":"low"},{"start":"2026-10-15T06:00:00+01:00","end":"2026-10-15T08:00:00+01:00","price":0.2146,"label":"mid"},{"start":"2026-10-15T08:00:00+01:00","end":"2026-10-15T17:00:00+01:00","price":0.4047,"label":"high"},{"start":"2026-10-15T17:00:00+01:00","end":"2026-10-15T19:00:00+01:00","price":0.4538,"label":"high"},{"start":"2026-10-15T19:00:00+01:00","end":"2026-10-15T23:00:00+01:00","price":0.4047,"label":"high"},{"start":"2026-10-15T23:00:00+01:00","end":"2026-10-16T02:00:00+01:00","price":0.2146,"label":"mid"},{"start":"2026-10-16T02:00:00+01:00","end":"2026-10-16T06:00:00+01:00","price":0.0859,"label":"low"},{"start":"2026-10-16T06:00:00+01:00","end":"2026-10-16T08:00:00+01:00","price":0.2146,"label":"mid"},{"start":"2026-10-16T08:00:00+01:00","end":"2026-10-16T17:00:00+01:00","price":0.4047,"label":"high"},{"start":"2026-10-16T17:00:00+01:00","end":"2026-10-16T19:00:00+01:00","price":0.4538,"label":"high"},{"start":"2026-10-16T19:00:00+01:00","end":"2026-10-16T23:00:00+01:00","price":0.4047,"label":"high"},{"start":"2026-10-16T23:00:00+01:00","end":"2026-10-17T00:00:00+01:00","price":0.2146,"label":"mid"}],"advice":[{"kind":"cheap_topup","key":"cheap_topup:2026-10-14","level":"suggest","title":"Top up in the cheap window.","message":"Tomorrow looks dull, about 3.4 kWh of sun against your usual 17 kWh of use. Charging about 9.0 kWh between 02:00 and 06:00 would save around 2.35.","when":"2026-10-15T02:00:00+01:00","kwh":9.0,"saving":2.35},{"kind":"high_use_today","key":"high_use_today:2026-10-14","level":"info","title":"Using more than usual today.","message":"The home has used 20.0 kWh so far today. By this time it usually uses about 11.5 kWh.","when":"2026-10-14T19:00:00+01:00","kwh":8.5,"saving":null}],"best_window":{"start":"2026-10-15T02:00:00+01:00","end":"2026-10-15T04:00:00+01:00","reason":"cheapest rate","price":0.0859},"messages":[],"learned":{"tariff_days":7,"load_days":21,"forecast_factor":0.85,"factor_source":"default","forecast_shape":"hourly"},"updated_at":"2026-10-14T19:00:00+01:00"};
+const _outlookOk = {"configured":true,"error":false,"status":"ok","currency":"EUR","points":[{"t":"2026-10-14T19:00:00+01:00","price":0.4047,"solar_kwh":0.0,"load_kwh":1.4,"soc_pct":16.0,"grid_import_kwh":0.0,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":1.4,"cost":0.0},{"t":"2026-10-14T20:00:00+01:00","price":0.4047,"solar_kwh":0.0,"load_kwh":1.4,"soc_pct":10.0,"grid_import_kwh":0.8,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.6,"cost":0.3238},{"t":"2026-10-14T21:00:00+01:00","price":0.4047,"solar_kwh":0.0,"load_kwh":1.4,"soc_pct":10.0,"grid_import_kwh":1.4,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.5666},{"t":"2026-10-14T22:00:00+01:00","price":0.4047,"solar_kwh":0.0,"load_kwh":0.6,"soc_pct":10.0,"grid_import_kwh":0.6,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.2428},{"t":"2026-10-14T23:00:00+01:00","price":0.2146,"solar_kwh":0.0,"load_kwh":0.6,"soc_pct":10.0,"grid_import_kwh":0.6,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.1288},{"t":"2026-10-15T00:00:00+01:00","price":0.2146,"solar_kwh":0.0,"load_kwh":0.35,"soc_pct":10.0,"grid_import_kwh":0.35,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.0751},{"t":"2026-10-15T01:00:00+01:00","price":0.2146,"solar_kwh":0.0,"load_kwh":0.35,"soc_pct":10.0,"grid_import_kwh":0.35,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.0751},{"t":"2026-10-15T02:00:00+01:00","price":0.0859,"solar_kwh":0.0,"load_kwh":0.35,"soc_pct":10.0,"grid_import_kwh":0.35,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.0301},{"t":"2026-10-15T03:00:00+01:00","price":0.0859,"solar_kwh":0.0,"load_kwh":0.35,"soc_pct":10.0,"grid_import_kwh":0.35,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.0301},{"t":"2026-10-15T04:00:00+01:00","price":0.0859,"solar_kwh":0.0,"load_kwh":0.35,"soc_pct":10.0,"grid_import_kwh":0.35,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.0301},{"t":"2026-10-15T05:00:00+01:00","price":0.0859,"solar_kwh":0.0,"load_kwh":0.35,"soc_pct":10.0,"grid_import_kwh":0.35,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.0301},{"t":"2026-10-15T06:00:00+01:00","price":0.2146,"solar_kwh":0.0,"load_kwh":0.6,"soc_pct":10.0,"grid_import_kwh":0.6,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.1288},{"t":"2026-10-15T07:00:00+01:00","price":0.2146,"solar_kwh":0.0,"load_kwh":0.6,"soc_pct":10.0,"grid_import_kwh":0.6,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.1288},{"t":"2026-10-15T08:00:00+01:00","price":0.4047,"solar_kwh":0.076,"load_kwh":0.6,"soc_pct":10.0,"grid_import_kwh":0.524,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.2123},{"t":"2026-10-15T09:00:00+01:00","price":0.4047,"solar_kwh":0.22,"load_kwh":0.6,"soc_pct":10.0,"grid_import_kwh":0.38,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.1538},{"t":"2026-10-15T10:00:00+01:00","price":0.4047,"solar_kwh":0.345,"load_kwh":0.6,"soc_pct":10.0,"grid_import_kwh":0.255,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.1033},{"t":"2026-10-15T11:00:00+01:00","price":0.4047,"solar_kwh":0.439,"load_kwh":0.6,"soc_pct":10.0,"grid_import_kwh":0.161,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.0652},{"t":"2026-10-15T12:00:00+01:00","price":0.4047,"solar_kwh":0.494,"load_kwh":0.6,"soc_pct":10.0,"grid_import_kwh":0.106,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.0429},{"t":"2026-10-15T13:00:00+01:00","price":0.4047,"solar_kwh":0.505,"load_kwh":0.6,"soc_pct":10.0,"grid_import_kwh":0.095,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.0383},{"t":"2026-10-15T14:00:00+01:00","price":0.4047,"solar_kwh":0.472,"load_kwh":0.6,"soc_pct":10.0,"grid_import_kwh":0.128,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.0519},{"t":"2026-10-15T15:00:00+01:00","price":0.4047,"solar_kwh":0.396,"load_kwh":0.6,"soc_pct":10.0,"grid_import_kwh":0.204,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.0825},{"t":"2026-10-15T16:00:00+01:00","price":0.4047,"solar_kwh":0.285,"load_kwh":0.6,"soc_pct":10.0,"grid_import_kwh":0.315,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.1273},{"t":"2026-10-15T17:00:00+01:00","price":0.4538,"solar_kwh":0.149,"load_kwh":1.4,"soc_pct":10.0,"grid_import_kwh":1.251,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.5675},{"t":"2026-10-15T18:00:00+01:00","price":0.4538,"solar_kwh":0.019,"load_kwh":1.4,"soc_pct":10.0,"grid_import_kwh":1.381,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.6267},{"t":"2026-10-15T19:00:00+01:00","price":0.4047,"solar_kwh":0.0,"load_kwh":1.4,"soc_pct":10.0,"grid_import_kwh":1.4,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.5666},{"t":"2026-10-15T20:00:00+01:00","price":0.4047,"solar_kwh":0.0,"load_kwh":1.4,"soc_pct":10.0,"grid_import_kwh":1.4,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.5666},{"t":"2026-10-15T21:00:00+01:00","price":0.4047,"solar_kwh":0.0,"load_kwh":1.4,"soc_pct":10.0,"grid_import_kwh":1.4,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.5666},{"t":"2026-10-15T22:00:00+01:00","price":0.4047,"solar_kwh":0.0,"load_kwh":0.6,"soc_pct":10.0,"grid_import_kwh":0.6,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.2428},{"t":"2026-10-15T23:00:00+01:00","price":0.2146,"solar_kwh":0.0,"load_kwh":0.6,"soc_pct":10.0,"grid_import_kwh":0.6,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.1288},{"t":"2026-10-16T00:00:00+01:00","price":0.2146,"solar_kwh":0.0,"load_kwh":0.35,"soc_pct":10.0,"grid_import_kwh":0.35,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.0751},{"t":"2026-10-16T01:00:00+01:00","price":0.2146,"solar_kwh":0.0,"load_kwh":0.35,"soc_pct":10.0,"grid_import_kwh":0.35,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.0751},{"t":"2026-10-16T02:00:00+01:00","price":0.0859,"solar_kwh":0.0,"load_kwh":0.35,"soc_pct":10.0,"grid_import_kwh":0.35,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.0301},{"t":"2026-10-16T03:00:00+01:00","price":0.0859,"solar_kwh":0.0,"load_kwh":0.35,"soc_pct":10.0,"grid_import_kwh":0.35,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.0301},{"t":"2026-10-16T04:00:00+01:00","price":0.0859,"solar_kwh":0.0,"load_kwh":0.35,"soc_pct":10.0,"grid_import_kwh":0.35,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.0301},{"t":"2026-10-16T05:00:00+01:00","price":0.0859,"solar_kwh":0.0,"load_kwh":0.35,"soc_pct":10.0,"grid_import_kwh":0.35,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.0301},{"t":"2026-10-16T06:00:00+01:00","price":0.2146,"solar_kwh":0.0,"load_kwh":0.6,"soc_pct":10.0,"grid_import_kwh":0.6,"grid_export_kwh":0.0,"charge_kwh":0.0,"discharge_kwh":0.0,"cost":0.1288}],"bands":[{"start":"2026-10-14T00:00:00+01:00","end":"2026-10-14T02:00:00+01:00","price":0.2146,"label":"mid"},{"start":"2026-10-14T02:00:00+01:00","end":"2026-10-14T06:00:00+01:00","price":0.0859,"label":"low"},{"start":"2026-10-14T06:00:00+01:00","end":"2026-10-14T08:00:00+01:00","price":0.2146,"label":"mid"},{"start":"2026-10-14T08:00:00+01:00","end":"2026-10-14T17:00:00+01:00","price":0.4047,"label":"high"},{"start":"2026-10-14T17:00:00+01:00","end":"2026-10-14T19:00:00+01:00","price":0.4538,"label":"high"},{"start":"2026-10-14T19:00:00+01:00","end":"2026-10-14T23:00:00+01:00","price":0.4047,"label":"high"},{"start":"2026-10-14T23:00:00+01:00","end":"2026-10-15T02:00:00+01:00","price":0.2146,"label":"mid"},{"start":"2026-10-15T02:00:00+01:00","end":"2026-10-15T06:00:00+01:00","price":0.0859,"label":"low"},{"start":"2026-10-15T06:00:00+01:00","end":"2026-10-15T08:00:00+01:00","price":0.2146,"label":"mid"},{"start":"2026-10-15T08:00:00+01:00","end":"2026-10-15T17:00:00+01:00","price":0.4047,"label":"high"},{"start":"2026-10-15T17:00:00+01:00","end":"2026-10-15T19:00:00+01:00","price":0.4538,"label":"high"},{"start":"2026-10-15T19:00:00+01:00","end":"2026-10-15T23:00:00+01:00","price":0.4047,"label":"high"},{"start":"2026-10-15T23:00:00+01:00","end":"2026-10-16T02:00:00+01:00","price":0.2146,"label":"mid"},{"start":"2026-10-16T02:00:00+01:00","end":"2026-10-16T06:00:00+01:00","price":0.0859,"label":"low"},{"start":"2026-10-16T06:00:00+01:00","end":"2026-10-16T08:00:00+01:00","price":0.2146,"label":"mid"},{"start":"2026-10-16T08:00:00+01:00","end":"2026-10-16T17:00:00+01:00","price":0.4047,"label":"high"},{"start":"2026-10-16T17:00:00+01:00","end":"2026-10-16T19:00:00+01:00","price":0.4538,"label":"high"},{"start":"2026-10-16T19:00:00+01:00","end":"2026-10-16T23:00:00+01:00","price":0.4047,"label":"high"},{"start":"2026-10-16T23:00:00+01:00","end":"2026-10-17T00:00:00+01:00","price":0.2146,"label":"mid"}],"advice":[{"kind":"cheap_topup","key":"cheap_topup:2026-10-14","level":"suggest","title":"Cheap window top up","message":"Tomorrow looks dull, about 3.4 kWh of sun against your usual 17 kWh of use. Charging about 9.0 kWh between 02:00 and 06:00 would save around 2.35.","when":"2026-10-15T02:00:00+01:00","kwh":9.0,"saving":2.35},{"kind":"high_use_today","key":"high_use_today:2026-10-14","level":"info","title":"High usage","message":"The home has used 20.0 kWh so far today. By this time it usually uses about 11.5 kWh.","when":"2026-10-14T19:00:00+01:00","kwh":8.5,"saving":null}],"best_window":{"start":"2026-10-15T02:00:00+01:00","end":"2026-10-15T04:00:00+01:00","reason":"cheapest rate","price":0.0859},"messages":[],"learned":{"tariff_days":7,"load_days":21,"forecast_factor":0.85,"factor_source":"default","forecast_shape":"hourly"},"updated_at":"2026-10-14T19:00:00+01:00"};
 const _outlookLearning = { ..._outlookOk, status: "learning", points: [], advice: [], best_window: null,
   messages: ["Learning your usual usage: 3 of 7 days."], learned: { ..._outlookOk.learned, load_days: 3 } };
 const _outlookFlat = { ..._outlookOk, status: "flat", advice: [], best_window: null,
@@ -1792,7 +1792,7 @@ if (require.main === module) setTimeout(async () => {
     (() => {
       const t = vidCard().querySelector('button[data-cfg-key="voice_id_identity"]');
       return !!t && t.classList.contains("off") && t.getAttribute("data-cfg-val") === "true"
-        && /Use voice to tell who is speaking/.test(vidText()) && /never a key/.test(vidText());
+        && /Speaker recognition/.test(vidText()) && /never a key/.test(vidText());
     })()]);
   vidCard().querySelector('button[data-cfg-key="voice_id_identity"]').click();
   await new Promise(r => setTimeout(r, 20));
@@ -1814,7 +1814,7 @@ if (require.main === module) setTimeout(async () => {
     (() => {
       const t = vidCard().querySelector('button[data-cfg-key="voice_id_learning"]');
       return !!t && t.disabled && t.classList.contains("off")
-        && /Turn on "Use voice to tell who is speaking" first\./.test(vidText());
+        && /Turn on "Speaker recognition" first\./.test(vidText());
     })()]);
   checks.push(["voice id: Remove learned shows only for people with learned samples",
     !!vidCard().querySelector('.vid-del-learned[data-person="person.abi"]')
@@ -2105,7 +2105,7 @@ if (require.main === module) setTimeout(async () => {
       (() => {
         const diagCard = diagCardOf(sRoot);
         return !!diagCard && /Provider Activity/.test(diagCard.textContent)
-          && /No provider activity recorded yet\. Activity appears after Nova uses a supported conversation or classifier path\./.test(diagCard.textContent);
+          && /No provider activity yet/.test(diagCard.textContent);
       })()],
     ["settings tab: Setup Doctor, Provider Activity and Service tests all use the same .panel-head > .panel-title heading pattern",
       (() => {
@@ -2965,8 +2965,8 @@ if (require.main === module) setTimeout(async () => {
   // device with its picker, its mode (Off by default) and what Nova does now.
   {
     const chips = Array.from(sRoot.querySelectorAll("#newEnergyAgency .mode-chip[data-agency]")).map(b => b.textContent.trim());
-    checks.push(["energy: the level chips read Tell me only, Ask first, Do it",
-      chips.join("|") === "Tell me only|Ask first|Do it"]);
+    checks.push(["energy: the level chips read Advisory, Opt-in, Autonomous",
+      chips.join("|") === "Advisory|Opt-in|Autonomous"]);
     const box = sRoot.getElementById("energyDevices");
     const keys = Array.from(box?.querySelectorAll(".energy-device") || []).map(r => r.querySelector("select.cfg-field[data-cfg-key]")?.getAttribute("data-cfg-key"));
     const rows = Array.from(box?.querySelectorAll(".energy-device[data-device-kind]") || []);
@@ -2976,23 +2976,24 @@ if (require.main === module) setTimeout(async () => {
       && rows.length === 3 && rows.slice(0, 2).every(r =>
         r.querySelector('.mode-chip[data-device-mode="off"]').classList.contains("mode-chip-on")
         && !r.querySelector('.mode-chip[data-device-mode="peak"]').classList.contains("mode-chip-on"))]);
-    checks.push(["energy: each device offers its own modes (car: Sun, Sun + cheap hours, Now; loads: battery may help)",
+    checks.push(["energy: each device offers its own modes (car: Solar, Solar + off-peak, Fast; loads: Solar + battery)",
       modesOf(rows[0]) === "off|peak|ev_sun|ev_cheap|ev_now" && modesOf(rows[1]) === "off|peak|sun|sun_battery" && modesOf(rows[2]) === "off|peak|sun|sun_battery"
-      && /Run on spare sun/.test(rows[2].querySelector('.mode-chip[data-device-mode="sun"]')?.textContent || "")
+      && rows[0].querySelector('.mode-chip[data-device-mode="ev_cheap"]')?.textContent.trim() === "Solar + off-peak"
+      && rows[2].querySelector('.mode-chip[data-device-mode="sun"]')?.textContent.trim() === "Solar"
       && rows[2].querySelector('.mode-chip[data-device-mode="sun"]').classList.contains("mode-chip-on")]);
-    checks.push(["energy: a device running on spare sun says so",
-      /Running on spare sun/.test(rows[2].textContent)]);
+    checks.push(["energy: a device running on solar says so",
+      /Running \(solar\)/.test(rows[2].textContent)]);
     const water = box?.querySelector('[data-device-kind="hot_water"]')?.textContent || "";
     checks.push(["energy: a security device picked shows why it was refused",
-      /camera, alarm, lock or siren/.test(water)]);
+      /Refused: security device/.test(water)]);
     checks.push(["energy: a found device says what was found",
       /number\.garage_charger_current/.test(box?.querySelector('[data-device-kind="ev_charger"]')?.textContent || "")]);
     checks.push(["energy: the device and home battery buttons are at least 44px",
       ["#energyDevices", "#energyBattery"].every(id =>
         new RegExp(`${id} \\.mode-chip[^{]*\\{[^}]*min-height:44px|${id} \\.mode-chip,[^{]*\\{[^}]*min-height:44px`).test(elNew._css()))]);
     const cold = sRoot.querySelector('input.cfg-field[data-cfg-key="energy_hot_water_min_c"]');
-    checks.push(["energy: hot water has a Never colder than field at 48",
-      !!cold && cold.value === "48" && /Never colder than/.test(cold.closest("label, .cfg-row")?.textContent || "")]);
+    checks.push(["energy: hot water has a Min temperature field at 48",
+      !!cold && cold.value === "48" && /Min temperature/.test(cold.closest("label, .cfg-row")?.textContent || "")]);
     const field = (key) => box?.querySelector(`[data-cfg-key="${key}"]`);
     checks.push(["energy: every energy setting is on the page",
       ["energy_ev_switch_entity", "energy_ev_plugged_entity"].every(k => field(k)?.tagName === "SELECT"
@@ -3033,7 +3034,7 @@ if (require.main === module) setTimeout(async () => {
     const bat = sRoot.getElementById("energyBattery");
     const batChips = Array.from(bat?.querySelectorAll(".mode-chip[data-battery-mode]") || []);
     const opt = (k) => bat?.querySelector(`select.cfg-field[data-cfg-key="${k}"]`);
-    checks.push(["energy: the battery card has Off and Follow the outlook, Off chosen, its select and its three options",
+    checks.push(["energy: the battery card has Off and Forecast, Off chosen, its select and its three options",
       batChips.map(b => b.getAttribute("data-battery-mode")).join("|") === "off|outlook"
       && batChips[0].classList.contains("mode-chip-on")
       && opt("energy_battery_select_entity")?.tagName === "SELECT"
@@ -3043,11 +3044,11 @@ if (require.main === module) setTimeout(async () => {
     const beforeBat = _updateConfigCalls.length;
     batChips[1].click();
     await new Promise(r => setTimeout(r, 20));
-    checks.push(["energy: Follow the outlook saves the battery mode",
+    checks.push(["energy: Forecast saves the battery mode",
       _updateConfigCalls.slice(beforeBat).some(c => c.key === "energy_battery_mode" && c.value === "outlook")]);
     box.querySelector('[data-device-kind="ev_charger"] .mode-chip[data-device-mode="peak"]').click();
     await new Promise(r => setTimeout(r, 20));
-    checks.push(["energy: Peak only saves the device mode and shows it chosen",
+    checks.push(["energy: Peak saves the device mode and shows it chosen",
       _deviceModeCalls.some(c => c.kind === "ev_charger" && c.mode === "peak")
       && sRoot.querySelector('#energyDevices [data-device-kind="ev_charger"] .mode-chip[data-device-mode="peak"]')?.classList.contains("mode-chip-on")]);
   }
@@ -3417,8 +3418,8 @@ if (require.main === module) setTimeout(async () => {
     // at most once a minute on the same single timer.
     {
       const titles = Array.from(sRoot.querySelectorAll(".panel > .panel-head .panel-title")).map(t => t.textContent);
-      checks.push(["energy tab: panel order is Live, Today, Battery, Outlook, Energy Management, Energy devices, Spare sun priority, Home battery",
-        titles.join(",") === "Live,Today,Battery,Outlook,Energy Management,Energy devices,Spare sun priority,Home battery"]);
+      checks.push(["energy tab: panel order is Live, Today, Battery, Outlook, Energy Management, Energy devices, Solar priority, Home battery",
+        titles.join(",") === "Live,Today,Battery,Outlook,Energy Management,Energy devices,Solar priority,Home battery"]);
     }
     const todayText = (k) => sRoot.querySelector(`#energyToday .energy-tile[data-today="${k}"] .energy-tile-w`)?.textContent;
     _todayResp = _todayFull;
@@ -3503,7 +3504,7 @@ if (require.main === module) setTimeout(async () => {
         ob("energyOutlookPanel").hidden === false && ob("outlookStripWrap").hidden === false
         && ob("outlookMsg").hidden === true
         && sRoot.querySelectorAll("#outlookAdvice .outlook-item").length === 2
-        && sRoot.querySelector("#outlookAdvice .outlook-item-title")?.textContent === "Top up in the cheap window."
+        && sRoot.querySelector("#outlookAdvice .outlook-item-title")?.textContent === "Cheap window top up"
         && /^Saves about €\d+\.\d\d$/.test(sRoot.querySelector("#outlookAdvice .outlook-saving")?.textContent || "")
         && ob("outlookWindow").textContent === "Best time for a big appliance: 02:00 to 04:00 (cheapest rate)"
         && ob("outlookLearned").textContent.startsWith("Tariff from 7 days, usage from 21 days, forecast adjusted by 0.85")]);
@@ -4818,8 +4819,8 @@ if (require.main === module) setTimeout(async () => {
         return !!item2 && !!item2.querySelector('.new-ilog-btn[data-label="false"]')
           && !item2.querySelector('.new-ilog-btn[data-label=""]');
       })()],
-    ["intrusion log: with nothing waiting it says all quiet",
-      /ALL QUIET/.test(elNew._renderIntrusionLogHtml({ events: [], learning: { waiting: 0 } }))],
+    ["intrusion log: with nothing waiting it says all clear",
+      /ALL CLEAR/.test(elNew._renderIntrusionLogHtml({ events: [], learning: { waiting: 0 } }))],
   );
   sRoot.querySelector('.new-ilog-item[data-ev="evt_1"] .new-ilog-btn[data-label="real"]').click();
   await new Promise(r => setTimeout(r, 20));
@@ -4891,7 +4892,7 @@ if (require.main === module) setTimeout(async () => {
   // exercising the real empty-result path already reached above.
   checks.push(["suggestions tab: Created by Nova section renders with an empty result",
     /Created by Nova/.test(sRoot.textContent)
-    && /No tracked Nova automations yet\. Automations installed from new suggestions will appear here\./.test(sRoot.textContent)]);
+    && /No tracked automations/.test(sRoot.textContent)]);
   const automationTrialsCallWS = hass.callWS;
   hass.callWS = async (m) => {
     if (m.type === "nova/list_automation_trials") throw new Error("boom");
@@ -5041,8 +5042,8 @@ if (require.main === module) setTimeout(async () => {
       geometry: "a836aa626ac3def0",
       floorHelpers: "923ab6caa41608ad",   // 8.74.0: an open lock pin takes the theme's red (8.85.2: structural fingerprint)
       editorMarkup: "bcc04281b3147567",   // 8.75.0: plan labels in the main font, sizes and corners on the scale (8.85.2: structural)
-      memoryMarkup: "109549bf5303abda",   // 8.75.1: button labels in normal case (8.85.2: structural; 8.89.4: routine forget button; 9.0.0: split between Needs you and Knowledge, links confirmed in Needs you; 9.1.0: ids for Knowledge's jump chips)
-      intrusionMarkup: "aaf40de222d722ea",   // 9.0.0: log moved to Activity, link inside the Intrusion card; pin covers both
+      memoryMarkup: "aa5be5ce5be72018",   // 9.7.1: plain empty-state labels; 8.75.1: button labels in normal case (8.85.2: structural; 8.89.4: routine forget button; 9.0.0: split between Needs you and Knowledge, links confirmed in Needs you; 9.1.0: ids for Knowledge's jump chips)
+      intrusionMarkup: "5753ff5fd17167d1",   // 9.7.1: ALL CLEAR; 9.0.0: log moved to Activity, link inside the Intrusion card; pin covers both
       editorDrag: "eb48d5e0572a8041",   // 8.73.0: a press under 4px is a tap; zoom limits keep the plan's shape
     };
     // The screen reader pass numbers the ids it adds (a11y-1, a11y-2…) in
@@ -6597,7 +6598,7 @@ if (require.main === module) setTimeout(async () => {
     const chip = (css.match(/(?:^|\n)\s*\.mode-chip\{([^}]*)\}/) || [])[1] || "";
     checks.push(["type: buttons are in normal case, not capitals", !!chip && !/uppercase/.test(chip)]);
     // Mode names are lower-case values: they start with a capital. The
-    // energy level chips are written words ("Tell me only"), left as written.
+    // energy level chips are names ("Advisory"), left as written.
     const named = (css.match(/\.mode-chip\[data-mode\]\{([^}]*)\}/) || [])[1] || "";
     checks.push(["type: mode chips start with a capital, energy level chips are left as written",
       /text-transform:capitalize/.test(named) && !/\.mode-chip\[data-agency\][^{]*\{[^}]*capitalize/.test(css)]);
@@ -6775,21 +6776,21 @@ if (require.main === module) setTimeout(async () => {
     const rows = Array.from(R.querySelectorAll("#novaFeed .nova-row")).map(r => r.querySelector(".nova-text")?.textContent.trim());
     checks.push([`nova feed: plain sentences from each row's kind (${rows.join(" | ")})`,
       rows.length === 9
-      && rows[0] === "I told you: The back door is open."
-      && rows[1] === "I sent to your phone: The garage has been open for 20 minutes."
+      && rows[0] === "Spoken: The back door is open."
+      && rows[1] === "Phone: The garage has been open for 20 minutes."
       && rows[2] === "Kitchen light needed a second attempt to turn on — succeeded on retry."
-      && rows[3] === "I worked on your goal “Lower the heating bill”: heating set back 1°"
-      && rows[4] === "I followed up on “check the bins”: they are out"
-      && rows[5] === "I looked into Hall motion: off → on."
-      && rows[6] === "I kept quiet about: The dryer has finished."
-      && rows[7] === "I noticed 3 small changes and let them pass."
+      && rows[3] === "Goal “Lower the heating bill”: heating set back 1°"
+      && rows[4] === "Follow-up “check the bins”: they are out"
+      && rows[5] === "Checked: Hall motion: off → on"
+      && rows[6] === "Held: The dryer has finished."
+      && rows[7] === "3 minor changes ignored"
       && rows[8] === "Something else happened."
       && !!R.querySelectorAll("#novaFeed .nova-row")[7].classList.contains("nova-quiet")]);
     D._goPlace("home");
     D._renderData();
     checks.push([`nova feed: the line under the greeting is the newest sentence (${R.getElementById("heroLatest")?.textContent.trim()})`,
       /22:10/.test(R.getElementById("heroLatest")?.textContent || "")
-      && /I told you: The back door is open\./.test(R.getElementById("heroLatest")?.textContent || "")]);
+      && /Spoken: The back door is open\./.test(R.getElementById("heroLatest")?.textContent || "")]);
 
     const ask = R.getElementById("askNovaInput");
     ask.value = "Is the garage shut?";
@@ -7047,7 +7048,7 @@ if (require.main === module) setTimeout(async () => {
       E._renderPendingFacts(); E._renderRelations(); E._renderData();
       const shown = Array.from(R.querySelectorAll("#placeMain .panel")).filter(p => !p.hidden && !p.closest("[hidden]"));
       checks.push([`empty: needs (${shown.length} cards)`,
-        shown.length === 1 && shown[0].textContent.trim() === "Nothing needs you right now."]);
+        shown.length === 1 && shown[0].textContent.trim() === "All clear"]);
 
       E._liveData = { ...base, goals: [] };
       E._knowledge = { facts: [], pending: [], stats: {} }; E._knowledgeLoaded = true;

@@ -501,7 +501,7 @@
       ${onOff("departure_use_google", true, { label: "Time journeys with Google Maps Travel Time", sub: "when that integration is set up in Home Assistant" })}
       ${onOff("routine_alerts_enabled", false, { label: "Routine alerts" })}
       ${onOff("suggestion_review_enabled", false, { label: "Review suggestions with AI", sub: "checks each new learned suggestion with the Suggestion Review model (AI Models card) before showing it; sends device and room names to that provider, or keeps them at home with Ollama" })}
-      ${onOff("suggestions_to_phone", true, { label: "Send suggestions to my phone", sub: "administrators get new suggestions with Approve, Always and Reject buttons, and Undo after an install" })}
+      ${onOff("suggestions_to_phone", true, { label: "Suggestion notifications", sub: "administrators get new suggestions with Approve, Always and Reject buttons, and Undo after an install" })}
       ${onOff("memory_threading_enabled", false, { label: "Memory threading" })}
       ${onOff("pattern_learn_motion", false, { label: "Learn motion/presence triggers" })}
       ${onOff("adaptive_interruption_budget", false, { label: "Adaptive interruptions", sub: "speak less after alerts are repeatedly marked unhelpful" })}
@@ -509,7 +509,7 @@
       ${onOff("adaptive_awareness", false, { label: "Adaptive awareness", sub: "routine alerts get Helpful / Not helpful buttons on your phone; Nova adjusts its timing only from your taps" })}
       ${num("observer_group_debounce", "Sibling-burst coalescing (sec)", "90", 0, 600, 10)}
       ${onOff("continued_conversation_enabled", false, { label: "Continued conversation" })}
-      ${onOff("continued_conversation_multi_satellite", false, { label: "Follow me between rooms", sub: "reopen the mic where you moved to (needs 2+ satellites)" })}
+      ${onOff("continued_conversation_multi_satellite", false, { label: "Follow-me audio", sub: "reopen the mic where you moved to (needs 2+ satellites)" })}
       ${onOff("continued_conversation_speaker_reopen", true, { label: "Follow-up mic reopen (speaker-aware)" })}
       ${onOff("tts_use_ha_voice", false, { label: "Use Home Assistant default voice" })}
       ${onOff("auto_bootstrap", false, { label: "Install voice add-ons", sub: "installs Piper, Whisper and openWakeWord and builds the voice pipeline at the next restart (Home Assistant OS or Supervised)" })}
@@ -547,7 +547,7 @@
     return `
       <div class="cfg-row"><label>Backend</label><span>${this._esc(stats.backend || "—")}</span></div>
       <div class="cfg-row"><label>Stored Memories</label><span>${this._esc(stats.total_memories ?? 0)}</span></div>
-      <div class="stub-body">Full review, edit, and forget lives on the Memory tab.</div>`;
+      <div class="stub-body">Review and edit memories in Knowledge.</div>`;
   }
 
   _observerTuningCardBody() {
@@ -624,7 +624,7 @@
         </div>
         ${onOff("scene_memory_enabled", "Scene memory", "Keep what the cameras describe so Nova can answer where it last saw something. Text only, no images. Off by default")}
         <div class="cfg-row">
-          <label>Keep scene memory for <span class="toggle-desc">days (1 to 90)</span></label>
+          <label>Scene memory retention <span class="toggle-desc">days (1 to 90)</span></label>
           <input class="cfg-field cfg-num" type="number" min="1" max="90" step="1" data-cfg-key="scene_memory_retention_days" value="${Math.max(1, Math.min(90, Number(cfg.scene_memory_retention_days ?? 14) || 14))}" ${cfg.scene_memory_enabled ? "" : "disabled"}>
           <button class="mode-chip danger" id="sceneMemoryClear">Forget everything</button>
         </div>
@@ -938,7 +938,7 @@
          <ul style="margin:0 0 10px;padding-left:18px;font-size:var(--t-sm);color:var(--ink-dim);line-height:1.7">
            ${patterns.map(p => `<li>${this._esc(p.description)}</li>`).join("")}
          </ul>`
-      : `<div class="stub-body">No recurring patterns yet — needs a few more days of data, or nothing repeats at a consistent time yet.</div>`;
+      : `<div class="stub-body">No patterns yet</div>`;
     return `
       <div class="stub-body">Doorbell events — Nova's visitor training data. Known faces the camera reports are logged automatically; run a backlog scan to mine the recorded-event history into the dataset.</div>
       <div class="cfg-row">

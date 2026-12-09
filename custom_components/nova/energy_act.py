@@ -270,7 +270,7 @@ def _line(kind: str, action: str, value: Optional[float], reason: str, would: bo
     elif action == "set_setpoint":
         what = f"lower {name} to {value:g} °C"
     elif action == "sun_start":
-        what = f"start {name} on spare sun"
+        what = f"start {name} on solar"
     elif action == "sun_stop":
         what = f"stop {name}"
     else:
@@ -498,7 +498,7 @@ async def charger_put_back(hass, device, reason: str) -> list[str]:
     if amps is not None and (now is None or abs(now - amps) >= 1):
         await _send(hass, ["number", "set_value", {"entity_id": eid, "value": amps}], what)
     charger_let_go()
-    return [_say(f"Put the car charger back as it was: {reason}.")]
+    return [_say(f"Car charger restored: {reason}.")]
 
 
 async def _sun_stop(hass, want) -> list[str]:

@@ -296,7 +296,7 @@
           <div class="stub-body">Everything waiting for your yes: automation suggestions, facts Nova wants to remember, and links between things. Nothing here is used until you say so.</div>
           <div class="mode-grid" id="needsFilters"></div>
         </div>`
-      + `<div class="panel" id="needsEmpty" hidden><div class="stub-body">Nothing needs you right now.</div></div>`
+      + `<div class="panel" id="needsEmpty" hidden><div class="stub-body">All clear</div></div>`
       + `<div class="needs-kind" data-needs-kind="suggestions" id="needsSuggestions">${this._htmlLearnedOpportunities()}</div>`
       + `<div class="needs-kind" data-needs-kind="facts">${this._htmlPendingFacts()}</div>`
       + `<div class="needs-kind" data-needs-kind="links">${this._htmlPendingRelations()}</div>`

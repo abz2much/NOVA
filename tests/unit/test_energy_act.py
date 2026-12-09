@@ -258,7 +258,7 @@ async def test_the_would_line_is_said_once_even_as_the_amps_change(act, load, fa
 
 def _sun(load, kind, action, eid=None):
     W = load("energy_decide").Want
-    return W(kind, eid or _devices()[kind].entity_id, action, None, "2.5 kW of spare sun is going to the grid")
+    return W(kind, eid or _devices()[kind].entity_id, action, None, "2.5 kW solar export")
 
 
 async def test_hot_water_starts_on_spare_sun_at_its_sun_target(act, load, fake_hass):
@@ -268,7 +268,7 @@ async def test_hot_water_starts_on_spare_sun_at_its_sun_target(act, load, fake_h
         "entity_id": "water_heater.tank", "temperature": 65.0})]
     rec = act.held()["water_heater.tank"]
     assert rec["why"] == "sun" and rec["normal"] == 60.0
-    assert lines and "spare sun" in lines[0]
+    assert lines and "solar" in lines[0]
 
 
 async def test_a_switch_for_hot_water_is_turned_on(act, load, fake_hass):
@@ -314,7 +314,7 @@ async def test_tell_me_only_says_it_would_start_once(act, load, fake_hass):
     first = await act.apply(fake_hass, [_sun(load, "hot_water", "sun_start")], "advisory", _devices())
     again = await act.apply(fake_hass, [_sun(load, "hot_water", "sun_start")], "advisory", _devices())
     assert fake_hass.service_calls == [] and again == []
-    assert first[0].startswith("Would start the hot water on spare sun")
+    assert first[0].startswith("Would start the hot water on solar")
     act.new_day()
     assert await act.apply(fake_hass, [_sun(load, "hot_water", "sun_start")], "advisory", _devices())
 
@@ -365,7 +365,7 @@ async def test_a_sun_run_is_put_back_after_a_restart(act, load, fake_hass):
 
 # ── step 4: the car charger's modes ─────────────────────────────────────────
 
-def _ev(load, amps, reason="2.3 kW of spare sun"):
+def _ev(load, amps, reason="2.3 kW of solar"):
     return load("energy_ev").EvWant(amps, reason)
 
 
@@ -375,7 +375,7 @@ async def test_the_car_is_set_to_the_wanted_current_and_said_once(act, load, fak
     assert fake_hass.service_calls == [
         ("switch", "turn_on", {"entity_id": "switch.garage_charger_enabled"}),
         ("number", "set_value", {"entity_id": "number.garage_charger_current", "value": 10.0})]
-    assert len(lines) == 1 and "10 A" in lines[0] and "spare sun" in lines[0]
+    assert len(lines) == 1 and "10 A" in lines[0] and "solar" in lines[0]
     fake_hass.states.set("switch.garage_charger_enabled", "on")
     fake_hass.states.set("number.garage_charger_current", "10")
     fake_hass.service_calls.clear()
@@ -526,3 +526,11 @@ async def test_a_start_that_fails_is_not_said_as_charging(act, load, monkeypatch
     fake_hass.states.set("switch.garage_charger_enabled", "off")
     lines = await act.set_charger(fake_hass, _devices()["ev_charger"], _ev(load, 10.0), "autonomous")
     assert lines == [] and act._EV["last"] is None
+
+
+async def test_a_put_back_charger_says_restored(act, load, fake_hass):
+    lines = []
+    act._EV["before"] = {"switch": "off", "amps": 6.0}
+    fake_hass.states.set("switch.garage_charger_enabled", "on")
+    lines = await act.charger_put_back(fake_hass, _devices()["ev_charger"], "mode changed")
+    assert lines == ["Car charger restored: mode changed."]

@@ -216,7 +216,7 @@
             <canvas class="core" id="core" aria-hidden="true"></canvas>
             <div class="hero-copy">
               <div class="hero-word" id="heroWord"><span id="heroWordText"></span><span class="hero-caret" aria-hidden="true"></span></div>
-              <div class="state-line" id="stateLine">Watching over the house.</div>
+              <div class="state-line" id="stateLine">All clear</div>
               <div class="state-sub" id="stateSub">—</div>
               <div class="hero-latest" id="heroLatest" aria-live="polite"></div>
             </div>

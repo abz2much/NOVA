@@ -46,9 +46,9 @@
     const lineEl = root.getElementById("stateLine");
     const subEl = root.getElementById("stateSub");
     const lines = {
-      idle: ["Watching over the house.", "ALL QUIET · NOTHING NEEDS YOU RIGHT NOW"],
-      reasoning: ["Something just happened.", "CHECK THE ACTIVITY FEED BELOW"],
-      asleep: ["Everyone's asleep. Staying quiet.", "A GROUND-FLOOR BREACH WOULD STILL WAKE ME"],
+      idle: ["All clear", "NOTHING NEEDS YOU"],
+      reasoning: ["New event", "SEE ACTIVITY"],
+      asleep: ["Asleep", "GROUND-FLOOR ALERTS ON"],
     };
     if (lineEl) this._setText(lineEl, lines[state][0]);
     if (subEl) this._setText(subEl, lines[state][1]);

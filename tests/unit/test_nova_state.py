@@ -241,12 +241,11 @@ def test_energy_sentence_needs_both_days(ns):
     assert ns.energy_sentence(None, 4.0) is None
     assert ns.energy_sentence(4.0, None) is None
     assert ns.energy_sentence(5.5, 5.0) == (
-        "So far today the house has used 5.5 kWh, 10% more than by this time yesterday.")
+        "Used 5.5 kWh (+10% vs yesterday).")
     text = ns.energy_sentence(4.0, 4.1, 3.0, 2.0)
-    assert text == ("So far today the house has used 4.0 kWh, about the same as by this "
-                    "time yesterday. Solar has made 3.0 kWh, 50% more than yesterday.")
+    assert text == "Used 4.0 kWh (same as yesterday). Solar 3.0 kWh (+50% vs yesterday)."
     assert len(text) <= 255
-    assert "against 0.0 kWh" in ns.energy_sentence(1.0, 0.0)
+    assert "yesterday 0.0 kWh" in ns.energy_sentence(1.0, 0.0)
 
 
 def test_a_missing_hour_means_no_total(ns):
@@ -292,7 +291,7 @@ def test_energy_note_compares_with_the_same_time_yesterday(ns, load, monkeypatch
     prefs = {"energy_sources": [{"type": "grid", "stat_energy_from": "sensor.import"}]}
     _energy_stubs(load, monkeypatch, prefs, lambda ids: {i: series for i in ids}, now)
     assert _run(ns.async_energy_note(object())) == (
-        "So far today the house has used 1.5 kWh, 50% less than by this time yesterday.")
+        "Used 1.5 kWh (-50% vs yesterday).")
 
 
 # ── Readers ─────────────────────────────────────────────────────────────────

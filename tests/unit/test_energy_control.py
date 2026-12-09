@@ -496,7 +496,7 @@ async def test_a_hand_change_lets_go_of_the_car_until_it_is_unplugged(ctl, car, 
     await ctl.energy_tick(fake_hass, {}, now=NOW + 900)
     await ctl.energy_tick(fake_hass, {}, now=NOW + 1800)
     assert fake_hass.service_calls == []
-    assert sum("until it is unplugged" in m for m in said) == 1
+    assert sum("Car charger changed by hand: left until it is unplugged" in m for m in said) == 1
     car["modes"]["ev_charger"] = "peak"                     # the owner has it: nothing put back
     await ctl.energy_tick(fake_hass, {}, now=NOW + 1830)
     assert fake_hass.service_calls == []

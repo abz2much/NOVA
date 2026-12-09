@@ -348,12 +348,10 @@ def _get_onboarding_state(hass: HomeAssistant, entry, current_notify: str) -> di
                  "(Settings → Voice assistants).",
          "done": voice},
         {"id": "banter", "label": "Pick a personality level",
-         "hint": "Plain, dry, or full — how much of Nova's quiet wit comes through. Settings → Character.",
+         "hint": "Plain, dry or full. Setup → Nova Character & Research.",
          "jump": "Nova Character", "done": _saved("banter_level", None) is not None},
         {"id": "briefings", "label": "Turn on daily briefings",
-         "hint": "Morning and evening summaries of weather, calendar, overnight "
-                 "events, and energy, in Settings under Briefings. Anticipation "
-                 "and cross-session memory live under Anticipation and Memory.",
+         "hint": "Morning and evening summaries. Setup → Briefings.",
          "jump": "Briefings", "done": briefings},
     ]
     done = sum(1 for step in steps if step["done"])
