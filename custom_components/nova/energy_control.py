@@ -208,6 +208,45 @@ async def level_set(hass, level: str) -> None:
         _LOGGER.debug("energy level change failed: %s", exc)
 
 
+def devices_status(hass) -> list[dict]:
+    """Each energy device for the Energy page. ``now`` is a short code:
+    held (Nova has eased it), off (mode Off), ready (Peak only, waiting for
+    a peak), missing (nothing found or picked), refused (a security
+    device)."""
+    from . import energy_act, energy_devices
+    held = {str(rec.get("kind") or "") for rec in energy_act.held().values()}
+    out = []
+    for kind, dev in energy_devices.find_devices(hass).items():
+        mode = energy_devices.device_mode(kind)
+        if dev.reason == energy_devices.SECURITY:
+            now = "refused"
+        elif not dev.entity_id:
+            now = "missing"
+        elif kind in held:
+            now = "held"
+        else:
+            now = "ready" if mode == energy_devices.MODE_PEAK else "off"
+        out.append({"kind": kind, "entity_id": dev.entity_id, "source": dev.source,
+                    "reason": dev.reason, "mode": mode, "now": now})
+    return out
+
+
+async def set_device_mode(hass, kind: str, mode: str) -> bool:
+    """Save one device's mode. Turning a device Off puts back anything Nova
+    eased on it. False for an unknown device or mode."""
+    from . import energy_act, energy_devices, nova_config
+    if kind not in energy_devices.KINDS or mode not in energy_devices.MODES:
+        return False
+    saved = energy_devices._cfg(energy_devices.MODES_KEY, {})
+    modes = dict(saved) if isinstance(saved, dict) else {}
+    modes[kind] = mode
+    nova_config.set(energy_devices.MODES_KEY, modes)
+    if mode == energy_devices.MODE_OFF and any(
+            rec.get("kind") == kind for rec in energy_act.held().values()):
+        await energy_act._put_back(hass, kind)
+    return True
+
+
 async def async_start(hass) -> None:
     """After a restart: put back what was eased before, then let the tick run."""
     from . import energy_act

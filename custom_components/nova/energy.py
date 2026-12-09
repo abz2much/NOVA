@@ -25,7 +25,6 @@ AGENCY_ADVISORY, AGENCY_OPT_IN, AGENCY_AUTONOMOUS = "advisory", "opt_in", "auton
 _AGENCY_ORDER = {AGENCY_ADVISORY: 0, AGENCY_OPT_IN: 1, AGENCY_AUTONOMOUS: 2}
 
 _DEFAULT_PEAK_W = 8000.0
-_RUNNING_W = 50.0   # an appliance drawing more than this counts as running
 
 # Friendly name fragments that identify a whole home meter when the
 # appliance monitor found none.
@@ -116,32 +115,7 @@ def _fallback_meter(hass) -> Optional[str]:
     return None
 
 
-def _running_appliances(hass) -> list[dict]:
-    """Declared appliances (the ``appliances`` setting) drawing power now,
-    biggest first. Each is {name, entity, watts}."""
-    declared = _cfg("appliances", [])
-    if not isinstance(declared, list):
-        return []
-    running: list[dict] = []
-    for appliance in declared:
-        if not isinstance(appliance, dict):
-            continue
-        name = str(appliance.get("name", "") or "")
-        eid = str(appliance.get("entity", "") or "")
-        state = hass.states.get(eid) if eid else None
-        if state is None:
-            continue
-        try:
-            watts = _watts(state)
-        except (ValueError, TypeError):
-            continue
-        if watts > _RUNNING_W:
-            running.append({"name": name, "entity": eid, "watts": round(watts)})
-    running.sort(key=lambda item: -item["watts"])
-    return running
-
-
-def _advice_line(watts: Optional[float], meter: str, peak: float, running: list) -> str:
+def _advice_line(watts: Optional[float], meter: str, peak: float) -> str:
     kw, peak_kw = (watts or 0.0) / 1000, peak / 1000
     if watts is None and meter:
         return ("The whole home power meter isn't reporting right now, so the "
@@ -151,20 +125,13 @@ def _advice_line(watts: Optional[float], meter: str, peak: float, running: list)
                 "Consumption [W] sensor) to enable energy management.")
     if watts < peak:
         return f"Drawing {kw:.1f} kW — within the {peak_kw:.1f} kW comfort range."
-    movable = running
-    if len(movable) < 2:
-        return f"Drawing {kw:.1f} kW, above the {peak_kw:.1f} kW peak."
-    names = " + ".join(item["name"] for item in movable[:3] if item["name"])
-    return (f"Drawing {kw:.1f} kW (over the {peak_kw:.1f} kW peak) — "
-            f"{names or 'multiple loads'} running at once. Staggering them "
-            f"would cut the peak.")
+    return f"Drawing {kw:.1f} kW, above the {peak_kw:.1f} kW peak."
 
 
 def power_status(hass) -> dict:
     """The energy picture for the panel and the agent."""
     watts, meter = _read_whole_home_watts(hass)
     peak = _peak_threshold()
-    running = _running_appliances(hass)
     return {
         "watts": None if watts is None else round(watts),
         "kw": None if watts is None else round(watts / 1000, 2),
@@ -175,8 +142,7 @@ def power_status(hass) -> dict:
         "over_peak": watts is not None and watts >= peak,
         "agency": effective_agency(),
         "configured_agency": _configured_agency(),
-        "running": running,
-        "advice": [_advice_line(watts, meter, peak, running)],
+        "advice": [_advice_line(watts, meter, peak)],
     }
 
 

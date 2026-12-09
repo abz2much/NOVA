@@ -342,17 +342,25 @@
     "admin": true,
     "error_codes": [
       "bad_agency",
+      "bad_mode",
       "energy_failed"
     ],
     "fields": {
       "action": {
         "options": [
           "set_agency",
+          "set_device_mode",
           "status"
         ],
         "required": true
       },
       "agency": {
+        "required": false
+      },
+      "kind": {
+        "required": false
+      },
+      "mode": {
         "required": false
       }
     },

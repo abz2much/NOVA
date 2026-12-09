@@ -2928,7 +2928,7 @@ class NovaPanel extends HTMLElement {
           <div class="panel-head">
             <div class="panel-title">Energy Management</div>
           </div>
-          <div class="stub-body">Whole-home power, peak awareness, and load advice. Pick how much Nova may act — it never sheds critical loads (fridge, medical, network).</div>
+          <div class="stub-body">Whole-home power and the peak. Pick how much Nova may do with your energy devices at the peak: tell you, ask you first, or do it.</div>
           <div class="cfg-row"><button class="mode-chip" id="energyRefresh">⟳ Refresh</button></div>
           <div id="energyStatusBody"><div class="stub-body">Loading…</div></div>
           <div class="cfg-row">
@@ -2943,6 +2943,14 @@ class NovaPanel extends HTMLElement {
           <div class="stub-body">Daily solar report cost (optional): if you already track exact electricity cost, point Nova at your own sensor instead of its price × kWh estimate.</div>
           ${this._costFieldHtml("Cost today entity", "energy_cost_today_entity", cfg.energy_cost_today_entity || "")}
           ${this._costFieldHtml("Net cost today entity (optional)", "energy_cost_net_entity", cfg.energy_cost_net_entity || "")}
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <div class="panel-title">Energy devices</div>
+          </div>
+          <div class="stub-body">Nova can ease these when the house goes over the peak. Each one starts Off: choose Peak only to let Nova use it. Household appliances are never touched.</div>
+          <div id="energyDevices"><div class="stub-body">Loading…</div></div>
         </div>
     `;
   }
@@ -3039,21 +3047,132 @@ class NovaPanel extends HTMLElement {
       ? `<span class="diag-off">NO METER</span>`
       : `<span class="${e.over_peak ? "diag-warn" : "diag-ok"}">${e.over_peak ? this._tHtml("{kw} kW · OVER PEAK", { kw: e.kw }) : `${e.kw} kW`}</span>`;
     // Fixed labels, so each one is a whole string the translations can match.
-    const agencyLabels = { advisory: "advisory", opt_in: "opt-in", autonomous: "autonomous" };
+    const agencyLabels = { advisory: "Tell me only", opt_in: "Ask first", autonomous: "Do it" };
     const agencyChips = Object.keys(agencyLabels).map(a =>
       `<button class="mode-chip ${a === e.configured_agency ? "mode-chip-on" : ""}" data-agency="${a}">${agencyLabels[a]}</button>`).join("");
     const advice = (e.advice || []).map(a => `<div class="stub-body">${this._esc(a)}</div>`).join("");
-    const running = e.running || [];
-    const runRows = running.length
-      ? `<div class="mode-bind-head">Running now</div>` + running.map(r =>
-          `<div class="cfg-row"><label>${this._esc(r.name || r.entity)}</label><span class="${r.shed_ok ? "" : "diag-warn"}">${r.shed_ok ? `${r.watts} W` : this._tHtml("{watts} W · protected", { watts: r.watts })}</span></div>`).join("")
-      : "";
     return `
       <div class="cfg-row"><label>Current draw</label>${draw}</div>
       <div class="stub-body" id="energyMeterInUse">${this._homeMeterLine(e)}</div>
       <div class="mode-grid" id="newEnergyAgency">${agencyChips}</div>
-      ${advice}
-      ${runRows}`;
+      ${advice}`;
+  }
+
+  // The energy devices (energy control): what each picker offers. "" lets
+  // Nova find it; a saved pick that is gone stays listed, marked not found.
+  _energyDeviceOptions(kind, selected) {
+    const states = this._hass?.states || {};
+    const fits = {
+      ev_charger: eid => eid.startsWith("number.")
+        && ((states[eid].attributes || {}).unit_of_measurement || "") === "A",
+      hot_water: eid => /^(water_heater|switch|climate)\./.test(eid),
+      heat_pump: eid => eid.startsWith("climate."),
+      ev_switch: eid => eid.startsWith("switch."),
+      ev_plugged: eid => eid.startsWith("binary_sensor."),
+    }[kind];
+    const pairs = Object.keys(states).filter(fits).sort().map(eid => {
+      const name = (states[eid].attributes || {}).friendly_name;
+      return [eid, name ? `${name} (${eid})` : eid];
+    });
+    if (selected && !pairs.some(([v]) => v === selected)) {
+      pairs.unshift([selected, states[selected] ? selected : this._t("{entity} (not found)", { entity: selected })]);
+    }
+    return [["", this._tx("Find it for me")], ...pairs];
+  }
+
+  _energyDeviceNow(d) {
+    if (d.now === "refused") return `<div class="stub-body diag-warn">${this._tHtml("Refused: it shares a device with a camera, alarm, lock or siren.")}</div>`;
+    if (d.now === "missing") {
+      return `<div class="stub-body">${d.reason === "several fit: pick one"
+        ? this._tHtml("Several fit, so Nova won't guess. Pick one above.")
+        : this._tHtml("None found. Pick one above if you have one.")}</div>`;
+    }
+    const entity = this._esc(d.entity_id);
+    const using = d.source === "picked"
+      ? this._tHtml("In use: {entity} (picked)", { entity })
+      : this._tHtml("In use: {entity} (found)", { entity });
+    const now = {
+      held: this._tHtml("Eased by Nova until the peak passes."),
+      ready: this._tHtml("Peak only: Nova eases it when the house goes over the peak."),
+      off: this._tHtml("Off: Nova never touches it."),
+    }[d.now] || "";
+    return `<div class="stub-body">${using}</div><div class="stub-body">${now}</div>`;
+  }
+
+  _energyDevicesHtml() {
+    const e = this._energy || {};
+    if (e.error || !Array.isArray(e.devices)) return `<div class="stub-body">${this._tHtml("Couldn't load the energy devices.")}</div>`;
+    const cfg = this._data()?.config || {};
+    const keys = { ev_charger: "energy_ev_current_entity", hot_water: "energy_hot_water_entity", heat_pump: "energy_heat_pump_entity" };
+    const names = { ev_charger: "Car charger", hot_water: "Hot water", heat_pump: "Heat pump" };
+    return e.devices.filter(d => keys[d.kind]).map(d => {
+      const key = keys[d.kind];
+      const saved = cfg[key] || "";
+      const chips = [["off", "Off"], ["peak", "Peak only"]].map(([mode, label]) =>
+        `<button class="mode-chip ${d.mode === mode ? "mode-chip-on" : ""}" data-device-kind="${d.kind}" data-device-mode="${mode}">${label}</button>`).join("");
+      const num = (label, k, fallback, min, max, step) => `
+          <div class="cfg-row">
+            <label>${label}</label>
+            <input class="cfg-field cfg-num" type="number" data-cfg-key="${k}" min="${min}" max="${max}" step="${step}" value="${this._esc(String(cfg[k] ?? fallback))}">
+          </div>`;
+      const pick = (label, k, kind) => `
+          <div class="cfg-row">
+            <label>${label}</label>
+            <select class="cfg-field" data-cfg-key="${k}">${this._optSelect(this._energyDeviceOptions(kind, cfg[k] || ""), cfg[k] || "")}</select>
+          </div>`;
+      // Every setting is on the page: the charger's switch and plug sensor,
+      // the hot water floor, the heat pump's step and floor.
+      const coldRow = {
+        ev_charger: pick("On/off switch", "energy_ev_switch_entity", "ev_switch")
+          + pick("Plugged-in sensor", "energy_ev_plugged_entity", "ev_plugged"),
+        hot_water: num("Never colder than (°C)", "energy_hot_water_min_c", 48, 30, 75, 1),
+        heat_pump: num("Lower by (°C)", "energy_heat_pump_step_c", 2, 0.5, 5, 0.5)
+          + num("Never lower than (°C)", "energy_heat_pump_floor_c", 16, 10, 25, 0.5),
+      }[d.kind] || "";
+      return `
+        <div class="energy-device" data-device-kind="${d.kind}">
+          <div class="mode-bind-head">${names[d.kind]}</div>
+          <div class="cfg-row">
+            <label>Device</label>
+            <select class="cfg-field" data-cfg-key="${key}">${this._optSelect(this._energyDeviceOptions(d.kind, saved), saved)}</select>
+          </div>
+          <div class="mode-grid">${chips}</div>
+          ${this._energyDeviceNow(d)}${coldRow}
+        </div>`;
+    }).join("");
+  }
+
+  // Draws the energy devices card and wires its pickers, mode chips and
+  // the hot water field.
+  _renderEnergyDevices() {
+    const box = this.shadowRoot?.getElementById("energyDevices");
+    if (!box || !this._energy) return;
+    this._setHtml(box, this._energyDevicesHtml());
+    this._localizeDOM(box);
+    box.querySelectorAll("select.cfg-field[data-cfg-key]").forEach(sel => {
+      sel.addEventListener("change", async () => {
+        await this._saveSetting(sel.getAttribute("data-cfg-key"), sel.value);
+        await this._fetchEnergyStatus();
+      });
+    });
+    box.querySelectorAll("input.cfg-field[data-cfg-key]").forEach(inp => {
+      inp.addEventListener("change", async () => {
+        const value = inp.value === "" ? null : Number(inp.value);
+        await this._saveSetting(inp.getAttribute("data-cfg-key"), value);
+      });
+    });
+    box.querySelectorAll(".mode-chip[data-device-mode]").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        if (!this._hass) return;
+        try {
+          await this._hass.callWS({ type: "nova/energy", action: "set_device_mode",
+            kind: btn.getAttribute("data-device-kind"), mode: btn.getAttribute("data-device-mode") });
+        } catch (err) {
+          this._fail(err, "set the energy device mode");
+        }
+        await this._fetchEnergyStatus();
+      });
+    });
   }
 
   // Redraws only the status box and wires the agency chips inside it.
@@ -3075,6 +3194,7 @@ class NovaPanel extends HTMLElement {
         await this._fetchEnergyStatus();
       });
     });
+    this._renderEnergyDevices();
     // Keep the peak field in step with the latest status, unless it is
     // being edited right now.
     const peak = root.getElementById("energyPeakKw");
@@ -11598,7 +11718,9 @@ ${this._phoneBarCss(".wrap.narrow ")}
       .mode-grid{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
       .mode-chip{font-family:var(--font-body);font-size:var(--t-sm);
         padding:6px 12px;border-radius:var(--r-ctl);border:1px solid var(--line-soft);background:var(--surface-2);color:var(--ink-dim);cursor:pointer}
-      .mode-chip[data-mode], .mode-chip[data-agency]{text-transform:capitalize}
+      .mode-chip[data-mode]{text-transform:capitalize}
+      #energyDevices .mode-chip{min-height:44px}
+      .energy-device + .energy-device{margin-top:12px;padding-top:12px;border-top:1px solid var(--line-soft)}
       .mode-chip:hover{border-color:var(--gold)}
       a.mode-chip{text-decoration:none;display:inline-block}
       .mode-chip-on{background:var(--ember);border-color:var(--ember);color:var(--on-accent)}

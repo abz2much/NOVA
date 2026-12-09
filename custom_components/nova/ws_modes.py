@@ -66,16 +66,25 @@ async def ws_biometrics(hass: HomeAssistant, connection: websocket_api.ActiveCon
 @websocket_api.require_admin
 @websocket_api.websocket_command({
     vol.Required("type"): "nova/energy",
-    vol.Required("action"): vol.In(["status", "set_agency"]),
+    vol.Required("action"): vol.In(["status", "set_agency", "set_device_mode"]),
     vol.Optional("agency"): str,
+    vol.Optional("kind"): str,
+    vol.Optional("mode"): str,
 })
 @websocket_api.async_response
 async def ws_energy(hass: HomeAssistant, connection: websocket_api.ActiveConnection,
                     msg: dict) -> None:
-    """The power picture with its advice, after setting how far Nova may go
-    with energy (advisory, opt_in or autonomous) when asked to."""
+    """The power picture with its advice and the energy devices, after
+    setting how far Nova may go (advisory, opt_in or autonomous) or one
+    device's mode (off or peak) when asked to."""
     try:
-        from . import energy, nova_config
+        from . import energy, energy_control, nova_config
+        if msg["action"] == "set_device_mode":
+            if not await energy_control.set_device_mode(
+                    hass, str(msg.get("kind", "")), str(msg.get("mode", "")).lower()):
+                connection.send_error(msg["id"], "bad_mode",
+                                      f"unknown device or mode '{msg.get('kind')}'/'{msg.get('mode')}'")
+                return
         if msg["action"] == "set_agency":
             level = str(msg.get("agency", "") or "").lower()
             known = (energy.AGENCY_ADVISORY, energy.AGENCY_OPT_IN,
@@ -84,11 +93,11 @@ async def ws_energy(hass: HomeAssistant, connection: websocket_api.ActiveConnect
                 connection.send_error(msg["id"], "bad_agency",
                                       f"unknown agency '{level}'")
                 return
-            from . import energy_control
             await energy_control.level_set(hass, level)
             nova_config.set("energy_agency", level)
             nova_log("ENERGY", f"agency → {level}")
         status = await hass.async_add_executor_job(energy.power_status, hass)
+        status["devices"] = energy_control.devices_status(hass)
         connection.send_result(msg["id"], status)
     except Exception as exc:
         connection.send_error(msg["id"], "energy_failed", _log_failure("ws_energy", exc))

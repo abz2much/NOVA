@@ -240,6 +240,14 @@ const _serviceCalls = [];
 const _docDeleteCalls = [];
 const _intrLabelCalls = [];
 let _energyAgency = "advisory";
+// Energy devices (energy control): a found charger, a picked hot water tank
+// refused as a security device, and no heat pump.
+const _deviceModeCalls = [];
+const _energyDevices = [
+  { kind: "ev_charger", entity_id: "number.garage_charger_current", source: "found", reason: "the only current setting on a device that reads its power", mode: "off", now: "off" },
+  { kind: "hot_water", entity_id: "", source: "", reason: "security device", mode: "off", now: "refused" },
+  { kind: "heat_pump", entity_id: "", source: "", reason: "none found", mode: "off", now: "missing" },
+];
 const _flowCharging = { configured: true, solar: { w: 3200 }, house: { w: 2100 },
   battery: { w: 450, state: "charging", pct: 82 }, grid: { w: 650, state: "exporting" }, direction_source: "totals" };
 const _flowDischarging = { configured: true, solar: { w: 0 }, house: { w: 1500 },
@@ -391,11 +399,10 @@ const hass = {
       ] : [] };
     }
     if (m.type === "nova/energy") {
-      if (m.action === "status") return { watts: 9200, kw: 9.2, meter: "sensor.home_power", peak_watts: 8000, over_peak: true, agency: _energyAgency, configured_agency: _energyAgency, running: [
-        { name: "Dryer", entity: "switch.dryer", watts: 4200, shed_ok: true },
-        { name: "Refrigerator", entity: "sensor.fridge", watts: 200, shed_ok: false },
-      ], advice: ["Heads up — Dryer and Oven are running at 9.2 kW, over your peak."] };
-      if (m.action === "set_agency") { _energyAgency = m.agency; return { watts: 9200, kw: 9.2, over_peak: true, agency: m.agency, configured_agency: m.agency, running: [], advice: [] }; }
+      if (m.action === "set_device_mode") { _deviceModeCalls.push({ kind: m.kind, mode: m.mode }); _energyDevices.find(d => d.kind === m.kind).mode = m.mode; }
+      if (m.action === "set_agency") _energyAgency = m.agency;
+      return { watts: 9200, kw: 9.2, meter: "sensor.home_power", peak_watts: 8000, over_peak: true, agency: _energyAgency, configured_agency: _energyAgency,
+        advice: ["Drawing 9.2 kW, above the 8.0 kW peak."], devices: _energyDevices.map(d => Object.assign({}, d)) };
     }
     if (m.type === "nova/energy_flow" && m.action === "today") {
       _todayCalls++;
@@ -2941,16 +2948,54 @@ if (require.main === module) setTimeout(async () => {
   // draw + running loads, and set_agency round-trips through nova/energy
   // (not update_config — a separate, pre-existing contract).
   checks.push(
-    ["energy tab: Energy Management panel is real and shows current draw + running loads",
+    ["energy tab: Energy Management panel is real and shows current draw",
       (() => {
         const ec = energyPanel("Energy Management");
         return !!ec && !ec.querySelector(".stub-tag")
           && /9\.2 kW/.test(ec.textContent) && /OVER PEAK/.test(ec.textContent)
-          && /Dryer/.test(ec.textContent) && /Refrigerator/.test(ec.textContent)
+          && !/protected|Running now|fridge, medical/.test(ec.textContent)
           && ec.querySelectorAll('#energyStatusBody #newEnergyAgency .mode-chip[data-agency]').length === 3
           && ec.querySelector('.mode-chip[data-agency="advisory"]').classList.contains("mode-chip-on");
       })()],
   );
+
+  // Energy control: the levels in plain words, and one row per energy
+  // device with its picker, its mode (Off by default) and what Nova does now.
+  {
+    const chips = Array.from(sRoot.querySelectorAll("#newEnergyAgency .mode-chip[data-agency]")).map(b => b.textContent.trim());
+    checks.push(["energy: the level chips read Tell me only, Ask first, Do it",
+      chips.join("|") === "Tell me only|Ask first|Do it"]);
+    const box = sRoot.getElementById("energyDevices");
+    const keys = Array.from(box?.querySelectorAll(".energy-device") || []).map(r => r.querySelector("select.cfg-field[data-cfg-key]")?.getAttribute("data-cfg-key"));
+    const rows = Array.from(box?.querySelectorAll(".energy-device[data-device-kind]") || []);
+    checks.push(["energy: each device kind has a picker and Off / Peak only, Off chosen by default",
+      keys.join("|") === "energy_ev_current_entity|energy_hot_water_entity|energy_heat_pump_entity"
+      && rows.length === 3 && rows.every(r =>
+        r.querySelectorAll(".mode-chip[data-device-mode]").length === 2
+        && r.querySelector('.mode-chip[data-device-mode="off"]').classList.contains("mode-chip-on")
+        && !r.querySelector('.mode-chip[data-device-mode="peak"]').classList.contains("mode-chip-on"))]);
+    const water = box?.querySelector('[data-device-kind="hot_water"]')?.textContent || "";
+    checks.push(["energy: a security device picked shows why it was refused",
+      /camera, alarm, lock or siren/.test(water)]);
+    checks.push(["energy: a found device says what was found",
+      /number\.garage_charger_current/.test(box?.querySelector('[data-device-kind="ev_charger"]')?.textContent || "")]);
+    checks.push(["energy: the device buttons are at least 44px",
+      /#energyDevices \.mode-chip\{[^}]*min-height:44px/.test(elNew._css())]);
+    const cold = sRoot.querySelector('input.cfg-field[data-cfg-key="energy_hot_water_min_c"]');
+    checks.push(["energy: hot water has a Never colder than field at 48",
+      !!cold && cold.value === "48" && /Never colder than/.test(cold.closest("label, .cfg-row")?.textContent || "")]);
+    const field = (key) => box?.querySelector(`[data-cfg-key="${key}"]`);
+    checks.push(["energy: every energy setting is on the page",
+      ["energy_ev_switch_entity", "energy_ev_plugged_entity"].every(k => field(k)?.tagName === "SELECT"
+        && field(k).closest('[data-device-kind="ev_charger"]'))
+      && field("energy_heat_pump_step_c")?.value === "2" && field("energy_heat_pump_floor_c")?.value === "16"
+      && !!field("energy_heat_pump_floor_c").closest('[data-device-kind="heat_pump"]')]);
+    box.querySelector('[data-device-kind="ev_charger"] .mode-chip[data-device-mode="peak"]').click();
+    await new Promise(r => setTimeout(r, 20));
+    checks.push(["energy: Peak only saves the device mode and shows it chosen",
+      _deviceModeCalls.some(c => c.kind === "ev_charger" && c.mode === "peak")
+      && sRoot.querySelector('#energyDevices [data-device-kind="ev_charger"] .mode-chip[data-device-mode="peak"]')?.classList.contains("mode-chip-on")]);
+  }
 
   // The Appliances list is gone (energy control): no card, no add or save.
   checks.push(["energy: there is no Appliances card",
@@ -3317,8 +3362,8 @@ if (require.main === module) setTimeout(async () => {
     // at most once a minute on the same single timer.
     {
       const titles = Array.from(sRoot.querySelectorAll(".panel > .panel-head .panel-title")).map(t => t.textContent);
-      checks.push(["energy tab: panel order is Live, Today, Battery, Outlook, Energy Management",
-        titles.join(",") === "Live,Today,Battery,Outlook,Energy Management"]);
+      checks.push(["energy tab: panel order is Live, Today, Battery, Outlook, Energy Management, Energy devices",
+        titles.join(",") === "Live,Today,Battery,Outlook,Energy Management,Energy devices"]);
     }
     const todayText = (k) => sRoot.querySelector(`#energyToday .energy-tile[data-today="${k}"] .energy-tile-w`)?.textContent;
     _todayResp = _todayFull;
@@ -6496,9 +6541,11 @@ if (require.main === module) setTimeout(async () => {
       && /Plus\+Jakarta\+Sans/.test(fontUrl) && !/Fraunces|Manrope/.test(fontUrl)]);
     const chip = (css.match(/(?:^|\n)\s*\.mode-chip\{([^}]*)\}/) || [])[1] || "";
     checks.push(["type: buttons are in normal case, not capitals", !!chip && !/uppercase/.test(chip)]);
-    // Mode names and agency words are lower-case values: they start with a capital.
-    const named = (css.match(/\.mode-chip\[data-mode\],\s*\.mode-chip\[data-agency\]\{([^}]*)\}/) || [])[1] || "";
-    checks.push(["type: mode and agency chips start with a capital", /text-transform:capitalize/.test(named)]);
+    // Mode names are lower-case values: they start with a capital. The
+    // energy level chips are written words ("Tell me only"), left as written.
+    const named = (css.match(/\.mode-chip\[data-mode\]\{([^}]*)\}/) || [])[1] || "";
+    checks.push(["type: mode chips start with a capital, energy level chips are left as written",
+      /text-transform:capitalize/.test(named) && !/\.mode-chip\[data-agency\][^{]*\{[^}]*capitalize/.test(css)]);
   }
 
   // Button labels are written in normal case (8.75.1). Short status badges,

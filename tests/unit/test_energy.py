@@ -40,11 +40,6 @@ def _modes(monkeypatch, active):
     return stub
 
 
-def _load(name, entity, watts):
-    return {"name": name, "entity": entity, "watts": watts}
-
-
-DRYER = _load("Dryer", "switch.dryer", 4000)
 
 
 # ── how far Nova may go ──────────────────────────────────────────────────────
@@ -94,60 +89,32 @@ def test_kilowatt_readings_are_converted(energy, fake_hass):
     assert energy._watts(reading) == 750.0
 
 
-def test_running_appliances_sorted_and_filtered(energy, monkeypatch, fake_hass):
-    _settings(energy, monkeypatch, appliances=[
-        {"name": "Kettle", "entity": "sensor.kettle_power"},
-        {"name": "Freezer", "entity": "sensor.freezer_power"},
-        {"name": "Lamp", "entity": "sensor.lamp_power"},          # under 50 W
-        {"name": "Washer", "entity": "sensor.washer_power"},      # not a number
-        {"name": "Ghost", "entity": "sensor.not_there"},          # no state
-        "not a dict",
-    ])
-    fake_hass.states.set("sensor.kettle_power", "2.2", unit_of_measurement="kW")
-    fake_hass.states.set("sensor.freezer_power", "120", unit_of_measurement="W")
-    fake_hass.states.set("sensor.lamp_power", "12", unit_of_measurement="W")
-    fake_hass.states.set("sensor.washer_power", "unavailable", unit_of_measurement="W")
-    assert energy._running_appliances(fake_hass) == [
-        {"name": "Kettle", "entity": "sensor.kettle_power", "watts": 2200},
-        {"name": "Freezer", "entity": "sensor.freezer_power", "watts": 120},
-    ]
-
-
-def test_running_appliances_with_a_bad_setting_is_empty(energy, monkeypatch, fake_hass):
-    _settings(energy, monkeypatch, appliances={"name": "Kettle"})
-    assert energy._running_appliances(fake_hass) == []
-
-
-def test_power_status_over_peak_names_the_movable_loads(energy, monkeypatch, fake_hass):
+def test_power_status_has_no_appliance_list(energy, monkeypatch, fake_hass):
+    """The Appliances list is gone: an old saved list is not read."""
     _settings(energy, monkeypatch, energy_peak_watts=6000, appliances=[
-        {"name": "Dryer", "entity": "sensor.dryer_power"},
-        {"name": "Oven", "entity": "sensor.oven_power"},
-    ])
+        {"name": "Dryer", "entity": "sensor.dryer_power"}])
     monkeypatch.setattr(energy, "_read_whole_home_watts", lambda h: (9000.0, "sensor.grid"))
     fake_hass.states.set("sensor.dryer_power", "3000", unit_of_measurement="W")
-    fake_hass.states.set("sensor.oven_power", "4000", unit_of_measurement="W")
     status = energy.power_status(fake_hass)
     assert (status["watts"], status["kw"], status["meter"]) == (9000, 9.0, "sensor.grid")
     assert status["peak_watts"] == 6000 and status["over_peak"] is True
     assert status["agency"] == status["configured_agency"] == "advisory"
-    assert [item["name"] for item in status["running"]] == ["Oven", "Dryer"]
-    assert status["advice"] == ["Drawing 9.0 kW (over the 6.0 kW peak) — Oven + Dryer "
-                                "running at once. Staggering them would cut the peak."]
+    assert "running" not in status and not hasattr(energy, "_running_appliances")
+    assert status["advice"] == ["Drawing 9.0 kW, above the 6.0 kW peak."]
 
 
-@pytest.mark.parametrize("watts, meter, running, line", [
-    (None, "sensor.grid", [], "isn't reporting"),
-    (None, "", [], "No whole-home power meter found"),
-    (3000.0, "sensor.grid", [], "Drawing 3.0 kW — within the 8.0 kW comfort range."),
-    (9000.0, "sensor.grid", [DRYER], "Drawing 9.0 kW, above the 8.0 kW peak."),
+@pytest.mark.parametrize("watts, meter, line", [
+    (None, "sensor.grid", "isn't reporting"),
+    (None, "", "No whole-home power meter found"),
+    (3000.0, "sensor.grid", "Drawing 3.0 kW — within the 8.0 kW comfort range."),
+    (9000.0, "sensor.grid", "Drawing 9.0 kW, above the 8.0 kW peak."),
 ])
-def test_advice_line_for_each_situation(energy, watts, meter, running, line):
-    assert line in energy._advice_line(watts, meter, 8000.0, running)
+def test_advice_line_for_each_situation(energy, watts, meter, line):
+    assert line in energy._advice_line(watts, meter, 8000.0)
 
 
 def test_meter_found_but_silent_is_not_called_missing(energy, monkeypatch, fake_hass):
     """8.49.37: a meter that exists but gives no number gets its own line."""
-    monkeypatch.setattr(energy, "_running_appliances", lambda h: [])
     monkeypatch.setattr(energy, "_read_whole_home_watts", lambda h: (None, "sensor.grid"))
     advice = energy.power_status(fake_hass)["advice"]
     assert len(advice) == 1

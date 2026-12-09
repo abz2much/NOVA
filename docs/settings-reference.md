@@ -111,7 +111,9 @@ and the locks left out of lockdown, are described in
 
 | Setting | Where | What it does |
 | --- | --- | --- |
-| `energy_agency`, `energy_peak_watts`, `energy_home_meter_entity`, `energy_cost_today_entity`, `energy_cost_net_entity` | Energy → Energy Management | How much say Nova has over high power devices (advice only by default), the whole home peak in watts, the home load sensor (picked, or guessed by name when empty), and your own sensors in a currency for today's cost and net cost. A price per kWh is not accepted as a cost. Without those sensors, the daily report estimates the cost from the Energy dashboard's price. |
+| `energy_agency`, `energy_peak_watts`, `energy_home_meter_entity`, `energy_cost_today_entity`, `energy_cost_net_entity` | Energy → Energy Management | How much say Nova has over your energy devices at the peak (Tell me only by default), the whole home peak in watts, the home load sensor (picked, or guessed by name when empty), and your own sensors in a currency for today's cost and net cost. A price per kWh is not accepted as a cost. Without those sensors, the daily report estimates the cost from the Energy dashboard's price. |
+| `energy_ev_current_entity`, `energy_hot_water_entity`, `energy_heat_pump_entity`, `energy_device_modes`, `energy_hot_water_min_c` | Energy → Energy devices | The car charger, hot water and heat pump Nova may ease at the peak (found for you when empty), each device's mode (Off by default, or Peak only), and the hot water's Never colder than temperature (48 °C). See [Easing the peak](energy.md#easing-the-peak). |
+| `energy_ev_switch_entity`, `energy_ev_plugged_entity`, `energy_heat_pump_step_c`, `energy_heat_pump_floor_c` | Not on the page | The charger's switch and plugged-in sensor (found from its device), and how far Nova lowers the heat pump (2 °C) and its lowest setting (16 °C). |
 
 ## Host health
 

@@ -441,7 +441,9 @@ ${this._phoneBarCss(".wrap.narrow ")}
       .mode-grid{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
       .mode-chip{font-family:var(--font-body);font-size:var(--t-sm);
         padding:6px 12px;border-radius:var(--r-ctl);border:1px solid var(--line-soft);background:var(--surface-2);color:var(--ink-dim);cursor:pointer}
-      .mode-chip[data-mode], .mode-chip[data-agency]{text-transform:capitalize}
+      .mode-chip[data-mode]{text-transform:capitalize}
+      #energyDevices .mode-chip{min-height:44px}
+      .energy-device + .energy-device{margin-top:12px;padding-top:12px;border-top:1px solid var(--line-soft)}
       .mode-chip:hover{border-color:var(--gold)}
       a.mode-chip{text-decoration:none;display:inline-block}
       .mode-chip-on{background:var(--ember);border-color:var(--ember);color:var(--on-accent)}

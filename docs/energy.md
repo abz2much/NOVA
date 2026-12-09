@@ -2,7 +2,7 @@
 
 Nova's **Energy** page shows what your solar, battery and grid are doing, and
 looks 36 hours ahead to give a few pieces of advice. It reads Home Assistant's
-own Energy dashboard, so there is no Nova entity picker. This guide covers what
+own Energy dashboard, so most of it needs no setup in Nova. This guide covers what
 it needs, what it learns, and what it will not do.
 
 ## What the Energy page shows
@@ -18,7 +18,10 @@ it needs, what it learns, and what it will not do.
 - **Battery.** The charge level, whether it is charging or discharging, the
   energy stored, and roughly how long until empty or full.
 - **Energy Management.** Whole home power, the peak threshold, how much say
-  Nova has over high draw loads, and optional cost sensors.
+  Nova has over your energy devices at the peak, and optional cost sensors.
+- **Energy devices.** Your car charger, hot water and heat pump, what Nova
+  found for each, and whether Nova may ease it at the peak (see
+  [Easing the peak](#easing-the-peak)).
 
 Home also shows an energy card (solar made today, live solar
 power, battery, sold to grid and home used) after you ask Nova about energy,
@@ -82,10 +85,66 @@ While anything is still learning, the Outlook card says so, for example
 "Learning your usual usage: 3 of 7 days." It never makes up the missing part.
 What it has learned is read again every 6 hours.
 
-## What it will and will not do
+## Easing the peak
 
-Advice only. Nova never changes a device for any of this, whatever the
-Energy Management setting.
+When the whole house goes over your peak, Nova can turn down the things that
+use the most power and can wait: a car charger, hot water and a heat pump.
+Nothing else. Household appliances (washer, dryer, oven, fridge) are never
+touched.
+
+**Every device starts Off.** Nova does nothing to a device until you choose
+**Peak only** for it under Energy devices.
+
+**How much say Nova has** is the level in Energy Management:
+
+| Level | What happens at the peak |
+| --- | --- |
+| Tell me only (the default) | Nova writes in Activity what it would do, once per peak. Nothing is changed. |
+| Ask first | Nova sends one "Ease the peak?" question to your phone per peak. Tap **Yes** and it eases. No answer, nothing happens. |
+| Do it | Nova eases without asking. |
+
+**What it does, in order**, and only as much as the house is over:
+
+1. Turns the car charger down, as far as its lowest current (usually 6 A),
+   then pauses it.
+2. Pauses the hot water, by setting the tank to its **Never colder than**
+   temperature (48 °C unless you change it). A tank already colder than that
+   is left alone.
+3. Lowers the heat pump by 2 °C, never below 16 °C.
+
+If everything Nova may ease would cover less than a quarter of the excess,
+it does nothing: easing would not help.
+
+For example: your peak is 8 kW, the house is at 9.2 kW, and the car is
+charging at 16 A. Nova turns the charger down to 10 A (about 1.4 kW less) and
+leaves the rest alone.
+
+**Putting things back.** Once the house has been at least 10% under the peak
+for five minutes, Nova puts things back one at a time, the last eased first.
+A device is never switched on and off again within a few minutes.
+
+**You always win.** If you change an eased device yourself, Nova lets go of it
+until the next peak. Lowering the level, or setting a device to Off, puts
+back everything Nova eased.
+
+**After a restart** Nova puts back anything it had eased before, if the device
+still shows Nova's setting. If it shows something else, someone changed it, so
+Nova leaves it. A device that is slow to come back is tried every 30 seconds
+for 10 minutes.
+
+**Finding the devices.** Nova finds each one from Home Assistant's own device
+list: a water heater for hot water, a heating device whose model says "heat
+pump", and a current setting (in amps) on a device that also reports its
+power for the charger. If two fit, Nova leaves it empty rather than guess:
+pick one. A device that also has a camera, alarm, lock or siren is never used,
+even if you pick it.
+
+Every change goes through Nova's safety check, like any other action.
+
+## What the Outlook will and will not do
+
+Advice only. Nova never changes a device for the Outlook's advice, whatever
+the Energy Management setting.
 
 - **Top up in the cheap window.** In the evening, before a dull day, it may
   suggest charging the battery from the grid during the cheapest night rate.
@@ -125,6 +184,8 @@ cheapest time to run the dishwasher?"
 | "Battery size is not known, so battery advice is off." | The battery has no capacity in the Energy dashboard. | Fill in the battery's capacity (Home Assistant 2026.8 or newer). |
 | "Couldn't read energy data." | Reading the recorder failed. | Check the Recorder integration is running, then reopen the page. |
 | Current draw reads 0 kW at night, or the wrong sensor is "In use". | The name guess picked the wrong sensor. Some systems (EcoFlow PowerOcean cloud, for one) have a "Home Consumption" sensor that only updates while the panels make power. | Pick the right sensor under Home load sensor. |
+| "Several fit, so Nova won't guess. Pick one above." | More than one device fits, for example two water heaters. | Pick the right one under Energy devices. |
+| "Refused: it shares a device with a camera, alarm, lock or siren." | The picked entity is on a device with a security part. | Nova will not use it. Pick another, or leave it empty. |
 | "Nova can't use this sensor as a cost, so it uses its own estimate." | The cost field holds a price per kWh, or a sensor that is gone. | Pick a sensor in a currency, or leave it on "Use Nova's estimate". |
 
 The Outlook card is hidden when the Energy dashboard has no grid source with a
@@ -136,7 +197,12 @@ All on the Energy page, in Energy Management, unless noted.
 
 | Setting | What it does |
 | --- | --- |
-| `energy_agency` | How much say Nova has over high draw loads: advisory (the default), opt in or autonomous. It does not affect the Outlook, which only ever advises. |
+| `energy_agency` | How much say Nova has over your energy devices at the peak: Tell me only (`advisory`, the default), Ask first (`opt_in`) or Do it (`autonomous`). It does not affect the Outlook, which only ever advises. |
 | `energy_peak_watts` | The whole home peak, shown in kW and saved in watts. |
 | `energy_home_meter_entity` | **Home load sensor**: the sensor that shows your whole home's power use (W or kW). Left on "Guess from sensor names", Nova looks for one named like "Home Consumption" or "Mains Power". Pick one when you have more than one, or when the guess is wrong. The status line under Current draw says which sensor is in use and whether it was picked or guessed. A picked sensor that stops reporting shows as no reading; Nova never falls back to a guess. |
 | `energy_cost_today_entity` / `energy_cost_net_entity` | Optional sensors of your own for today's cost and net cost, picked from the sensors in a currency (€, EUR, £ and so on, or `monetary`). A price per kWh is not a cost: if one is saved here, Nova ignores it, shows a warning, and uses its own estimate. Without them, the daily report estimates cost from the Energy dashboard's price. |
+| `energy_ev_current_entity`, `energy_hot_water_entity`, `energy_heat_pump_entity` | In Energy devices: the entity for each device. Left on "Find it for me", Nova finds it. |
+| `energy_ev_switch_entity`, `energy_ev_plugged_entity` | The charger's on/off switch and plugged-in sensor. Found from the charger's device; not on the page. |
+| `energy_device_modes` | Each device's mode: Off (the default) or Peak only. |
+| `energy_hot_water_min_c` | In Energy devices: **Never colder than**, 48 °C by default. Nova never pauses a tank below it. |
+| `energy_heat_pump_step_c` / `energy_heat_pump_floor_c` | How far Nova lowers the heat pump (2 °C) and its lowest setting (16 °C). Not on the page. |
