@@ -1,9 +1,8 @@
   // ─── Energy ───────────────────────────────────────────────────────────
-  // Energy Management, Solar and Appliances on one tab. Energy status is
+  // Energy Management and Solar on one tab. Energy status is
   // fetched on every entry to the tab, after set_agency and on Refresh. It
   // is not polled. A fetch redraws only #energyStatusBody, never the whole
-  // tab: a full _render() would wire the tab again, fetch again and loop,
-  // and it would wipe an appliance row that has not been saved yet. Solar
+  // tab: a full _render() would wire the tab again, fetch again and loop. Solar
   // comes from this._solar, which _fetchLiveData already refreshes.
   //
   // The Live panel polls nova/energy_flow every 5 seconds, only while this
@@ -20,7 +19,7 @@
               <dd class="energy-tile-w">—</dd>
               <dd class="energy-tile-state"></dd>
             </div>`;
-    // 9.1.0: Today beside Battery, Outlook beside Appliances, the settings last.
+    // Today beside Battery, Outlook full width, the settings last.
     return `
         <div class="panel" id="energyLivePanel">
           <div class="panel-head">
@@ -79,7 +78,6 @@
         </div>
         </div>
 
-        <div class="place-pair">
         <div class="panel" id="energyOutlookPanel" hidden>
           <div class="panel-head">
             <div class="panel-title">Outlook</div>
@@ -106,19 +104,12 @@
           <div class="outlook-line" id="outlookWindow" hidden></div>
           <div class="outlook-learned" id="outlookLearned" hidden></div>
         </div>
-        <div class="panel">
-          <div class="panel-head">
-            <div class="panel-title">Appliances</div>
-          </div>
-          ${this._appliancesCardBody()}
-        </div>
-        </div>
 
         <div class="panel">
           <div class="panel-head">
             <div class="panel-title">Energy Management</div>
           </div>
-          <div class="stub-body">Whole-home power, peak awareness, and load advice. Pick how much Nova may act — it never sheds critical loads (fridge, medical, network).</div>
+          <div class="stub-body">Whole-home power and the peak. Pick how much Nova may do with your energy devices at the peak: tell you, ask you first, or do it.</div>
           <div class="cfg-row"><button class="mode-chip" id="energyRefresh">⟳ Refresh</button></div>
           <div id="energyStatusBody"><div class="stub-body">Loading…</div></div>
           <div class="cfg-row">
@@ -133,6 +124,30 @@
           <div class="stub-body">Daily solar report cost (optional): if you already track exact electricity cost, point Nova at your own sensor instead of its price × kWh estimate.</div>
           ${this._costFieldHtml("Cost today entity", "energy_cost_today_entity", cfg.energy_cost_today_entity || "")}
           ${this._costFieldHtml("Net cost today entity (optional)", "energy_cost_net_entity", cfg.energy_cost_net_entity || "")}
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <div class="panel-title">Energy devices</div>
+          </div>
+          <div class="stub-body">Nova can ease these when the house goes over the peak. Each one starts Off: choose Peak only to let Nova use it. Household appliances are never touched.</div>
+          <div id="energyDevices"><div class="stub-body">Loading…</div></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <div class="panel-title">Spare sun priority</div>
+          </div>
+          <div class="stub-body">When there is spare sun, Nova gives it out from the top of this list. Only devices set to Run on spare sun take part.</div>
+          <div id="energySunOrder"><div class="stub-body">Loading…</div></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <div class="panel-title">Home battery</div>
+          </div>
+          <div class="stub-body">Follow the outlook: Nova charges the battery from the grid in the cheap window before a dull day, and holds it for the expensive hours. It starts Off.</div>
+          <div id="energyBattery"><div class="stub-body">Loading…</div></div>
         </div>
     `;
   }
@@ -229,21 +244,307 @@
       ? `<span class="diag-off">NO METER</span>`
       : `<span class="${e.over_peak ? "diag-warn" : "diag-ok"}">${e.over_peak ? this._tHtml("{kw} kW · OVER PEAK", { kw: e.kw }) : `${e.kw} kW`}</span>`;
     // Fixed labels, so each one is a whole string the translations can match.
-    const agencyLabels = { advisory: "advisory", opt_in: "opt-in", autonomous: "autonomous" };
+    const agencyLabels = { advisory: "Tell me only", opt_in: "Ask first", autonomous: "Do it" };
     const agencyChips = Object.keys(agencyLabels).map(a =>
       `<button class="mode-chip ${a === e.configured_agency ? "mode-chip-on" : ""}" data-agency="${a}">${agencyLabels[a]}</button>`).join("");
     const advice = (e.advice || []).map(a => `<div class="stub-body">${this._esc(a)}</div>`).join("");
-    const running = e.running || [];
-    const runRows = running.length
-      ? `<div class="mode-bind-head">Running now</div>` + running.map(r =>
-          `<div class="cfg-row"><label>${this._esc(r.name || r.entity)}</label><span class="${r.shed_ok ? "" : "diag-warn"}">${r.shed_ok ? `${r.watts} W` : this._tHtml("{watts} W · protected", { watts: r.watts })}</span></div>`).join("")
-      : "";
     return `
       <div class="cfg-row"><label>Current draw</label>${draw}</div>
       <div class="stub-body" id="energyMeterInUse">${this._homeMeterLine(e)}</div>
       <div class="mode-grid" id="newEnergyAgency">${agencyChips}</div>
-      ${advice}
-      ${runRows}`;
+      ${advice}`;
+  }
+
+  // The energy devices (energy control): what each picker offers. "" lets
+  // Nova find it; a saved pick that is gone stays listed, marked not found.
+  _energyDeviceOptions(kind, selected) {
+    const states = this._hass?.states || {};
+    const fits = {
+      ev_charger: eid => eid.startsWith("number.")
+        && ((states[eid].attributes || {}).unit_of_measurement || "") === "A",
+      hot_water: eid => /^(water_heater|switch|climate)\./.test(eid),
+      heat_pump: eid => eid.startsWith("climate."),
+      ev_switch: eid => eid.startsWith("switch."),
+      ev_plugged: eid => eid.startsWith("binary_sensor."),
+    }[kind];
+    const pairs = Object.keys(states).filter(fits).sort().map(eid => {
+      const name = (states[eid].attributes || {}).friendly_name;
+      return [eid, name ? `${name} (${eid})` : eid];
+    });
+    if (selected && !pairs.some(([v]) => v === selected)) {
+      pairs.unshift([selected, states[selected] ? selected : this._t("{entity} (not found)", { entity: selected })]);
+    }
+    return [["", this._tx("Find it for me")], ...pairs];
+  }
+
+  _energyDeviceNow(d) {
+    if (d.now === "refused") return `<div class="stub-body diag-warn">${this._tHtml("Refused: it shares a device with a camera, alarm, lock or siren.")}</div>`;
+    if (d.now === "missing") {
+      return `<div class="stub-body">${d.reason === "several fit: pick one"
+        ? this._tHtml("Several fit, so Nova won't guess. Pick one above.")
+        : this._tHtml("None found. Pick one above if you have one.")}</div>`;
+    }
+    const entity = this._esc(d.entity_id);
+    const using = d.source === "picked"
+      ? this._tHtml("In use: {entity} (picked)", { entity })
+      : this._tHtml("In use: {entity} (found)", { entity });
+    const now = {
+      held: this._tHtml("Eased by Nova until the peak passes."),
+      sun_running: this._tHtml("Running on spare sun."),
+      sun_waiting: this._tHtml("Run on spare sun: Nova starts it when the spare sun covers what it draws."),
+      ev_charging: this._tHtml("Charging the car for its mode."),
+      ev_waiting: this._tHtml("Waiting: Nova charges the car when its mode says so."),
+      ready: this._tHtml("Peak only: Nova eases it when the house goes over the peak."),
+      off: this._tHtml("Off: Nova never touches it."),
+    }[d.now] || "";
+    return `<div class="stub-body">${using}</div><div class="stub-body">${now}</div>`;
+  }
+
+  _energyDevicesHtml() {
+    const e = this._energy || {};
+    if (e.error || !Array.isArray(e.devices)) return `<div class="stub-body">${this._tHtml("Couldn't load the energy devices.")}</div>`;
+    const cfg = this._data()?.config || {};
+    const keys = { ev_charger: "energy_ev_current_entity", hot_water: "energy_hot_water_entity", heat_pump: "energy_heat_pump_entity" };
+    const names = { ev_charger: "Car charger", hot_water: "Hot water", heat_pump: "Heat pump" };
+    return e.devices.filter(d => keys[d.kind]).map(d => {
+      const key = keys[d.kind];
+      const saved = cfg[key] || "";
+      const sunKind = d.kind === "hot_water" || d.kind === "heat_pump";
+      const modes = [["off", "Off"], ["peak", "Peak only"]].concat(sunKind
+        ? [["sun", "Run on spare sun"], ["sun_battery", "Run on spare sun, battery may help"]]
+        : [["ev_sun", "Sun"], ["ev_cheap", "Sun + cheap hours"], ["ev_now", "Now"]]);
+      const chips = modes.map(([mode, label]) =>
+        `<button class="mode-chip ${d.mode === mode ? "mode-chip-on" : ""}" data-device-kind="${d.kind}" data-device-mode="${mode}">${label}</button>`).join("");
+      const num = (label, k, fallback, min, max, step) => `
+          <div class="cfg-row">
+            <label>${label}</label>
+            <input class="cfg-field cfg-num" type="number" data-cfg-key="${k}" min="${min}" max="${max}" step="${step}" value="${this._esc(String(cfg[k] ?? fallback))}">
+          </div>`;
+      const pick = (label, k, kind) => `
+          <div class="cfg-row">
+            <label>${label}</label>
+            <select class="cfg-field" data-cfg-key="${k}">${this._optSelect(this._energyDeviceOptions(kind, cfg[k] || ""), cfg[k] || "")}</select>
+          </div>`;
+      // Every setting is on the page: the charger's switch and plug sensor,
+      // the hot water floor, the heat pump's step and floor.
+      const sel = (label, k, options) => `
+          <div class="cfg-row">
+            <label>${label}</label>
+            <select class="cfg-field" data-cfg-key="${k}">${this._optSelect(options, cfg[k] || options[0][0])}</select>
+          </div>`;
+      const sunRows = !sunKind ? "" : (d.kind === "hot_water"
+        ? num("Sun target (°C)", "energy_hot_water_sun_c", 60, 40, 75, 1)
+        : num("Sun ceiling (°C)", "energy_heat_pump_sun_max_c", 23, 16, 28, 0.5))
+        + num("Run at least (hours a day)", `energy_${d.kind}_run_min_h`, 0, 0, 24, 0.5)
+        + num("Run at most (hours a day, 0 for no limit)", `energy_${d.kind}_run_max_h`, 0, 0, 24, 0.5)
+        + sel("Finish overnight from", `energy_${d.kind}_overnight`,
+          [["off", this._tx("Off")], ["cheap", this._tx("Cheap hours")], ["battery", this._tx("Battery")]]);
+      const helpOn = cfg.energy_ev_battery_help !== false && cfg.energy_ev_battery_help !== "false";
+      const carRows = `
+          <div class="cfg-row">
+            <label>Charge by</label>
+            <input class="cfg-field" type="time" data-cfg-key="energy_ev_charge_by" value="${this._esc(String(cfg.energy_ev_charge_by || "07:00"))}">
+          </div>
+          <div class="cfg-row">
+            <label>Battery may help the car</label>
+            <button class="toggle-btn ${helpOn ? "on" : "off"}" data-cfg-key="energy_ev_battery_help" data-cfg-val="${helpOn ? "false" : "true"}">${helpOn ? "ON" : "OFF"}</button>
+          </div>`;
+      const coldRow = {
+        ev_charger: pick("On/off switch", "energy_ev_switch_entity", "ev_switch")
+          + pick("Plugged-in sensor", "energy_ev_plugged_entity", "ev_plugged")
+          + num("At least (kWh this plug-in, 0 for none)", "energy_ev_at_least_kwh", 0, 0, 200, 1)
+          + num("Up to (kWh this plug-in, 0 for no limit)", "energy_ev_up_to_kwh", 0, 0, 200, 1)
+          + carRows
+          + num("Lowest current (A)", "energy_ev_min_a", 6, 0, 16, 1)
+          + num("Highest current (A, 0 for the charger's own)", "energy_ev_max_a", 0, 0, 80, 1),
+        hot_water: num("Never colder than (°C)", "energy_hot_water_min_c", 48, 30, 75, 1),
+        heat_pump: num("Lower by (°C)", "energy_heat_pump_step_c", 2, 0.5, 5, 0.5)
+          + num("Never lower than (°C)", "energy_heat_pump_floor_c", 16, 10, 25, 0.5),
+      }[d.kind] || "";
+      return `
+        <div class="energy-device" data-device-kind="${d.kind}">
+          <div class="mode-bind-head">${names[d.kind]}</div>
+          <div class="cfg-row">
+            <label>Device</label>
+            <select class="cfg-field" data-cfg-key="${key}">${this._optSelect(this._energyDeviceOptions(d.kind, saved), saved)}</select>
+          </div>
+          <div class="mode-grid">${chips}</div>
+          ${this._energyDeviceNow(d)}${coldRow}${sunRows}
+        </div>`;
+    }).join("");
+  }
+
+  // The spare sun priority list: the saved order (a JSON setting may come
+  // back as text), the battery row only when the Energy dashboard has one.
+  _energySunOrder() {
+    let order = (this._data()?.config || {}).energy_sun_order;
+    if (typeof order === "string") { try { order = JSON.parse(order); } catch (_) { order = null; } }
+    const known = ["battery", "hot_water", "heat_pump"];
+    const out = (Array.isArray(order) ? order : known).filter(k => known.includes(k));
+    known.forEach(k => { if (!out.includes(k)) out.push(k); });
+    const b = this._flow?.battery;
+    const noBattery = this._flow?.configured && b && b.w == null && b.pct == null;
+    return noBattery ? out.filter(k => k !== "battery") : out;
+  }
+
+  _energySunOrderHtml() {
+    const cfg = this._data()?.config || {};
+    const names = { battery: "Battery", hot_water: "Hot water", heat_pump: "Heat pump" };
+    const order = this._energySunOrder();
+    const rows = order.map((k, i) => {
+      const name = this._tx(names[k]);
+      return `
+        <div class="cfg-row sun-order-row" data-sun-kind="${k}">
+          <span class="sun-order-name">${i + 1}. ${this._esc(name)}</span>
+          <span class="sun-order-moves">
+            <button class="btn" data-sun-move="up" aria-label="${this._esc(this._t("Move {name} up", { name }))}" ${i === 0 ? "disabled" : ""}>↑</button>
+            <button class="btn" data-sun-move="down" aria-label="${this._esc(this._t("Move {name} down", { name }))}" ${i === order.length - 1 ? "disabled" : ""}>↓</button>
+          </span>
+        </div>`;
+    }).join("");
+    return `${rows}
+        <div class="cfg-row">
+          <label>Battery helps only above (%)</label>
+          <input class="cfg-field cfg-num" type="number" data-cfg-key="energy_battery_buffer_pct" min="0" max="100" step="5" value="${this._esc(String(cfg.energy_battery_buffer_pct ?? 50))}">
+        </div>
+        <div class="cfg-row">
+          <label>Spare sun before the battery helps (W)</label>
+          <input class="cfg-field cfg-num" type="number" data-cfg-key="energy_battery_help_gate_w" min="0" max="10000" step="100" value="${this._esc(String(cfg.energy_battery_help_gate_w ?? 1200))}">
+        </div>
+        <div class="cfg-row">
+          <label>Battery fills first below (%)</label>
+          <input class="cfg-field cfg-num" type="number" data-cfg-key="energy_battery_floor_pct" min="0" max="100" step="5" value="${this._esc(String(cfg.energy_battery_floor_pct ?? 30))}">
+        </div>`;
+  }
+
+  // The home battery: Off or Follow the outlook, its mode select (found or
+  // picked) and which of its options means Normal, Charge from the grid
+  // and Hold. Every setting is on the page.
+  _homeBatteryHtml() {
+    const cfg = this._data()?.config || {};
+    const b = (this._energy || {}).battery || {};
+    const states = this._hass?.states || {};
+    const mode = cfg.energy_battery_mode || b.mode || "off";
+    const chips = [["off", "Off"], ["outlook", "Follow the outlook"]].map(([m, label]) =>
+      `<button class="mode-chip ${mode === m ? "mode-chip-on" : ""}" data-battery-mode="${m}">${label}</button>`).join("");
+    const picked = cfg.energy_battery_select_entity || "";
+    const selects = Object.keys(states).filter(e => e.startsWith("select.")).sort()
+      .map(e => [e, (states[e].attributes || {}).friendly_name ? `${states[e].attributes.friendly_name} (${e})` : e]);
+    if (picked && !selects.some(([v]) => v === picked)) selects.unshift([picked, this._t("{entity} (not found)", { entity: picked })]);
+    const using = picked || b.entity_id || "";
+    const options = ((states[using] || {}).attributes || {}).options || [];
+    const opt = (label, key) => {
+      const saved = cfg[key] || "";
+      const list = [["", this._tx("Not set")]].concat(options.map(o => [o, o]));
+      if (saved && !options.includes(saved)) list.push([saved, this._t("{entity} (not found)", { entity: saved })]);
+      return `
+        <div class="cfg-row">
+          <label>${label}</label>
+          <select class="cfg-field" data-cfg-key="${key}">${this._optSelect(list, saved)}</select>
+        </div>`;
+    };
+    const now = {
+      off: this._tHtml("Off: Nova never touches the battery."),
+      missing: this._tHtml("No battery mode select found. Pick one above."),
+      normal: this._tHtml("Following the outlook: nothing planned now."),
+      charge: this._tHtml("Charging from the grid in the cheap window."),
+      hold: this._tHtml("Holding the charge for the expensive hours."),
+    }[b.now] || "";
+    const found = using ? `<div class="stub-body">${picked
+      ? this._tHtml("In use: {entity} (picked)", { entity: this._esc(using) })
+      : this._tHtml("In use: {entity} (found)", { entity: this._esc(using) })}</div>` : "";
+    return `
+        <div class="mode-grid">${chips}</div>
+        <div class="cfg-row">
+          <label>Battery mode control</label>
+          <select class="cfg-field" data-cfg-key="energy_battery_select_entity">${this._optSelect([["", this._tx("Find it for me")]].concat(selects), picked)}</select>
+        </div>
+        ${found}
+        ${opt("Normal option", "energy_battery_option_normal")}
+        ${opt("Charge from the grid option", "energy_battery_option_charge")}
+        ${opt("Hold option", "energy_battery_option_hold")}
+        <div class="stub-body">${now}</div>`;
+  }
+
+  _renderHomeBattery() {
+    const box = this.shadowRoot?.getElementById("energyBattery");
+    if (!box || !this._energy) return;
+    this._setHtml(box, this._homeBatteryHtml());
+    this._localizeDOM(box);
+    box.querySelectorAll(".mode-chip[data-battery-mode]").forEach(btn => {
+      btn.addEventListener("click", () => this._saveSetting("energy_battery_mode", btn.getAttribute("data-battery-mode")));
+    });
+    box.querySelectorAll("select.cfg-field[data-cfg-key]").forEach(sel => {
+      sel.addEventListener("change", () => this._saveSetting(sel.getAttribute("data-cfg-key"), sel.value));
+    });
+  }
+
+  _renderEnergySunOrder() {
+    const box = this.shadowRoot?.getElementById("energySunOrder");
+    if (!box) return;
+    this._setHtml(box, this._energySunOrderHtml());
+    this._localizeDOM(box);
+    box.querySelectorAll("button[data-sun-move]").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        const kind = btn.closest("[data-sun-kind]")?.getAttribute("data-sun-kind");
+        let order = (this._data()?.config || {}).energy_sun_order;
+        if (typeof order === "string") { try { order = JSON.parse(order); } catch (_) { order = null; } }
+        const full = ["battery", "hot_water", "heat_pump"];
+        const list = (Array.isArray(order) ? order : full).filter(k => full.includes(k));
+        full.forEach(k => { if (!list.includes(k)) list.push(k); });
+        const shown = this._energySunOrder();
+        const i = shown.indexOf(kind);
+        const other = shown[btn.getAttribute("data-sun-move") === "up" ? i - 1 : i + 1];
+        if (!kind || !other) return;
+        const a = list.indexOf(kind), b = list.indexOf(other);
+        [list[a], list[b]] = [list[b], list[a]];
+        await this._saveSetting("energy_sun_order", JSON.stringify(list));
+      });
+    });
+    box.querySelectorAll("input.cfg-field[data-cfg-key]").forEach(inp => {
+      inp.addEventListener("change", async () => {
+        await this._saveSetting(inp.getAttribute("data-cfg-key"), inp.value === "" ? null : Number(inp.value));
+      });
+    });
+  }
+
+  // Draws the energy devices card and wires its pickers, mode chips and
+  // the hot water field.
+  _renderEnergyDevices() {
+    const box = this.shadowRoot?.getElementById("energyDevices");
+    if (!box || !this._energy) return;
+    this._setHtml(box, this._energyDevicesHtml());
+    this._localizeDOM(box);
+    this._renderEnergySunOrder();
+    this._renderHomeBattery();
+    box.querySelectorAll("select.cfg-field[data-cfg-key]").forEach(sel => {
+      sel.addEventListener("change", async () => {
+        await this._saveSetting(sel.getAttribute("data-cfg-key"), sel.value);
+        await this._fetchEnergyStatus();
+      });
+    });
+    box.querySelectorAll("input.cfg-field[data-cfg-key]").forEach(inp => {
+      inp.addEventListener("change", async () => {
+        const value = inp.type === "time" ? inp.value : (inp.value === "" ? null : Number(inp.value));
+        await this._saveSetting(inp.getAttribute("data-cfg-key"), value);
+      });
+    });
+    box.querySelectorAll(".toggle-btn[data-cfg-key]").forEach(btn => {
+      btn.addEventListener("click", () =>
+        this._saveSetting(btn.getAttribute("data-cfg-key"), btn.getAttribute("data-cfg-val") === "true"));
+    });
+    box.querySelectorAll(".mode-chip[data-device-mode]").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        if (!this._hass) return;
+        try {
+          await this._hass.callWS({ type: "nova/energy", action: "set_device_mode",
+            kind: btn.getAttribute("data-device-kind"), mode: btn.getAttribute("data-device-mode") });
+        } catch (err) {
+          this._fail(err, "set the energy device mode");
+        }
+        await this._fetchEnergyStatus();
+      });
+    });
   }
 
   // Redraws only the status box and wires the agency chips inside it.
@@ -265,114 +566,13 @@
         await this._fetchEnergyStatus();
       });
     });
+    this._renderEnergyDevices();
     // Keep the peak field in step with the latest status, unless it is
     // being edited right now.
     const peak = root.getElementById("energyPeakKw");
     if (peak && root.activeElement !== peak) {
       const kw = this._energyPeakKw(this._energy);
       if (kw) peak.value = kw;
-    }
-  }
-
-  // Appliances — batch-edit-then-save, like Classic (see nova-panel.js's own
-  // #appliance-save comment): rows are added/removed/edited locally and only
-  // written on "Save appliances", so this deliberately does NOT go through
-  // _saveSetting/_render on every keystroke — that would wipe an unsaved,
-  // just-added row.
-  _applianceTypes() {
-    return ["washer", "dryer", "dishwasher", "oven", "microwave", "appliance"];
-  }
-
-  _applianceEntityOptions(selected) {
-    const states = this._hass?.states || {};
-    const cands = [];
-    Object.keys(states).forEach(eid => {
-      const s = states[eid];
-      const dom = eid.split(".")[0];
-      const dc = (s.attributes && s.attributes.device_class) || "";
-      const unit = ((s.attributes && s.attributes.unit_of_measurement) || "").toLowerCase();
-      const isPower = dc === "power" || dc === "energy" || unit === "w" || unit === "kw";
-      const isStatus = (dom === "binary_sensor" || dom === "sensor") &&
-        /(washer|dryer|dishwash|laundry|appliance|run_complete|cycle_complete|job_state|machine_state)/i.test(eid);
-      if (isPower || isStatus) cands.push(eid);
-    });
-    cands.sort();
-    if (selected && !cands.includes(selected)) cands.unshift(selected);
-    return [["", "— no entity (use watts) —"], ...cands.map(eid => {
-      const fn = (states[eid] && states[eid].attributes && states[eid].attributes.friendly_name) || eid;
-      return [eid, fn];
-    })];
-  }
-
-  _applianceRowHtml(a) {
-    const t = a.type || "appliance";
-    return `
-      <div class="new-appliance-row">
-        <label class="field"><span>Name (e.g. Washer)</span><input class="new-appliance-name cfg-field" type="text" value="${this._esc(a.name || "")}"></label>
-        <label class="field"><span>Type</span><select class="new-appliance-type cfg-field">${this._optSelect(this._applianceTypes().map(x => [x, x]), t)}</select></label>
-        <label class="field"><span>Entity</span><select class="new-appliance-entity cfg-field">${this._optSelect(this._applianceEntityOptions(a.entity || ""), a.entity || "")}</select></label>
-        <label class="field"><span>watts</span><input class="new-appliance-watts cfg-field cfg-num" type="number" min="0" step="10" value="${a.watts || ""}"></label>
-        <button class="new-appliance-remove mode-chip" title="Remove appliance" aria-label="Remove appliance">✕</button>
-      </div>`;
-  }
-
-  _appliancesCardBody() {
-    const cfg = this._data()?.config || {};
-    const prof = cfg.appliance_profile || [];
-    const rows = prof.map(a => this._applianceRowHtml(a)).join("")
-      || `<div class="stub-body">No appliances declared yet. Nova still tracks unidentified power sensors in the background, but only a declared or native appliance ever announces a finished cycle.</div>`;
-    return `
-      <div class="stub-body">Tell Nova which appliances exist so it names cycles correctly instead of guessing from the whole-home meter. Map a dedicated power or status entity when one exists; otherwise set typical running watts.</div>
-      <div class="new-appliance-list" id="newApplianceList">${rows}</div>
-      <div class="mode-grid">
-        <button class="mode-chip" id="newApplianceAdd">+ Add appliance</button>
-        <button class="mode-chip mode-chip-on" id="newApplianceSave">Save appliances</button>
-      </div>`;
-  }
-
-  _wireAppliances() {
-    const root = this.shadowRoot;
-    const apList = root.getElementById("newApplianceList");
-    const apAdd = root.getElementById("newApplianceAdd");
-    const apSave = root.getElementById("newApplianceSave");
-    if (apAdd && apList) {
-      apAdd.addEventListener("click", () => {
-        const empty = apList.querySelector(".stub-body");
-        if (empty) empty.remove();
-        const tmp = document.createElement("div");
-        this._setHtml(tmp, this._applianceRowHtml({ name: "", type: "appliance", entity: "", watts: "" }));
-        const row = tmp.firstElementChild;
-        if (row) apList.appendChild(row);
-      });
-    }
-    if (apList) {
-      apList.addEventListener("click", (e) => {
-        const rm = e.target.closest(".new-appliance-remove");
-        if (rm) {
-          e.preventDefault();
-          rm.closest(".new-appliance-row")?.remove();
-        }
-      });
-    }
-    if (apSave) {
-      apSave.addEventListener("click", async () => {
-        const rows = Array.from(root.querySelectorAll(".new-appliance-row"));
-        const out = [];
-        rows.forEach(r => {
-          const name = (r.querySelector(".new-appliance-name")?.value || "").trim();
-          if (!name) return;
-          out.push({
-            name,
-            type: r.querySelector(".new-appliance-type")?.value || "appliance",
-            entity: r.querySelector(".new-appliance-entity")?.value || "",
-            watts: parseFloat(r.querySelector(".new-appliance-watts")?.value || "0") || 0,
-          });
-        });
-        await this._rawSaveConfig("appliance_profile", JSON.stringify(out));
-        try { await this._hass.callWS({ type: "nova/reload_appliances" }); } catch (err) { this._fail(err, "appliance reload"); }
-        await this._fetchLiveData();
-        if (this._shows("energy")) this._render();
-      });
     }
   }
 
@@ -421,7 +621,6 @@
         await this._saveSetting("energy_peak_watts", watts);
       });
     }
-    this._wireAppliances();
     this._renderSolarPanel();
     if (this._energy) this._renderEnergyStatus();
     this._fetchEnergyStatus();

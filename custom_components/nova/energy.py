@@ -1,18 +1,14 @@
 """Whole house energy: how much the home is drawing and what to say about it.
 
-appliance_monitor.py finds the whole home meter and learns appliances by
-their wattage. This module reads the live draw against a peak the user sets,
-lists which declared appliances are running, and offers advice when the
-house is over peak with loads that could be staggered. It also passes on
-the energy outlook's advice (energy_outlook.py) through the same tick.
+appliance_monitor.py finds the whole home meter. This module reads the
+live draw against a peak the user sets, gives one line of advice, and
+passes on the energy outlook's advice (energy_outlook.py) through the
+proactive tick.
 
-Nothing here switches a load. Appliance profiles hold a power sensor, never
-something Nova can control, so every offer is information only at every
-agency level. The agency setting (``energy_agency``: advisory, opt_in or
-autonomous, optionally raised one step by a mode listed in
-``energy_mode_bump``) only changes how the offer is worded. Loads whose name
-suggests they are critical (medical, fridge, network, heating and so on) are
-never suggested for holding.
+It holds the control level (``energy_agency``: advisory, opt_in or
+autonomous). Nothing here switches a device: easing the peak is
+energy_control.py's tick, and the only code that changes an energy device
+is energy_act.py.
 
 No public function raises.
 """
@@ -24,28 +20,17 @@ from typing import Optional
 
 _LOGGER = logging.getLogger(__name__)
 
-# How far Nova may go, lowest first. Today every level only words the offer.
+# How far Nova may go with the energy devices, lowest first.
 AGENCY_ADVISORY, AGENCY_OPT_IN, AGENCY_AUTONOMOUS = "advisory", "opt_in", "autonomous"
 _AGENCY_ORDER = {AGENCY_ADVISORY: 0, AGENCY_OPT_IN: 1, AGENCY_AUTONOMOUS: 2}
 
 _DEFAULT_PEAK_W = 8000.0
-_RUNNING_W = 50.0   # an appliance drawing more than this counts as running
-
-# Words in an entity id or name that mark a load as never to be held.
-_NEVER_SHED = ("medical", "cpap", "oxygen", "fridge", "freezer", "refrigerator",
-               "security", "alarm", "network", "router", "modem", "server",
-               "sump", "well_pump", "furnace", "boiler", "heat")
 
 # Friendly name fragments that identify a whole home meter when the
 # appliance monitor found none.
 _METER_NAMES = ("electric consumption", "home consumption", "home energy",
                 "total consumption", "main power", "whole house",
                 "grid consumption", "mains power")
-
-# Set when the over peak offer has been made, cleared by the next reading
-# under peak, so one long high draw evening is mentioned once (8.49.37).
-_peak_spell_offered = False
-
 
 def _cfg(key: str, default=None):
     try:
@@ -61,27 +46,9 @@ def _configured_agency() -> str:
     return agency if agency in _AGENCY_ORDER else AGENCY_ADVISORY
 
 
-def _mode_agency_bonus() -> int:
-    """1 while the active mode is listed in ``energy_mode_bump``, else 0. The
-    list is empty by default, so modes change nothing unless the user asks."""
-    try:
-        from . import modes
-        bump = _cfg("energy_mode_bump", [])
-        if isinstance(bump, list) and modes.active_mode() in bump:
-            return 1
-    except Exception:
-        pass
-    return 0
-
-
 def effective_agency() -> str:
-    """The configured agency, one step higher while a bump mode is active,
-    never above autonomous."""
-    rank = min(_AGENCY_ORDER[_configured_agency()] + _mode_agency_bonus(),
-               _AGENCY_ORDER[AGENCY_AUTONOMOUS])
-    for name, level in _AGENCY_ORDER.items():
-        if level == rank:
-            return name
+    """How far Nova may go with energy: the level the owner set. Nothing
+    else raises it (the mode extra was removed with energy control)."""
     return _configured_agency()
 
 
@@ -92,11 +59,6 @@ def _peak_threshold() -> float:
         return float(setting)
     except (ValueError, TypeError):
         return _DEFAULT_PEAK_W
-
-
-def _never_shed(entity_id: str, name: str) -> bool:
-    text = f"{entity_id} {name}".lower()
-    return any(word in text for word in _NEVER_SHED)
 
 
 def _watts(state) -> float:
@@ -153,33 +115,7 @@ def _fallback_meter(hass) -> Optional[str]:
     return None
 
 
-def _running_appliances(hass) -> list[dict]:
-    """Declared appliances (the ``appliances`` setting) drawing power now,
-    biggest first. Each is {name, entity, watts, shed_ok}."""
-    declared = _cfg("appliances", [])
-    if not isinstance(declared, list):
-        return []
-    running: list[dict] = []
-    for appliance in declared:
-        if not isinstance(appliance, dict):
-            continue
-        name = str(appliance.get("name", "") or "")
-        eid = str(appliance.get("entity", "") or "")
-        state = hass.states.get(eid) if eid else None
-        if state is None:
-            continue
-        try:
-            watts = _watts(state)
-        except (ValueError, TypeError):
-            continue
-        if watts > _RUNNING_W:
-            running.append({"name": name, "entity": eid, "watts": round(watts),
-                            "shed_ok": not _never_shed(eid, name)})
-    running.sort(key=lambda item: -item["watts"])
-    return running
-
-
-def _advice_line(watts: Optional[float], meter: str, peak: float, running: list) -> str:
+def _advice_line(watts: Optional[float], meter: str, peak: float) -> str:
     kw, peak_kw = (watts or 0.0) / 1000, peak / 1000
     if watts is None and meter:
         return ("The whole home power meter isn't reporting right now, so the "
@@ -189,20 +125,13 @@ def _advice_line(watts: Optional[float], meter: str, peak: float, running: list)
                 "Consumption [W] sensor) to enable energy management.")
     if watts < peak:
         return f"Drawing {kw:.1f} kW — within the {peak_kw:.1f} kW comfort range."
-    movable = [item for item in running if item["shed_ok"]]
-    if len(movable) < 2:
-        return f"Drawing {kw:.1f} kW, above the {peak_kw:.1f} kW peak."
-    names = " + ".join(item["name"] for item in movable[:3] if item["name"])
-    return (f"Drawing {kw:.1f} kW (over the {peak_kw:.1f} kW peak) — "
-            f"{names or 'multiple loads'} running at once. Staggering them "
-            f"would cut the peak.")
+    return f"Drawing {kw:.1f} kW, above the {peak_kw:.1f} kW peak."
 
 
 def power_status(hass) -> dict:
     """The energy picture for the panel and the agent."""
     watts, meter = _read_whole_home_watts(hass)
     peak = _peak_threshold()
-    running = _running_appliances(hass)
     return {
         "watts": None if watts is None else round(watts),
         "kw": None if watts is None else round(watts / 1000, 2),
@@ -213,57 +142,8 @@ def power_status(hass) -> dict:
         "over_peak": watts is not None and watts >= peak,
         "agency": effective_agency(),
         "configured_agency": _configured_agency(),
-        "running": running,
-        "advice": [_advice_line(watts, meter, peak, running)],
+        "advice": [_advice_line(watts, meter, peak)],
     }
-
-
-def _peak_offer(agency: str, kw: float, names: str, held: dict) -> dict:
-    """The over peak offer in the wording for ``agency``. None of them acts:
-    auto_act is always False (see the module note)."""
-    if agency == AGENCY_AUTONOMOUS:
-        return {"type": "energy_shed", "urgency": "low", "auto_act": False,
-                "entity_id": held["entity"],
-                "message": f"{names} are both running at {kw:.1f} kW, over your "
-                           f"peak. I'd normally ease that by holding "
-                           f"{held['name']}, but I don't have a way to actually "
-                           f"control it yet.",
-                "energy": True}
-    if agency == AGENCY_OPT_IN:
-        return {"type": "energy_shed_offer", "urgency": "low", "auto_act": False,
-                "entity_id": held["entity"],
-                "message": f"{names} are drawing {kw:.1f} kW together, over your "
-                           f"peak. Holding {held['name']} until the load drops "
-                           f"would help.",
-                "energy": True}
-    return {"type": "energy_advice", "urgency": "low", "auto_act": False,
-            "message": f"Heads up — {names} are running at {kw:.1f} kW, over your "
-                       f"peak. Staggering them would help.",
-            "energy": True}
-
-
-def evaluate_for_proactive(hass) -> Optional[dict]:
-    """The proactive tick's over peak offer, or None. One offer per over
-    peak spell, and only when at least two loads that may be held are running
-    (one big load cannot be staggered)."""
-    global _peak_spell_offered
-    try:
-        status = power_status(hass)
-    except Exception:
-        return None
-    if not status.get("over_peak"):
-        if status.get("watts") is not None:
-            _peak_spell_offered = False
-        return None
-    if _peak_spell_offered:
-        return None
-    movable = [item for item in status["running"] if item["shed_ok"]]
-    if len(movable) < 2:
-        return None
-    names = " and ".join(item["name"] for item in movable[:2] if item["name"])
-    _peak_spell_offered = True
-    return _peak_offer(status["agency"], status["kw"],
-                       names or "two high-draw loads", movable[0])
 
 
 # ── energy outlook advice (8.12.0) ───────────────────────────────────────────
@@ -291,9 +171,8 @@ async def evaluate_outlook_for_proactive(hass) -> Optional[dict]:
     """One piece of outlook advice, or None.
 
     Advice only at every agency level: auto_act is False and there is no
-    action_data. The caller applies the kill switch and mode gate as for the
-    over peak offer, and delivery handles quiet hours and urgency. The output
-    gate (mutes, rate limit, duplicates) is checked here, because that
+    action_data. The caller applies the kill switch and mode gate, and
+    delivery handles quiet hours and urgency. The output gate (mutes, rate limit, duplicates) is checked here, because that
     delivery path does not check it. An offer the gate stops still uses its
     cooldown, so it is not retried every tick."""
     try:

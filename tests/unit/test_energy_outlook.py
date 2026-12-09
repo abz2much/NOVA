@@ -314,6 +314,7 @@ def test_cheap_topup_fires_before_a_dull_day(eo):
     assert topup, out["advice"]
     a = topup[0]
     assert a["when"] == at(NOW_DAY + timedelta(days=1), 2).isoformat()
+    assert a["until"] == at(NOW_DAY + timedelta(days=1), 6).isoformat()
     assert a["kwh"] == 9.0                                   # all the room above the floor
     assert a["saving"] >= eo.MIN_SAVING
     assert a["message"].startswith("Tomorrow looks dull, about 3.4 kWh of sun against your usual 17")

@@ -165,14 +165,3 @@ async def test_eco_without_an_eco_preset_is_information_only(proactive, fake_has
     assert offer.get("offer") is False and "action_data" not in offer and "pattern_key" not in offer
     assert "Hall is heating but no one's home" in offer["message"]
     assert "?" not in offer["message"]
-
-
-async def test_energy_opt_in_offer_is_information_only(load, fake_hass, monkeypatch):
-    energy = load("energy")
-    status = {"over_peak": True, "agency": "opt_in", "kw": 9.2, "running": [
-        {"name": "Dryer", "entity": "sensor.dryer_power", "watts": 4200, "shed_ok": True},
-        {"name": "Oven", "entity": "sensor.oven_power", "watts": 3000, "shed_ok": True}]}
-    monkeypatch.setattr(energy, "power_status", lambda hass: status)
-    offer = energy.evaluate_for_proactive(fake_hass)
-    assert offer is not None and offer["auto_act"] is False
-    assert "?" not in offer["message"] and "Want me to" not in offer["message"]

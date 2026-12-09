@@ -202,7 +202,75 @@ async def test_energy_rejects_an_unknown_agency_and_keeps_the_old_one(ws, load, 
     await ws.ws_energy(FakeHass(), conn, {"id": 11, "action": "set_agency",
                                           "agency": energy.AGENCY_AUTONOMOUS.upper()})
     assert written == {"energy_agency": energy.AGENCY_AUTONOMOUS}
-    assert conn.results[-1] == (11, {"agency": energy.AGENCY_AUTONOMOUS})
+    assert conn.results[-1][0] == 11
+    assert conn.results[-1][1]["agency"] == energy.AGENCY_AUTONOMOUS
+
+
+def _devices_world(load, monkeypatch, modes):
+    devices = load("energy_devices")
+    D = devices.Device
+    found = {"ev_charger": D("ev_charger", "", "", "none found"),
+             "hot_water": D("hot_water", "water_heater.tank", "found", "the only water heater"),
+             "heat_pump": D("heat_pump", "", "", devices.SECURITY)}
+    monkeypatch.setattr(devices, "find_devices", lambda hass: found)
+    monkeypatch.setattr(devices, "_cfg", lambda key, default=None:
+                        modes if key == devices.MODES_KEY else default)
+    monkeypatch.setattr(load("energy"), "power_status", lambda hass: {"agency": "advisory"})
+    return devices
+
+
+async def test_energy_status_lists_each_device_with_its_mode(ws, load, monkeypatch):
+    _devices_world(load, monkeypatch, {"hot_water": "peak"})
+    conn = _Conn()
+    await ws.ws_energy(FakeHass(), conn, {"id": 20, "action": "status"})
+    devices = {d["kind"]: d for d in conn.results[0][1]["devices"]}
+    assert list(devices) == ["ev_charger", "hot_water", "heat_pump"]
+    assert devices["hot_water"] == {"kind": "hot_water", "entity_id": "water_heater.tank",
+                                    "source": "found", "reason": "the only water heater",
+                                    "mode": "peak", "now": "ready"}
+    assert devices["ev_charger"]["mode"] == "off" and devices["ev_charger"]["now"] == "missing"
+    assert devices["heat_pump"]["now"] == "refused"
+
+
+async def test_set_device_mode_saves_it(ws, load, monkeypatch):
+    devices = _devices_world(load, monkeypatch, {"hot_water": "peak"})
+    nc = load("nova_config")
+    written = {}
+    monkeypatch.setattr(nc, "set", lambda k, v: written.__setitem__(k, v))
+    conn = _Conn()
+    await ws.ws_energy(FakeHass(), conn, {"id": 21, "action": "set_device_mode",
+                                          "kind": "ev_charger", "mode": "peak"})
+    assert written == {devices.MODES_KEY: {"hot_water": "peak", "ev_charger": "peak"}}
+    assert conn.errors == []
+
+
+@pytest.mark.parametrize("kind, mode", [("ev_charger", "always"), ("washer", "peak")])
+async def test_set_device_mode_refuses_an_unknown_mode(ws, load, monkeypatch, kind, mode):
+    _devices_world(load, monkeypatch, {})
+    nc = load("nova_config")
+    written = {}
+    monkeypatch.setattr(nc, "set", lambda k, v: written.__setitem__(k, v))
+    conn = _Conn()
+    await ws.ws_energy(FakeHass(), conn, {"id": 22, "action": "set_device_mode",
+                                          "kind": kind, "mode": mode})
+    assert conn.errors[0][:2] == (22, "bad_mode") and written == {}
+
+
+async def test_turning_a_device_off_puts_it_back(ws, load, monkeypatch):
+    _devices_world(load, monkeypatch, {"hot_water": "peak"})
+    monkeypatch.setattr(load("nova_config"), "set", lambda k, v: None)
+    act = load("energy_act")
+    put_back = []
+
+    async def _put_back(hass, kind):
+        put_back.append(kind)
+        return []
+    monkeypatch.setattr(act, "_put_back", _put_back)
+    monkeypatch.setattr(act, "held", lambda: {"water_heater.tank": {"kind": "hot_water"}})
+    conn = _Conn()
+    await ws.ws_energy(FakeHass(), conn, {"id": 23, "action": "set_device_mode",
+                                          "kind": "hot_water", "mode": "off"})
+    assert put_back == ["hot_water"]
 
 
 async def test_hazard_scan_and_status_go_to_different_reads(ws, load, monkeypatch):
@@ -325,3 +393,22 @@ async def test_energy_outlook_failure_sends_energy_outlook_failed(ws, load, monk
     conn = _Conn()
     await ws.ws_energy_outlook(FakeHass(), conn, {"id": 22})
     assert conn.results == [] and conn.errors[0][:2] == (22, "energy_outlook_failed")
+
+
+async def test_energy_status_includes_the_battery(ws, load, monkeypatch):
+    _devices_world(load, monkeypatch, {})
+    load("energy_control")._reset()
+    load("energy_battery")._FOUND["entity_id"] = ""
+    conn = _Conn()
+    await ws.ws_energy(FakeHass(), conn, {"id": 22, "action": "status"})
+    assert conn.results[0][1]["battery"] == {"mode": "off", "entity_id": "", "now": "off"}
+
+
+async def test_set_device_mode_accepts_the_car_modes(ws, load, monkeypatch):
+    _devices_world(load, monkeypatch, {})
+    monkeypatch.setattr(load("nova_config"), "set", lambda k, v: None)
+    for mode in ("ev_sun", "ev_cheap", "ev_now"):
+        conn = _Conn()
+        await ws.ws_energy(FakeHass(), conn, {"id": 23, "action": "set_device_mode",
+                                              "kind": "ev_charger", "mode": mode})
+        assert conn.errors == [], mode

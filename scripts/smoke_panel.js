@@ -240,6 +240,14 @@ const _serviceCalls = [];
 const _docDeleteCalls = [];
 const _intrLabelCalls = [];
 let _energyAgency = "advisory";
+// Energy devices (energy control): a found charger, a picked hot water tank
+// refused as a security device, and a heat pump Nova runs on spare sun.
+const _deviceModeCalls = [];
+const _energyDevices = [
+  { kind: "ev_charger", entity_id: "number.garage_charger_current", source: "found", reason: "the only current setting on a device that reads its power", mode: "off", now: "off" },
+  { kind: "hot_water", entity_id: "", source: "", reason: "security device", mode: "off", now: "refused" },
+  { kind: "heat_pump", entity_id: "climate.heat_pump", source: "found", reason: "", mode: "sun", now: "sun_running" },
+];
 const _flowCharging = { configured: true, solar: { w: 3200 }, house: { w: 2100 },
   battery: { w: 450, state: "charging", pct: 82 }, grid: { w: 650, state: "exporting" }, direction_source: "totals" };
 const _flowDischarging = { configured: true, solar: { w: 0 }, house: { w: 1500 },
@@ -299,7 +307,8 @@ const _vpState = { enabled: true, entries: [{
 const hass = {
   config: { location_name: "Springfield IL", latitude: 39.78, longitude: -89.65 },
   states: { "lock.keypad": { state: "unlocked", attributes: { friendly_name: "Keypad Lock" } }, "lock.side_door": { state: "locked", attributes: { friendly_name: "Side Door" } }, "calendar.family": { state: "off", attributes: { friendly_name: "Family" } }, "calendar.birthdays": { state: "off", attributes: { friendly_name: "Birthdays" } }, "assist_satellite.a": { state: "idle", attributes: {} }, "camera.front": { attributes: { access_token: "tok123" } }, "camera.back": { attributes: { access_token: "tok456" } },
-    "binary_sensor.mailbox": { state: "off", attributes: { friendly_name: "Mailbox" } } },
+    "binary_sensor.mailbox": { state: "off", attributes: { friendly_name: "Mailbox" } },
+    "select.house_battery_mode": { state: "Self-consumption", attributes: { friendly_name: "House battery mode", options: ["Self-consumption", "Force charge", "Backup"] } } },
   callWS: async (m) => {
     if (m.type === "nova/update_config") {
       _updateConfigCalls.push({ key: m.key, value: m.value });
@@ -391,11 +400,11 @@ const hass = {
       ] : [] };
     }
     if (m.type === "nova/energy") {
-      if (m.action === "status") return { watts: 9200, kw: 9.2, meter: "sensor.home_power", peak_watts: 8000, over_peak: true, agency: _energyAgency, configured_agency: _energyAgency, running: [
-        { name: "Dryer", entity: "switch.dryer", watts: 4200, shed_ok: true },
-        { name: "Refrigerator", entity: "sensor.fridge", watts: 200, shed_ok: false },
-      ], advice: ["Heads up — Dryer and Oven are running at 9.2 kW, over your peak."] };
-      if (m.action === "set_agency") { _energyAgency = m.agency; return { watts: 9200, kw: 9.2, over_peak: true, agency: m.agency, configured_agency: m.agency, running: [], advice: [] }; }
+      if (m.action === "set_device_mode") { _deviceModeCalls.push({ kind: m.kind, mode: m.mode }); _energyDevices.find(d => d.kind === m.kind).mode = m.mode; }
+      if (m.action === "set_agency") _energyAgency = m.agency;
+      return { watts: 9200, kw: 9.2, meter: "sensor.home_power", peak_watts: 8000, over_peak: true, agency: _energyAgency, configured_agency: _energyAgency,
+        advice: ["Drawing 9.2 kW, above the 8.0 kW peak."], devices: _energyDevices.map(d => Object.assign({}, d)),
+        battery: { mode: "off", entity_id: "select.house_battery_mode", now: "off" } };
     }
     if (m.type === "nova/energy_flow" && m.action === "today") {
       _todayCalls++;
@@ -2941,60 +2950,119 @@ if (require.main === module) setTimeout(async () => {
   // draw + running loads, and set_agency round-trips through nova/energy
   // (not update_config — a separate, pre-existing contract).
   checks.push(
-    ["energy tab: Energy Management panel is real and shows current draw + running loads",
+    ["energy tab: Energy Management panel is real and shows current draw",
       (() => {
         const ec = energyPanel("Energy Management");
         return !!ec && !ec.querySelector(".stub-tag")
           && /9\.2 kW/.test(ec.textContent) && /OVER PEAK/.test(ec.textContent)
-          && /Dryer/.test(ec.textContent) && /Refrigerator/.test(ec.textContent)
+          && !/protected|Running now|fridge, medical/.test(ec.textContent)
           && ec.querySelectorAll('#energyStatusBody #newEnergyAgency .mode-chip[data-agency]').length === 3
           && ec.querySelector('.mode-chip[data-agency="advisory"]').classList.contains("mode-chip-on");
       })()],
   );
 
-  // Appliances: batch-edit-then-save, like Classic and AI Models — add a
-  // row, fill it in, Save persists the WHOLE list as one JSON array plus a
-  // nova/reload_appliances call, without wiping the row mid-edit (the
-  // reason this card deliberately avoids _saveSetting's auto-render).
-  checks.push(
-    ["energy tab: Appliances panel is real with the declared row present",
-      (() => {
-        const ac = energyPanel("Appliances");
-        return !!ac && !ac.querySelector(".stub-tag")
-          && ac.querySelectorAll(".new-appliance-row").length === 1
-          && ac.querySelector(".new-appliance-name")?.value === "Dryer";
-      })()],
-  );
-  // Regression guard: the dead "Announce unidentified loads" toggle (backed
-  // by appliance_announce_unknown, which the announce chokepoint no longer
-  // reads at all) was removed rather than left as a control with no effect.
-  checks.push(["energy tab: Appliances panel no longer has the dead 'Announce unidentified loads' toggle",
-    (() => {
-      const ac = energyPanel("Appliances");
-      return !!ac && !ac.querySelector("#newApplianceUnknown")
-        && !/loads matching no declared appliance/.test(ac.textContent || "");
-    })()],
-  );
-  const applianceAddBtn = sRoot.getElementById("newApplianceAdd");
-  applianceAddBtn.click();
-  const newRows = sRoot.querySelectorAll(".new-appliance-row");
-  checks.push(["energy tab: Appliances + Add appliance inserts a new row without wiping the existing one",
-    newRows.length === 2 && newRows[0].querySelector(".new-appliance-name").value === "Dryer"]);
-  newRows[1].querySelector(".new-appliance-name").value = "Oven";
-  newRows[1].querySelector(".new-appliance-watts").value = "3000";
+  // Energy control: the levels in plain words, and one row per energy
+  // device with its picker, its mode (Off by default) and what Nova does now.
+  {
+    const chips = Array.from(sRoot.querySelectorAll("#newEnergyAgency .mode-chip[data-agency]")).map(b => b.textContent.trim());
+    checks.push(["energy: the level chips read Tell me only, Ask first, Do it",
+      chips.join("|") === "Tell me only|Ask first|Do it"]);
+    const box = sRoot.getElementById("energyDevices");
+    const keys = Array.from(box?.querySelectorAll(".energy-device") || []).map(r => r.querySelector("select.cfg-field[data-cfg-key]")?.getAttribute("data-cfg-key"));
+    const rows = Array.from(box?.querySelectorAll(".energy-device[data-device-kind]") || []);
+    const modesOf = r => Array.from(r.querySelectorAll(".mode-chip[data-device-mode]")).map(b => b.getAttribute("data-device-mode")).join("|");
+    checks.push(["energy: each device kind has a picker and its modes, Off chosen by default",
+      keys.join("|") === "energy_ev_current_entity|energy_hot_water_entity|energy_heat_pump_entity"
+      && rows.length === 3 && rows.slice(0, 2).every(r =>
+        r.querySelector('.mode-chip[data-device-mode="off"]').classList.contains("mode-chip-on")
+        && !r.querySelector('.mode-chip[data-device-mode="peak"]').classList.contains("mode-chip-on"))]);
+    checks.push(["energy: each device offers its own modes (car: Sun, Sun + cheap hours, Now; loads: battery may help)",
+      modesOf(rows[0]) === "off|peak|ev_sun|ev_cheap|ev_now" && modesOf(rows[1]) === "off|peak|sun|sun_battery" && modesOf(rows[2]) === "off|peak|sun|sun_battery"
+      && /Run on spare sun/.test(rows[2].querySelector('.mode-chip[data-device-mode="sun"]')?.textContent || "")
+      && rows[2].querySelector('.mode-chip[data-device-mode="sun"]').classList.contains("mode-chip-on")]);
+    checks.push(["energy: a device running on spare sun says so",
+      /Running on spare sun/.test(rows[2].textContent)]);
+    const water = box?.querySelector('[data-device-kind="hot_water"]')?.textContent || "";
+    checks.push(["energy: a security device picked shows why it was refused",
+      /camera, alarm, lock or siren/.test(water)]);
+    checks.push(["energy: a found device says what was found",
+      /number\.garage_charger_current/.test(box?.querySelector('[data-device-kind="ev_charger"]')?.textContent || "")]);
+    checks.push(["energy: the device and home battery buttons are at least 44px",
+      ["#energyDevices", "#energyBattery"].every(id =>
+        new RegExp(`${id} \\.mode-chip[^{]*\\{[^}]*min-height:44px|${id} \\.mode-chip,[^{]*\\{[^}]*min-height:44px`).test(elNew._css()))]);
+    const cold = sRoot.querySelector('input.cfg-field[data-cfg-key="energy_hot_water_min_c"]');
+    checks.push(["energy: hot water has a Never colder than field at 48",
+      !!cold && cold.value === "48" && /Never colder than/.test(cold.closest("label, .cfg-row")?.textContent || "")]);
+    const field = (key) => box?.querySelector(`[data-cfg-key="${key}"]`);
+    checks.push(["energy: every energy setting is on the page",
+      ["energy_ev_switch_entity", "energy_ev_plugged_entity"].every(k => field(k)?.tagName === "SELECT"
+        && field(k).closest('[data-device-kind="ev_charger"]'))
+      && field("energy_heat_pump_step_c")?.value === "2" && field("energy_heat_pump_floor_c")?.value === "16"
+      && !!field("energy_heat_pump_floor_c").closest('[data-device-kind="heat_pump"]')]);
+    const inRow = (key, kind) => !!field(key)?.closest(`[data-device-kind="${kind}"]`);
+    checks.push(["energy: every spare sun setting is on the page with its default",
+      field("energy_hot_water_sun_c")?.value === "60" && inRow("energy_hot_water_sun_c", "hot_water")
+      && field("energy_heat_pump_sun_max_c")?.value === "23" && inRow("energy_heat_pump_sun_max_c", "heat_pump")
+      && ["hot_water", "heat_pump"].every(k => field(`energy_${k}_run_min_h`)?.value === "0"
+        && field(`energy_${k}_run_max_h`)?.value === "0" && inRow(`energy_${k}_run_min_h`, k)
+        && field(`energy_${k}_overnight`)?.tagName === "SELECT" && field(`energy_${k}_overnight`).value === "off"
+        && Array.from(field(`energy_${k}_overnight`).options).map(o => o.value).join("|") === "off|cheap|battery")
+      && !field("energy_ev_charger_run_min_h")]);
+    checks.push(["energy: every car setting is on the page with its default",
+      field("energy_ev_at_least_kwh")?.value === "0" && field("energy_ev_up_to_kwh")?.value === "0"
+      && field("energy_ev_charge_by")?.type === "time" && field("energy_ev_charge_by").value === "07:00"
+      && field("energy_ev_min_a")?.value === "6" && field("energy_ev_max_a")?.value === "0"
+      && field("energy_ev_battery_help")?.classList.contains("on")
+      && ["energy_ev_at_least_kwh", "energy_ev_charge_by", "energy_ev_battery_help"].every(k => inRow(k, "ev_charger"))]);
+    const order = sRoot.getElementById("energySunOrder");
+    const orderNames = () => Array.from(order?.querySelectorAll("[data-sun-kind]") || []).map(r => r.getAttribute("data-sun-kind")).join("|");
+    checks.push(["energy: the priority card lists the battery, hot water and heat pump in order, with the battery floor at 30",
+      orderNames() === "battery|hot_water|heat_pump"
+      && sRoot.querySelector('input.cfg-field[data-cfg-key="energy_battery_floor_pct"]')?.value === "30"
+      && order.querySelectorAll("button[data-sun-move]").length === 6
+      && Array.from(order.querySelectorAll("button[data-sun-move]")).every(b => b.getAttribute("aria-label"))]);
+    const before = _updateConfigCalls.length;
+    order.querySelector('[data-sun-kind="heat_pump"] button[data-sun-move="up"]').click();
+    await new Promise(r => setTimeout(r, 20));
+    const saved = _updateConfigCalls.slice(before).find(c => c.key === "energy_sun_order");
+    checks.push(["energy: moving a device up saves the new order",
+      !!saved && saved.value === JSON.stringify(["battery", "heat_pump", "hot_water"])]);
+    const help = (k) => sRoot.querySelector(`#energySunOrder input.cfg-field[data-cfg-key="${k}"]`);
+    checks.push(["energy: the battery buffer and the spare sun before it helps are on the page",
+      help("energy_battery_buffer_pct")?.value === "50" && help("energy_battery_help_gate_w")?.value === "1200"]);
+    const bat = sRoot.getElementById("energyBattery");
+    const batChips = Array.from(bat?.querySelectorAll(".mode-chip[data-battery-mode]") || []);
+    const opt = (k) => bat?.querySelector(`select.cfg-field[data-cfg-key="${k}"]`);
+    checks.push(["energy: the battery card has Off and Follow the outlook, Off chosen, its select and its three options",
+      batChips.map(b => b.getAttribute("data-battery-mode")).join("|") === "off|outlook"
+      && batChips[0].classList.contains("mode-chip-on")
+      && opt("energy_battery_select_entity")?.tagName === "SELECT"
+      && ["normal", "charge", "hold"].every(m => Array.from(opt(`energy_battery_option_${m}`)?.options || [])
+        .map(o => o.value).includes("Force charge"))
+      && /select\.house_battery_mode/.test(bat.textContent)]);
+    const beforeBat = _updateConfigCalls.length;
+    batChips[1].click();
+    await new Promise(r => setTimeout(r, 20));
+    checks.push(["energy: Follow the outlook saves the battery mode",
+      _updateConfigCalls.slice(beforeBat).some(c => c.key === "energy_battery_mode" && c.value === "outlook")]);
+    box.querySelector('[data-device-kind="ev_charger"] .mode-chip[data-device-mode="peak"]').click();
+    await new Promise(r => setTimeout(r, 20));
+    checks.push(["energy: Peak only saves the device mode and shows it chosen",
+      _deviceModeCalls.some(c => c.kind === "ev_charger" && c.mode === "peak")
+      && sRoot.querySelector('#energyDevices [data-device-kind="ev_charger"] .mode-chip[data-device-mode="peak"]')?.classList.contains("mode-chip-on")]);
+  }
 
-  // Changing the agency redraws only the status box: the unsaved Oven row
-  // above must survive it.
+  // The Appliances list is gone (energy control): no card, no add or save.
+  checks.push(["energy: there is no Appliances card",
+    !energyPanel("Appliances") && !sRoot.getElementById("newApplianceList")
+    && !/Add appliance/.test(sRoot.getElementById("placeMain")?.textContent || "")]);
+
+  // Changing the agency redraws only the status box.
   const autonomousChip = sRoot.querySelector('.mode-chip[data-agency="autonomous"]');
   autonomousChip.click();
   await new Promise(r => setTimeout(r, 20));
   checks.push(["energy tab: Energy Management agency change reflects live via nova/energy",
     elNew.shadowRoot.querySelector('.mode-chip[data-agency="autonomous"]')?.classList.contains("mode-chip-on")]);
-  checks.push(["energy tab: set_agency updates the chips without wiping an unsaved appliance row",
-    elNew.shadowRoot === sRoot
-    && sRoot.querySelectorAll(".new-appliance-row").length === 2
-    && sRoot.querySelectorAll(".new-appliance-name")[1]?.value === "Oven"]);
-
   // Fetching energy status must never call _render(): on this tab that
   // would loop (render, wire, fetch, render) and wipe unsaved rows.
   {
@@ -3006,16 +3074,9 @@ if (require.main === module) setTimeout(async () => {
     await new Promise(r => setTimeout(r, 20));
     elNew._render = realRender;
     checks.push(["energy tab: fetching energy status does not trigger a full re-render",
-      renders === 0 && /9\.2 kW/.test(sRoot.getElementById("energyStatusBody")?.textContent || "")
-      && sRoot.querySelectorAll(".new-appliance-name")[1]?.value === "Oven"]);
+      renders === 0 && /9\.2 kW/.test(sRoot.getElementById("energyStatusBody")?.textContent || "")]);
   }
 
-  const applianceSaveBtn = sRoot.getElementById("newApplianceSave");
-  applianceSaveBtn.click();
-  await new Promise(r => setTimeout(r, 20));
-  checks.push(["energy tab: Appliances Save persists the whole list as one JSON array",
-    _updateConfigCalls.some(c => c.key === "appliance_profile"
-      && c.value === JSON.stringify([{ name: "Dryer", type: "dryer", entity: "", watts: 4200 }, { name: "Oven", type: "appliance", entity: "", watts: 3000 }]))]);
   sRoot = elNew.shadowRoot;
 
   // Peak threshold: shown in kW from nova/energy's peak_watts, saved in
@@ -3356,8 +3417,8 @@ if (require.main === module) setTimeout(async () => {
     // at most once a minute on the same single timer.
     {
       const titles = Array.from(sRoot.querySelectorAll(".panel > .panel-head .panel-title")).map(t => t.textContent);
-      checks.push(["energy tab: panel order is Live, Today, Battery, Outlook, Appliances, Energy Management (9.1.0)",
-        titles.join(",") === "Live,Today,Battery,Outlook,Appliances,Energy Management"]);
+      checks.push(["energy tab: panel order is Live, Today, Battery, Outlook, Energy Management, Energy devices, Spare sun priority, Home battery",
+        titles.join(",") === "Live,Today,Battery,Outlook,Energy Management,Energy devices,Spare sun priority,Home battery"]);
     }
     const todayText = (k) => sRoot.querySelector(`#energyToday .energy-tile[data-today="${k}"] .energy-tile-w`)?.textContent;
     _todayResp = _todayFull;
@@ -6006,11 +6067,6 @@ if (require.main === module) setTimeout(async () => {
     const hero = R.querySelector(".hero"), welcome = R.getElementById("onboardingMount");
     checks.push(["layout: the head comes before the welcome card, so a phone shows it first",
       !!hero && !!welcome && !!(hero.compareDocumentPosition(welcome) & window.Node.DOCUMENT_POSITION_FOLLOWING)]);
-    const phoneRows = mediaRuleAt("(max-width:640px)", ".new-appliance-row");
-    const baseRows = css.search(/\n\s*\.new-appliance-row\{display:grid/);
-    checks.push(["phone: appliance rows stack instead of five squeezed columns",
-      /grid-template-columns:1fr 1fr/.test(phoneRows.body) && baseRows >= 0 && phoneRows.at > baseRows]);
-
     // Activity, Routine alerts (one path since 9.6.0): each pattern has its
     // own row (title, message at full width, small stats) and one Stop or
     // Restart button. Nothing about a second path or switching is left.
@@ -6540,9 +6596,11 @@ if (require.main === module) setTimeout(async () => {
       && /Plus\+Jakarta\+Sans/.test(fontUrl) && !/Fraunces|Manrope/.test(fontUrl)]);
     const chip = (css.match(/(?:^|\n)\s*\.mode-chip\{([^}]*)\}/) || [])[1] || "";
     checks.push(["type: buttons are in normal case, not capitals", !!chip && !/uppercase/.test(chip)]);
-    // Mode names and agency words are lower-case values: they start with a capital.
-    const named = (css.match(/\.mode-chip\[data-mode\],\s*\.mode-chip\[data-agency\]\{([^}]*)\}/) || [])[1] || "";
-    checks.push(["type: mode and agency chips start with a capital", /text-transform:capitalize/.test(named)]);
+    // Mode names are lower-case values: they start with a capital. The
+    // energy level chips are written words ("Tell me only"), left as written.
+    const named = (css.match(/\.mode-chip\[data-mode\]\{([^}]*)\}/) || [])[1] || "";
+    checks.push(["type: mode chips start with a capital, energy level chips are left as written",
+      /text-transform:capitalize/.test(named) && !/\.mode-chip\[data-agency\][^{]*\{[^}]*capitalize/.test(css)]);
   }
 
   // Button labels are written in normal case (8.75.1). Short status badges,
@@ -7246,12 +7304,12 @@ if (require.main === module) setTimeout(async () => {
       checks.push(["9.1 security: Faces and Residents side by side",
         !!pairOf(panelByTitle("Faces")) && pairOf(panelByTitle("Faces")) === pairOf(panelByTitle("Residents"))]);
       E._goPlace("energy");
-      const energyOrder = titles().filter(t => ["Live", "Today", "Battery", "Outlook", "Appliances", "Energy Management"].includes(t));
-      checks.push([`9.1 energy: Live, Today, Battery, Outlook, Appliances, then Energy Management (${energyOrder.join(",")})`,
-        energyOrder.join() === "Live,Today,Battery,Outlook,Appliances,Energy Management"]);
-      checks.push(["9.1 energy: Today beside Battery, Outlook beside Appliances",
+      const energyOrder = titles().filter(t => ["Live", "Today", "Battery", "Outlook", "Energy Management"].includes(t));
+      checks.push([`9.1 energy: Live, Today, Battery, Outlook, then Energy Management (${energyOrder.join(",")})`,
+        energyOrder.join() === "Live,Today,Battery,Outlook,Energy Management"]);
+      checks.push(["9.1 energy: Today beside Battery, Outlook full width",
         !!pairOf(panelByTitle("Today")) && pairOf(panelByTitle("Today")) === pairOf(panelByTitle("Battery"))
-        && !!pairOf(panelByTitle("Outlook")) && pairOf(panelByTitle("Outlook")) === pairOf(panelByTitle("Appliances"))]);
+        && !pairOf(panelByTitle("Outlook"))]);
       E._goPlace("knowledge");
       const auto = R.getElementById("knowAutomations");
       checks.push(["9.1 knowledge: Goals beside the automation lists",

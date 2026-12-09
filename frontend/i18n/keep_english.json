@@ -179,7 +179,6 @@
    "briefings",
    "garage",
    "normal",
-   "watts",
    "▶ BRIEFING…"
   ],
   "it": [
@@ -246,7 +245,6 @@
    "Zone {number}",
    "briefings",
    "garage",
-   "oven",
    "{count} RECENT",
    "{count} sensor",
    "— camera —"
@@ -275,7 +273,6 @@
    "Script",
    "normal",
    "real",
-   "watts",
    "{count} sensor"
   ],
   "pt-br": [
@@ -296,7 +293,6 @@
    "briefings",
    "normal",
    "real",
-   "watts",
    "{count} sensor"
   ],
   "ro": [

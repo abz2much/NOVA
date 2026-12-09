@@ -760,6 +760,28 @@ async def _docs_tick(hass: HomeAssistant, _now: Any) -> None:
         _LOGGER.debug("Nova docs auto-ingest error: %s", exc)
 
 
+async def _energy_tick(hass: HomeAssistant, _now: Any) -> None:
+    """Easing the grid peak (energy_control.py). Does nothing until a device
+    is given a mode on the Energy page."""
+    try:
+        from . import energy_control
+        await energy_control.energy_tick(hass)
+    except Exception as exc:
+        _LOGGER.debug("Nova energy control tick error: %s", exc)
+
+
+def _start_energy_control(hass: HomeAssistant, resources: Any) -> None:
+    """Listen for the Ask first Yes, and put back what a restart left eased
+    (in the background: it may retry for up to ten minutes)."""
+    from . import energy_control
+    resources.add_unsub(energy_control.async_listen(hass))
+    task = hass.async_create_background_task(
+        energy_control.async_start(hass), "nova_energy_restore")
+    resources.add_unsub(task.cancel)
+    # On unload, forget what is in memory; the saved file brings it back.
+    resources.add_unsub(energy_control.stop)
+
+
 async def _sleep_prompt_tick(hass: HomeAssistant, entry: NovaConfigEntry,
                              _now: Any) -> None:
     """The nightly "heading to bed?" prompt; sleep_detection decides whether
@@ -1165,6 +1187,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: NovaConfigEntry) -> bool
                  partial(_sleep_prompt_tick, hass, entry)):
         _LOGGER.info("Nova: nightly sleep-state prompt active "
                      "(checked every %s min)", 10)
+    await _attempt("Nova: energy control start failed: %s",
+                   partial(_start_energy_control, hass, resources), level=logging.DEBUG)
+    if sched.add("energy_control", timedelta(seconds=30), partial(_energy_tick, hass)):
+        _LOGGER.info("Nova: energy control active (every 30 s)")
     if sched.add("db_purge", timedelta(hours=24), partial(_db_purge_tick, hass)):
         _LOGGER.info("Nova: automatic database purge active (daily; conversations up to 30 days, pattern history per data_retention_days, 90 by default)")
     await _attempt("Nova: briefing scheduler registration failed: %s",

@@ -501,15 +501,11 @@ async def _tick():
             except Exception as exc:
                 _LOGGER.debug("Proactive tick error: %s", exc)
 
-        # Energy advice under the same gate; a critical load is never shed
-        # (energy.evaluate_for_proactive sees to that).
+        # Energy outlook advice under the same gate, never a device action.
+        # Easing the peak has its own tick (energy_control.py).
         if proactive_enabled:
             try:
                 from . import energy
-                shed = energy.evaluate_for_proactive(hass)
-                if shed:
-                    actions.append(shed)
-                # Outlook advice only, never a device action.
                 outlook = await energy.evaluate_outlook_for_proactive(hass)
                 if outlook:
                     actions.append(outlook)

@@ -159,6 +159,9 @@ SERVICE_CALLERS = {
     # 9.3.0: notify.mobile_app_* of administrators' own phones, for a
     # suggestion's Approve/Always/Reject/Undo buttons. Never a device action.
     "automation/phone_approvals.py",
+    # Energy control: the one place Nova changes an energy device (charger,
+    # hot water, heat pump), every call through policy.authorize_now.
+    "energy_act.py",
     "__init__.py", "agent_runtime/capabilities/control.py",
     "agent_runtime/capabilities/environment.py", "automation/installation.py",
     "cognitive_core.py", "continued_conversation.py",
