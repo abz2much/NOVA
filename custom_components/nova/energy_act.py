@@ -43,6 +43,9 @@ _UNREADABLE = ("unavailable", "unknown")
 _NAMES = {"ev_charger": "the car charger", "hot_water": "the hot water",
           "heat_pump": "the heat pump"}
 
+_SUN_DEFAULTS = {"hot_water_sun_c": 60.0, "heat_pump_step_c": 2.0, "heat_pump_sun_max_c": 23.0}
+_SUN_ACTIONS = ("sun_start", "sun_stop")
+
 _HELD: dict[str, dict] = {}
 _SAID: set = set()
 _LET_GO: set = set()
@@ -104,9 +107,18 @@ def approve(spell_id: str) -> None:
 
 
 def end_spell() -> None:
-    """The peak spell is over: forget what was said, let go of and given up."""
+    """The peak spell is over: forget what was said, let go of and given up.
+    What was said about spare sun is kept until the next day."""
+    sun = {k for k in _SAID if len(k) == 2 and k[1] in _SUN_ACTIONS}
     for store in (_SAID, _LET_GO, _GAVE_UP, _APPROVED):
         store.clear()
+    _SAID.update(sun)
+
+
+def new_day() -> None:
+    """Sunrise: spare sun lines may be said again."""
+    for said in [k for k in _SAID if len(k) == 2 and k[1] in _SUN_ACTIONS]:
+        _SAID.discard(said)
 
 
 def _name(kind: Any, fallback: str = "") -> str:
@@ -138,7 +150,36 @@ def _readable(hass, entity_id: str):
 
 # ── what a change is: the call, what to expect, how to put it back ─────────
 
-def _plan(hass, want, device, hot_water_min_c: float) -> Optional[dict]:
+def _plan_sun(st, want, sun: dict) -> Optional[dict]:
+    """The record for starting ``want`` on spare sun, or None when there is
+    nothing to raise (already on, or already at its target)."""
+    eid = want.entity_id
+    domain = eid.split(".", 1)[0]
+    if want.kind == "hot_water" and domain == "switch":
+        if str(st.state).lower() == "on":
+            return None
+        return {"entity": eid, "call": ["switch", "turn_on", {"entity_id": eid}],
+                "restore": ["switch", "turn_off", {"entity_id": eid}],
+                "normal": "off", "expect": {"state": "on"}}
+    normal = _num(st.attributes.get("temperature"))
+    if normal is None or domain not in ("water_heater", "climate"):
+        return None
+    if want.kind == "hot_water":
+        target = float(sun["hot_water_sun_c"])
+    elif want.kind == "heat_pump" and domain == "climate":
+        target = min(normal + float(sun["heat_pump_step_c"]), float(sun["heat_pump_sun_max_c"]))
+    else:
+        return None
+    if target <= normal:
+        return None
+    return {"entity": eid,
+            "call": [domain, "set_temperature", {"entity_id": eid, "temperature": target}],
+            "restore": [domain, "set_temperature", {"entity_id": eid, "temperature": normal}],
+            "normal": normal, "expect": {"temperature": target}}
+
+
+def _plan(hass, want, device, hot_water_min_c: float,
+          sun: Optional[dict] = None) -> Optional[dict]:
     """The record for easing ``want``, or None when it cannot be done.
     ``expect`` is what the device shows once Nova's change took."""
     eid = want.entity_id
@@ -146,6 +187,11 @@ def _plan(hass, want, device, hot_water_min_c: float) -> Optional[dict]:
     st = _readable(hass, eid)
     if st is None:
         return None
+    if want.action == "sun_start":
+        rec = _plan_sun(st, want, sun or _SUN_DEFAULTS)
+        if rec is not None:
+            rec["why"] = "sun"
+        return rec
     if want.kind == "ev_charger" and want.action == "set_current":
         return {"entity": eid, "call": ["number", "set_value", {"entity_id": eid, "value": want.value}],
                 "restore": ["number", "set_value", {"entity_id": eid, "value": _num(st.state)}],
@@ -211,6 +257,10 @@ def _line(kind: str, action: str, value: Optional[float], reason: str, would: bo
         what = f"pause {name}"
     elif action == "set_setpoint":
         what = f"lower {name} to {value:g} °C"
+    elif action == "sun_start":
+        what = f"start {name} on spare sun"
+    elif action == "sun_stop":
+        what = f"stop {name}"
     else:
         what = f"put {name} back"
     text = f"{what}: {reason}." if reason else f"{what}."
@@ -259,10 +309,29 @@ async def _put_back(hass, kind: str) -> list[str]:
     return lines
 
 
+async def _sun_stop(hass, want) -> list[str]:
+    """Put back what Nova started on spare sun; a device the peak holds now
+    is left to the peak."""
+    for eid, rec in list(_HELD.items()):
+        if rec.get("kind") != want.kind or rec.get("why") != "sun":
+            continue
+        if await _send(hass, rec["restore"], f"stop {_name(want.kind)}"):
+            _HELD.pop(eid, None)
+            await _save(hass)
+            return [_say(_line(want.kind, "sun_stop", None, want.reason, False))]
+    return []
+
+
 async def apply(hass, wants: list, agency: str, devices: dict, *,
-                spell_id: str = "", hot_water_min_c: float = 48.0) -> list[str]:
-    """Carry out ``wants`` at ``agency``; returns the Activity lines said."""
+                spell_id: str = "", hot_water_min_c: float = 48.0,
+                hot_water_sun_c: float = 60.0, heat_pump_step_c: float = 2.0,
+                heat_pump_sun_max_c: float = 23.0) -> list[str]:
+    """Carry out ``wants`` at ``agency``; returns the Activity lines said.
+    Choosing Run on spare sun is the owner's yes, so in Ask first spare sun
+    starts without a question."""
     lines: list[str] = []
+    sun = {"hot_water_sun_c": hot_water_sun_c, "heat_pump_step_c": heat_pump_step_c,
+           "heat_pump_sun_max_c": heat_pump_sun_max_c}
     try:
         for want in wants:
             # Once per device and action in a spell: a charger's target amps
@@ -276,12 +345,17 @@ async def apply(hass, wants: list, agency: str, devices: dict, *,
             if want.action == "restore":
                 lines += await _put_back(hass, want.kind)
                 continue
-            if agency == "opt_in" and spell_id not in _APPROVED:
+            if want.action == "sun_stop":
+                lines += await _sun_stop(hass, want)
+                continue
+            if agency == "opt_in" and spell_id not in _APPROVED and want.action not in _SUN_ACTIONS:
                 continue
             if agency not in ("opt_in", "autonomous"):
                 continue
             device = (devices or {}).get(want.kind)
-            rec = _plan(hass, want, device, hot_water_min_c)
+            rec = _plan(hass, want, device, hot_water_min_c, sun)
+            if rec is None and want.action == "sun_start":
+                continue
             if rec is None:
                 if key not in _SAID:
                     _SAID.add(key)

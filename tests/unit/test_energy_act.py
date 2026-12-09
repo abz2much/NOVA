@@ -245,3 +245,82 @@ async def test_the_would_line_is_said_once_even_as_the_amps_change(act, load, fa
     again = await act.apply(fake_hass, [_want(load, "ev_charger", "set_current", 9.0)],
                             "advisory", _devices())
     assert len(first) == 1 and again == []
+
+
+# ── step 3: spare sun ───────────────────────────────────────────────────────
+
+def _sun(load, kind, action, eid=None):
+    W = load("energy_decide").Want
+    return W(kind, eid or _devices()[kind].entity_id, action, None, "2.5 kW of spare sun is going to the grid")
+
+
+async def test_hot_water_starts_on_spare_sun_at_its_sun_target(act, load, fake_hass):
+    lines = await act.apply(fake_hass, [_sun(load, "hot_water", "sun_start")], "autonomous",
+                            _devices(), hot_water_sun_c=65.0)
+    assert fake_hass.service_calls == [("water_heater", "set_temperature", {
+        "entity_id": "water_heater.tank", "temperature": 65.0})]
+    rec = act.held()["water_heater.tank"]
+    assert rec["why"] == "sun" and rec["normal"] == 60.0
+    assert lines and "spare sun" in lines[0]
+
+
+async def test_a_switch_for_hot_water_is_turned_on(act, load, fake_hass):
+    fake_hass.states.set("switch.immersion", "off")
+    await act.apply(fake_hass, [_sun(load, "hot_water", "sun_start", "switch.immersion")],
+                    "autonomous", _devices())
+    assert fake_hass.service_calls == [("switch", "turn_on", {"entity_id": "switch.immersion"})]
+
+
+async def test_the_heat_pump_is_raised_by_its_step_up_to_its_ceiling(act, load, fake_hass):
+    fake_hass.states.set("climate.heat_pump", "heat", temperature=22)
+    await act.apply(fake_hass, [_sun(load, "heat_pump", "sun_start")], "autonomous", _devices(),
+                    heat_pump_step_c=2.0, heat_pump_sun_max_c=23.0)
+    assert fake_hass.service_calls == [("climate", "set_temperature", {
+        "entity_id": "climate.heat_pump", "temperature": 23.0})]
+
+
+async def test_a_heat_pump_at_its_ceiling_is_not_raised(act, load, fake_hass):
+    fake_hass.states.set("climate.heat_pump", "heat", temperature=23)
+    await act.apply(fake_hass, [_sun(load, "heat_pump", "sun_start")], "autonomous", _devices(),
+                    heat_pump_sun_max_c=23.0)
+    assert fake_hass.service_calls == []
+
+
+async def test_stopping_puts_it_back(act, load, fake_hass):
+    fake_hass.states.set("water_heater.tank", "eco", temperature=50, current_temperature=45)
+    await act.apply(fake_hass, [_sun(load, "hot_water", "sun_start")], "autonomous", _devices())
+    fake_hass.service_calls.clear()
+    await act.apply(fake_hass, [_sun(load, "hot_water", "sun_stop")], "autonomous", _devices())
+    assert fake_hass.service_calls == [("water_heater", "set_temperature", {
+        "entity_id": "water_heater.tank", "temperature": 50.0})]
+    assert act.held() == {}
+
+
+async def test_ask_first_runs_on_sun_without_a_yes(act, load, fake_hass):
+    fake_hass.states.set("water_heater.tank", "eco", temperature=50, current_temperature=45)
+    await act.apply(fake_hass, [_sun(load, "hot_water", "sun_start")], "opt_in", _devices(),
+                    spell_id="")
+    assert len(fake_hass.service_calls) == 1
+
+
+async def test_tell_me_only_says_it_would_start_once(act, load, fake_hass):
+    first = await act.apply(fake_hass, [_sun(load, "hot_water", "sun_start")], "advisory", _devices())
+    again = await act.apply(fake_hass, [_sun(load, "hot_water", "sun_start")], "advisory", _devices())
+    assert fake_hass.service_calls == [] and again == []
+    assert first[0].startswith("Would start the hot water on spare sun")
+    act.new_day()
+    assert await act.apply(fake_hass, [_sun(load, "hot_water", "sun_start")], "advisory", _devices())
+
+
+async def test_the_peak_pauses_a_sun_run_and_puts_back_the_owners_setting(act, load, fake_hass):
+    fake_hass.states.set("water_heater.tank", "eco", temperature=50, current_temperature=45)
+    await act.apply(fake_hass, [_sun(load, "hot_water", "sun_start")], "autonomous", _devices())
+    assert act.held()["water_heater.tank"]["why"] == "sun"
+    fake_hass.states.set("water_heater.tank", "eco", temperature=60, current_temperature=55)
+    await act.apply(fake_hass, [_want(load, "hot_water", "pause", 0.0)], "autonomous", _devices(),
+                    hot_water_min_c=48.0)
+    rec = act.held()["water_heater.tank"]
+    assert rec["normal"] == 50.0 and rec.get("why") != "sun"
+    fake_hass.service_calls.clear()
+    await act.apply(fake_hass, [_sun(load, "hot_water", "sun_stop")], "autonomous", _devices())
+    assert fake_hass.service_calls == []           # the peak holds it now, not the sun
