@@ -496,3 +496,14 @@ async def test_a_battery_off_by_default_is_never_touched(ctl, battery, fake_hass
     battery["advice"].append({"kind": "battery_hold", "when": battery["hold_until"], "kwh": 3.0})
     await ctl.energy_tick(fake_hass, {}, now=NOW)
     assert _calls(fake_hass, "select") == []
+
+
+async def test_without_a_plugged_in_sensor_the_count_starts_again_at_sunrise(ctl, car, fake_hass):
+    fake_hass.states.remove("binary_sensor.ev_plug")
+    ctl._STATE["ev_kwh"] = 5.0
+    fake_hass.states.set("sun.sun", "below_horizon")
+    await ctl.energy_tick(fake_hass, {}, now=NOW)
+    assert ctl._STATE["ev_kwh"] == 5.0
+    fake_hass.states.set("sun.sun", "above_horizon")
+    await ctl.energy_tick(fake_hass, {}, now=NOW + 30)
+    assert ctl._STATE["ev_kwh"] == 0.0

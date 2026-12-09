@@ -40,7 +40,7 @@ def _reset() -> None:
     _STATE.clear()
     _STATE.update(spell="", asked=False, under_since=None, restoring=False, restored={},
                   ran={}, last_t=None, day=None, date=None, max_w={}, sun_ts={},
-                  ev_kwh=0.0, ev_plugged=None, ev_ts=0.0, ev_t=None, battery_plan=None, battery_now="off")
+                  ev_kwh=0.0, ev_plugged=None, ev_ts=0.0, ev_t=None, ev_day=None, battery_plan=None, battery_now="off")
 
 
 _reset()
@@ -384,7 +384,10 @@ async def _ev_tick(hass, found: dict, t: float, agency: str, skip: set, flow: di
     _STATE["ev_t"] = t
     if plugged is False and _STATE["ev_plugged"]:
         _STATE["ev_kwh"] = 0.0
+    if plugged is None and day and _STATE.get("ev_day") is False:
+        _STATE["ev_kwh"] = 0.0      # no plugged-in sensor: a new count each sunrise
     _STATE["ev_plugged"] = plugged
+    _STATE["ev_day"] = day
     held = _held_by_kind(energy_act.held())
     if _STATE["spell"] or "ev_charger" in skip or "ev_charger" in held:
         return
