@@ -2987,8 +2987,9 @@ if (require.main === module) setTimeout(async () => {
       /camera, alarm, lock or siren/.test(water)]);
     checks.push(["energy: a found device says what was found",
       /number\.garage_charger_current/.test(box?.querySelector('[data-device-kind="ev_charger"]')?.textContent || "")]);
-    checks.push(["energy: the device buttons are at least 44px",
-      /#energyDevices \.mode-chip\{[^}]*min-height:44px/.test(elNew._css())]);
+    checks.push(["energy: the device and home battery buttons are at least 44px",
+      ["#energyDevices", "#energyBattery"].every(id =>
+        new RegExp(`${id} \\.mode-chip[^{]*\\{[^}]*min-height:44px|${id} \\.mode-chip,[^{]*\\{[^}]*min-height:44px`).test(elNew._css()))]);
     const cold = sRoot.querySelector('input.cfg-field[data-cfg-key="energy_hot_water_min_c"]');
     checks.push(["energy: hot water has a Never colder than field at 48",
       !!cold && cold.value === "48" && /Never colder than/.test(cold.closest("label, .cfg-row")?.textContent || "")]);
