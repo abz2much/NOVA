@@ -778,6 +778,8 @@ def _start_energy_control(hass: HomeAssistant, resources: Any) -> None:
     task = hass.async_create_background_task(
         energy_control.async_start(hass), "nova_energy_restore")
     resources.add_unsub(task.cancel)
+    # On unload, forget what is in memory; the saved file brings it back.
+    resources.add_unsub(energy_control.stop)
 
 
 async def _sleep_prompt_tick(hass: HomeAssistant, entry: NovaConfigEntry,

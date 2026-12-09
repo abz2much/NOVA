@@ -321,7 +321,8 @@ def _install(monkeypatch, load, world: World):
                 anyone_home=world.home)),
         "energy_control": _mod(
             "energy_control", async_listen=sync("energy.listen", lambda hass: sync("unsub.energy")),
-            async_start=asyn("energy.start"), energy_tick=asyn("energy.tick")),
+            async_start=asyn("energy.start"), energy_tick=asyn("energy.tick"),
+            stop=sync("energy.stop")),
         "adaptive_awareness": _mod("adaptive_awareness", async_listen=sync(
             "adaptive.listen", lambda hass: sync("unsub.adaptive"))),
         "situations": _mod("situations", async_start=asyn("situations.start"),
@@ -842,7 +843,7 @@ async def test_unload_order_and_release(env):
     names = [n for n in env.world.names() if not n.startswith("unsub.")]
     assert names == ["unregister_panel", "NovaSentinel.stop", "ReminderWatcher.stop",
                      "observer.stop", "core.stop", "core.release", "situations.stop",
-                     "voice_recognition.unregister", "resources.close_all",
+                     "voice_recognition.unregister", "resources.close_all", "energy.stop",
                      "unload_proactive_audio", "unload_platforms",
                      "voice_enrol.clear", "voice_learn.clear",
                      "identity.clear_voice_carry"]
@@ -860,6 +861,7 @@ async def test_unload_closes_every_listener(env):
         "unsub.camera", "unsub.nest_event", "unsub.frigate_event", "unsub.state",
         "unsub.state", "unsub.time", "unsub.time", "unsub.recognition",
         "unsub.automation_triggered", "unsub.adaptive", "unsub.energy"])
+    assert "energy.stop" in env.world.names()
 
 
 async def test_failed_platform_unload_keeps_the_runtime(env):

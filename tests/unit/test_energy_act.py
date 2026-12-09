@@ -205,3 +205,43 @@ async def test_a_change_that_did_not_show_is_sent_again(act, load, fake_hass):
     await act.resend(fake_hass)
     await act.resend(fake_hass)
     assert len(fake_hass.service_calls) == 2
+
+
+@pytest.mark.parametrize("domain, service, entity_id", [
+    ("number", "set_value", "number.garage_charger_current"),
+    ("switch", "turn_off", "switch.ev_charger_enabled"),
+    ("water_heater", "set_temperature", "water_heater.tank"),
+    ("climate", "set_temperature", "climate.heat_pump"),
+])
+def test_the_real_safety_gate_allows_each_energy_command(load, fake_hass, domain, service, entity_id):
+    policy = load("policy")
+    decision = policy.authorize_now(fake_hass, policy.AuthorityRequest(
+        domain=domain, service=service, entity_id=entity_id,
+        source=policy.SOURCE_AUTOMATIC, label="ease the peak"))
+    assert decision.allowed is True, decision
+
+
+@pytest.mark.parametrize("entity_id", ["switch.alarm_siren_power", "switch.garage_charger_enabled"])
+def test_the_real_safety_gate_refuses_a_switch_named_like_security(load, fake_hass, entity_id):
+    """A charger switch named after the garage is refused too: the gate
+    fails closed on the name. The charger can still be turned down."""
+    policy = load("policy")
+    decision = policy.authorize_now(fake_hass, policy.AuthorityRequest(
+        domain="switch", service="turn_off", entity_id=entity_id,
+        source=policy.SOURCE_AUTOMATIC, label="ease the peak"))
+    assert decision.allowed is False
+
+
+async def test_a_tank_already_at_or_below_its_floor_is_not_paused(act, load, fake_hass):
+    fake_hass.states.set("water_heater.tank", "eco", temperature=45, current_temperature=50)
+    await act.apply(fake_hass, [_want(load, "hot_water", "pause", 0.0)],
+                    "autonomous", _devices(), hot_water_min_c=48.0)
+    assert fake_hass.service_calls == [] and act.held() == {}
+
+
+async def test_the_would_line_is_said_once_even_as_the_amps_change(act, load, fake_hass):
+    first = await act.apply(fake_hass, [_want(load, "ev_charger", "set_current", 10.0)],
+                            "advisory", _devices())
+    again = await act.apply(fake_hass, [_want(load, "ev_charger", "set_current", 9.0)],
+                            "advisory", _devices())
+    assert len(first) == 1 and again == []

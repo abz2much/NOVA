@@ -108,9 +108,11 @@ touched.
 1. Turns the car charger down, as far as its lowest current (usually 6 A),
    then pauses it.
 2. Pauses the hot water, by setting the tank to its **Never colder than**
-   temperature (48 °C unless you change it). A tank already colder than that
-   is left alone.
-3. Lowers the heat pump by 2 °C, never below 16 °C.
+   temperature (48 °C unless you change it). A tank already colder than that,
+   or already set at or below it, is left alone.
+3. Lowers the heat pump by 2 °C, never below 16 °C, and only while it is
+   heating. A heat pump that is cooling is left alone, because a lower
+   setting would make it work harder.
 
 If everything Nova may ease would cover less than a quarter of the excess,
 it does nothing: easing would not help.
@@ -139,7 +141,11 @@ power for the charger. If two fit, Nova leaves it empty rather than guess:
 pick one. A device that also has a camera, alarm, lock or siren is never used,
 even if you pick it.
 
-Every change goes through Nova's safety check, like any other action.
+Every change goes through Nova's safety check, like any other action. That
+check never lets Nova turn off a switch whose name sounds like security
+(garage, door, gate, lock, alarm, camera). So if your charger's on/off switch
+is called something like "Garage charger", Nova can turn the charger down but
+not pause it, and says so in Activity.
 
 ## What the Outlook will and will not do
 

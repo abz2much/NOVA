@@ -122,3 +122,40 @@ def test_the_level_handler_puts_things_back():
     tree = ast.parse((ROOT / "ws_modes.py").read_text())
     src = ast.unparse(tree)
     assert "energy_control.level_set(" in src
+
+
+async def test_a_tank_set_below_its_floor_is_left_alone(ctl, fake_hass):
+    ctl._test["level"]["agency"] = "autonomous"
+    fake_hass.states.set("water_heater.tank", "eco", temperature=45, current_temperature=50)
+    await ctl.energy_tick(fake_hass, {}, now=NOW)
+    assert fake_hass.service_calls == []
+
+
+@pytest.mark.parametrize("state", ["cool", "heat_cool", "auto", "off"])
+async def test_a_heat_pump_not_heating_is_left_alone(ctl, fake_hass, monkeypatch, load, state):
+    devices = load("energy_devices")
+    D = devices.Device
+    found = {"ev_charger": D("ev_charger", "", "", "none found"),
+             "hot_water": D("hot_water", "", "", "none found"),
+             "heat_pump": D("heat_pump", "climate.heat_pump", "found", "", {"power": ""})}
+    monkeypatch.setattr(devices, "find_devices", lambda hass: found)
+    monkeypatch.setattr(devices, "device_mode", lambda kind: "peak")
+    ctl._test["level"]["agency"] = "autonomous"
+    fake_hass.states.set("climate.heat_pump", state, temperature=21)
+    await ctl.energy_tick(fake_hass, {}, now=NOW)
+    assert fake_hass.service_calls == []
+    fake_hass.states.set("climate.heat_pump", "heat", temperature=21)
+    await ctl.energy_tick(fake_hass, {}, now=NOW + 30)
+    assert fake_hass.service_calls == [("climate", "set_temperature", {
+        "entity_id": "climate.heat_pump", "temperature": 19.0})]
+
+
+async def test_unload_forgets_in_memory_but_keeps_the_saved_file(ctl, fake_hass, tmp_path):
+    import json
+    ctl._test["level"]["agency"] = "autonomous"
+    await ctl.energy_tick(fake_hass, {}, now=NOW)
+    assert ctl._test["act"].held()
+    ctl.stop()
+    assert ctl._test["act"].held() == {} and ctl._STATE["spell"] == ""
+    saved = json.loads((tmp_path / "held.json").read_text())
+    assert saved["water_heater.tank"]["normal"] == 60.0

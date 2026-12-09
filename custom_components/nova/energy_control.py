@@ -61,7 +61,7 @@ def _held_by_kind(held: dict) -> dict:
     return out
 
 
-def _view_of(hass, dev, mode: str, held: dict, now: float):
+def _view_of(hass, dev, mode: str, held: dict, now: float, hot_min: float = 48.0):
     from . import energy_act
     from .energy_decide import DeviceView
     kind, eid, extra = dev.kind, dev.entity_id, dev.extra or {}
@@ -90,11 +90,17 @@ def _view_of(hass, dev, mode: str, held: dict, now: float):
     else:
         on = str(st.state).lower() != "off"
         draw = power if power is not None else (NOMINAL_W[kind] if on else 0.0)
+        setpoint = _num(st.attributes.get("temperature"))
         if kind == "hot_water":
-            base.update(value=0.0 if rec is not None or not on else 1.0,
+            # A tank already set at or below its floor cannot be eased.
+            low = setpoint is not None and setpoint <= hot_min
+            base.update(value=0.0 if rec is not None or not on or low else 1.0,
                         temp_c=_num(st.attributes.get("current_temperature")), draw_w=draw)
         else:
-            base.update(value=_num(st.attributes.get("temperature")), draw_w=draw)
+            # Only a heat pump that is heating: lowering a cooling setpoint
+            # would draw more.
+            heating = str(st.state).lower() == "heat"
+            base.update(value=setpoint, draw_w=draw if heating else 0.0)
     return DeviceView(**base)
 
 
@@ -156,9 +162,9 @@ async def energy_tick(hass, config: Optional[dict] = None, *, now: Optional[floa
         house, _meter = energy._read_whole_home_watts(hass)
         peak = energy._peak_threshold()
         _track_spell(house, peak, t, held)
-        devices = tuple(_view_of(hass, d, energy_devices.device_mode(k), held, t)
-                        for k, d in found.items() if d.entity_id)
         hot_min, step, floor = _settings()
+        devices = tuple(_view_of(hass, d, energy_devices.device_mode(k), held, t, hot_min)
+                        for k, d in found.items() if d.entity_id)
         wants = decide_peak(PeakView(
             house_w=house, peak_w=peak, now=t, under_since=_STATE["under_since"],
             devices=devices, hot_water_min_c=hot_min, heat_pump_step_c=step,
@@ -245,6 +251,14 @@ async def set_device_mode(hass, kind: str, mode: str) -> bool:
             rec.get("kind") == kind for rec in energy_act.held().values()):
         await energy_act._put_back(hass, kind)
     return True
+
+
+def stop() -> None:
+    """On unload or reload: forget what is in memory. The saved file stays,
+    so the next setup puts back what Nova eased, as after a restart."""
+    from . import energy_act
+    energy_act._reset()
+    _reset()
 
 
 async def async_start(hass) -> None:

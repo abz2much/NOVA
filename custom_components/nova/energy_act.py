@@ -169,7 +169,8 @@ def _plan(hass, want, device, hot_water_min_c: float) -> Optional[dict]:
                     "normal": "on", "expect": {"state": "off"}}
         if domain in ("water_heater", "climate"):
             normal = _num(st.attributes.get("temperature"))
-            if normal is None:
+            # Already at or below the floor: setting the floor would heat more.
+            if normal is None or normal <= hot_water_min_c:
                 return None
             return {"entity": eid,
                     "call": [domain, "set_temperature", {"entity_id": eid, "temperature": hot_water_min_c}],
@@ -251,6 +252,9 @@ async def _put_back(hass, kind: str) -> list[str]:
             _HELD.pop(eid, None)
     if not any(r.get("kind") == kind for r in _HELD.values()):
         lines.append(_say(_line(kind, "restore", None, "", False)))
+        # Put back: a new ease of it later in the spell is said again.
+        for said in [k for k in _SAID if len(k) == 2 and k[0] == kind]:
+            _SAID.discard(said)
     await _save(hass)
     return lines
 
@@ -261,7 +265,9 @@ async def apply(hass, wants: list, agency: str, devices: dict, *,
     lines: list[str] = []
     try:
         for want in wants:
-            key = (want.kind, want.action, want.value)
+            # Once per device and action in a spell: a charger's target amps
+            # follow the house, so the value would repeat the line each tick.
+            key = (want.kind, want.action)
             if agency == "advisory":
                 if key not in _SAID:
                     _SAID.add(key)
@@ -351,7 +357,7 @@ async def resend(hass) -> None:
 
 
 async def restore_all(hass, reason: str) -> None:
-    """Put back everything Nova has eased (the level was lowered; unload)."""
+    """Put back everything Nova has eased (the level was lowered)."""
     try:
         for kind in {str(rec.get("kind") or "") for rec in _HELD.values()}:
             await _put_back(hass, kind)
