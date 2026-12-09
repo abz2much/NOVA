@@ -393,3 +393,22 @@ async def test_energy_outlook_failure_sends_energy_outlook_failed(ws, load, monk
     conn = _Conn()
     await ws.ws_energy_outlook(FakeHass(), conn, {"id": 22})
     assert conn.results == [] and conn.errors[0][:2] == (22, "energy_outlook_failed")
+
+
+async def test_energy_status_includes_the_battery(ws, load, monkeypatch):
+    _devices_world(load, monkeypatch, {})
+    load("energy_control")._reset()
+    load("energy_battery")._FOUND["entity_id"] = ""
+    conn = _Conn()
+    await ws.ws_energy(FakeHass(), conn, {"id": 22, "action": "status"})
+    assert conn.results[0][1]["battery"] == {"mode": "off", "entity_id": "", "now": "off"}
+
+
+async def test_set_device_mode_accepts_the_car_modes(ws, load, monkeypatch):
+    _devices_world(load, monkeypatch, {})
+    monkeypatch.setattr(load("nova_config"), "set", lambda k, v: None)
+    for mode in ("ev_sun", "ev_cheap", "ev_now"):
+        conn = _Conn()
+        await ws.ws_energy(FakeHass(), conn, {"id": 23, "action": "set_device_mode",
+                                              "kind": "ev_charger", "mode": mode})
+        assert conn.errors == [], mode

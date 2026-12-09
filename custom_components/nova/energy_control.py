@@ -39,7 +39,8 @@ _STATE: dict[str, Any] = {}
 def _reset() -> None:
     _STATE.clear()
     _STATE.update(spell="", asked=False, under_since=None, restoring=False, restored={},
-                  ran={}, last_t=None, day=None, date=None, max_w={}, sun_ts={})
+                  ran={}, last_t=None, day=None, date=None, max_w={}, sun_ts={},
+                  ev_kwh=0.0, ev_plugged=None, ev_ts=0.0, ev_t=None, battery_plan=None, battery_now="off")
 
 
 _reset()
@@ -61,9 +62,11 @@ def _state(hass, entity_id: str):
 
 def _held_by_kind(held: dict, sun: bool = False) -> dict:
     """Nova's records by device kind: those eased at the peak, or with
-    ``sun`` those started on spare sun."""
+    ``sun`` those started on spare sun. The battery's record is neither."""
     out: dict = {}
     for eid, rec in held.items():
+        if rec.get("why") == "battery":
+            continue
         if (rec.get("why") == "sun") == sun:
             out[str(rec.get("kind") or "")] = (eid, rec)
     return out
@@ -143,7 +146,8 @@ def _track_spell(house: Optional[float], peak: float, now: float, held: dict) ->
 
 
 def _peak_mode(mode: str) -> str:
-    return "peak" if mode == "sun" else mode
+    """Every mode but Off is eased at the peak like Peak only."""
+    return "off" if mode == "off" else "peak"
 
 
 def _is_day(hass) -> bool:
@@ -261,9 +265,10 @@ def _sun_device(hass, dev, mode: str, sun_held: dict, t: float):
         overnight=str(_sun_cfg(kind, "overnight", "off") or "off").lower(), can_run=can_run)
 
 
-async def _sun_tick(hass, found: dict, t: float, agency: str, skip: set, step: float) -> None:
+async def _sun_tick(hass, found: dict, t: float, agency: str, skip: set, step: float,
+                    flow: dict) -> None:
     """Run on spare sun: after the peak, with what the peak left alone."""
-    from . import energy_act, energy_devices, energy_flow
+    from . import energy_act, energy_devices
     from .energy_sun import SunView, decide_sun
     held = energy_act.held()
     sun_held = _held_by_kind(held, sun=True)
@@ -274,12 +279,13 @@ async def _sun_tick(hass, found: dict, t: float, agency: str, skip: set, step: f
              if found.get(k) is not None and found[k].entity_id
              and k not in skip and k not in peak_held]
     modes = {k: energy_devices.device_mode(k) for k in kinds}
-    if not any(m == energy_devices.MODE_SUN for m in modes.values()) and not sun_held:
+    if not any(m in energy_devices.SUN_MODES for m in modes.values()) and not sun_held:
         return
     devices = tuple(_sun_device(hass, found[k], modes[k], sun_held, t) for k in kinds)
-    export, imp, charge, pct, solar = _flow_readings(await energy_flow.energy_flow_status(hass))
+    export, imp, charge, pct, solar = _flow_readings(flow)
     cheap = False
-    if not day and any(d.overnight == "cheap" and d.mode == "sun" for d in devices):
+    if not day and any(d.overnight == "cheap" and d.mode in energy_devices.SUN_MODES
+                       for d in devices):
         from dataclasses import replace
         from . import energy_outlook
         out = await energy_outlook.energy_outlook_status(hass)
@@ -291,7 +297,8 @@ async def _sun_tick(hass, found: dict, t: float, agency: str, skip: set, step: f
         battery_pct=pct,
         floor_pct=float(_num(energy_devices._cfg("energy_battery_floor_pct", 30.0)) or 30.0),
         order=tuple(order) if isinstance(order, (list, tuple)) else (),
-        day=day, cheap_now=bool(cheap), devices=devices))
+        day=day, cheap_now=bool(cheap), devices=devices,
+        buffer_pct=_buffer_pct(), gate_w=_gate_w()))
     if _STATE["spell"]:
         # Never add load while the peak is being eased.
         wants = [w for w in wants if w.action != "sun_start"]
@@ -305,6 +312,162 @@ async def _sun_tick(hass, found: dict, t: float, agency: str, skip: set, step: f
     if agency != "advisory":
         for w in wants:
             _STATE["sun_ts"][w.kind] = t
+
+
+def _buffer_pct() -> float:
+    from . import energy_devices
+    return float(_num(energy_devices._cfg("energy_battery_buffer_pct", 50.0)) or 50.0)
+
+
+def _gate_w() -> float:
+    from . import energy_devices
+    value = _num(energy_devices._cfg("energy_battery_help_gate_w", 1200.0))
+    return 1200.0 if value is None else value
+
+
+def _hours_until(hass, t: float, hhmm: str) -> float:
+    """Hours from now to the next local ``HH:MM`` (Charge by)."""
+    from datetime import datetime, timedelta
+    from . import energy_outlook
+    try:
+        h, m = (int(x) for x in str(hhmm).split(":", 1))
+    except (TypeError, ValueError):
+        h, m = 7, 0
+    now = datetime.fromtimestamp(t, energy_outlook._tz(hass))
+    at = now.replace(hour=h % 24, minute=m % 60, second=0, microsecond=0)
+    if at <= now:
+        at += timedelta(days=1)
+    return (at - now).total_seconds() / 3600
+
+
+def _bands_view(out: dict, t: float, hours_left: float) -> tuple[bool, bool, bool, float]:
+    """(a tariff with price levels, cheap now, high now, cheap band hours
+    before the deadline)."""
+    from datetime import datetime, timedelta, timezone
+    bands = out.get("bands") or []
+    if len({b.get("price") for b in bands}) < 2:
+        return False, False, False, 0.0
+    now = datetime.fromtimestamp(t, timezone.utc)
+    end = now + timedelta(hours=max(hours_left, 0.0))
+    cheap = high = False
+    left = 0.0
+    for b in bands:
+        try:
+            s, e = datetime.fromisoformat(b["start"]), datetime.fromisoformat(b["end"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if s <= now < e:
+            cheap = cheap or b.get("label") == "low"
+            high = high or b.get("label") == "high"
+        if b.get("label") == "low":
+            overlap = (min(e, end) - max(s, now)).total_seconds()
+            left += max(overlap, 0.0) / 3600
+    return True, cheap, high, left
+
+
+async def _ev_tick(hass, found: dict, t: float, agency: str, skip: set, flow: dict,
+                   day: bool) -> None:
+    """The car charger's mode: after the peak, never during one."""
+    from . import energy_act, energy_devices
+    from .energy_ev import EvView, decide_ev
+    dev = found.get("ev_charger")
+    mode = energy_devices.device_mode("ev_charger")
+    if dev is None or not dev.entity_id or mode not in energy_devices.EV_MODES:
+        return
+    extra = dev.extra or {}
+    plug = _state(hass, extra.get("plugged", ""))
+    plugged = None if plug is None else str(plug.state).lower() == "on"
+    power = _num(getattr(_state(hass, extra.get("power", "")), "state", None))
+    last = _STATE.get("ev_t")
+    if last is not None and t > last and power:
+        _STATE["ev_kwh"] += power * (t - last) / 3.6e6
+    _STATE["ev_t"] = t
+    if plugged is False and _STATE["ev_plugged"]:
+        _STATE["ev_kwh"] = 0.0
+    _STATE["ev_plugged"] = plugged
+    held = _held_by_kind(energy_act.held())
+    if _STATE["spell"] or "ev_charger" in skip or "ev_charger" in held:
+        return
+    st = _state(hass, dev.entity_id)
+    if st is None:
+        return
+    switch = _state(hass, extra.get("switch", ""))
+    amps = _num(st.state) or 0.0
+    on = switch is None or str(switch.state).lower() != "off"
+    charging = (power > 100) if power is not None else (on and amps > 0)
+    if switch is not None and not on:
+        charging = False
+    cfg = energy_devices._cfg
+    min_a = float(_num(cfg("energy_ev_min_a", 6.0)) or _num(extra.get("min_a")) or 6.0)
+    max_a = float(_num(cfg("energy_ev_max_a", 0.0)) or _num(extra.get("max_a")) or 16.0)
+    at_least = float(_num(cfg("energy_ev_at_least_kwh", 0.0)) or 0.0)
+    hours_left = _hours_until(hass, t, str(cfg("energy_ev_charge_by", "07:00") or "07:00"))
+    tariff = cheap = high = False
+    cheap_left = 0.0
+    if mode == "ev_cheap" and at_least > _STATE["ev_kwh"]:
+        from . import energy_outlook
+        tariff, cheap, high, cheap_left = _bands_view(
+            await energy_outlook.energy_outlook_status(hass), t, hours_left)
+    export, imp, _charge, pct, _solar = _flow_readings(flow)
+    want = decide_ev(EvView(
+        now=t, mode=mode, plugged=plugged, charging=charging, amps_now=amps,
+        draw_w=power or 0.0,
+        watts_per_amp=(power / amps) if power and amps else VOLTS,
+        min_a=min_a, max_a=max(max_a, min_a), at_least_kwh=at_least,
+        up_to_kwh=float(_num(cfg("energy_ev_up_to_kwh", 0.0)) or 0.0),
+        got_kwh=_STATE["ev_kwh"], export_w=export or 0.0, import_w=imp or 0.0,
+        battery_pct=pct, buffer_pct=_buffer_pct(), gate_w=_gate_w(),
+        battery_help=bool(cfg("energy_ev_battery_help", True)), day=day,
+        hours_left=hours_left, tariff=tariff, cheap_now=cheap, high_now=high,
+        cheap_hours_left=cheap_left, changed_ts=_STATE["ev_ts"]))
+    if want is None:
+        return
+    await energy_act.set_charger(hass, dev, want, agency)
+    if agency != "advisory" and (want.amps > 0) != charging:
+        _STATE["ev_ts"] = t
+
+
+def _battery_options() -> dict:
+    from . import energy_devices
+    return {m: str(energy_devices._cfg(f"energy_battery_option_{m}", "") or "")
+            for m in ("normal", "charge", "hold")}
+
+
+async def _battery_tick(hass, t: float, agency: str, flow: dict) -> None:
+    """The battery following the outlook's top up and hold."""
+    from datetime import datetime, timezone
+    from . import energy_act, energy_battery, energy_devices
+    eid = await energy_battery.find_select(hass)
+    mode = str(energy_devices._cfg("energy_battery_mode", "off") or "off")
+    if not eid:
+        _STATE["battery_now"] = "missing" if mode == "outlook" else "off"
+        return
+    if mode != "outlook":
+        _STATE.update(battery_plan=None, battery_now="off")
+        if eid in energy_act.held():
+            await energy_act.set_battery(hass, eid, "normal", _battery_options(),
+                                         "Follow the outlook was turned off", agency)
+        return
+    from . import energy_outlook
+    out = await energy_outlook.energy_outlook_status(hass)
+    now = datetime.fromtimestamp(t, timezone.utc)
+    stored = _num((flow.get("battery") or {}).get("stored_kwh"))
+    plan = energy_battery.plan_from_advice(_STATE["battery_plan"], out.get("advice") or [], now)
+    plan, (what, why) = energy_battery.step(plan, now, stored)
+    _STATE["battery_plan"] = plan
+    if _STATE["spell"] and what == energy_battery.CHARGE:
+        # Never add load while the peak is being eased.
+        what, why = energy_battery.NORMAL, "the house is over the peak"
+    _STATE["battery_now"] = what
+    await energy_act.set_battery(hass, eid, what, _battery_options(), why, agency)
+
+
+def battery_status(hass) -> dict:
+    """The battery for the Energy page: its mode, its select and what Nova
+    does now (off, missing, normal, charge, hold)."""
+    from . import energy_battery, energy_devices
+    return {"mode": str(energy_devices._cfg("energy_battery_mode", "off") or "off"),
+            "entity_id": energy_battery.last_found(), "now": _STATE["battery_now"]}
 
 
 async def _ask(hass, config: Optional[dict], wants: list) -> None:
@@ -357,7 +520,12 @@ async def energy_tick(hass, config: Optional[dict] = None, *, now: Optional[floa
             for w in wants:
                 if w.action == "restore":
                     _STATE["restored"][w.kind] = t
-        await _sun_tick(hass, found, t, agency, {w.kind for w in wants}, step)
+        from . import energy_flow
+        flow = await energy_flow.energy_flow_status(hass)
+        skip = {w.kind for w in wants}
+        await _sun_tick(hass, found, t, agency, skip, step, flow)
+        await _ev_tick(hass, found, t, agency, skip, flow, _is_day(hass))
+        await _battery_tick(hass, t, agency, flow)
     except Exception as exc:  # noqa: BLE001
         _LOGGER.debug("energy control tick failed: %s", exc)
 
@@ -414,7 +582,7 @@ def devices_status(hass) -> list[dict]:
     device)."""
     from . import energy_act, energy_devices
     held = {str(rec.get("kind") or "") for rec in energy_act.held().values()
-            if rec.get("why") != "sun"}
+            if not rec.get("why")}
     on_sun = {str(rec.get("kind") or "") for rec in energy_act.held().values()
               if rec.get("why") == "sun"}
     out = []
@@ -428,8 +596,10 @@ def devices_status(hass) -> list[dict]:
             now = "held"
         elif kind in on_sun:
             now = "sun_running"
-        elif mode == energy_devices.MODE_SUN:
+        elif mode in energy_devices.SUN_MODES:
             now = "sun_waiting"
+        elif mode in energy_devices.EV_MODES:
+            now = "ev_charging" if energy_act.charger_last() == "ev_charge" else "ev_waiting"
         else:
             now = "ready" if mode == energy_devices.MODE_PEAK else "off"
         out.append({"kind": kind, "entity_id": dev.entity_id, "source": dev.source,
@@ -445,19 +615,29 @@ async def set_device_mode(hass, kind: str, mode: str) -> bool:
         return False
     saved = energy_devices._cfg(energy_devices.MODES_KEY, {})
     modes = dict(saved) if isinstance(saved, dict) else {}
+    was = energy_devices.device_mode(kind)
     modes[kind] = mode
     nova_config.set(energy_devices.MODES_KEY, modes)
     if mode == energy_devices.MODE_OFF and any(
             rec.get("kind") == kind for rec in energy_act.held().values()):
         await energy_act._put_back(hass, kind)
+    if (kind == "ev_charger" and mode == energy_devices.MODE_OFF
+            and was in energy_devices.EV_MODES):
+        # Off stops a running charge once; after that Nova sends nothing.
+        from . import energy
+        from .energy_ev import EvWant
+        await energy_act.set_charger(
+            hass, energy_devices.find_devices(hass).get("ev_charger"),
+            EvWant(0.0, "the car charger was set to Off"), energy.effective_agency())
     return True
 
 
 def stop() -> None:
     """On unload or reload: forget what is in memory. The saved file stays,
     so the next setup puts back what Nova eased, as after a restart."""
-    from . import energy_act
+    from . import energy_act, energy_battery
     energy_act._reset()
+    energy_battery._FOUND["entity_id"] = ""
     _reset()
 
 

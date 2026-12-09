@@ -76,7 +76,7 @@ async def ws_energy(hass: HomeAssistant, connection: websocket_api.ActiveConnect
                     msg: dict) -> None:
     """The power picture with its advice and the energy devices, after
     setting how far Nova may go (advisory, opt_in or autonomous) or one
-    device's mode (off or peak) when asked to."""
+    device's mode (energy_devices.MODES_BY_KIND) when asked to."""
     try:
         from . import energy, energy_control, nova_config
         if msg["action"] == "set_device_mode":
@@ -98,6 +98,7 @@ async def ws_energy(hass: HomeAssistant, connection: websocket_api.ActiveConnect
             nova_log("ENERGY", f"agency → {level}")
         status = await hass.async_add_executor_job(energy.power_status, hass)
         status["devices"] = energy_control.devices_status(hass)
+        status["battery"] = energy_control.battery_status(hass)
         connection.send_result(msg["id"], status)
     except Exception as exc:
         connection.send_error(msg["id"], "energy_failed", _log_failure("ws_energy", exc))

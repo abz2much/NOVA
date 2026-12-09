@@ -73,3 +73,39 @@ def step(plan: Optional[dict], now: datetime, stored_kwh: Optional[float]
     if plan and what[0] == CHARGE and plan.get("from") is None and stored_kwh is not None:
         plan = {**plan, "from": stored_kwh}
     return plan, what
+
+
+_FOUND: dict = {"entity_id": ""}
+
+
+def last_found() -> str:
+    """The battery select the last look used ("" when none)."""
+    return _FOUND["entity_id"]
+
+
+async def find_select(hass) -> str:
+    """The battery's mode select: the picked one, else the one select with
+    "mode" in its id on the device of an Energy dashboard battery entity.
+    "" when there is none or more than one. Never raises."""
+    found = ""
+    try:
+        from . import energy_devices
+        picked = str(energy_devices._cfg("energy_battery_select_entity", "") or "")
+        if picked:
+            found = picked
+        else:
+            from .solar import _read_prefs
+            prefs = await _read_prefs(hass) or {}
+            ids = [s.get(k) for s in prefs.get("energy_sources") or [] if s.get("type") == "battery"
+                   for k in ("stat_soc", "stat_rate", "stat_energy_from", "stat_energy_to")]
+            ents, _devs = energy_devices._registries(hass)
+            devices = {energy_devices._device_id(ents, e) for e in ids if e}
+            devices.discard(None)
+            selects = sorted(e.entity_id for e in ents.entities.values()
+                             if e.entity_id.startswith("select.") and "mode" in e.entity_id
+                             and e.device_id in devices)
+            found = selects[0] if len(selects) == 1 else ""
+    except Exception:  # noqa: BLE001
+        found = ""
+    _FOUND["entity_id"] = found
+    return found

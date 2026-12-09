@@ -374,6 +374,11 @@ async def set_battery(hass, entity_id: str, move: str, options: dict, reason: st
     return lines
 
 
+def charger_last() -> Optional[str]:
+    """What the car's mode last did: ev_charge, ev_pause or None."""
+    return _EV["last"]
+
+
 async def set_charger(hass, device, want, agency: str) -> list[str]:
     """Set the car charger to ``want`` (an energy_ev.EvWant; 0 A pauses).
     A charger the peak has eased is left to the peak. A change under 1 A is

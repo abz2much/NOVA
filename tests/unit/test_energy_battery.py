@@ -46,3 +46,45 @@ def test_a_plan_is_kept_when_the_advice_is_gone(eb):
 
 def test_no_advice_means_normal(eb):
     assert eb.move(eb.plan_from_advice(None, [], T0), T0, stored_kwh=5.0)[0] == "normal"
+
+
+@pytest.fixture
+def battery_device(load, monkeypatch, fake_hass):
+    import sys
+    import types
+    ents, devs = {}, {}
+    er = sys.modules["homeassistant.helpers.entity_registry"]
+    dr = sys.modules["homeassistant.helpers.device_registry"]
+    monkeypatch.setattr(er, "async_get", lambda hass: types.SimpleNamespace(
+        entities=ents, async_get=lambda eid: ents.get(eid)))
+    monkeypatch.setattr(dr, "async_get", lambda hass: types.SimpleNamespace(
+        devices=devs, async_get=lambda did: devs.get(did)))
+
+    def entity(eid, did):
+        ents[eid] = types.SimpleNamespace(entity_id=eid, device_id=did, labels=set(), disabled_by=None)
+    entity("sensor.house_battery_level", "dev_bat")
+    entity("select.house_battery_mode", "dev_bat")
+    entity("select.house_battery_led", "dev_bat")
+    entity("select.other_mode", "dev_other")
+
+    async def _prefs(hass):
+        return {"energy_sources": [{"type": "battery", "stat_soc": "sensor.house_battery_level"}]}
+    monkeypatch.setattr(load("solar"), "_read_prefs", _prefs)
+    settings = {}
+    devices = load("energy_devices")
+    monkeypatch.setattr(devices, "_cfg", lambda key, default=None: settings.get(key, default))
+    return {"entity": entity, "settings": settings}
+
+
+async def test_the_battery_select_is_found_on_the_energy_dashboard_battery(eb, battery_device, fake_hass):
+    assert await eb.find_select(fake_hass) == "select.house_battery_mode"
+
+
+async def test_two_mode_selects_leave_it_to_the_owner(eb, battery_device, fake_hass):
+    battery_device["entity"]("select.house_battery_work_mode", "dev_bat")
+    assert await eb.find_select(fake_hass) == ""
+
+
+async def test_a_picked_battery_select_wins(eb, battery_device, fake_hass):
+    battery_device["settings"]["energy_battery_select_entity"] = "select.other_mode"
+    assert await eb.find_select(fake_hass) == "select.other_mode"
