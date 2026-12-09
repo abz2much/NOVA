@@ -14,8 +14,9 @@ The modes:
 - Now: the highest current.
 
 Up to stops every mode. When the battery may help, it does so above its
-Buffer once enough spare sun goes to the grid: the car then gets the
-highest current and the battery covers the rest. Minimum run and pause
+Buffer once the sun makes enough more than the house uses (without the
+car): the car then gets the highest current and the battery covers the
+rest. Otherwise what the battery gives is never counted as spare sun. Minimum run and pause
 times stop flicking; reaching Up to ends a charge at once.
 """
 from __future__ import annotations
@@ -56,6 +57,8 @@ class EvView:
     high_now: bool
     cheap_hours_left: float      # cheap band hours before Charge by
     changed_ts: float            # when Nova last started or paused it
+    discharge_w: float = 0.0     # what the battery gives now
+    surplus_w: float = 0.0       # solar less the house's use without the car
 
 
 @dataclass(frozen=True)
@@ -72,9 +75,10 @@ def _sun(v: EvView) -> tuple[float, str]:
     if not v.day:
         return 0.0, ""
     if (v.battery_help and v.battery_pct is not None and v.battery_pct >= v.buffer_pct
-            and v.export_w >= v.gate_w):
+            and v.surplus_w >= v.gate_w):
         return v.max_a, f"spare sun and the battery, above its {v.buffer_pct:g}% buffer"
-    spare = v.export_w - v.import_w + (v.draw_w if v.charging else 0.0)
+    # What the battery gives the house is not spare sun.
+    spare = v.export_w - v.import_w - v.discharge_w + (v.draw_w if v.charging else 0.0)
     amps = math.floor(spare / v.watts_per_amp) if v.watts_per_amp > 0 else 0.0
     if amps < v.min_a:
         return 0.0, ""
@@ -97,6 +101,9 @@ def _floor(v: EvView) -> tuple[float, str]:
             return 0.0, ""
         return _by_charge_by(v, owed), f"to reach At least ({v.at_least_kwh:g} kWh) by Charge by"
     if not v.tariff:
+        # Without price levels, no grid charge by day; the night makes Charge by.
+        if v.day:
+            return 0.0, ""
         return _by_charge_by(v, owed), f"to reach At least ({v.at_least_kwh:g} kWh) by Charge by"
     if v.cheap_now:
         return v.max_a, f"cheap hours, to reach At least ({v.at_least_kwh:g} kWh)"

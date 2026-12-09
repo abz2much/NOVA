@@ -40,7 +40,8 @@ def _reset() -> None:
     _STATE.clear()
     _STATE.update(spell="", asked=False, under_since=None, restoring=False, restored={},
                   ran={}, last_t=None, day=None, date=None, max_w={}, sun_ts={},
-                  ev_kwh=0.0, ev_plugged=None, ev_ts=0.0, ev_t=None, ev_day=None, battery_plan=None, battery_now="off")
+                  ev_kwh=0.0, ev_plugged=None, ev_ts=0.0, ev_t=None, ev_left=None, ev_wpa=None,
+                  ev_saved=0.0, battery_plan=None, battery_now="off")
 
 
 _reset()
@@ -200,6 +201,50 @@ def _flow_readings(flow: dict) -> tuple:
     bw = _num(bat.get("w"))
     charge = None if bw is None else (bw if bat.get("state") == "charging" else 0.0)
     return export, imp, charge, _num(bat.get("pct")), _num((flow.get("solar") or {}).get("w"))
+
+
+def _discharge_w(flow: dict) -> float:
+    """What the battery gives the house now, 0 without a reading."""
+    bat = flow.get("battery") or {}
+    bw = _num(bat.get("w"))
+    return bw if bw is not None and bat.get("state") == "discharging" else 0.0
+
+
+def _surplus_w(flow: dict, car_w: float) -> float:
+    """Solar less what the house uses without the car. The house reading,
+    or the balance of solar, grid and battery when there is none."""
+    export, imp, charge, _pct, solar = _flow_readings(flow)
+    if solar is None:
+        return 0.0
+    house = _num((flow.get("house") or {}).get("w"))
+    if house is None:
+        house = solar + (imp or 0.0) + _discharge_w(flow) - (export or 0.0) - (charge or 0.0)
+    return solar - max(house - car_w, 0.0)
+
+
+def _ev_path(hass) -> str:
+    return hass.config.path("nova", "energy_ev.json")
+
+
+async def _ev_save(hass) -> None:
+    """Keep the car's count (and what it draws per amp) over a restart."""
+    from . import energy_act
+    data = {"kwh": _STATE["ev_kwh"], "wpa": _STATE["ev_wpa"]}
+    try:
+        await hass.async_add_executor_job(energy_act._write, _ev_path(hass), data)
+        _STATE["ev_saved"] = _STATE["ev_kwh"]
+    except Exception as exc:  # noqa: BLE001
+        _LOGGER.warning("energy: could not save the car's count: %s", exc)
+
+
+async def _ev_load(hass) -> None:
+    from . import energy_act
+    try:
+        data = await hass.async_add_executor_job(energy_act._read, _ev_path(hass))
+    except Exception:  # noqa: BLE001
+        data = {}
+    _STATE["ev_kwh"] = _STATE["ev_saved"] = float(_num(data.get("kwh")) or 0.0)
+    _STATE["ev_wpa"] = _num(data.get("wpa"))
 
 
 def _cheap_now(out: dict, t: float) -> bool:
@@ -382,12 +427,17 @@ async def _ev_tick(hass, found: dict, t: float, agency: str, skip: set, flow: di
     if last is not None and t > last and power:
         _STATE["ev_kwh"] += power * (t - last) / 3.6e6
     _STATE["ev_t"] = t
+    cfg = energy_devices._cfg
+    hours_left = _hours_until(hass, t, str(cfg("energy_ev_charge_by", "07:00") or "07:00"))
     if plugged is False and _STATE["ev_plugged"]:
         _STATE["ev_kwh"] = 0.0
-    if plugged is None and day and _STATE.get("ev_day") is False:
-        _STATE["ev_kwh"] = 0.0      # no plugged-in sensor: a new count each sunrise
+    prev = _STATE.get("ev_left")
+    if plugged is None and prev is not None and hours_left > prev:
+        _STATE["ev_kwh"] = 0.0      # no plugged-in sensor: a new count at Charge by
     _STATE["ev_plugged"] = plugged
-    _STATE["ev_day"] = day
+    _STATE["ev_left"] = hours_left
+    if abs(_STATE["ev_kwh"] - _STATE["ev_saved"]) >= 0.05:
+        await _ev_save(hass)
     held = _held_by_kind(energy_act.held())
     if _STATE["spell"] or "ev_charger" in skip or "ev_charger" in held:
         return
@@ -400,11 +450,11 @@ async def _ev_tick(hass, found: dict, t: float, agency: str, skip: set, flow: di
     charging = (power > 100) if power is not None else (on and amps > 0)
     if switch is not None and not on:
         charging = False
-    cfg = energy_devices._cfg
+    if power and amps and power > 100:
+        _STATE["ev_wpa"] = power / amps    # measured: one phase or three
     min_a = float(_num(cfg("energy_ev_min_a", 6.0)) or _num(extra.get("min_a")) or 6.0)
     max_a = float(_num(cfg("energy_ev_max_a", 0.0)) or _num(extra.get("max_a")) or 16.0)
     at_least = float(_num(cfg("energy_ev_at_least_kwh", 0.0)) or 0.0)
-    hours_left = _hours_until(hass, t, str(cfg("energy_ev_charge_by", "07:00") or "07:00"))
     tariff = cheap = high = False
     cheap_left = 0.0
     if mode == "ev_cheap" and at_least > _STATE["ev_kwh"]:
@@ -415,12 +465,14 @@ async def _ev_tick(hass, found: dict, t: float, agency: str, skip: set, flow: di
     want = decide_ev(EvView(
         now=t, mode=mode, plugged=plugged, charging=charging, amps_now=amps,
         draw_w=power or 0.0,
-        watts_per_amp=(power / amps) if power and amps else VOLTS,
+        watts_per_amp=float(_STATE["ev_wpa"] or VOLTS),
         min_a=min_a, max_a=max(max_a, min_a), at_least_kwh=at_least,
         up_to_kwh=float(_num(cfg("energy_ev_up_to_kwh", 0.0)) or 0.0),
         got_kwh=_STATE["ev_kwh"], export_w=export or 0.0, import_w=imp or 0.0,
         battery_pct=pct, buffer_pct=_buffer_pct(), gate_w=_gate_w(),
         battery_help=bool(cfg("energy_ev_battery_help", True)), day=day,
+        discharge_w=_discharge_w(flow),
+        surplus_w=_surplus_w(flow, (power or 0.0) if charging else 0.0),
         hours_left=hours_left, tariff=tariff, cheap_now=cheap, high_now=high,
         cheap_hours_left=cheap_left, changed_ts=_STATE["ev_ts"]))
     if want is None:
@@ -458,9 +510,9 @@ async def _battery_tick(hass, t: float, agency: str, flow: dict) -> None:
     plan = energy_battery.plan_from_advice(_STATE["battery_plan"], out.get("advice") or [], now)
     plan, (what, why) = energy_battery.step(plan, now, stored)
     _STATE["battery_plan"] = plan
-    if _STATE["spell"] and what == energy_battery.CHARGE:
+    if _STATE["spell"] and what in (energy_battery.CHARGE, energy_battery.HOLD):
         # Never add load while the peak is being eased.
-        what, why = energy_battery.NORMAL, "the house is over the peak"
+        what, why = energy_battery.NORMAL, "the house is over the peak"   # the peak wins
     _STATE["battery_now"] = what
     await energy_act.set_battery(hass, eid, what, _battery_options(), why, agency)
 
@@ -648,6 +700,7 @@ async def async_start(hass) -> None:
     """After a restart: put back what was eased before, then let the tick run."""
     from . import energy_act
     _STATE["restoring"] = True
+    await _ev_load(hass)
     try:
         await energy_act.load_and_restore(hass)
     finally:

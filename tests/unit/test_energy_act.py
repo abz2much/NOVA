@@ -12,6 +12,9 @@ import pytest
 D = None  # energy_devices.Device, set by the fixture
 
 
+REAL_GATE: dict = {}
+
+
 @pytest.fixture
 def act(load, monkeypatch, tmp_path, fake_hass):
     global D
@@ -22,6 +25,7 @@ def act(load, monkeypatch, tmp_path, fake_hass):
     monkeypatch.setattr(mod, "_store_path", lambda hass: str(tmp_path / "energy_held.json"))
     mod._reset()
     policy = load("policy")
+    REAL_GATE["authorize_now"] = policy.authorize_now
     asked = []
 
     def _authorize_now(hass, req, live=True):
@@ -497,3 +501,28 @@ async def test_what_it_would_do_with_the_battery_is_said_again_the_next_day(act,
     assert await act.set_battery(fake_hass, *args) == []
     act.new_day()
     assert await act.set_battery(fake_hass, *args)
+
+
+async def test_a_pause_the_gate_refuses_is_not_said_as_paused(act, load, monkeypatch, fake_hass):
+    """The real gate refuses turning off a garage-named switch: the charger
+    is turned down to its lowest instead, and Activity says so once."""
+    monkeypatch.setattr(load("policy"), "authorize_now", REAL_GATE["authorize_now"])
+    act._EV["last"] = "ev_charge"
+    lines = await act.set_charger(fake_hass, _devices()["ev_charger"], _ev(load, 0.0, "no spare sun"),
+                                  "autonomous")
+    assert ("number", "set_value", {"entity_id": "number.garage_charger_current", "value": 6.0}) \
+        in fake_hass.service_calls
+    assert len(lines) == 1 and not lines[0].startswith("Paused") and "could not pause" in lines[0]
+    fake_hass.states.set("number.garage_charger_current", "6")
+    again = await act.set_charger(fake_hass, _devices()["ev_charger"], _ev(load, 0.0, "no spare sun"),
+                                  "autonomous")
+    assert again == []
+
+
+async def test_a_start_that_fails_is_not_said_as_charging(act, load, monkeypatch, fake_hass):
+    policy = load("policy")
+    monkeypatch.setattr(policy, "authorize_now", lambda hass, req, live=True:
+                        policy.AuthorityDecision(False, "refused", "", "high", req.source))
+    fake_hass.states.set("switch.garage_charger_enabled", "off")
+    lines = await act.set_charger(fake_hass, _devices()["ev_charger"], _ev(load, 10.0), "autonomous")
+    assert lines == [] and act._EV["last"] is None

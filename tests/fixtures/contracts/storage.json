@@ -117,6 +117,12 @@
     ],
     "tables": []
   },
+  "energy_control": {
+    "paths": [
+      "nova/energy_ev.json"
+    ],
+    "tables": []
+  },
   "followups": {
     "paths": [
       "nova/patterns.db"

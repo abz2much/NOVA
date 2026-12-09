@@ -220,17 +220,24 @@ The car charger has three more modes. Like every mode, it starts Off.
 | Mode | What Nova does |
 | --- | --- |
 | **Sun** | Charges on spare sun only. The current follows the spare sun, between the lowest and highest current; below the lowest it pauses. At night it waits, unless **At least** is set: then it charges to it from the grid, at the current that finishes by **Charge by**. |
-| **Sun + cheap hours** | Spare sun by day, as Sun. **At least** comes from the grid in your tariff's cheap hours before **Charge by**. If those are too short for it, Nova charges at the lowest current now. Without a price that changes by time of day, it charges at the current that finishes by Charge by. |
+| **Sun + cheap hours** | Spare sun by day, as Sun. **At least** comes from the grid in your tariff's cheap hours before **Charge by**. If those are too short for it, Nova charges at the lowest current now. Without a price that changes by time of day, it charges at night, at the current that finishes by Charge by. |
 | **Now** | Full speed until **Up to**, or until the car is unplugged or you change the mode. |
 
 - **At least** and **Up to** are kWh this time the car is plugged in (0
   means none and no limit). Nova counts them from the charger's power
-  reading. They start again at zero when the plugged-in sensor goes off, or
-  at sunrise on a charger without one. Up to stops every mode.
+  reading, and keep the count over a restart. They start again at zero when
+  the plugged-in sensor goes off, or at Charge by on a charger without one.
+  Up to stops every mode.
 - **Battery may help the car** (on by default): in Sun and Sun + cheap
-  hours, above **Battery helps only above** (50%) and once at least 1200 W of
-  spare sun goes to the grid, Nova charges at the highest current and the
-  battery covers the rest. Nova sends the battery nothing for this.
+  hours, above **Battery helps only above** (50%) and while the sun makes at
+  least 1200 W more than the house uses without the car, Nova charges at the
+  highest current and the battery covers the rest. Nova sends the battery
+  nothing for this. Otherwise what the battery gives is never counted as
+  spare sun, so the car never runs the battery down.
+- Nova learns what the charger draws per amp (one phase or three) while it
+  charges, and uses that to decide when to start again.
+- If the safety check refuses to turn the charger's switch off, Nova turns
+  it down to its lowest current instead and says so once.
 - Nova starts or pauses the charger at most once every 5 minutes. A change
   under 1 A is not sent.
 - Setting the charger to **Off** pauses a running charge once. After that
@@ -250,8 +257,8 @@ carries out the Outlook's two battery moves:
 - **Hold the battery for the expensive hours**: the battery keeps its charge
   until they start.
 
-The rest of the time the battery is in its normal mode. It never charges
-from the grid during a peak.
+The rest of the time the battery is in its normal mode. During a peak it
+neither charges from the grid nor holds its charge: the peak wins.
 
 Nova sets the battery through its mode select. **Battery mode control** is
 found when one select with "mode" in its name sits on the device of the

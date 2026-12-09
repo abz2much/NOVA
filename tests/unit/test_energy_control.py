@@ -23,6 +23,7 @@ def ctl(load, monkeypatch, tmp_path, fake_hass):
     policy = load("policy")
     monkeypatch.setattr(act, "nova_log", lambda cat, msg: None)
     monkeypatch.setattr(act, "_store_path", lambda hass: str(tmp_path / "held.json"))
+    monkeypatch.setattr(mod, "_ev_path", lambda hass: str(tmp_path / "ev.json"))
     monkeypatch.setattr(policy, "authorize_now", lambda hass, req, live=True:
                         policy.AuthorityDecision(True, "not_required", "", "low", req.source))
     act._reset()
@@ -491,6 +492,13 @@ async def test_the_battery_does_not_charge_from_the_grid_during_a_peak(ctl, batt
     assert _calls(fake_hass, "select") == []
 
 
+async def test_the_battery_does_not_hold_its_charge_during_a_peak(ctl, battery, fake_hass):
+    battery["advice"].append({"kind": "battery_hold", "when": battery["hold_until"], "kwh": 3.0})
+    ctl._test["house"]["w"] = 11500.0
+    await ctl.energy_tick(fake_hass, {}, now=NOW)
+    assert _calls(fake_hass, "select") == []
+
+
 async def test_a_battery_off_by_default_is_never_touched(ctl, battery, fake_hass):
     battery["settings"]["energy_battery_mode"] = "off"
     battery["advice"].append({"kind": "battery_hold", "when": battery["hold_until"], "kwh": 3.0})
@@ -498,12 +506,43 @@ async def test_a_battery_off_by_default_is_never_touched(ctl, battery, fake_hass
     assert _calls(fake_hass, "select") == []
 
 
-async def test_without_a_plugged_in_sensor_the_count_starts_again_at_sunrise(ctl, car, fake_hass):
+async def test_the_count_rolls_over_at_the_charge_by_time(ctl, car, fake_hass, load, monkeypatch):
+    from datetime import timezone
+    monkeypatch.setattr(load("energy_outlook"), "_tz", lambda hass: timezone.utc)
+    car["settings"]["energy_ev_charge_by"] = "14:00"     # NOW is 13:53 UTC
     fake_hass.states.remove("binary_sensor.ev_plug")
-    ctl._STATE["ev_kwh"] = 5.0
-    fake_hass.states.set("sun.sun", "below_horizon")
     await ctl.energy_tick(fake_hass, {}, now=NOW)
+    ctl._STATE["ev_kwh"] = 5.0
+    await ctl.energy_tick(fake_hass, {}, now=NOW + 300)
     assert ctl._STATE["ev_kwh"] == 5.0
-    fake_hass.states.set("sun.sun", "above_horizon")
-    await ctl.energy_tick(fake_hass, {}, now=NOW + 30)
+    await ctl.energy_tick(fake_hass, {}, now=NOW + 900)
     assert ctl._STATE["ev_kwh"] == 0.0
+
+
+async def test_the_count_is_kept_over_a_restart(ctl, car, fake_hass):
+    await ctl.energy_tick(fake_hass, {}, now=NOW)
+    fake_hass.states.set("sensor.ev_power", "2300")
+    await ctl.energy_tick(fake_hass, {}, now=NOW + 1800)
+    got = ctl._STATE["ev_kwh"]
+    assert got > 1.0
+    ctl.stop()
+    await ctl.async_start(fake_hass)
+    assert ctl._STATE["ev_kwh"] == pytest.approx(got)
+
+
+async def test_a_paused_three_phase_charger_uses_its_measured_draw_per_amp(ctl, car, fake_hass):
+    ctl._STATE["ev_wpa"] = 690.0
+    await ctl.energy_tick(fake_hass, {}, now=NOW)
+    assert ("switch", "turn_on", {"entity_id": "switch.ev_enabled"}) not in fake_hass.service_calls
+
+
+async def test_the_battery_covering_the_car_lowers_it(ctl, car, fake_hass):
+    fake_hass.states.set("switch.ev_enabled", "on")
+    fake_hass.states.set("number.ev_current", "10")
+    fake_hass.states.set("sensor.ev_power", "2300")
+    car["flow"]["grid"] = {"w": 0, "state": "idle"}
+    car["flow"]["battery"] = {"w": 2300, "state": "discharging", "pct": 70}
+    car["settings"]["energy_ev_battery_help"] = False
+    ctl._STATE["ev_ts"] = NOW - 900
+    await ctl.energy_tick(fake_hass, {}, now=NOW)
+    assert ("switch", "turn_off", {"entity_id": "switch.ev_enabled"}) in fake_hass.service_calls

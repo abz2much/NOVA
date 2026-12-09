@@ -17,7 +17,7 @@ def _view(ev, **kw):
                 export_w=0.0, import_w=0.0, battery_pct=None, buffer_pct=50.0,
                 gate_w=1200.0, battery_help=False, day=True, hours_left=10.0,
                 tariff=False, cheap_now=False, high_now=False, cheap_hours_left=0.0,
-                changed_ts=0.0)
+                changed_ts=0.0, discharge_w=0.0, surplus_w=0.0)
     base.update(kw)
     return ev.EvView(**base)
 
@@ -103,10 +103,10 @@ def test_cheap_by_day_takes_the_sun_when_it_gives_more(ev):
 
 
 def test_the_battery_helps_above_its_buffer_once_the_sun_gate_is_met(ev):
-    helped = ev.decide_ev(_view(ev, export_w=1300.0, battery_help=True, battery_pct=70.0))
+    helped = ev.decide_ev(_view(ev, surplus_w=1300.0, battery_help=True, battery_pct=70.0))
     assert helped.amps == 16.0 and "battery" in helped.reason
-    for kw in ({"battery_pct": 40.0}, {"export_w": 1000.0}, {"battery_help": False}):
-        args = dict(export_w=1300.0, battery_help=True, battery_pct=70.0)
+    for kw in ({"battery_pct": 40.0}, {"surplus_w": 1000.0}, {"battery_help": False}):
+        args = dict(surplus_w=1300.0, battery_help=True, battery_pct=70.0)
         args.update(kw)
         assert ev.decide_ev(_view(ev, **args)).amps == 0.0, kw
 
@@ -130,3 +130,21 @@ def test_buying_from_the_grid_lowers_the_current(ev):
     view = _view(ev, charging=True, amps_now=10.0, draw_w=2300.0, import_w=460.0,
                  changed_ts=NOW - 900)
     assert ev.decide_ev(view).amps == 8.0
+
+
+def test_the_battery_covering_the_car_is_not_spare_sun(ev):
+    view = _view(ev, charging=True, amps_now=10.0, draw_w=2300.0, discharge_w=2300.0,
+                 changed_ts=NOW - 900)
+    assert ev.decide_ev(view).amps == 0.0
+
+
+def test_with_help_the_gate_is_the_sun_over_the_house_not_the_export(ev):
+    running = dict(charging=True, amps_now=16.0, draw_w=3680.0, discharge_w=1500.0,
+                   battery_help=True, changed_ts=NOW - 900, surplus_w=2000.0)
+    assert ev.decide_ev(_view(ev, battery_pct=70.0, **running)).amps == 16.0
+    assert ev.decide_ev(_view(ev, battery_pct=45.0, **running)).amps < 16.0
+
+
+def test_without_a_tariff_at_least_is_not_bought_by_day(ev):
+    want = ev.decide_ev(_view(ev, mode="ev_cheap", day=True, at_least_kwh=10.0, hours_left=20.0))
+    assert want.amps == 0.0

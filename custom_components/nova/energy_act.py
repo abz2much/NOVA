@@ -411,26 +411,34 @@ async def set_charger(hass, device, want, agency: str) -> list[str]:
         amps_now = _num(st.state)
         min_a = _num(extra.get("min_a"))
         note = ""
+        head = (f"Charging the car at {_amps(want.amps)}" if want.amps > 0
+                else "Paused the car charger")
+        low = 0.0 if min_a == 0 else float(min_a or 6.0)
+
+        async def to_low() -> bool:
+            if amps_now is not None and abs(amps_now - low) < 1:
+                return True
+            return await _send(hass, ["number", "set_value", {"entity_id": eid, "value": low}], what)
+
+        ok = True
         if want.amps > 0:
             if sw is not None and str(sw.state).lower() == "off":
-                await _send(hass, ["switch", "turn_on", {"entity_id": switch}], what)
-            if amps_now is None or abs(amps_now - want.amps) >= 1:
-                await _send(hass, ["number", "set_value", {"entity_id": eid, "value": want.amps}], what)
+                ok = await _send(hass, ["switch", "turn_on", {"entity_id": switch}], what)
+            if ok and (amps_now is None or abs(amps_now - want.amps) >= 1):
+                ok = await _send(hass, ["number", "set_value", {"entity_id": eid, "value": want.amps}], what)
         elif sw is not None:
-            if str(sw.state).lower() != "off":
-                await _send(hass, ["switch", "turn_off", {"entity_id": switch}], what)
-        elif min_a == 0:
-            if amps_now != 0:
-                await _send(hass, ["number", "set_value", {"entity_id": eid, "value": 0.0}], what)
+            if str(sw.state).lower() != "off" and not await _send(
+                    hass, ["switch", "turn_off", {"entity_id": switch}], what):
+                # The gate refused the switch: turn it down instead.
+                ok = await to_low()
+                head = f"Turned the car charger down to {_amps(low)}"
+                note = " It could not pause: the safety check refused its switch."
         else:
-            low = float(min_a or 6.0)
-            if amps_now is None or abs(amps_now - low) >= 1:
-                await _send(hass, ["number", "set_value", {"entity_id": eid, "value": low}], what)
-            note = f" It has no on/off switch, so it is set to its lowest, {_amps(low)}."
-        if _EV["last"] != action:
+            ok = await to_low()
+            if min_a != 0:
+                note = f" It has no on/off switch, so it is set to its lowest, {_amps(low)}."
+        if ok and _EV["last"] != action:
             _EV["last"] = action
-            head = (f"Charging the car at {_amps(want.amps)}" if want.amps > 0
-                    else "Paused the car charger")
             lines.append(_say(f"{head}: {want.reason}.{note}"))
     except Exception as exc:  # noqa: BLE001
         _LOGGER.warning("energy: setting the car charger failed: %s", exc)
