@@ -109,7 +109,7 @@
           <div class="panel-head">
             <div class="panel-title">Energy Management</div>
           </div>
-          <div class="stub-body">Whole-home power and the peak. Pick how much Nova may do with your energy devices at the peak: tell you, ask you first, or do it.</div>
+          <div class="stub-body">Whole-home power and the peak.</div>
           <div class="cfg-row"><button class="mode-chip" id="energyRefresh">⟳ Refresh</button></div>
           <div id="energyStatusBody"><div class="stub-body">Loading…</div></div>
           <div class="cfg-row">
@@ -130,15 +130,15 @@
           <div class="panel-head">
             <div class="panel-title">Energy devices</div>
           </div>
-          <div class="stub-body">Nova can ease these when the house goes over the peak. Each one starts Off: choose Peak only to let Nova use it. Household appliances are never touched.</div>
+          <div class="stub-body">Devices Nova may ease at the peak. All start Off. Household appliances are never touched.</div>
           <div id="energyDevices"><div class="stub-body">Loading…</div></div>
         </div>
 
         <div class="panel">
           <div class="panel-head">
-            <div class="panel-title">Spare sun priority</div>
+            <div class="panel-title">Solar priority</div>
           </div>
-          <div class="stub-body">When there is spare sun, Nova gives it out from the top of this list. Only devices set to Run on spare sun take part.</div>
+          <div class="stub-body">Order solar is shared in. Only devices on Solar take part.</div>
           <div id="energySunOrder"><div class="stub-body">Loading…</div></div>
         </div>
 
@@ -146,7 +146,7 @@
           <div class="panel-head">
             <div class="panel-title">Home battery</div>
           </div>
-          <div class="stub-body">Follow the outlook: Nova charges the battery from the grid in the cheap window before a dull day, and holds it for the expensive hours. It starts Off.</div>
+          <div class="stub-body">Forecast: grid charge before a dull day, hold for expensive hours. Off by default.</div>
           <div id="energyBattery"><div class="stub-body">Loading…</div></div>
         </div>
     `;
@@ -244,7 +244,7 @@
       ? `<span class="diag-off">NO METER</span>`
       : `<span class="${e.over_peak ? "diag-warn" : "diag-ok"}">${e.over_peak ? this._tHtml("{kw} kW · OVER PEAK", { kw: e.kw }) : `${e.kw} kW`}</span>`;
     // Fixed labels, so each one is a whole string the translations can match.
-    const agencyLabels = { advisory: "Tell me only", opt_in: "Ask first", autonomous: "Do it" };
+    const agencyLabels = { advisory: "Advisory", opt_in: "Opt-in", autonomous: "Autonomous" };
     const agencyChips = Object.keys(agencyLabels).map(a =>
       `<button class="mode-chip ${a === e.configured_agency ? "mode-chip-on" : ""}" data-agency="${a}">${agencyLabels[a]}</button>`).join("");
     const advice = (e.advice || []).map(a => `<div class="stub-body">${this._esc(a)}</div>`).join("");
@@ -278,7 +278,7 @@
   }
 
   _energyDeviceNow(d) {
-    if (d.now === "refused") return `<div class="stub-body diag-warn">${this._tHtml("Refused: it shares a device with a camera, alarm, lock or siren.")}</div>`;
+    if (d.now === "refused") return `<div class="stub-body diag-warn">${this._tHtml("Refused: security device")}</div>`;
     if (d.now === "missing") {
       return `<div class="stub-body">${d.reason === "several fit: pick one"
         ? this._tHtml("Several fit, so Nova won't guess. Pick one above.")
@@ -289,13 +289,13 @@
       ? this._tHtml("In use: {entity} (picked)", { entity })
       : this._tHtml("In use: {entity} (found)", { entity });
     const now = {
-      held: this._tHtml("Eased by Nova until the peak passes."),
-      sun_running: this._tHtml("Running on spare sun."),
-      sun_waiting: this._tHtml("Run on spare sun: Nova starts it when the spare sun covers what it draws."),
-      ev_charging: this._tHtml("Charging the car for its mode."),
-      ev_waiting: this._tHtml("Waiting: Nova charges the car when its mode says so."),
-      ready: this._tHtml("Peak only: Nova eases it when the house goes over the peak."),
-      off: this._tHtml("Off: Nova never touches it."),
+      held: this._tHtml("Eased"),
+      sun_running: this._tHtml("Running (solar)"),
+      sun_waiting: this._tHtml("Waiting for solar"),
+      ev_charging: this._tHtml("Charging"),
+      ev_waiting: this._tHtml("Waiting"),
+      ready: this._tHtml("Peak"),
+      off: this._tHtml("Off"),
     }[d.now] || "";
     return `<div class="stub-body">${using}</div><div class="stub-body">${now}</div>`;
   }
@@ -310,9 +310,9 @@
       const key = keys[d.kind];
       const saved = cfg[key] || "";
       const sunKind = d.kind === "hot_water" || d.kind === "heat_pump";
-      const modes = [["off", "Off"], ["peak", "Peak only"]].concat(sunKind
-        ? [["sun", "Run on spare sun"], ["sun_battery", "Run on spare sun, battery may help"]]
-        : [["ev_sun", "Sun"], ["ev_cheap", "Sun + cheap hours"], ["ev_now", "Now"]]);
+      const modes = [["off", "Off"], ["peak", "Peak"]].concat(sunKind
+        ? [["sun", "Solar"], ["sun_battery", "Solar + battery"]]
+        : [["ev_sun", "Solar"], ["ev_cheap", "Solar + off-peak"], ["ev_now", "Fast"]]);
       const chips = modes.map(([mode, label]) =>
         `<button class="mode-chip ${d.mode === mode ? "mode-chip-on" : ""}" data-device-kind="${d.kind}" data-device-mode="${mode}">${label}</button>`).join("");
       const num = (label, k, fallback, min, max, step) => `
@@ -333,33 +333,33 @@
             <select class="cfg-field" data-cfg-key="${k}">${this._optSelect(options, cfg[k] || options[0][0])}</select>
           </div>`;
       const sunRows = !sunKind ? "" : (d.kind === "hot_water"
-        ? num("Sun target (°C)", "energy_hot_water_sun_c", 60, 40, 75, 1)
-        : num("Sun ceiling (°C)", "energy_heat_pump_sun_max_c", 23, 16, 28, 0.5))
-        + num("Run at least (hours a day)", `energy_${d.kind}_run_min_h`, 0, 0, 24, 0.5)
-        + num("Run at most (hours a day, 0 for no limit)", `energy_${d.kind}_run_max_h`, 0, 0, 24, 0.5)
-        + sel("Finish overnight from", `energy_${d.kind}_overnight`,
-          [["off", this._tx("Off")], ["cheap", this._tx("Cheap hours")], ["battery", this._tx("Battery")]]);
+        ? num("Solar target (°C)", "energy_hot_water_sun_c", 60, 40, 75, 1)
+        : num("Solar max (°C)", "energy_heat_pump_sun_max_c", 23, 16, 28, 0.5))
+        + num("Min runtime (h/day)", `energy_${d.kind}_run_min_h`, 0, 0, 24, 0.5)
+        + num("Max runtime (h/day)", `energy_${d.kind}_run_max_h`, 0, 0, 24, 0.5)
+        + sel("Overnight top-up", `energy_${d.kind}_overnight`,
+          [["off", this._tx("Off")], ["cheap", this._tx("Off-peak")], ["battery", this._tx("Battery")]]);
       const helpOn = cfg.energy_ev_battery_help !== false && cfg.energy_ev_battery_help !== "false";
       const carRows = `
           <div class="cfg-row">
-            <label>Charge by</label>
+            <label>Ready by</label>
             <input class="cfg-field" type="time" data-cfg-key="energy_ev_charge_by" value="${this._esc(String(cfg.energy_ev_charge_by || "07:00"))}">
           </div>
           <div class="cfg-row">
-            <label>Battery may help the car</label>
+            <label>Battery assist</label>
             <button class="toggle-btn ${helpOn ? "on" : "off"}" data-cfg-key="energy_ev_battery_help" data-cfg-val="${helpOn ? "false" : "true"}">${helpOn ? "ON" : "OFF"}</button>
           </div>`;
       const coldRow = {
         ev_charger: pick("On/off switch", "energy_ev_switch_entity", "ev_switch")
           + pick("Plugged-in sensor", "energy_ev_plugged_entity", "ev_plugged")
-          + num("At least (kWh this plug-in, 0 for none)", "energy_ev_at_least_kwh", 0, 0, 200, 1)
-          + num("Up to (kWh this plug-in, 0 for no limit)", "energy_ev_up_to_kwh", 0, 0, 200, 1)
+          + num("Minimum charge (kWh)", "energy_ev_at_least_kwh", 0, 0, 200, 1)
+          + num("Maximum charge (kWh)", "energy_ev_up_to_kwh", 0, 0, 200, 1)
           + carRows
-          + num("Lowest current (A)", "energy_ev_min_a", 6, 0, 16, 1)
-          + num("Highest current (A, 0 for the charger's own)", "energy_ev_max_a", 0, 0, 80, 1),
-        hot_water: num("Never colder than (°C)", "energy_hot_water_min_c", 48, 30, 75, 1),
-        heat_pump: num("Lower by (°C)", "energy_heat_pump_step_c", 2, 0.5, 5, 0.5)
-          + num("Never lower than (°C)", "energy_heat_pump_floor_c", 16, 10, 25, 0.5),
+          + num("Min current (A)", "energy_ev_min_a", 6, 0, 16, 1)
+          + num("Max current (A)", "energy_ev_max_a", 0, 0, 80, 1),
+        hot_water: num("Min temperature (°C)", "energy_hot_water_min_c", 48, 30, 75, 1),
+        heat_pump: num("Setback (°C)", "energy_heat_pump_step_c", 2, 0.5, 5, 0.5)
+          + num("Min setpoint (°C)", "energy_heat_pump_floor_c", 16, 10, 25, 0.5),
       }[d.kind] || "";
       return `
         <div class="energy-device" data-device-kind="${d.kind}">
@@ -404,20 +404,20 @@
     }).join("");
     return `${rows}
         <div class="cfg-row">
-          <label>Battery helps only above (%)</label>
+          <label>Battery reserve (%)</label>
           <input class="cfg-field cfg-num" type="number" data-cfg-key="energy_battery_buffer_pct" min="0" max="100" step="5" value="${this._esc(String(cfg.energy_battery_buffer_pct ?? 50))}">
         </div>
         <div class="cfg-row">
-          <label>Spare sun before the battery helps (W)</label>
+          <label>Battery assist threshold (W)</label>
           <input class="cfg-field cfg-num" type="number" data-cfg-key="energy_battery_help_gate_w" min="0" max="10000" step="100" value="${this._esc(String(cfg.energy_battery_help_gate_w ?? 1200))}">
         </div>
         <div class="cfg-row">
-          <label>Battery fills first below (%)</label>
+          <label>Battery priority below (%)</label>
           <input class="cfg-field cfg-num" type="number" data-cfg-key="energy_battery_floor_pct" min="0" max="100" step="5" value="${this._esc(String(cfg.energy_battery_floor_pct ?? 30))}">
         </div>`;
   }
 
-  // The home battery: Off or Follow the outlook, its mode select (found or
+  // The home battery: Off or Forecast, its mode select (found or
   // picked) and which of its options means Normal, Charge from the grid
   // and Hold. Every setting is on the page.
   _homeBatteryHtml() {
@@ -425,7 +425,7 @@
     const b = (this._energy || {}).battery || {};
     const states = this._hass?.states || {};
     const mode = cfg.energy_battery_mode || b.mode || "off";
-    const chips = [["off", "Off"], ["outlook", "Follow the outlook"]].map(([m, label]) =>
+    const chips = [["off", "Off"], ["outlook", "Forecast"]].map(([m, label]) =>
       `<button class="mode-chip ${mode === m ? "mode-chip-on" : ""}" data-battery-mode="${m}">${label}</button>`).join("");
     const picked = cfg.energy_battery_select_entity || "";
     const selects = Object.keys(states).filter(e => e.startsWith("select.")).sort()
@@ -444,11 +444,11 @@
         </div>`;
     };
     const now = {
-      off: this._tHtml("Off: Nova never touches the battery."),
+      off: this._tHtml("Off"),
       missing: this._tHtml("No battery mode select found. Pick one above."),
-      normal: this._tHtml("Following the outlook: nothing planned now."),
-      charge: this._tHtml("Charging from the grid in the cheap window."),
-      hold: this._tHtml("Holding the charge for the expensive hours."),
+      normal: this._tHtml("Idle"),
+      charge: this._tHtml("Grid charging"),
+      hold: this._tHtml("Holding"),
     }[b.now] || "";
     const found = using ? `<div class="stub-body">${picked
       ? this._tHtml("In use: {entity} (picked)", { entity: this._esc(using) })
@@ -460,9 +460,9 @@
           <select class="cfg-field" data-cfg-key="energy_battery_select_entity">${this._optSelect([["", this._tx("Find it for me")]].concat(selects), picked)}</select>
         </div>
         ${found}
-        ${opt("Normal option", "energy_battery_option_normal")}
-        ${opt("Charge from the grid option", "energy_battery_option_charge")}
-        ${opt("Hold option", "energy_battery_option_hold")}
+        ${opt("Normal", "energy_battery_option_normal")}
+        ${opt("Grid charge", "energy_battery_option_charge")}
+        ${opt("Hold", "energy_battery_option_hold")}
         <div class="stub-body">${now}</div>`;
   }
 

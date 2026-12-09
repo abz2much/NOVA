@@ -739,3 +739,9 @@ def test_a_failed_learned_read_is_not_kept(eo, stubbed, monkeypatch):
     stubbed["stats_error"] = False
     out = asyncio.run(eo.energy_outlook_status(_Hass()))
     assert out["error"] is False and out["status"] == "ok"
+
+
+def test_advice_titles_are_short_names(eo):
+    src = open(eo.__file__).read()
+    for title in ("Cheap window top up", "Battery hold", "High usage"):
+        assert f'"title": "{title}"' in src

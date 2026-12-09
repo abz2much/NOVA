@@ -2,7 +2,7 @@
  * frontend/src/. Edit the sources there, then run the build. */
 /*
  * Nova Command Center Panel.
- * v9.7.0
+ * v9.7.1
  *
  * Started life as "Command Center" — a genuinely separate implementation
  * from the original Classic UI, built with full creative freedom over
@@ -83,7 +83,7 @@ class NovaPanel extends HTMLElement {
   connectedCallback() {
     if (!window.__novaBannerLogged) {
       window.__novaBannerLogged = true;
-      console.log("%c Nova Panel %c v9.7.0 ",
+      console.log("%c Nova Panel %c v9.7.1 ",
         "color: #f4b860; background: #1e0d06; padding: 2px 6px;",   // colour-ok: the browser console banner, not the panel
         "color: #e2542f; background: #050403; padding: 2px 6px;");   // colour-ok: the browser console banner, not the panel
     }
@@ -451,7 +451,7 @@ class NovaPanel extends HTMLElement {
             <canvas class="core" id="core" aria-hidden="true"></canvas>
             <div class="hero-copy">
               <div class="hero-word" id="heroWord"><span id="heroWordText"></span><span class="hero-caret" aria-hidden="true"></span></div>
-              <div class="state-line" id="stateLine">Watching over the house.</div>
+              <div class="state-line" id="stateLine">All clear</div>
               <div class="state-sub" id="stateSub">—</div>
               <div class="hero-latest" id="heroLatest" aria-live="polite"></div>
             </div>
@@ -814,7 +814,7 @@ class NovaPanel extends HTMLElement {
           <div class="stub-body">Everything waiting for your yes: automation suggestions, facts Nova wants to remember, and links between things. Nothing here is used until you say so.</div>
           <div class="mode-grid" id="needsFilters"></div>
         </div>`
-      + `<div class="panel" id="needsEmpty" hidden><div class="stub-body">Nothing needs you right now.</div></div>`
+      + `<div class="panel" id="needsEmpty" hidden><div class="stub-body">All clear</div></div>`
       + `<div class="needs-kind" data-needs-kind="suggestions" id="needsSuggestions">${this._htmlLearnedOpportunities()}</div>`
       + `<div class="needs-kind" data-needs-kind="facts">${this._htmlPendingFacts()}</div>`
       + `<div class="needs-kind" data-needs-kind="links">${this._htmlPendingRelations()}</div>`
@@ -1616,7 +1616,7 @@ class NovaPanel extends HTMLElement {
     const container = this.shadowRoot?.getElementById("newLogEntries");
     if (!container) return;
     if (!entries || !entries.length) {
-      this._setHtml(container, `<div class="stub-body">No entries yet. Talk to Nova to generate log entries.</div>`);
+      this._setHtml(container, `<div class="stub-body">No entries yet</div>`);
       return;
     }
     const cc = NovaPanel.LOG_CATEGORIES;
@@ -1884,7 +1884,7 @@ class NovaPanel extends HTMLElement {
     const groups = state.groups || {}, people = Object.keys(groups).sort();
     if (!people.length) {
       this._setHtml(box, this._personRoutinesLoaded
-        ? `<div class="stub-body">Nothing person-specific learned yet — Nova needs a few weeks of sole-occupant data before routines are confidently individual.</div>`
+        ? `<div class="stub-body">No personal routines yet</div>`
         : `<div class="stub-body">Loading…</div>`);
       return;
     }
@@ -1933,7 +1933,7 @@ class NovaPanel extends HTMLElement {
     }
     if (!facts.length) {
       this._setHtml(box, this._knowledgeLoaded
-        ? `<div class="stub-body">Nothing yet. Say "remember that…" to Nova, or teach it above.</div>`
+        ? `<div class="stub-body">No memories yet</div>`
         : `<div class="stub-body">Loading…</div>`);
       return;
     }
@@ -2245,7 +2245,7 @@ class NovaPanel extends HTMLElement {
         <div class="toggle-desc">${this._esc(camName)} · ${this._esc(taken)}</div>
       </div>`);
     } else {
-      parts.push(`<div class="stub-body">No intrusion snapshots captured. This stays empty unless Nova confirms an intruder on camera.</div>`);
+      parts.push(`<div class="stub-body">No intrusion snapshots</div>`);
     }
     const falseAlarms = s.false_alarms_24h;
     if (falseAlarms) {
@@ -2257,7 +2257,7 @@ class NovaPanel extends HTMLElement {
     const vision = this._liveData?.config?.intrusion_vision_confirm !== false;
     parts.push(`
       <div class="cfg-row">
-        <label>Auto-escalate if no response after</label>
+        <label>Escalation timeout</label>
         <select class="cfg-field" data-cfg-key="intrusion_response_timeout">${this._optSelect(waits, String(this._intrTimeout || 120))}</select>
       </div>
       <div class="cfg-row">
@@ -2317,7 +2317,7 @@ class NovaPanel extends HTMLElement {
     const events = (res && res.events) || [];
     // Only events still waiting for a label come back: a labelled or
     // called-off one is handled, so it is not shown.
-    if (!events.length) return `<div class="stub-body">${this._tHtml("ALL QUIET · NOTHING NEEDS YOU RIGHT NOW")}</div>`;
+    if (!events.length) return `<div class="stub-body">${this._tHtml("ALL CLEAR")}</div>`;
     const quiet = ((res.learning || {}).damped_patterns || []).length;
     const head = quiet
       ? `<div class="stub-body">${this._tHtml(quiet === 1 ? "Nova has learned {count} benign pattern — low-confidence alerts for these stay quiet." : "Nova has learned {count} benign patterns — low-confidence alerts for these stay quiet.", { count: quiet })}</div>`
@@ -2747,7 +2747,7 @@ class NovaPanel extends HTMLElement {
     if (!faces.length) {
       this._setHtml(body, src.configured === false
         ? `<div class="stub-body">No face recognition source found. Set up Frigate face recognition or Double Take, and make sure Home Assistant has MQTT. Recent faces appear here once one of them names someone.</div>`
-        : `<div class="stub-body">No faces seen recently. Names appear here when Frigate or Double Take recognises someone.</div>`);
+        : `<div class="stub-body">No faces seen recently</div>`);
     } else {
       this._setHtml(body, faces.map(r => `
         <div class="feed-row face-row">
@@ -2928,7 +2928,7 @@ class NovaPanel extends HTMLElement {
           <div class="panel-head">
             <div class="panel-title">Energy Management</div>
           </div>
-          <div class="stub-body">Whole-home power and the peak. Pick how much Nova may do with your energy devices at the peak: tell you, ask you first, or do it.</div>
+          <div class="stub-body">Whole-home power and the peak.</div>
           <div class="cfg-row"><button class="mode-chip" id="energyRefresh">⟳ Refresh</button></div>
           <div id="energyStatusBody"><div class="stub-body">Loading…</div></div>
           <div class="cfg-row">
@@ -2949,15 +2949,15 @@ class NovaPanel extends HTMLElement {
           <div class="panel-head">
             <div class="panel-title">Energy devices</div>
           </div>
-          <div class="stub-body">Nova can ease these when the house goes over the peak. Each one starts Off: choose Peak only to let Nova use it. Household appliances are never touched.</div>
+          <div class="stub-body">Devices Nova may ease at the peak. All start Off. Household appliances are never touched.</div>
           <div id="energyDevices"><div class="stub-body">Loading…</div></div>
         </div>
 
         <div class="panel">
           <div class="panel-head">
-            <div class="panel-title">Spare sun priority</div>
+            <div class="panel-title">Solar priority</div>
           </div>
-          <div class="stub-body">When there is spare sun, Nova gives it out from the top of this list. Only devices set to Run on spare sun take part.</div>
+          <div class="stub-body">Order solar is shared in. Only devices on Solar take part.</div>
           <div id="energySunOrder"><div class="stub-body">Loading…</div></div>
         </div>
 
@@ -2965,7 +2965,7 @@ class NovaPanel extends HTMLElement {
           <div class="panel-head">
             <div class="panel-title">Home battery</div>
           </div>
-          <div class="stub-body">Follow the outlook: Nova charges the battery from the grid in the cheap window before a dull day, and holds it for the expensive hours. It starts Off.</div>
+          <div class="stub-body">Forecast: grid charge before a dull day, hold for expensive hours. Off by default.</div>
           <div id="energyBattery"><div class="stub-body">Loading…</div></div>
         </div>
     `;
@@ -3063,7 +3063,7 @@ class NovaPanel extends HTMLElement {
       ? `<span class="diag-off">NO METER</span>`
       : `<span class="${e.over_peak ? "diag-warn" : "diag-ok"}">${e.over_peak ? this._tHtml("{kw} kW · OVER PEAK", { kw: e.kw }) : `${e.kw} kW`}</span>`;
     // Fixed labels, so each one is a whole string the translations can match.
-    const agencyLabels = { advisory: "Tell me only", opt_in: "Ask first", autonomous: "Do it" };
+    const agencyLabels = { advisory: "Advisory", opt_in: "Opt-in", autonomous: "Autonomous" };
     const agencyChips = Object.keys(agencyLabels).map(a =>
       `<button class="mode-chip ${a === e.configured_agency ? "mode-chip-on" : ""}" data-agency="${a}">${agencyLabels[a]}</button>`).join("");
     const advice = (e.advice || []).map(a => `<div class="stub-body">${this._esc(a)}</div>`).join("");
@@ -3097,7 +3097,7 @@ class NovaPanel extends HTMLElement {
   }
 
   _energyDeviceNow(d) {
-    if (d.now === "refused") return `<div class="stub-body diag-warn">${this._tHtml("Refused: it shares a device with a camera, alarm, lock or siren.")}</div>`;
+    if (d.now === "refused") return `<div class="stub-body diag-warn">${this._tHtml("Refused: security device")}</div>`;
     if (d.now === "missing") {
       return `<div class="stub-body">${d.reason === "several fit: pick one"
         ? this._tHtml("Several fit, so Nova won't guess. Pick one above.")
@@ -3108,13 +3108,13 @@ class NovaPanel extends HTMLElement {
       ? this._tHtml("In use: {entity} (picked)", { entity })
       : this._tHtml("In use: {entity} (found)", { entity });
     const now = {
-      held: this._tHtml("Eased by Nova until the peak passes."),
-      sun_running: this._tHtml("Running on spare sun."),
-      sun_waiting: this._tHtml("Run on spare sun: Nova starts it when the spare sun covers what it draws."),
-      ev_charging: this._tHtml("Charging the car for its mode."),
-      ev_waiting: this._tHtml("Waiting: Nova charges the car when its mode says so."),
-      ready: this._tHtml("Peak only: Nova eases it when the house goes over the peak."),
-      off: this._tHtml("Off: Nova never touches it."),
+      held: this._tHtml("Eased"),
+      sun_running: this._tHtml("Running (solar)"),
+      sun_waiting: this._tHtml("Waiting for solar"),
+      ev_charging: this._tHtml("Charging"),
+      ev_waiting: this._tHtml("Waiting"),
+      ready: this._tHtml("Peak"),
+      off: this._tHtml("Off"),
     }[d.now] || "";
     return `<div class="stub-body">${using}</div><div class="stub-body">${now}</div>`;
   }
@@ -3129,9 +3129,9 @@ class NovaPanel extends HTMLElement {
       const key = keys[d.kind];
       const saved = cfg[key] || "";
       const sunKind = d.kind === "hot_water" || d.kind === "heat_pump";
-      const modes = [["off", "Off"], ["peak", "Peak only"]].concat(sunKind
-        ? [["sun", "Run on spare sun"], ["sun_battery", "Run on spare sun, battery may help"]]
-        : [["ev_sun", "Sun"], ["ev_cheap", "Sun + cheap hours"], ["ev_now", "Now"]]);
+      const modes = [["off", "Off"], ["peak", "Peak"]].concat(sunKind
+        ? [["sun", "Solar"], ["sun_battery", "Solar + battery"]]
+        : [["ev_sun", "Solar"], ["ev_cheap", "Solar + off-peak"], ["ev_now", "Fast"]]);
       const chips = modes.map(([mode, label]) =>
         `<button class="mode-chip ${d.mode === mode ? "mode-chip-on" : ""}" data-device-kind="${d.kind}" data-device-mode="${mode}">${label}</button>`).join("");
       const num = (label, k, fallback, min, max, step) => `
@@ -3152,33 +3152,33 @@ class NovaPanel extends HTMLElement {
             <select class="cfg-field" data-cfg-key="${k}">${this._optSelect(options, cfg[k] || options[0][0])}</select>
           </div>`;
       const sunRows = !sunKind ? "" : (d.kind === "hot_water"
-        ? num("Sun target (°C)", "energy_hot_water_sun_c", 60, 40, 75, 1)
-        : num("Sun ceiling (°C)", "energy_heat_pump_sun_max_c", 23, 16, 28, 0.5))
-        + num("Run at least (hours a day)", `energy_${d.kind}_run_min_h`, 0, 0, 24, 0.5)
-        + num("Run at most (hours a day, 0 for no limit)", `energy_${d.kind}_run_max_h`, 0, 0, 24, 0.5)
-        + sel("Finish overnight from", `energy_${d.kind}_overnight`,
-          [["off", this._tx("Off")], ["cheap", this._tx("Cheap hours")], ["battery", this._tx("Battery")]]);
+        ? num("Solar target (°C)", "energy_hot_water_sun_c", 60, 40, 75, 1)
+        : num("Solar max (°C)", "energy_heat_pump_sun_max_c", 23, 16, 28, 0.5))
+        + num("Min runtime (h/day)", `energy_${d.kind}_run_min_h`, 0, 0, 24, 0.5)
+        + num("Max runtime (h/day)", `energy_${d.kind}_run_max_h`, 0, 0, 24, 0.5)
+        + sel("Overnight top-up", `energy_${d.kind}_overnight`,
+          [["off", this._tx("Off")], ["cheap", this._tx("Off-peak")], ["battery", this._tx("Battery")]]);
       const helpOn = cfg.energy_ev_battery_help !== false && cfg.energy_ev_battery_help !== "false";
       const carRows = `
           <div class="cfg-row">
-            <label>Charge by</label>
+            <label>Ready by</label>
             <input class="cfg-field" type="time" data-cfg-key="energy_ev_charge_by" value="${this._esc(String(cfg.energy_ev_charge_by || "07:00"))}">
           </div>
           <div class="cfg-row">
-            <label>Battery may help the car</label>
+            <label>Battery assist</label>
             <button class="toggle-btn ${helpOn ? "on" : "off"}" data-cfg-key="energy_ev_battery_help" data-cfg-val="${helpOn ? "false" : "true"}">${helpOn ? "ON" : "OFF"}</button>
           </div>`;
       const coldRow = {
         ev_charger: pick("On/off switch", "energy_ev_switch_entity", "ev_switch")
           + pick("Plugged-in sensor", "energy_ev_plugged_entity", "ev_plugged")
-          + num("At least (kWh this plug-in, 0 for none)", "energy_ev_at_least_kwh", 0, 0, 200, 1)
-          + num("Up to (kWh this plug-in, 0 for no limit)", "energy_ev_up_to_kwh", 0, 0, 200, 1)
+          + num("Minimum charge (kWh)", "energy_ev_at_least_kwh", 0, 0, 200, 1)
+          + num("Maximum charge (kWh)", "energy_ev_up_to_kwh", 0, 0, 200, 1)
           + carRows
-          + num("Lowest current (A)", "energy_ev_min_a", 6, 0, 16, 1)
-          + num("Highest current (A, 0 for the charger's own)", "energy_ev_max_a", 0, 0, 80, 1),
-        hot_water: num("Never colder than (°C)", "energy_hot_water_min_c", 48, 30, 75, 1),
-        heat_pump: num("Lower by (°C)", "energy_heat_pump_step_c", 2, 0.5, 5, 0.5)
-          + num("Never lower than (°C)", "energy_heat_pump_floor_c", 16, 10, 25, 0.5),
+          + num("Min current (A)", "energy_ev_min_a", 6, 0, 16, 1)
+          + num("Max current (A)", "energy_ev_max_a", 0, 0, 80, 1),
+        hot_water: num("Min temperature (°C)", "energy_hot_water_min_c", 48, 30, 75, 1),
+        heat_pump: num("Setback (°C)", "energy_heat_pump_step_c", 2, 0.5, 5, 0.5)
+          + num("Min setpoint (°C)", "energy_heat_pump_floor_c", 16, 10, 25, 0.5),
       }[d.kind] || "";
       return `
         <div class="energy-device" data-device-kind="${d.kind}">
@@ -3223,20 +3223,20 @@ class NovaPanel extends HTMLElement {
     }).join("");
     return `${rows}
         <div class="cfg-row">
-          <label>Battery helps only above (%)</label>
+          <label>Battery reserve (%)</label>
           <input class="cfg-field cfg-num" type="number" data-cfg-key="energy_battery_buffer_pct" min="0" max="100" step="5" value="${this._esc(String(cfg.energy_battery_buffer_pct ?? 50))}">
         </div>
         <div class="cfg-row">
-          <label>Spare sun before the battery helps (W)</label>
+          <label>Battery assist threshold (W)</label>
           <input class="cfg-field cfg-num" type="number" data-cfg-key="energy_battery_help_gate_w" min="0" max="10000" step="100" value="${this._esc(String(cfg.energy_battery_help_gate_w ?? 1200))}">
         </div>
         <div class="cfg-row">
-          <label>Battery fills first below (%)</label>
+          <label>Battery priority below (%)</label>
           <input class="cfg-field cfg-num" type="number" data-cfg-key="energy_battery_floor_pct" min="0" max="100" step="5" value="${this._esc(String(cfg.energy_battery_floor_pct ?? 30))}">
         </div>`;
   }
 
-  // The home battery: Off or Follow the outlook, its mode select (found or
+  // The home battery: Off or Forecast, its mode select (found or
   // picked) and which of its options means Normal, Charge from the grid
   // and Hold. Every setting is on the page.
   _homeBatteryHtml() {
@@ -3244,7 +3244,7 @@ class NovaPanel extends HTMLElement {
     const b = (this._energy || {}).battery || {};
     const states = this._hass?.states || {};
     const mode = cfg.energy_battery_mode || b.mode || "off";
-    const chips = [["off", "Off"], ["outlook", "Follow the outlook"]].map(([m, label]) =>
+    const chips = [["off", "Off"], ["outlook", "Forecast"]].map(([m, label]) =>
       `<button class="mode-chip ${mode === m ? "mode-chip-on" : ""}" data-battery-mode="${m}">${label}</button>`).join("");
     const picked = cfg.energy_battery_select_entity || "";
     const selects = Object.keys(states).filter(e => e.startsWith("select.")).sort()
@@ -3263,11 +3263,11 @@ class NovaPanel extends HTMLElement {
         </div>`;
     };
     const now = {
-      off: this._tHtml("Off: Nova never touches the battery."),
+      off: this._tHtml("Off"),
       missing: this._tHtml("No battery mode select found. Pick one above."),
-      normal: this._tHtml("Following the outlook: nothing planned now."),
-      charge: this._tHtml("Charging from the grid in the cheap window."),
-      hold: this._tHtml("Holding the charge for the expensive hours."),
+      normal: this._tHtml("Idle"),
+      charge: this._tHtml("Grid charging"),
+      hold: this._tHtml("Holding"),
     }[b.now] || "";
     const found = using ? `<div class="stub-body">${picked
       ? this._tHtml("In use: {entity} (picked)", { entity: this._esc(using) })
@@ -3279,9 +3279,9 @@ class NovaPanel extends HTMLElement {
           <select class="cfg-field" data-cfg-key="energy_battery_select_entity">${this._optSelect([["", this._tx("Find it for me")]].concat(selects), picked)}</select>
         </div>
         ${found}
-        ${opt("Normal option", "energy_battery_option_normal")}
-        ${opt("Charge from the grid option", "energy_battery_option_charge")}
-        ${opt("Hold option", "energy_battery_option_hold")}
+        ${opt("Normal", "energy_battery_option_normal")}
+        ${opt("Grid charge", "energy_battery_option_charge")}
+        ${opt("Hold", "energy_battery_option_hold")}
         <div class="stub-body">${now}</div>`;
   }
 
@@ -4196,7 +4196,7 @@ class NovaPanel extends HTMLElement {
           <div class="panel-head">
             <div class="panel-title">Created by Nova</div>
           </div>
-          <div class="stub-body">No tracked Nova automations yet. Automations installed from new suggestions will appear here.</div>
+          <div class="stub-body">No tracked automations</div>
         </div>`;
     }
     const rows = trials.map(t => {
@@ -4373,7 +4373,7 @@ class NovaPanel extends HTMLElement {
     { id: "general", group: "general", title: "General", real: true,
       desc: "Language, sleep state, and the core proactive-speech switches." },
     { id: "person_honorifics", group: "general", title: "Person Honorifics", real: true,
-      desc: "What Nova calls each person when they're home alone. Drops the address entirely the moment more than one person — or nobody — is home." },
+      desc: "What Nova calls each person when home alone." },
     { id: "room_speakers", group: "voice", title: "Room Speakers", real: true,
       desc: "Assign the one speaker Nova may use per room, plus a general fallback." },
     { id: "ai_models", group: "voice", title: "AI Models", real: true,
@@ -4393,19 +4393,19 @@ class NovaPanel extends HTMLElement {
     { id: "notifications", group: "safety", title: "Notifications", real: true,
       desc: "Your phone's notify service, for alerts when nobody's home to hear a speaker." },
     { id: "security_alarm", group: "safety", title: "Security Alarm", real: true,
-      desc: "Choose the one alarm Nova uses for security decisions. Automatic lockdown is always opt in." },
+      desc: "The alarm Nova uses for security decisions." },
     { id: "sentinel_rules", group: "safety", title: "Sentinel Rules", real: true,
       desc: "Enable or disable individual door and lock anomaly rules." },
     { id: "hazard_monitor", group: "safety", title: "Hazard Monitor", real: true,
       desc: "One weather-warning source for your area, with optional earthquake and NASA feeds under Advanced." },
     { id: "security_watch", group: "safety", title: "Security Watch", real: true,
-      desc: "Checks Home Assistant, your radios and your network every five minutes. Read only: Nova never changes anything it checks." },
+      desc: "Home Assistant, radio and network checks every five minutes. Read only." },
     { id: "host_health", group: "safety", title: "Host Health", real: true, feature: "host_health",
-      desc: "Home Assistant's own System Monitor readings for the machine Nova runs on — off by default." },
+      desc: "System Monitor readings for Nova's host. Off by default." },
     { id: "anticipation_memory", group: "learning", title: "Anticipation & Memory", real: true,
       desc: "Cross-session memory window, continued conversation, and multi-satellite follow." },
     { id: "memory_curated", group: "learning", title: "Memory", real: true,
-      desc: "Memory backend and how many memories are stored. Full review/edit lives on the Memory tab." },
+      desc: "Memory backend and stored count." },
     { id: "observer_tuning", group: "learning", title: "Observer Tuning", real: true,
       desc: "How cautious or talkative the proactive Observer is." },
     { id: "routine_learning", group: "learning", title: "Routine Learning", real: true,
@@ -5025,17 +5025,17 @@ class NovaPanel extends HTMLElement {
         <select class="cfg-field" data-cfg-key="voice_id_fallback_stt">${this._optSelect(sttOpts, fallback)}</select>
       </div>
       <div class="cfg-row">
-        <label>Use voice to tell who is speaking</label>
+        <label>Speaker recognition</label>
         <button class="toggle-btn ${cfg.voice_id_identity ? "on" : "off"}" data-cfg-key="voice_id_identity" data-cfg-val="${cfg.voice_id_identity ? "false" : "true"}">${cfg.voice_id_identity ? "ON" : "OFF"}</button>
       </div>
       <div class="toggle-desc">Off by default. Voice is a hint about who is talking, never a key: unlocking, opening and disarming still need your phone. Leave it off while the VOICE lines in the Logs tab collect scores.</div>
       <div class="cfg-row">
-        <label>Improve voices from everyday use</label>
+        <label>Adaptive voice learning</label>
         <button class="toggle-btn ${cfg.voice_id_learning ? "on" : "off"}" data-cfg-key="voice_id_learning" data-cfg-val="${cfg.voice_id_learning ? "false" : "true"}" ${cfg.voice_id_identity ? "" : "disabled"}>${cfg.voice_id_learning ? "ON" : "OFF"}</button>
       </div>
       <div class="toggle-desc">${cfg.voice_id_identity
         ? this._tHtml("Off by default. When Nova is very sure who spoke, it adds that sample to their voice, so it keeps up with how they sound. Needs the Nova Voice ID app 0.3.0.")
-        : this._tHtml("Turn on \"Use voice to tell who is speaking\" first.")}</div>
+        : this._tHtml("Turn on \"Speaker recognition\" first.")}</div>
       <div class="mode-bind-head">People</div>
       <div class="stub-body">Record each person on every satellite: rooms sound different. Voice data lives only in the Nova Voice ID app, never in Nova.</div>
       <div class="cfg-row">
@@ -5409,7 +5409,7 @@ class NovaPanel extends HTMLElement {
         ${onOff("observer_enabled", "Observer", "AI event awareness (uses API)")}
         ${onOff("cognition_enabled", "Cognition", "Local triage — sees telemetry and decides what deserves deeper reasoning")}
         ${onOff("rich_reasoning", "Rich Reasoning", "Use the configured reasoning model first for medium and high-priority events")}
-        ${onOff("light_control_enabled", "Dashboard Light Control", "Allow room light toggles on the dashboard; status remains visible when off")}
+        ${onOff("light_control_enabled", "Dashboard Light Control", "")}
       </div>`;
   }
 
@@ -5583,7 +5583,7 @@ class NovaPanel extends HTMLElement {
       return `<div class="panel-head"><div class="panel-title">Provider Activity</div></div><div class="stub-body">Couldn't load provider activity.</div>`;
     }
     if (!days || !days.length) {
-      return `<div class="panel-head"><div class="panel-title">Provider Activity</div></div><div class="stub-body">No provider activity recorded yet. Activity appears after Nova uses a supported conversation or classifier path.</div>`;
+      return `<div class="panel-head"><div class="panel-title">Provider Activity</div></div><div class="stub-body">No provider activity yet</div>`;
     }
     const rows = days.map(d => {
       const entries = (d.entries || []).map(e => {
@@ -6706,7 +6706,7 @@ class NovaPanel extends HTMLElement {
       ${onOff("departure_use_google", true, { label: "Time journeys with Google Maps Travel Time", sub: "when that integration is set up in Home Assistant" })}
       ${onOff("routine_alerts_enabled", false, { label: "Routine alerts" })}
       ${onOff("suggestion_review_enabled", false, { label: "Review suggestions with AI", sub: "checks each new learned suggestion with the Suggestion Review model (AI Models card) before showing it; sends device and room names to that provider, or keeps them at home with Ollama" })}
-      ${onOff("suggestions_to_phone", true, { label: "Send suggestions to my phone", sub: "administrators get new suggestions with Approve, Always and Reject buttons, and Undo after an install" })}
+      ${onOff("suggestions_to_phone", true, { label: "Suggestion notifications", sub: "administrators get new suggestions with Approve, Always and Reject buttons, and Undo after an install" })}
       ${onOff("memory_threading_enabled", false, { label: "Memory threading" })}
       ${onOff("pattern_learn_motion", false, { label: "Learn motion/presence triggers" })}
       ${onOff("adaptive_interruption_budget", false, { label: "Adaptive interruptions", sub: "speak less after alerts are repeatedly marked unhelpful" })}
@@ -6714,7 +6714,7 @@ class NovaPanel extends HTMLElement {
       ${onOff("adaptive_awareness", false, { label: "Adaptive awareness", sub: "routine alerts get Helpful / Not helpful buttons on your phone; Nova adjusts its timing only from your taps" })}
       ${num("observer_group_debounce", "Sibling-burst coalescing (sec)", "90", 0, 600, 10)}
       ${onOff("continued_conversation_enabled", false, { label: "Continued conversation" })}
-      ${onOff("continued_conversation_multi_satellite", false, { label: "Follow me between rooms", sub: "reopen the mic where you moved to (needs 2+ satellites)" })}
+      ${onOff("continued_conversation_multi_satellite", false, { label: "Follow-me audio", sub: "reopen the mic where you moved to (needs 2+ satellites)" })}
       ${onOff("continued_conversation_speaker_reopen", true, { label: "Follow-up mic reopen (speaker-aware)" })}
       ${onOff("tts_use_ha_voice", false, { label: "Use Home Assistant default voice" })}
       ${onOff("auto_bootstrap", false, { label: "Install voice add-ons", sub: "installs Piper, Whisper and openWakeWord and builds the voice pipeline at the next restart (Home Assistant OS or Supervised)" })}
@@ -6752,7 +6752,7 @@ class NovaPanel extends HTMLElement {
     return `
       <div class="cfg-row"><label>Backend</label><span>${this._esc(stats.backend || "—")}</span></div>
       <div class="cfg-row"><label>Stored Memories</label><span>${this._esc(stats.total_memories ?? 0)}</span></div>
-      <div class="stub-body">Full review, edit, and forget lives on the Memory tab.</div>`;
+      <div class="stub-body">Review and edit memories in Knowledge.</div>`;
   }
 
   _observerTuningCardBody() {
@@ -6829,7 +6829,7 @@ class NovaPanel extends HTMLElement {
         </div>
         ${onOff("scene_memory_enabled", "Scene memory", "Keep what the cameras describe so Nova can answer where it last saw something. Text only, no images. Off by default")}
         <div class="cfg-row">
-          <label>Keep scene memory for <span class="toggle-desc">days (1 to 90)</span></label>
+          <label>Scene memory retention <span class="toggle-desc">days (1 to 90)</span></label>
           <input class="cfg-field cfg-num" type="number" min="1" max="90" step="1" data-cfg-key="scene_memory_retention_days" value="${Math.max(1, Math.min(90, Number(cfg.scene_memory_retention_days ?? 14) || 14))}" ${cfg.scene_memory_enabled ? "" : "disabled"}>
           <button class="mode-chip danger" id="sceneMemoryClear">Forget everything</button>
         </div>
@@ -7143,7 +7143,7 @@ class NovaPanel extends HTMLElement {
          <ul style="margin:0 0 10px;padding-left:18px;font-size:var(--t-sm);color:var(--ink-dim);line-height:1.7">
            ${patterns.map(p => `<li>${this._esc(p.description)}</li>`).join("")}
          </ul>`
-      : `<div class="stub-body">No recurring patterns yet — needs a few more days of data, or nothing repeats at a consistent time yet.</div>`;
+      : `<div class="stub-body">No patterns yet</div>`;
     return `
       <div class="stub-body">Doorbell events — Nova's visitor training data. Known faces the camera reports are logged automatically; run a backlog scan to mine the recorded-event history into the dataset.</div>
       <div class="cfg-row">
@@ -7501,9 +7501,9 @@ class NovaPanel extends HTMLElement {
     const lineEl = root.getElementById("stateLine");
     const subEl = root.getElementById("stateSub");
     const lines = {
-      idle: ["Watching over the house.", "ALL QUIET · NOTHING NEEDS YOU RIGHT NOW"],
-      reasoning: ["Something just happened.", "CHECK THE ACTIVITY FEED BELOW"],
-      asleep: ["Everyone's asleep. Staying quiet.", "A GROUND-FLOOR BREACH WOULD STILL WAKE ME"],
+      idle: ["All clear", "NOTHING NEEDS YOU"],
+      reasoning: ["New event", "SEE ACTIVITY"],
+      asleep: ["Asleep", "GROUND-FLOOR ALERTS ON"],
     };
     if (lineEl) this._setText(lineEl, lines[state][0]);
     if (subEl) this._setText(subEl, lines[state][1]);
@@ -8483,7 +8483,7 @@ class NovaPanel extends HTMLElement {
         const spk = cfg.announcement_speakers;
         const hasTargets = (Array.isArray(spk) && spk.length > 0) || !!cfg.broadcast_group;
         if (!hasTargets) {
-          this._notice(this._tx("Choose announcement speakers first, in Settings → Announcement Speakers."), "error");
+          this._notice(this._tx("Choose announcement speakers first, in Setup → Announcement Speakers."), "error");
           return;
         }
         briefNow.disabled = true;
@@ -9644,7 +9644,7 @@ class NovaPanel extends HTMLElement {
             </div>
             <div id="mutesBody"></div>
           </div>
-          <div class="panel mutes-empty"><div class="stub-body">Nothing is muted right now. When you ask Nova to stop announcing something, it is listed here so you can turn it back on.</div></div>`;
+          <div class="panel mutes-empty"><div class="stub-body">Nothing muted</div></div>`;
   }
 
   _novaFeedHtml() {
@@ -9692,23 +9692,23 @@ class NovaPanel extends HTMLElement {
         continue;
       }
       let text = msg;
-      if (kind === "spoken") text = this._t("I told you: {msg}", { msg });
-      else if (kind === "pushed") text = this._t("I sent to your phone: {msg}", { msg });
-      else if (kind === "held") text = this._t("I kept quiet about: {msg}", { msg });
-      else if (kind === "checked") text = this._t("I looked into {change}.", { change: msg.replace(/\s*— flagged for reasoning$/, "") });
+      if (kind === "spoken") text = this._t("Spoken: {msg}", { msg });
+      else if (kind === "pushed") text = this._t("Phone: {msg}", { msg });
+      else if (kind === "held") text = this._t("Held: {msg}", { msg });
+      else if (kind === "checked") text = this._t("Checked: {change}", { change: msg.replace(/\s*— flagged for reasoning$/, "") });
       else if (kind === "goal") {
         const m = msg.match(/^Goal #\d+ '(.+?)' engaged \(run \d+\): ([\s\S]*)$/);
-        if (m) text = this._t("I worked on your goal “{title}”: {result}", { title: m[1], result: m[2] });
+        if (m) text = this._t("Goal “{title}”: {result}", { title: m[1], result: m[2] });
       } else if (kind === "followup") {
         const m = msg.match(/^Follow-up #\d+ ran: ([\s\S]+?) → ([\s\S]*)$/);
-        if (m) text = this._t("I followed up on “{what}”: {answer}", { what: m[1], answer: m[2] });
+        if (m) text = this._t("Follow-up “{what}”: {answer}", { what: m[1], answer: m[2] });
       }
       lines.push({ ts: e.ts, kind, text, key: `${e.ts}|${kind}|${msg}` });
     }
     for (const l of lines) {
       if (l.kind !== "passed") continue;
-      l.text = l.count === 1 ? this._t("I noticed 1 small change and let it pass.")
-        : this._t("I noticed {count} small changes and let them pass.", { count: l.count });
+      l.text = l.count === 1 ? this._t("1 minor change ignored")
+        : this._t("{count} minor changes ignored", { count: l.count });
     }
     return lines;
   }

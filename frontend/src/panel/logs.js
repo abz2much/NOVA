@@ -541,7 +541,7 @@
     const container = this.shadowRoot?.getElementById("newLogEntries");
     if (!container) return;
     if (!entries || !entries.length) {
-      this._setHtml(container, `<div class="stub-body">No entries yet. Talk to Nova to generate log entries.</div>`);
+      this._setHtml(container, `<div class="stub-body">No entries yet</div>`);
       return;
     }
     const cc = NovaPanel.LOG_CATEGORIES;

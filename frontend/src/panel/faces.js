@@ -76,7 +76,7 @@
     if (!faces.length) {
       this._setHtml(body, src.configured === false
         ? `<div class="stub-body">No face recognition source found. Set up Frigate face recognition or Double Take, and make sure Home Assistant has MQTT. Recent faces appear here once one of them names someone.</div>`
-        : `<div class="stub-body">No faces seen recently. Names appear here when Frigate or Double Take recognises someone.</div>`);
+        : `<div class="stub-body">No faces seen recently</div>`);
     } else {
       this._setHtml(body, faces.map(r => `
         <div class="feed-row face-row">

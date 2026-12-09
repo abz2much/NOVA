@@ -488,7 +488,7 @@ def advice_battery_hold(points: list[dict], stored_kwh: Optional[float],
     end = _t(points[best["b"] - 1]) + timedelta(hours=1)
     return {
         "kind": "battery_hold", "key": f"battery_hold:{start.date().isoformat()}",
-        "level": "suggest", "title": "Hold the battery for the expensive hours.",
+        "level": "suggest", "title": "Battery hold",
         "message": (f"Power costs more from {_hhmm(start)} to {_hhmm(end)}. Using the grid "
                     f"now and keeping about {best['kept']:.1f} kWh in the battery for then "
                     f"would save around {best['saving']:.2f}."),
@@ -555,7 +555,7 @@ def advice_cheap_topup(now: datetime, points: list[dict], bands: list[dict],
     which = "Tomorrow" if day > now.date() else "Today"
     return {
         "kind": "cheap_topup", "key": f"cheap_topup:{now.date().isoformat()}",
-        "level": "suggest", "title": "Top up in the cheap window.",
+        "level": "suggest", "title": "Cheap window top up",
         "message": (f"{which} looks dull, about {sun:.1f} kWh of sun against your usual "
                     f"{usual:.0f} kWh of use. Charging about {need:.1f} kWh between "
                     f"{_hhmm(b_start)} and {_hhmm(b_end)} would save around {saving:.2f}."),
@@ -609,7 +609,7 @@ def advice_high_use(now: datetime, today_home_kwh: Optional[float], profile: dic
         return None
     return {
         "kind": "high_use_today", "key": f"high_use_today:{now.date().isoformat()}",
-        "level": "info", "title": "Using more than usual today.",
+        "level": "info", "title": "High usage",
         "message": (f"The home has used {today_home_kwh:.1f} kWh so far today. "
                     f"By this time it usually uses about {usual:.1f} kWh."),
         "when": now.isoformat(), "kwh": round(today_home_kwh - usual, 1), "saving": None,

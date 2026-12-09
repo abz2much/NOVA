@@ -259,26 +259,24 @@ def total_for(by_hour: dict[datetime, float], hours: list[datetime]) -> Optional
 
 def _compare(today: float, yesterday: float) -> str:
     if yesterday <= 0:
-        return f"against {yesterday:.1f} kWh"
+        return f"yesterday {yesterday:.1f} kWh"
     share = (today - yesterday) / yesterday
     if abs(share) < _SAME_SHARE:
-        return "about the same as"
-    return f"{abs(share) * 100:.0f}% {'more' if share > 0 else 'less'} than"
+        return "same as yesterday"
+    return f"{'+' if share > 0 else '-'}{abs(share) * 100:.0f}% vs yesterday"
 
 
 def energy_sentence(today: Optional[float], yesterday: Optional[float],
                     solar_today: Optional[float] = None,
                     solar_yesterday: Optional[float] = None) -> Optional[str]:
-    """One plain sentence comparing today so far with the same time
-    yesterday, with solar when both solar figures are known. None without
+    """Today's use so far against the same time yesterday, with solar when
+    both solar figures are known. None without
     both usage figures. At most MAX_STATE characters."""
     if today is None or yesterday is None:
         return None
-    text = (f"So far today the house has used {today:.1f} kWh, "
-            f"{_compare(today, yesterday)} by this time yesterday.")
+    text = f"Used {today:.1f} kWh ({_compare(today, yesterday)})."
     if solar_today is not None and solar_yesterday is not None:
-        text += (f" Solar has made {solar_today:.1f} kWh, "
-                 f"{_compare(solar_today, solar_yesterday)} yesterday.")
+        text += f" Solar {solar_today:.1f} kWh ({_compare(solar_today, solar_yesterday)})."
     return text[:MAX_STATE]
 
 

@@ -1,3 +1,13 @@
+## [9.7.1] - 2026-12-09
+
+### Changed
+- **Plain names instead of sentences.** Settings, modes and statuses now read as names. Energy levels are **Advisory**, **Opt-in** and **Autonomous** again. Device modes are **Peak**, **Solar** and **Solar + battery**; the car has **Solar**, **Solar + off-peak** and **Fast**; the home battery has **Forecast**. Fields read **Minimum charge**, **Maximum charge**, **Ready by**, **Min/Max current**, **Min/Max runtime**, **Battery reserve** and similar. A device's status is one word or two, such as **Waiting for solar** or **Eased**. Saved settings are unchanged.
+- **The Activity feed** shows **Spoken:**, **Phone:**, **Held:** and **Checked:** instead of first-person sentences, and car charger lines are short (**Car charger restored: mode changed.**).
+- **Empty lists** say **No patterns yet**, **Nothing muted** and the like, and the home screen says **All clear**.
+- **The energy note sensor** is shorter, for example "Used 4.0 kWh (same as yesterday). Solar 3.0 kWh (+50% vs yesterday)." An automation that matches its old sentence needs updating.
+- **Outlook advice titles** are **Cheap window top up**, **Battery hold** and **High usage**.
+- Text that pointed to "Settings" or "the Memory tab" now points to Setup and Knowledge.
+
 ## [9.7.0] - 2026-12-09
 
 ### Added

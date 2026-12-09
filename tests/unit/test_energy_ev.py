@@ -24,7 +24,7 @@ def _view(ev, **kw):
 
 def test_sun_sets_the_current_to_the_spare_sun(ev):
     want = ev.decide_ev(_view(ev, export_w=2300.0))
-    assert want.amps == 10.0 and "sun" in want.reason
+    assert want.amps == 10.0 and "solar" in want.reason
 
 
 def test_what_the_car_draws_now_counts_as_spare(ev):
@@ -43,7 +43,7 @@ def test_sun_idles_at_night_without_an_at_least(ev):
 
 def test_sun_charges_at_least_at_night_at_the_charge_by_current(ev):
     want = ev.decide_ev(_view(ev, day=False, at_least_kwh=10.0, got_kwh=2.0, hours_left=5.0))
-    assert want.amps == pytest.approx(8000 / 5 / 230, abs=0.01) and "Charge by" in want.reason
+    assert want.amps == pytest.approx(8000 / 5 / 230, abs=0.01) and "Ready by" in want.reason
 
 
 def test_the_charge_by_current_is_never_under_the_lowest(ev):
@@ -57,7 +57,7 @@ def test_a_passed_charge_by_time_charges_at_the_highest(ev):
 def test_up_to_stops_every_mode(ev):
     for mode in ("ev_sun", "ev_cheap", "ev_now"):
         want = ev.decide_ev(_view(ev, mode=mode, export_w=5000.0, up_to_kwh=20.0, got_kwh=20.0))
-        assert want.amps == 0.0 and "Up to" in want.reason
+        assert want.amps == 0.0 and "maximum charge" in want.reason
 
 
 def test_now_charges_at_the_highest(ev):
@@ -76,7 +76,7 @@ def test_other_modes_are_left_alone(ev, mode):
 def test_cheap_charges_at_least_in_a_cheap_band(ev):
     want = ev.decide_ev(_view(ev, mode="ev_cheap", day=False, tariff=True, cheap_now=True,
                               at_least_kwh=10.0, cheap_hours_left=4.0))
-    assert want.amps == 16.0 and "cheap" in want.reason
+    assert want.amps == 16.0 and "off-peak" in want.reason
 
 
 def test_cheap_waits_for_the_cheap_bands_when_they_are_long_enough(ev):

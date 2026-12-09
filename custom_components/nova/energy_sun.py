@@ -138,7 +138,7 @@ def _forced_stops(view: SunView, running: list) -> list[Want]:
         if not d.available:
             continue
         if d.mode not in SUN_MODES or not d.can_run:
-            out.append(_stop(d, "it is no longer set to run on spare sun"))
+            out.append(_stop(d, "no longer on Solar"))
         elif _maxed(d):
             out.append(_stop(d, f"it has run its most for today ({_hours(d.max_s)})"))
         elif view.day and view.export_w is None:
@@ -219,10 +219,10 @@ def _day_start(view: SunView, order: list, by_kind: dict) -> list[Want]:
         if d is None or not _may_start(d, view.now):
             continue
         if spare >= d.need_w:
-            return [_start(d, f"{_kw(export)} of spare sun is going to the grid")]
+            return [_start(d, f"{_kw(export)} solar export")]
         if _battery_helps(view, d) and export >= view.gate_w:
-            return [_start(d, f"{_kw(export)} of spare sun and the battery, above its "
-                              f"{view.buffer_pct:g}% buffer")]
+            return [_start(d, f"{_kw(export)} solar and battery, above "
+                              f"{view.buffer_pct:g}% reserve")]
     return []
 
 

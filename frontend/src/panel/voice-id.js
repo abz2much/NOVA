@@ -51,17 +51,17 @@
         <select class="cfg-field" data-cfg-key="voice_id_fallback_stt">${this._optSelect(sttOpts, fallback)}</select>
       </div>
       <div class="cfg-row">
-        <label>Use voice to tell who is speaking</label>
+        <label>Speaker recognition</label>
         <button class="toggle-btn ${cfg.voice_id_identity ? "on" : "off"}" data-cfg-key="voice_id_identity" data-cfg-val="${cfg.voice_id_identity ? "false" : "true"}">${cfg.voice_id_identity ? "ON" : "OFF"}</button>
       </div>
       <div class="toggle-desc">Off by default. Voice is a hint about who is talking, never a key: unlocking, opening and disarming still need your phone. Leave it off while the VOICE lines in the Logs tab collect scores.</div>
       <div class="cfg-row">
-        <label>Improve voices from everyday use</label>
+        <label>Adaptive voice learning</label>
         <button class="toggle-btn ${cfg.voice_id_learning ? "on" : "off"}" data-cfg-key="voice_id_learning" data-cfg-val="${cfg.voice_id_learning ? "false" : "true"}" ${cfg.voice_id_identity ? "" : "disabled"}>${cfg.voice_id_learning ? "ON" : "OFF"}</button>
       </div>
       <div class="toggle-desc">${cfg.voice_id_identity
         ? this._tHtml("Off by default. When Nova is very sure who spoke, it adds that sample to their voice, so it keeps up with how they sound. Needs the Nova Voice ID app 0.3.0.")
-        : this._tHtml("Turn on \"Use voice to tell who is speaking\" first.")}</div>
+        : this._tHtml("Turn on \"Speaker recognition\" first.")}</div>
       <div class="mode-bind-head">People</div>
       <div class="stub-body">Record each person on every satellite: rooms sound different. Voice data lives only in the Nova Voice ID app, never in Nova.</div>
       <div class="cfg-row">

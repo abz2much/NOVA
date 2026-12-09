@@ -79,7 +79,7 @@ def _sun(v: EvView) -> tuple[float, str]:
         return 0.0, ""
     if (v.battery_help and v.battery_pct is not None and v.battery_pct >= v.buffer_pct
             and v.surplus_w >= v.gate_w):
-        why = f"spare sun and the battery, above its {v.buffer_pct:g}% buffer"
+        why = f"solar and battery, above {v.buffer_pct:g}% reserve"
         if not v.charging or v.watts_per_amp <= 0:
             return v.max_a, why
         # The battery covers what it can: turn down by what is bought from
@@ -95,7 +95,7 @@ def _sun(v: EvView) -> tuple[float, str]:
     amps = math.floor(spare / v.watts_per_amp) if v.watts_per_amp > 0 else 0.0
     if amps < v.min_a:
         return 0.0, ""
-    return min(float(amps), v.max_a), f"{_kw(max(spare, 0.0))} of spare sun"
+    return min(float(amps), v.max_a), f"{_kw(max(spare, 0.0))} of solar"
 
 
 def _by_charge_by(v: EvView, owed: float) -> float:
@@ -112,18 +112,18 @@ def _floor(v: EvView) -> tuple[float, str]:
     if v.mode == "ev_sun":
         if v.day:
             return 0.0, ""
-        return _by_charge_by(v, owed), f"to reach At least ({v.at_least_kwh:g} kWh) by Charge by"
+        return _by_charge_by(v, owed), f"minimum charge ({v.at_least_kwh:g} kWh) by Ready by"
     if not v.tariff:
         # Without price levels, no grid charge by day; the night makes Charge by.
         if v.day:
             return 0.0, ""
-        return _by_charge_by(v, owed), f"to reach At least ({v.at_least_kwh:g} kWh) by Charge by"
+        return _by_charge_by(v, owed), f"minimum charge ({v.at_least_kwh:g} kWh) by Ready by"
     if v.cheap_now:
-        return v.max_a, f"cheap hours, to reach At least ({v.at_least_kwh:g} kWh)"
+        return v.max_a, f"off-peak, minimum charge ({v.at_least_kwh:g} kWh)"
     if v.high_now and not v.charging:
         return 0.0, ""              # no grid charge starts in a high price band
     if v.cheap_hours_left * v.max_a * v.watts_per_amp / 1000 < owed:
-        return v.min_a, "the cheap hours before Charge by are too short for At least"
+        return v.min_a, "off-peak hours before Ready by too short for the minimum charge"
     return 0.0, ""
 
 
@@ -132,7 +132,7 @@ def decide_ev(v: EvView) -> Optional[EvWant]:
     if v.mode not in EV_MODES or v.plugged is False:
         return None
     if v.up_to_kwh > 0 and v.got_kwh >= v.up_to_kwh:
-        return EvWant(0.0, f"it has its Up to ({v.up_to_kwh:g} kWh)")
+        return EvWant(0.0, f"maximum charge reached ({v.up_to_kwh:g} kWh)")
     if v.mode == "ev_now":
         amps, reason = v.max_a, "Now: full speed"
     else:
@@ -144,5 +144,5 @@ def decide_ev(v: EvView) -> Optional[EvWant]:
     if amps <= 0 and v.charging and v.now - v.changed_ts < MIN_RUN_S:
         return None
     if amps <= 0:
-        return EvWant(0.0, "there is not enough spare sun" if v.day else "waiting")
+        return EvWant(0.0, "not enough solar" if v.day else "waiting")
     return EvWant(amps, reason)

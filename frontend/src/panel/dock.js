@@ -83,7 +83,7 @@
             </div>
             <div id="mutesBody"></div>
           </div>
-          <div class="panel mutes-empty"><div class="stub-body">Nothing is muted right now. When you ask Nova to stop announcing something, it is listed here so you can turn it back on.</div></div>`;
+          <div class="panel mutes-empty"><div class="stub-body">Nothing muted</div></div>`;
   }
 
   _novaFeedHtml() {
@@ -131,23 +131,23 @@
         continue;
       }
       let text = msg;
-      if (kind === "spoken") text = this._t("I told you: {msg}", { msg });
-      else if (kind === "pushed") text = this._t("I sent to your phone: {msg}", { msg });
-      else if (kind === "held") text = this._t("I kept quiet about: {msg}", { msg });
-      else if (kind === "checked") text = this._t("I looked into {change}.", { change: msg.replace(/\s*— flagged for reasoning$/, "") });
+      if (kind === "spoken") text = this._t("Spoken: {msg}", { msg });
+      else if (kind === "pushed") text = this._t("Phone: {msg}", { msg });
+      else if (kind === "held") text = this._t("Held: {msg}", { msg });
+      else if (kind === "checked") text = this._t("Checked: {change}", { change: msg.replace(/\s*— flagged for reasoning$/, "") });
       else if (kind === "goal") {
         const m = msg.match(/^Goal #\d+ '(.+?)' engaged \(run \d+\): ([\s\S]*)$/);
-        if (m) text = this._t("I worked on your goal “{title}”: {result}", { title: m[1], result: m[2] });
+        if (m) text = this._t("Goal “{title}”: {result}", { title: m[1], result: m[2] });
       } else if (kind === "followup") {
         const m = msg.match(/^Follow-up #\d+ ran: ([\s\S]+?) → ([\s\S]*)$/);
-        if (m) text = this._t("I followed up on “{what}”: {answer}", { what: m[1], answer: m[2] });
+        if (m) text = this._t("Follow-up “{what}”: {answer}", { what: m[1], answer: m[2] });
       }
       lines.push({ ts: e.ts, kind, text, key: `${e.ts}|${kind}|${msg}` });
     }
     for (const l of lines) {
       if (l.kind !== "passed") continue;
-      l.text = l.count === 1 ? this._t("I noticed 1 small change and let it pass.")
-        : this._t("I noticed {count} small changes and let them pass.", { count: l.count });
+      l.text = l.count === 1 ? this._t("1 minor change ignored")
+        : this._t("{count} minor changes ignored", { count: l.count });
     }
     return lines;
   }
