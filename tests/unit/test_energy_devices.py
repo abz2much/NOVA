@@ -201,3 +201,25 @@ def test_the_spare_sun_settings_exist_with_their_defaults(load):
                          ("energy_heat_pump_run_min_h", 0.0), ("energy_heat_pump_run_max_h", 0.0),
                          ("energy_heat_pump_overnight", "off")):
         assert schema.default(key) == default, key
+
+
+@pytest.mark.parametrize("kind, mode, expected", [
+    ("ev_charger", "ev_sun", "ev_sun"), ("ev_charger", "ev_cheap", "ev_cheap"),
+    ("ev_charger", "ev_now", "ev_now"), ("hot_water", "ev_now", "off"),
+    ("hot_water", "sun_battery", "sun_battery"), ("heat_pump", "sun_battery", "sun_battery"),
+    ("ev_charger", "sun_battery", "off")])
+def test_each_kind_has_its_own_modes(ed, kind, mode, expected):
+    ed._test_settings["energy_device_modes"] = {kind: mode}
+    assert ed.device_mode(kind) == expected
+
+
+def test_the_car_and_battery_settings_exist_with_their_defaults(load):
+    schema = load("settings_schema")
+    for key, default in (("energy_ev_at_least_kwh", 0.0), ("energy_ev_up_to_kwh", 0.0),
+                         ("energy_ev_charge_by", "07:00"), ("energy_ev_min_a", 6.0),
+                         ("energy_ev_max_a", 0.0), ("energy_ev_battery_help", True),
+                         ("energy_battery_buffer_pct", 50.0), ("energy_battery_help_gate_w", 1200.0),
+                         ("energy_battery_mode", "off"), ("energy_battery_select_entity", ""),
+                         ("energy_battery_option_normal", ""), ("energy_battery_option_charge", ""),
+                         ("energy_battery_option_hold", "")):
+        assert schema.default(key) == default, key

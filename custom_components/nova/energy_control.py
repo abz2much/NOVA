@@ -441,9 +441,7 @@ async def set_device_mode(hass, kind: str, mode: str) -> bool:
     """Save one device's mode. Turning a device Off puts back anything Nova
     eased on it. False for an unknown device or mode."""
     from . import energy_act, energy_devices, nova_config
-    if kind not in energy_devices.KINDS or mode not in energy_devices.MODES:
-        return False
-    if mode == energy_devices.MODE_SUN and kind not in energy_devices.SUN_KINDS:
+    if mode not in energy_devices.MODES_BY_KIND.get(kind, ()):
         return False
     saved = energy_devices._cfg(energy_devices.MODES_KEY, {})
     modes = dict(saved) if isinstance(saved, dict) else {}

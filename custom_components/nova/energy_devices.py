@@ -6,8 +6,9 @@ wins over finding. When two entities fit one role Nova leaves it empty and
 says so, rather than guess. A device that also has a camera, alarm, lock or
 siren entity is never found and a picked one is refused.
 
-Each device has a mode: ``off``, ``peak`` or (hot water and the heat pump)
-``sun``, Run on spare sun. Every device starts ``off``:
+Each device has a mode (``MODES_BY_KIND``): ``off``, ``peak``; for hot
+water and the heat pump ``sun`` and ``sun_battery``; for the charger
+``ev_sun``, ``ev_cheap`` and ``ev_now``. Every device starts ``off``:
 Nova never touches a device until its owner picks a mode.
 
 Household appliances (washer, dryer, oven) are never energy devices here.
@@ -23,10 +24,18 @@ _LOGGER = logging.getLogger(__name__)
 
 KINDS = ("ev_charger", "hot_water", "heat_pump")
 MODE_OFF, MODE_PEAK, MODE_SUN = "off", "peak", "sun"
-MODES = (MODE_OFF, MODE_PEAK, MODE_SUN)
-# Run on spare sun is for hot water and the heat pump; the charger's sun
-# modes come with the battery and car (step 4).
+MODE_SUN_BATTERY = "sun_battery"          # Run on spare sun, battery may help
+MODE_EV_SUN, MODE_EV_CHEAP, MODE_EV_NOW = "ev_sun", "ev_cheap", "ev_now"
 SUN_KINDS = ("hot_water", "heat_pump")
+EV_MODES = (MODE_EV_SUN, MODE_EV_CHEAP, MODE_EV_NOW)
+# The modes each kind may have; anything else is Off.
+MODES_BY_KIND = {
+    "ev_charger": (MODE_OFF, MODE_PEAK) + EV_MODES,
+    "hot_water": (MODE_OFF, MODE_PEAK, MODE_SUN, MODE_SUN_BATTERY),
+    "heat_pump": (MODE_OFF, MODE_PEAK, MODE_SUN, MODE_SUN_BATTERY),
+}
+MODES = (MODE_OFF, MODE_PEAK, MODE_SUN, MODE_SUN_BATTERY) + EV_MODES
+SUN_MODES = (MODE_SUN, MODE_SUN_BATTERY)
 
 # The setting that picks each kind's main entity.
 PICK_KEYS = {
@@ -100,14 +109,12 @@ def is_security_device(hass, entity_id: str) -> bool:
 
 
 def device_mode(kind: str) -> str:
-    """``off``, ``peak`` or ``sun``; anything unknown is ``off``."""
+    """One of the kind's modes; anything else is ``off``."""
     modes = _cfg(MODES_KEY, {})
     if not isinstance(modes, dict):
         return MODE_OFF
     mode = str(modes.get(kind) or MODE_OFF).lower()
-    if mode == MODE_SUN and kind not in SUN_KINDS:
-        return MODE_OFF
-    return mode if mode in MODES else MODE_OFF
+    return mode if mode in MODES_BY_KIND.get(kind, (MODE_OFF,)) else MODE_OFF
 
 
 def _usable(hass, entity_id: str) -> bool:
