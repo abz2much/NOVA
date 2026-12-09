@@ -416,3 +416,84 @@ async def test_a_car_eased_at_the_peak_is_left_to_the_peak(act, load, fake_hass)
     fake_hass.service_calls.clear()
     await act.set_charger(fake_hass, _devices()["ev_charger"], _ev(load, 16.0), "autonomous")
     assert fake_hass.service_calls == []
+
+
+# ── step 4: the battery ─────────────────────────────────────────────────────
+
+OPTS = {"normal": "Self-consumption", "charge": "Force charge", "hold": "Backup"}
+
+
+def _battery(fake_hass, state="Self-consumption"):
+    fake_hass.states.set("select.house_battery_mode", state,
+                         options=["Self-consumption", "Force charge", "Backup", "Off"])
+
+
+async def test_the_battery_is_set_to_charge_and_put_back_to_its_own_mode(act, fake_hass):
+    _battery(fake_hass, "Off")
+    lines = await act.set_battery(fake_hass, "select.house_battery_mode", "charge", OPTS,
+                                  "the cheap window until 06:00", "autonomous")
+    assert fake_hass.service_calls == [("select", "select_option", {
+        "entity_id": "select.house_battery_mode", "option": "Force charge"})]
+    assert act.held()["select.house_battery_mode"]["why"] == "battery" and lines
+    fake_hass.service_calls.clear()
+    await act.set_battery(fake_hass, "select.house_battery_mode", "normal", OPTS, "over", "autonomous")
+    assert fake_hass.service_calls == [("select", "select_option", {
+        "entity_id": "select.house_battery_mode", "option": "Off"})]
+    assert act.held() == {}
+
+
+async def test_the_battery_moves_from_charge_to_hold_and_keeps_its_own_mode(act, fake_hass):
+    _battery(fake_hass)
+    await act.set_battery(fake_hass, "select.house_battery_mode", "charge", OPTS, "cheap", "autonomous")
+    _battery(fake_hass, "Force charge")
+    await act.set_battery(fake_hass, "select.house_battery_mode", "hold", OPTS, "dear later", "autonomous")
+    rec = act.held()["select.house_battery_mode"]
+    assert rec["call"][2]["option"] == "Backup" and rec["restore"][2]["option"] == "Self-consumption"
+
+
+async def test_an_option_the_battery_does_not_have_is_said_once_and_not_sent(act, fake_hass):
+    _battery(fake_hass)
+    bad = dict(OPTS, charge="Grid charge")
+    first = await act.set_battery(fake_hass, "select.house_battery_mode", "charge", bad, "cheap", "autonomous")
+    again = await act.set_battery(fake_hass, "select.house_battery_mode", "charge", bad, "cheap", "autonomous")
+    assert fake_hass.service_calls == [] and len(first) == 1 and again == []
+    assert "Grid charge" in first[0]
+
+
+async def test_tell_me_only_says_what_it_would_do_with_the_battery(act, fake_hass):
+    _battery(fake_hass)
+    lines = await act.set_battery(fake_hass, "select.house_battery_mode", "hold", OPTS,
+                                  "power costs more from 17:00", "advisory")
+    assert fake_hass.service_calls == [] and lines[0].startswith("Would set the battery to Backup")
+
+
+async def test_a_battery_set_by_hand_is_let_go_until_the_next_day(act, fake_hass):
+    _battery(fake_hass)
+    await act.set_battery(fake_hass, "select.house_battery_mode", "charge", OPTS, "cheap", "autonomous")
+    _battery(fake_hass, "Force charge")
+    act.check(fake_hass)
+    _battery(fake_hass, "Off")
+    act.check(fake_hass)
+    fake_hass.service_calls.clear()
+    await act.set_battery(fake_hass, "select.house_battery_mode", "charge", OPTS, "cheap", "autonomous")
+    assert fake_hass.service_calls == []
+    act.new_day()
+    await act.set_battery(fake_hass, "select.house_battery_mode", "charge", OPTS, "cheap", "autonomous")
+    assert len(fake_hass.service_calls) == 1
+
+
+def test_the_real_safety_gate_allows_setting_the_battery_mode(load, fake_hass):
+    policy = load("policy")
+    decision = policy.authorize_now(fake_hass, policy.AuthorityRequest(
+        domain="select", service="select_option", entity_id="select.house_battery_mode",
+        source=policy.SOURCE_AUTOMATIC, label="battery"))
+    assert decision.allowed is True, decision
+
+
+async def test_what_it_would_do_with_the_battery_is_said_again_the_next_day(act, fake_hass):
+    _battery(fake_hass)
+    args = ("select.house_battery_mode", "hold", OPTS, "dear later", "advisory")
+    assert await act.set_battery(fake_hass, *args)
+    assert await act.set_battery(fake_hass, *args) == []
+    act.new_day()
+    assert await act.set_battery(fake_hass, *args)

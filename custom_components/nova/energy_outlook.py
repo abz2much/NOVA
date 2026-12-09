@@ -559,7 +559,8 @@ def advice_cheap_topup(now: datetime, points: list[dict], bands: list[dict],
         "message": (f"{which} looks dull, about {sun:.1f} kWh of sun against your usual "
                     f"{usual:.0f} kWh of use. Charging about {need:.1f} kWh between "
                     f"{_hhmm(b_start)} and {_hhmm(b_end)} would save around {saving:.2f}."),
-        "when": b_start.isoformat(), "kwh": round(need, 1), "saving": round(saving, 2),
+        "when": b_start.isoformat(), "until": b_end.isoformat(),
+        "kwh": round(need, 1), "saving": round(saving, 2),
     }
 
 

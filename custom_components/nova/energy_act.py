@@ -126,7 +126,8 @@ def new_day() -> None:
     for eid in list(_SUN_LET_GO):
         _LET_GO.discard(eid)
     _SUN_LET_GO.clear()
-    for said in [k for k in _SAID if len(k) == 2 and k[1] in _SUN_ACTIONS]:
+    for said in [k for k in _SAID if len(k) == 2 and (
+            k[1] in _SUN_ACTIONS or k[0] in ("battery", "battery_option"))]:
         _SAID.discard(said)
 
 
@@ -318,6 +319,61 @@ async def _put_back(hass, kind: str) -> list[str]:
     return lines
 
 
+async def set_battery(hass, entity_id: str, move: str, options: dict, reason: str,
+                      agency: str) -> list[str]:
+    """Set the battery's mode select for ``move`` (normal, charge or hold),
+    using the option the owner chose for it. The first change saves the
+    option it had, so normal, a restart or a lower level puts that back.
+    A battery set by hand is let go until the next day."""
+    lines: list[str] = []
+    try:
+        rec = _HELD.get(entity_id)
+        if move == "normal":
+            if rec is not None and await _send(hass, rec["restore"], "put the battery back"):
+                _HELD.pop(entity_id, None)
+                await _save(hass)
+                lines.append(_say(f"Put the battery back to {rec['normal']}: {reason}."))
+            return lines
+        option = str((options or {}).get(move) or "")
+        if agency == "advisory":
+            if ("battery", move) not in _SAID:
+                _SAID.add(("battery", move))
+                lines.append(_say(f"Would set the battery to {option or move}: {reason}."))
+            return lines
+        if agency not in ("opt_in", "autonomous") or entity_id in _LET_GO:
+            return lines
+        st = _readable(hass, entity_id)
+        if st is None:
+            return lines
+        if not option or option not in (st.attributes.get("options") or []):
+            if ("battery_option", move) not in _SAID:
+                _SAID.add(("battery_option", move))
+                lines.append(_say(f"Couldn't set the battery to {option or 'its ' + move + ' mode'}: "
+                                  "pick the battery's option for it on the Energy page."))
+            return lines
+        if rec is not None and rec.get("expect") == {"state": option}:
+            return lines
+        if str(st.state) == option and rec is None:
+            return lines
+        new = {"entity": entity_id, "kind": "battery", "why": "battery",
+               "call": ["select", "select_option", {"entity_id": entity_id, "option": option}],
+               "restore": (rec or {}).get("restore") or
+               ["select", "select_option", {"entity_id": entity_id, "option": str(st.state)}],
+               "normal": (rec or {}).get("normal") or str(st.state),
+               "expect": {"state": option}, "eased_ts": _now(), "sent_ts": _now(),
+               "confirmed": False, "resend": False, "tries": 0}
+        _HELD[entity_id] = new
+        await _save(hass)
+        if await _send(hass, new["call"], f"set the battery to {option}"):
+            lines.append(_say(f"Set the battery to {option}: {reason}."))
+        elif rec is None:
+            _HELD.pop(entity_id, None)
+            await _save(hass)
+    except Exception as exc:  # noqa: BLE001
+        _LOGGER.warning("energy: setting the battery failed: %s", exc)
+    return lines
+
+
 async def set_charger(hass, device, want, agency: str) -> list[str]:
     """Set the car charger to ``want`` (an energy_ev.EvWant; 0 A pauses).
     A charger the peak has eased is left to the peak. A change under 1 A is
@@ -469,7 +525,7 @@ def check(hass, now: Optional[float] = None) -> None:
             if not shows:
                 _HELD.pop(eid, None)
                 _LET_GO.add(eid)
-                if rec.get("why") == "sun":
+                if rec.get("why") in ("sun", "battery"):
                     _SUN_LET_GO.add(eid)
                 _say(f"{_name(rec.get('kind'), eid).capitalize()} was changed by hand, "
                      "so Nova has let go of it.")

@@ -1,0 +1,48 @@
+"""The battery following the outlook (energy_battery.py): the plan taken
+from the outlook's advice, and the move it means now. Pure."""
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+T0 = datetime(2026, 12, 9, 19, 0, tzinfo=timezone.utc)
+
+
+@pytest.fixture
+def eb(load):
+    return load("energy_battery")
+
+
+TOPUP = {"kind": "cheap_topup", "when": (T0 + timedelta(hours=7)).isoformat(),
+         "until": (T0 + timedelta(hours=11)).isoformat(), "kwh": 6.0}
+HOLD = {"kind": "battery_hold", "when": (T0 + timedelta(hours=2)).isoformat(), "kwh": 3.0}
+
+
+def test_a_top_up_charges_from_the_grid_in_its_window(eb):
+    plan = eb.plan_from_advice(None, [TOPUP], T0)
+    assert eb.move(plan, T0, stored_kwh=4.0)[0] == "normal"
+    plan, (what, why) = eb.step(plan, T0 + timedelta(hours=8), stored_kwh=4.0)
+    assert what == "charge" and "cheap" in why
+    assert eb.step(plan, T0 + timedelta(hours=9), stored_kwh=9.0)[1][0] == "charge"
+    assert eb.step(plan, T0 + timedelta(hours=9, minutes=30), stored_kwh=10.0)[1][0] == "normal"
+
+
+def test_a_top_up_ends_with_its_window(eb):
+    plan = eb.plan_from_advice(None, [TOPUP], T0)
+    plan, _ = eb.step(plan, T0 + timedelta(hours=8), stored_kwh=4.0)
+    plan, (what, _why) = eb.step(plan, T0 + timedelta(hours=11), stored_kwh=5.0)
+    assert what == "normal" and plan is None
+
+
+def test_a_hold_lasts_until_the_expensive_hours(eb):
+    plan = eb.plan_from_advice(None, [HOLD], T0)
+    assert eb.move(plan, T0 + timedelta(hours=1), stored_kwh=5.0)[0] == "hold"
+    assert eb.move(plan, T0 + timedelta(hours=2), stored_kwh=5.0)[0] == "normal"
+
+
+def test_a_plan_is_kept_when_the_advice_is_gone(eb):
+    plan = eb.plan_from_advice(None, [TOPUP], T0)
+    assert eb.plan_from_advice(plan, [], T0 + timedelta(hours=8)) == plan
+
+
+def test_no_advice_means_normal(eb):
+    assert eb.move(eb.plan_from_advice(None, [], T0), T0, stored_kwh=5.0)[0] == "normal"
