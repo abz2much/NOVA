@@ -9,8 +9,7 @@ the energy outlook's advice (energy_outlook.py) through the same tick.
 Nothing here switches a load. Appliance profiles hold a power sensor, never
 something Nova can control, so every offer is information only at every
 agency level. The agency setting (``energy_agency``: advisory, opt_in or
-autonomous, optionally raised one step by a mode listed in
-``energy_mode_bump``) only changes how the offer is worded. Loads whose name
+autonomous) only changes how the offer is worded. Loads whose name
 suggests they are critical (medical, fridge, network, heating and so on) are
 never suggested for holding.
 
@@ -61,27 +60,9 @@ def _configured_agency() -> str:
     return agency if agency in _AGENCY_ORDER else AGENCY_ADVISORY
 
 
-def _mode_agency_bonus() -> int:
-    """1 while the active mode is listed in ``energy_mode_bump``, else 0. The
-    list is empty by default, so modes change nothing unless the user asks."""
-    try:
-        from . import modes
-        bump = _cfg("energy_mode_bump", [])
-        if isinstance(bump, list) and modes.active_mode() in bump:
-            return 1
-    except Exception:
-        pass
-    return 0
-
-
 def effective_agency() -> str:
-    """The configured agency, one step higher while a bump mode is active,
-    never above autonomous."""
-    rank = min(_AGENCY_ORDER[_configured_agency()] + _mode_agency_bonus(),
-               _AGENCY_ORDER[AGENCY_AUTONOMOUS])
-    for name, level in _AGENCY_ORDER.items():
-        if level == rank:
-            return name
+    """How far Nova may go with energy: the level the owner set. Nothing
+    else raises it (the mode extra was removed with energy control)."""
     return _configured_agency()
 
 

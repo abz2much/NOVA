@@ -22,9 +22,8 @@ def energy(load, monkeypatch):
 
 @pytest.fixture(autouse=True)
 def _no_modes_stub():
-    """_mode_agency_bonus imports the sibling ``modes`` lazily; a stub left in
-    sys.modules by one test would change the agency in the next, so none is
-    allowed in or out."""
+    """A ``modes`` stub left in sys.modules by one test must not reach the
+    next, so none is allowed in or out."""
     sys.modules.pop("jc.modes", None)
     yield
     sys.modules.pop("jc.modes", None)
@@ -58,44 +57,29 @@ def _status(monkeypatch, energy, *, over, running=(), agency="advisory", watts=9
 
 # ── how far Nova may go ──────────────────────────────────────────────────────
 
-@pytest.mark.parametrize("configured, bonus, expected", [
-    (None, 0, "advisory"),            # unset: advisory by default
-    ("autonomous", 0, "autonomous"),
-    ("nonsense", 0, "advisory"),      # unknown words fall back to the lowest
-    ("OPT_IN", 0, "opt_in"),          # case does not matter
-    ("advisory", 0, "advisory"),      # an empty bump list changes nothing
-    ("advisory", 1, "opt_in"),        # a bump mode raises exactly one step
-    ("opt_in", 1, "autonomous"),
-    ("autonomous", 1, "autonomous"),  # never above the top
+@pytest.mark.parametrize("configured, expected", [
+    (None, "advisory"),            # unset: advisory by default
+    ("autonomous", "autonomous"),
+    ("nonsense", "advisory"),      # unknown words fall back to the lowest
+    ("OPT_IN", "opt_in"),          # case does not matter
 ])
-def test_effective_agency_ladder(energy, monkeypatch, configured, bonus, expected):
+def test_effective_agency_is_the_level_set(energy, monkeypatch, configured, expected):
     values = {} if configured is None else {"energy_agency": configured}
     _settings(energy, monkeypatch, **values)
-    monkeypatch.setattr(energy, "_mode_agency_bonus", lambda: bonus)
     assert energy.effective_agency() == expected
 
 
-def test_bump_applies_only_while_a_listed_mode_is_active(energy, monkeypatch):
-    _settings(energy, monkeypatch, energy_mode_bump=["away"])
-    stub = _modes(monkeypatch, lambda: "away")
-    assert energy._mode_agency_bonus() == 1
-    stub.active_mode = lambda: "normal"
-    assert energy._mode_agency_bonus() == 0
-
-
-def test_bump_ignores_a_setting_that_is_not_a_list(energy, monkeypatch):
-    _settings(energy, monkeypatch, energy_mode_bump="away")
+def test_a_mode_never_raises_the_energy_level(energy, monkeypatch):
+    # The hidden mode extra is gone (energy control, step 1): only the
+    # owner changes the level, so an old saved list does nothing.
+    _settings(energy, monkeypatch, energy_agency="advisory", energy_mode_bump=["away"])
     _modes(monkeypatch, lambda: "away")
-    assert energy._mode_agency_bonus() == 0
-
-
-def test_bump_survives_the_modes_module_failing(energy, monkeypatch):
-    def _broken():
-        raise RuntimeError("modes not ready")
-    _settings(energy, monkeypatch, energy_mode_bump=["away"], energy_agency="advisory")
-    _modes(monkeypatch, _broken)
-    assert energy._mode_agency_bonus() == 0
     assert energy.effective_agency() == "advisory"
+
+
+def test_the_mode_extra_is_not_a_setting(load):
+    schema = load("settings_schema")
+    assert "energy_mode_bump" not in schema.SETTINGS
 
 
 # ── loads that are never put forward ─────────────────────────────────────────
