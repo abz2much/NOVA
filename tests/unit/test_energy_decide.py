@@ -146,3 +146,8 @@ def test_a_held_charger_at_its_minimum_is_paused_if_still_over(ed):
     held = _charger(ed, amps=6.0, held=True, normal=16.0, changed_ts=NOW - 900)
     (w,) = ed.decide_peak(_view(ed, held, house=9000.0))
     assert (w.kind, w.action) == ("ev_charger", "pause")
+
+
+def test_a_lowered_heat_pump_is_not_lowered_again(ed):
+    held = _pump(ed, value=19.0, held=True, normal=21.0, changed_ts=NOW - 900)
+    assert ed.decide_peak(_view(ed, held)) == []

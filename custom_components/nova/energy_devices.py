@@ -154,6 +154,15 @@ def _number(value: Any, default: float) -> float:
         return default
 
 
+def _power_of(hass, ents, entity_id: str) -> str:
+    """The one power sensor on the entity's device, or "" (none, or two)."""
+    did = _device_id(ents, entity_id)
+    states = [hass.states.get(e) for e in (_device_entities(ents, did) if did else [])]
+    found = [s.entity_id for s in states
+             if s is not None and s.entity_id.startswith("sensor.") and _is_power(s)]
+    return found[0] if len(found) == 1 else ""
+
+
 def _charger_extra(hass, ents, current: str) -> dict:
     """The charger's switch, plug sensor, power sensor and amp range, from
     the device that holds its current setting. Picked ones win; two that fit
@@ -224,6 +233,9 @@ def find_devices(hass) -> dict[str, Device]:
             if kind == "ev_charger" and dev.entity_id:
                 dev = Device(kind, dev.entity_id, dev.source, dev.reason,
                              _charger_extra(hass, ents, dev.entity_id))
+            elif dev.entity_id:
+                dev = Device(kind, dev.entity_id, dev.source, dev.reason,
+                             {"power": _power_of(hass, ents, dev.entity_id)})
         except Exception as exc:  # noqa: BLE001
             _LOGGER.debug("energy_devices: finding %s failed: %s", kind, exc)
             dev = Device(kind, "", "", "could not be read")

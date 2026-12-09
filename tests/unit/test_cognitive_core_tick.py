@@ -114,11 +114,11 @@ def env(cc, fake_hass, clock, monkeypatch):
           mode_allows_auto_actions=lambda: True)
     _stub(monkeypatch, "websocket", nova_log=lambda kind, msg: e.logs.append((kind, msg)))
 
-    def energy(hass):
+    async def energy(hass):
         if e.energy_exc:
             raise e.energy_exc
         return e.energy_offer
-    _stub(monkeypatch, "energy", evaluate_for_proactive=energy)
+    _stub(monkeypatch, "energy", evaluate_outlook_for_proactive=energy)
 
     analyzer = types.SimpleNamespace(analysis_running=True, should_analyze=lambda: False,
                                      analyzed=[], thresholds=[])

@@ -341,6 +341,15 @@ def check(hass, now: Optional[float] = None) -> None:
             rec["sent_ts"] = t
 
 
+async def resend(hass) -> None:
+    """Send again each change ``check`` found had not shown."""
+    for eid, rec in list(_HELD.items()):
+        if not rec.get("resend"):
+            continue
+        rec["resend"] = False
+        await _send(hass, rec["call"], f"try {_name(rec.get('kind'), eid)} again")
+
+
 async def restore_all(hass, reason: str) -> None:
     """Put back everything Nova has eased (the level was lowered; unload)."""
     try:

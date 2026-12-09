@@ -169,7 +169,7 @@ async def test_hook_never_raises(hook, load, monkeypatch):
 
 def test_core_runtime_calls_the_hook_inside_the_proactive_gate():
     """Gating off means no call: the hook sits inside `if proactive_enabled:`,
-    the same block as the energy shed offers."""
+    the same block as the other proactive offers."""
     tree = ast.parse((ROOT / "core_runtime.py").read_text())
     tick = next(n for n in ast.walk(tree)
                 if isinstance(n, ast.AsyncFunctionDef) and n.name == "_tick")
@@ -177,6 +177,5 @@ def test_core_runtime_calls_the_hook_inside_the_proactive_gate():
              and ast.unparse(n.test) == "proactive_enabled"]
     inside = [ast.unparse(n) for g in gated for n in ast.walk(g) if isinstance(n, ast.Call)]
     assert any("energy.evaluate_outlook_for_proactive" in c for c in inside)
-    assert any("energy.evaluate_for_proactive" in c for c in inside)
     every = [ast.unparse(n) for n in ast.walk(tick) if isinstance(n, ast.Call)]
     assert sum("evaluate_outlook_for_proactive" in c for c in every) == 1

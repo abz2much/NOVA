@@ -194,3 +194,14 @@ async def test_restore_all_puts_everything_back(act, load, fake_hass):
     await act.restore_all(fake_hass, "level lowered")
     assert sorted(c[0] for c in fake_hass.service_calls) == ["climate", "number"]
     assert act.held() == {}
+
+
+async def test_a_change_that_did_not_show_is_sent_again(act, load, fake_hass):
+    await act.apply(fake_hass, [_want(load, "heat_pump", "set_setpoint", 19.0)],
+                    "autonomous", _devices())
+    await act.resend(fake_hass)
+    assert len(fake_hass.service_calls) == 1            # not checked yet
+    act.check(fake_hass, now=act._now() + 120)          # the setpoint never moved
+    await act.resend(fake_hass)
+    await act.resend(fake_hass)
+    assert len(fake_hass.service_calls) == 2

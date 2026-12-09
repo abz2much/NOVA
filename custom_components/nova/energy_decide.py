@@ -111,6 +111,8 @@ def _offers(view: PeakView, excess: float) -> list[tuple[Want, float]]:
                 continue
             out.append((Want(kind, d.entity_id, "pause", 0.0, reason), d.draw_w))
         elif kind == "heat_pump":
+            if d.held:
+                continue
             target = max(d.value - view.heat_pump_step_c, view.heat_pump_floor_c)
             if target >= d.value or d.draw_w <= 0:
                 continue

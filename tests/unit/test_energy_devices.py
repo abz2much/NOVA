@@ -168,3 +168,17 @@ def test_the_settings_exist_with_their_defaults(load):
                          ("energy_hot_water_min_c", 48.0), ("energy_heat_pump_step_c", 2.0),
                          ("energy_heat_pump_floor_c", 16.0)):
         assert schema.default(key) == default, key
+
+
+def test_hot_water_and_the_heat_pump_carry_their_power_sensor(ed, fake_hass, reg):
+    reg.device("dev_tank", "Tank")
+    reg.entity("water_heater.tank", "dev_tank")
+    reg.entity("sensor.tank_power", "dev_tank")
+    fake_hass.states.set("water_heater.tank", "eco")
+    fake_hass.states.set("sensor.tank_power", "2900", unit_of_measurement="W", device_class="power")
+    reg.device("dev_hp", "Outdoor unit", model="Air source heat pump")
+    reg.entity("climate.heat_pump", "dev_hp")
+    fake_hass.states.set("climate.heat_pump", "heat", temperature=20)
+    found = ed.find_devices(fake_hass)
+    assert found["hot_water"].extra == {"power": "sensor.tank_power"}
+    assert found["heat_pump"].extra == {"power": ""}

@@ -41,18 +41,10 @@ def _modes(monkeypatch, active):
 
 
 def _load(name, entity, watts):
-    return {"name": name, "entity": entity, "watts": watts, "shed_ok": True}
+    return {"name": name, "entity": entity, "watts": watts}
 
 
 DRYER = _load("Dryer", "switch.dryer", 4000)
-OVEN = _load("Oven", "switch.oven", 5000)
-
-
-def _status(monkeypatch, energy, *, over, running=(), agency="advisory", watts=9000):
-    picture = {"watts": watts, "kw": None if watts is None else watts / 1000,
-               "over_peak": over, "agency": agency, "running": list(running)}
-    monkeypatch.setattr(energy, "power_status", lambda hass: dict(picture))
-    monkeypatch.setattr(energy, "effective_agency", lambda: agency)
 
 
 # ── how far Nova may go ──────────────────────────────────────────────────────
@@ -83,19 +75,6 @@ def test_the_mode_extra_is_not_a_setting(load):
 
 
 # ── loads that are never put forward ─────────────────────────────────────────
-
-@pytest.mark.parametrize("entity, name, protected", [
-    ("switch.cpap_machine", "CPAP", True),
-    ("sensor.fridge_power", "Refrigerator", True),
-    ("switch.network_rack", "Server", True),
-    ("switch.sump_pump", "Sump Pump", True),
-    ("switch.plug_4", "Boiler", True),              # the name alone is enough
-    ("switch.dryer", "Clothes Dryer", False),
-    ("switch.dishwasher", "Dishwasher", False),
-])
-def test_never_shed_list(energy, entity, name, protected):
-    assert energy._never_shed(entity, name) is protected
-
 
 # ── the peak and the reading ─────────────────────────────────────────────────
 
@@ -129,8 +108,8 @@ def test_running_appliances_sorted_and_filtered(energy, monkeypatch, fake_hass):
     fake_hass.states.set("sensor.lamp_power", "12", unit_of_measurement="W")
     fake_hass.states.set("sensor.washer_power", "unavailable", unit_of_measurement="W")
     assert energy._running_appliances(fake_hass) == [
-        {"name": "Kettle", "entity": "sensor.kettle_power", "watts": 2200, "shed_ok": True},
-        {"name": "Freezer", "entity": "sensor.freezer_power", "watts": 120, "shed_ok": False},
+        {"name": "Kettle", "entity": "sensor.kettle_power", "watts": 2200},
+        {"name": "Freezer", "entity": "sensor.freezer_power", "watts": 120},
     ]
 
 
@@ -176,74 +155,6 @@ def test_meter_found_but_silent_is_not_called_missing(energy, monkeypatch, fake_
     assert "No whole-home power meter found" not in advice[0]
     monkeypatch.setattr(energy, "_read_whole_home_watts", lambda h: (None, ""))
     assert "No whole-home power meter found" in energy.power_status(fake_hass)["advice"][0]
-
-
-# ── the proactive offer ──────────────────────────────────────────────────────
-
-@pytest.mark.parametrize("agency, kind, names_a_load", [
-    ("advisory", "energy_advice", False),
-    ("opt_in", "energy_shed_offer", True),
-    # The autonomous wording used to report auto_act True, but appliance
-    # profiles only hold a power sensor, so nothing was ever switched. It now
-    # says so instead of claiming an action it cannot take.
-    ("autonomous", "energy_shed", True),
-])
-def test_offer_wording_per_agency_never_acts(energy, monkeypatch, fake_hass,
-                                             agency, kind, names_a_load):
-    _status(monkeypatch, energy, over=True, running=[DRYER, OVEN], agency=agency)
-    offer = energy.evaluate_for_proactive(fake_hass)
-    assert offer is not None
-    assert offer["type"] == kind
-    assert offer["auto_act"] is False
-    assert offer["urgency"] == "low" and offer["energy"] is True
-    assert "Dryer and Oven" in offer["message"] and "9.0 kW" in offer["message"]
-    if names_a_load:
-        assert offer["entity_id"] == "switch.dryer"   # the first movable load
-    else:
-        assert "entity_id" not in offer
-
-
-@pytest.mark.parametrize("running", [
-    [],                                                       # nothing running
-    [_load("Oven", "switch.oven", 9000)],                     # one load cannot stagger
-    [dict(DRYER, shed_ok=False), dict(OVEN, shed_ok=False)],  # both critical
-], ids=["no-loads", "single-load", "critical-only"])
-def test_no_offer_without_two_movable_loads(energy, monkeypatch, fake_hass, running):
-    _status(monkeypatch, energy, over=True, running=running, agency="autonomous")
-    assert energy.evaluate_for_proactive(fake_hass) is None
-
-
-def test_no_offer_under_peak(energy, monkeypatch, fake_hass):
-    _status(monkeypatch, energy, over=False, running=[DRYER, OVEN], watts=3000)
-    assert energy.evaluate_for_proactive(fake_hass) is None
-
-
-def test_no_offer_when_the_status_itself_fails(energy, monkeypatch, fake_hass):
-    def _broken(hass):
-        raise RuntimeError("recorder gone")
-    monkeypatch.setattr(energy, "power_status", _broken)
-    assert energy.evaluate_for_proactive(fake_hass) is None
-
-
-def test_one_offer_per_over_peak_spell(energy, monkeypatch, fake_hass):
-    """8.49.37: a long over peak evening is mentioned once; the spell ends
-    with the next reading under peak."""
-    _status(monkeypatch, energy, over=True, running=[DRYER, OVEN])
-    outcomes = [energy.evaluate_for_proactive(fake_hass) is not None for _ in range(3)]
-    assert outcomes == [True, False, False]
-    _status(monkeypatch, energy, over=False, watts=3000)
-    assert energy.evaluate_for_proactive(fake_hass) is None
-    _status(monkeypatch, energy, over=True, running=[DRYER, OVEN])
-    assert energy.evaluate_for_proactive(fake_hass) is not None
-
-
-def test_an_unknown_reading_does_not_end_the_spell(energy, monkeypatch, fake_hass):
-    _status(monkeypatch, energy, over=True, running=[DRYER, OVEN])
-    assert energy.evaluate_for_proactive(fake_hass) is not None
-    _status(monkeypatch, energy, over=False, watts=None)      # meter dropped out
-    assert energy.evaluate_for_proactive(fake_hass) is None
-    _status(monkeypatch, energy, over=True, running=[DRYER, OVEN])
-    assert energy.evaluate_for_proactive(fake_hass) is None
 
 
 # ── the agent can ask for it ────────────────────────────────────────────────

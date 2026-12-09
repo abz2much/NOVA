@@ -84,6 +84,8 @@ async def ws_energy(hass: HomeAssistant, connection: websocket_api.ActiveConnect
                 connection.send_error(msg["id"], "bad_agency",
                                       f"unknown agency '{level}'")
                 return
+            from . import energy_control
+            await energy_control.level_set(hass, level)
             nova_config.set("energy_agency", level)
             nova_log("ENERGY", f"agency → {level}")
         status = await hass.async_add_executor_job(energy.power_status, hass)

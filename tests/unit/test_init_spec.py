@@ -319,6 +319,9 @@ def _install(monkeypatch, load, world: World):
             "everyone_away", lambda hass: world.away),
             snapshot=lambda hass, config=None: types.SimpleNamespace(
                 anyone_home=world.home)),
+        "energy_control": _mod(
+            "energy_control", async_listen=sync("energy.listen", lambda hass: sync("unsub.energy")),
+            async_start=asyn("energy.start"), energy_tick=asyn("energy.tick")),
         "adaptive_awareness": _mod("adaptive_awareness", async_listen=sync(
             "adaptive.listen", lambda hass: sync("unsub.adaptive"))),
         "situations": _mod("situations", async_start=asyn("situations.start"),
@@ -587,6 +590,8 @@ async def test_setup_builds_the_runtime_and_wires_everything(env, caplog):
     assert env.entry.on_unload == ["update-unsub", rt.reminder_watcher.async_stop,
                                    rt.sentinel.async_stop, rt.resources.async_close_all]
     assert set(env.hass.listeners) == {"nest_event", "frigate_event", "automation_triggered"}
+    # Energy control: the Yes listener, and the restart restore in the background.
+    assert w.calls("energy.listen") and [n for n, _t in env.hass.background] == ["nova_energy_restore"]
     assert "Nova online. Good day, sir." in caplog.text
     assert "Nova Observer mode disabled. Enable via addon config → observer_enabled=true" \
         in caplog.text
@@ -630,7 +635,8 @@ async def test_scheduler_ticks_in_order_with_intervals(env, caplog):
                    ("host_health", timedelta(seconds=120)),
                    ("security", timedelta(minutes=5)),
                    ("hazard", timedelta(minutes=10)), ("documents", timedelta(minutes=10)),
-                   ("sleep_prompt", timedelta(minutes=10)), ("db_purge", timedelta(hours=24))]
+                   ("sleep_prompt", timedelta(minutes=10)),
+                   ("energy_control", timedelta(seconds=30)), ("db_purge", timedelta(hours=24))]
     for line in ("Nova: package/mail detection active (porch sweep every 15 min)",
                  "Nova: hourly service-health sweep active",
                  "Nova: host-health sampling active (every 0:02:00)",
@@ -853,7 +859,7 @@ async def test_unload_closes_every_listener(env):
     assert sorted(unsubs) == sorted([
         "unsub.camera", "unsub.nest_event", "unsub.frigate_event", "unsub.state",
         "unsub.state", "unsub.time", "unsub.time", "unsub.recognition",
-        "unsub.automation_triggered", "unsub.adaptive"])
+        "unsub.automation_triggered", "unsub.adaptive", "unsub.energy"])
 
 
 async def test_failed_platform_unload_keeps_the_runtime(env):
@@ -1502,6 +1508,12 @@ async def test_a_ring_is_not_recorded_with_camera_watch_off(env, monkeypatch):
 
 # ── Package early-check sensors ─────────────────────────────────────────────
 
+def _package_tasks(env) -> list:
+    """The package triggers among the background tasks (setup also starts
+    energy control's restart check in the background)."""
+    return [(n, t) for n, t in env.hass.background if n == "nova_package_sensor_trigger"]
+
+
 async def test_package_sensors_only_react_to_a_real_off_to_on(env, caplog):
     env.world.pkg_sensors = {"binary_sensor.porch_motion": "motion",
                              "binary_sensor.mailbox": "mailbox"}
@@ -1516,11 +1528,11 @@ async def test_package_sensors_only_react_to_a_real_off_to_on(env, caplog):
     cb(_change("binary_sensor.mailbox", old=None))
     cb(_change("binary_sensor.mailbox", state="off"))
     cb(_change("binary_sensor.other"))
-    assert env.hass.background == []
+    assert _package_tasks(env) == []
     cb(_change("binary_sensor.mailbox"))
     cb(_change("binary_sensor.porch_motion"))
-    assert [n for n, _t in env.hass.background] == ["nova_package_sensor_trigger"] * 2
-    await asyncio.gather(*(t for _n, t in env.hass.background))
+    assert [n for n, _t in _package_tasks(env)] == ["nova_package_sensor_trigger"] * 2
+    await asyncio.gather(*(t for _n, t in _package_tasks(env)))
     (margs, _k), = env.world.calls("note_from_mailbox")
     assert margs[3] == "binary_sensor.mailbox"
     assert margs[2]() == ("boss", "tts.package", ["media_player.one"])
@@ -1535,7 +1547,7 @@ async def test_package_trigger_errors_are_swallowed(env):
     env.entry.runtime_data.runtime_config["package_detection"] = True
     _ids, cb = env.world.state_tracks[0]
     cb(_change("binary_sensor.mailbox"))
-    (_n, task), = env.hass.background
+    (_n, task), = _package_tasks(env)
     await task
     assert task.exception() is None
 
@@ -1551,7 +1563,7 @@ async def test_unload_cancels_running_package_triggers(env, monkeypatch):
     env.entry.runtime_data.runtime_config["package_detection"] = True
     _ids, cb = env.world.state_tracks[0]
     cb(_change("binary_sensor.porch_motion"))
-    (_n, task), = env.hass.background
+    (_n, task), = _package_tasks(env)
     await asyncio.sleep(0)
     await env.nova.async_unload_entry(env.hass, env.entry)
     with pytest.raises(asyncio.CancelledError):

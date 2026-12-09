@@ -1,0 +1,218 @@
+"""The energy control tick: every 30 seconds, read, decide, act.
+
+It runs on its own schedule, whether or not proactive alerts are on. Each
+tick reads the house meter and the energy devices, checks what Nova eased
+earlier (energy_act.check), asks energy_decide what to change, and hands
+that to energy_act.apply at the control level the owner set.
+
+A peak spell starts when the house goes over the peak and ends once it is
+back under with nothing still eased. In Ask first, Nova sends one phone
+question per spell ("Ease the peak?") with a Yes button; a Yes lets it
+ease for the rest of the spell, no answer means nothing is eased. Putting
+things back never needs a yes.
+
+While a restart's saved changes are being put back, nothing is decided.
+No public function raises.
+"""
+from __future__ import annotations
+
+import logging
+import time
+from typing import Any, Optional
+
+_LOGGER = logging.getLogger(__name__)
+
+ACTION_PREFIX = "NOVA_ENERGY_YES_"
+VOLTS = 230.0
+# What a device draws when it has no power sensor of its own and is on.
+NOMINAL_W = {"hot_water": 3000.0, "heat_pump": 1500.0}
+_ORDER = {"advisory": 0, "opt_in": 1, "autonomous": 2}
+_UNREADABLE = ("unavailable", "unknown")
+
+_STATE: dict[str, Any] = {}
+
+
+def _reset() -> None:
+    _STATE.clear()
+    _STATE.update(spell="", asked=False, under_since=None, restoring=False, restored={})
+
+
+_reset()
+
+
+def _num(value: Any) -> Optional[float]:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _state(hass, entity_id: str):
+    st = hass.states.get(entity_id) if entity_id else None
+    if st is None or str(st.state).lower() in _UNREADABLE:
+        return None
+    return st
+
+
+def _held_by_kind(held: dict) -> dict:
+    out: dict = {}
+    for eid, rec in held.items():
+        out[str(rec.get("kind") or "")] = (eid, rec)
+    return out
+
+
+def _view_of(hass, dev, mode: str, held: dict, now: float):
+    from . import energy_act
+    from .energy_decide import DeviceView
+    kind, eid, extra = dev.kind, dev.entity_id, dev.extra or {}
+    st = _state(hass, eid)
+    held_eid, rec = held.get(kind, ("", None))
+    power = _num(getattr(_state(hass, extra.get("power", "")), "state", None))
+    base = dict(kind=kind, entity_id=eid, mode=mode, available=st is not None,
+                held=rec is not None,
+                normal=None if rec is None else (_num(rec.get("normal")) or 1.0),
+                changed_ts=(rec or {}).get("eased_ts") or _STATE["restored"].get(kind, 0.0),
+                owner_changed=energy_act.let_go(eid) or (held_eid and energy_act.let_go(held_eid)),
+                temp_c=None, value=None, min_a=6.0, watts_per_step=VOLTS, draw_w=0.0)
+    if st is None:
+        return DeviceView(**base)
+    if kind == "ev_charger":
+        amps = _num(st.state) or 0.0
+        switch = _state(hass, extra.get("switch", ""))
+        plugged = _state(hass, extra.get("plugged", ""))
+        if (switch is not None and switch.state == "off") or (
+                plugged is not None and plugged.state == "off"):
+            amps = 0.0
+        per_amp = (power / amps) if power and amps else VOLTS
+        base.update(value=amps, min_a=_num(extra.get("min_a")) or 6.0,
+                    watts_per_step=per_amp,
+                    draw_w=power if power is not None else amps * VOLTS)
+    else:
+        on = str(st.state).lower() != "off"
+        draw = power if power is not None else (NOMINAL_W[kind] if on else 0.0)
+        if kind == "hot_water":
+            base.update(value=0.0 if rec is not None or not on else 1.0,
+                        temp_c=_num(st.attributes.get("current_temperature")), draw_w=draw)
+        else:
+            base.update(value=_num(st.attributes.get("temperature")), draw_w=draw)
+    return DeviceView(**base)
+
+
+def _settings() -> tuple[float, float, float]:
+    from . import energy_devices
+    return (float(_num(energy_devices._cfg("energy_hot_water_min_c", 48.0)) or 48.0),
+            float(_num(energy_devices._cfg("energy_heat_pump_step_c", 2.0)) or 2.0),
+            float(_num(energy_devices._cfg("energy_heat_pump_floor_c", 16.0)) or 16.0))
+
+
+def _track_spell(house: Optional[float], peak: float, now: float, held: dict) -> None:
+    from . import energy_act
+    if house is None:
+        return
+    if house > peak:
+        _STATE["under_since"] = None
+        if not _STATE["spell"]:
+            _STATE.update(spell=str(int(now)), asked=False)
+        return
+    if house <= peak * 0.9:
+        _STATE["under_since"] = _STATE["under_since"] or now
+    else:
+        _STATE["under_since"] = None
+    if _STATE["spell"] and not held:
+        _STATE.update(spell="", asked=False)
+        energy_act.end_spell()
+
+
+async def _ask(hass, config: Optional[dict], wants: list) -> None:
+    from . import energy_act, notify_targets
+    names = sorted({energy_act._name(w.kind) for w in wants})
+    reason = wants[0].reason if wants else ""
+    message = f"May Nova ease {' and '.join(names)}? {reason[0].upper() + reason[1:]}." if reason \
+        else f"May Nova ease {' and '.join(names)}?"
+    if config is None:
+        from . import nova_config
+        config = await hass.async_add_executor_job(nova_config.effective_config)
+    await notify_targets.async_send_configured_notifications(
+        hass, config,
+        {"title": "Ease the peak?", "message": message,
+         "data": {"actions": [{"action": f"{ACTION_PREFIX}{_STATE['spell']}", "title": "Yes"}]}},
+        action="energy_ease", source="energy")
+    _STATE["asked"] = True
+
+
+async def energy_tick(hass, config: Optional[dict] = None, *, now: Optional[float] = None) -> None:
+    """One look at the house and the energy devices, and what follows."""
+    if _STATE["restoring"]:
+        return
+    try:
+        from . import energy, energy_act, energy_devices
+        from .energy_decide import PeakView, decide_peak
+        t = time.time() if now is None else now
+        energy_act.check(hass, now=t)
+        await energy_act.resend(hass)
+        agency = energy.effective_agency()
+        found = energy_devices.find_devices(hass)
+        held = _held_by_kind(energy_act.held())
+        house, _meter = energy._read_whole_home_watts(hass)
+        peak = energy._peak_threshold()
+        _track_spell(house, peak, t, held)
+        devices = tuple(_view_of(hass, d, energy_devices.device_mode(k), held, t)
+                        for k, d in found.items() if d.entity_id)
+        hot_min, step, floor = _settings()
+        wants = decide_peak(PeakView(
+            house_w=house, peak_w=peak, now=t, under_since=_STATE["under_since"],
+            devices=devices, hot_water_min_c=hot_min, heat_pump_step_c=step,
+            heat_pump_floor_c=floor))
+        if not wants:
+            return
+        eases = [w for w in wants if w.action != "restore"]
+        if eases and agency == "opt_in" and not _STATE["asked"]:
+            await _ask(hass, config, eases)
+        await energy_act.apply(hass, wants, agency, found, spell_id=_STATE["spell"],
+                               hot_water_min_c=hot_min)
+        for w in wants:
+            if w.action == "restore":
+                _STATE["restored"][w.kind] = t
+    except Exception as exc:  # noqa: BLE001
+        _LOGGER.debug("energy control tick failed: %s", exc)
+
+
+def on_phone_action(action: str) -> bool:
+    """A tap on the Ask first question's Yes. True when it was ours."""
+    if not isinstance(action, str) or not action.startswith(ACTION_PREFIX):
+        return False
+    from . import energy_act
+    energy_act.approve(action[len(ACTION_PREFIX):])
+    return True
+
+
+def async_listen(hass):
+    """Listen for the Yes tap from setup on. Returns the unsubscribe."""
+    from homeassistant.core import callback
+
+    @callback
+    def _on_action(event) -> None:
+        on_phone_action(event.data.get("action"))
+    return hass.bus.async_listen("mobile_app_notification_action", _on_action)
+
+
+async def level_set(hass, level: str) -> None:
+    """Called before a new control level is saved: a lower level puts back
+    everything Nova eased."""
+    try:
+        from . import energy, energy_act
+        old = energy.effective_agency()
+        if _ORDER.get(str(level), 0) < _ORDER.get(old, 0):
+            await energy_act.restore_all(hass, "the energy level was lowered")
+    except Exception as exc:  # noqa: BLE001
+        _LOGGER.debug("energy level change failed: %s", exc)
+
+
+async def async_start(hass) -> None:
+    """After a restart: put back what was eased before, then let the tick run."""
+    from . import energy_act
+    _STATE["restoring"] = True
+    try:
+        await energy_act.load_and_restore(hass)
+    finally:
+        _STATE["restoring"] = False
