@@ -182,3 +182,22 @@ def test_hot_water_and_the_heat_pump_carry_their_power_sensor(ed, fake_hass, reg
     found = ed.find_devices(fake_hass)
     assert found["hot_water"].extra == {"power": "sensor.tank_power"}
     assert found["heat_pump"].extra == {"power": ""}
+
+
+@pytest.mark.parametrize("kind, expected", [
+    ("hot_water", "sun"), ("heat_pump", "sun"), ("ev_charger", "off")])
+def test_run_on_spare_sun_is_for_hot_water_and_the_heat_pump_only(ed, kind, expected):
+    ed._test_settings["energy_device_modes"] = {kind: "sun"}
+    assert ed.device_mode(kind) == expected
+
+
+def test_the_spare_sun_settings_exist_with_their_defaults(load):
+    schema = load("settings_schema")
+    for key, default in (("energy_sun_order", ["battery", "hot_water", "heat_pump"]),
+                         ("energy_battery_floor_pct", 30.0),
+                         ("energy_hot_water_sun_c", 60.0), ("energy_heat_pump_sun_max_c", 23.0),
+                         ("energy_hot_water_run_min_h", 0.0), ("energy_hot_water_run_max_h", 0.0),
+                         ("energy_hot_water_overnight", "off"),
+                         ("energy_heat_pump_run_min_h", 0.0), ("energy_heat_pump_run_max_h", 0.0),
+                         ("energy_heat_pump_overnight", "off")):
+        assert schema.default(key) == default, key

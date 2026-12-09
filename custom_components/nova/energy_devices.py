@@ -6,7 +6,8 @@ wins over finding. When two entities fit one role Nova leaves it empty and
 says so, rather than guess. A device that also has a camera, alarm, lock or
 siren entity is never found and a picked one is refused.
 
-Each device has a mode, ``off`` or ``peak``. Every device starts ``off``:
+Each device has a mode: ``off``, ``peak`` or (hot water and the heat pump)
+``sun``, Run on spare sun. Every device starts ``off``:
 Nova never touches a device until its owner picks a mode.
 
 Household appliances (washer, dryer, oven) are never energy devices here.
@@ -21,8 +22,11 @@ from typing import Any, Optional
 _LOGGER = logging.getLogger(__name__)
 
 KINDS = ("ev_charger", "hot_water", "heat_pump")
-MODE_OFF, MODE_PEAK = "off", "peak"
-MODES = (MODE_OFF, MODE_PEAK)
+MODE_OFF, MODE_PEAK, MODE_SUN = "off", "peak", "sun"
+MODES = (MODE_OFF, MODE_PEAK, MODE_SUN)
+# Run on spare sun is for hot water and the heat pump; the charger's sun
+# modes come with the battery and car (step 4).
+SUN_KINDS = ("hot_water", "heat_pump")
 
 # The setting that picks each kind's main entity.
 PICK_KEYS = {
@@ -96,11 +100,13 @@ def is_security_device(hass, entity_id: str) -> bool:
 
 
 def device_mode(kind: str) -> str:
-    """``peak`` or ``off``; anything unknown is ``off``."""
+    """``off``, ``peak`` or ``sun``; anything unknown is ``off``."""
     modes = _cfg(MODES_KEY, {})
     if not isinstance(modes, dict):
         return MODE_OFF
     mode = str(modes.get(kind) or MODE_OFF).lower()
+    if mode == MODE_SUN and kind not in SUN_KINDS:
+        return MODE_OFF
     return mode if mode in MODES else MODE_OFF
 
 
