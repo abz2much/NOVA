@@ -52,7 +52,7 @@ def _engine(reply="Right away."):
 
     async def run_agent(*a, **k):
         from custom_components.nova import policy
-        seen.append(policy._chat_user())
+        seen.append((policy._chat_user(), policy._typed_user()))
         return reply
     return seen, patch("custom_components.nova.local_engine.try_local",
                        new=AsyncMock(return_value=SimpleNamespace(handled=False, text=""))), \
@@ -86,7 +86,7 @@ async def test_a_chat_turn_skips_the_dedup(hass, tmp_path, monkeypatch):
     assert len(users) == 2
 
 
-async def test_the_gate_knows_it_is_a_chat_turn_while_tools_run(hass, tmp_path, monkeypatch):
+async def test_the_gate_knows_which_turn_it_is_while_tools_run(hass, tmp_path, monkeypatch):
     _isolate_conversations_db(monkeypatch, tmp_path)
     entity_id = await _setup_nova(hass)
     from custom_components.nova import policy
@@ -94,8 +94,11 @@ async def test_the_gate_knows_it_is_a_chat_turn_while_tools_run(hass, tmp_path, 
     with local, agent:
         await _converse(hass, entity_id, "unlock the door", "nova_chat_u1", user_id="u1")
         await _converse(hass, entity_id, "Nova, unlock the door", "plain-assist-thread", user_id="u1")
-    assert seen == ["u1", None]               # only the chat turn is marked, with its user
-    assert policy._chat_user() is None         # and the mark is gone afterwards
+        await _converse(hass, entity_id, "Nova, unlock the door", "automation-thread")
+    assert seen == [("u1", None),             # a Chat turn, with its user
+                    (None, "u1"),             # a typed Assist turn, with its user
+                    (None, "")]               # a typed turn with no user to ask
+    assert policy._chat_user() is None and policy._typed_user() is None   # gone afterwards
 
 
 async def test_a_chat_turn_is_never_spoken(hass, tmp_path, monkeypatch):
@@ -168,7 +171,7 @@ async def test_another_users_thread_cannot_be_read_or_written(hass, tmp_path, mo
     assert _refused(nobody)
     rows = database.get_recent_messages(hours=1, device_id="nova_chat_u1")
     assert [r["content"] for r in rows if r["role"] == "user"] == ["private note"]
-    assert seen == ["u1"]
+    assert seen == [("u1", None)]
 
 
 async def test_new_chat_deletes_only_that_users_rows(hass, tmp_path, monkeypatch):

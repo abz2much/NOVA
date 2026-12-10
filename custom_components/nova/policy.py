@@ -138,15 +138,20 @@ def classify(domain: str, service: str, entity_id: str = "") -> Tuple[str, str]:
 
 # ── who is asking: context set for the length of one turn ───────────────────
 
-# A Chat tab turn (8.31.0). Tools only pass a device_id and user_id, which
-# cannot tell typed Chat from other typed requests, so the conversation marks
-# the turn here. The gate then treats it like voice for guard lowering actions
-# and standing down: always a phone tap. It only ever makes the gate
-# stricter, follows the turn into its tasks and executor jobs, and is reset
-# when the turn ends.
+# A conversation turn (8.31.0, 9.8.0). Tools only pass a device_id and
+# user_id, which cannot tell typed Chat from other typed requests, so the
+# conversation marks every turn here. A Chat tab turn (8.31.0) is marked as
+# Chat; any other turn as typed (9.8.0): Home Assistant's own Assist dialog,
+# the companion app, or conversation.process. The gate then treats both like
+# voice for guard lowering actions and standing down: always a phone tap. A
+# voice satellite's turn is also marked typed, but the gate decides voice
+# first. It only ever makes the gate stricter, follows the turn into its
+# tasks and executor jobs, and is reset when the turn ends.
 CHAT_ID_PREFIX = "nova_chat_"
 _CHAT_USER: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar(
     "nova_chat_user", default=None)
+_TYPED_USER: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar(
+    "nova_typed_user", default=None)
 
 
 def chat_conversation_id(user_id: str) -> str:
@@ -156,21 +161,27 @@ def chat_conversation_id(user_id: str) -> str:
 
 @contextlib.contextmanager
 def chat_turn(conversation_id: Optional[str], user_id: Optional[str]) -> Iterator[bool]:
-    """Inside the block, a Chat conversation id marks the turn as Chat; yields
-    whether it did. An empty user id still marks it, and the gate then finds
-    no phone and refuses."""
+    """Inside the block, a Chat conversation id marks the turn as Chat and any
+    other id as typed; yields whether it was Chat. An empty user id still
+    marks it: a Chat turn then finds no phone and refuses, and a typed turn
+    has no user to ask and refuses."""
     is_chat = str(conversation_id or "").startswith(CHAT_ID_PREFIX)
-    token = _CHAT_USER.set(str(user_id or "")) if is_chat else None
+    var = _CHAT_USER if is_chat else _TYPED_USER
+    token = var.set(str(user_id or ""))
     try:
         yield is_chat
     finally:
-        if token is not None:
-            _CHAT_USER.reset(token)
+        var.reset(token)
 
 
 def _chat_user() -> Optional[str]:
     """The Chat turn's user ("" if it has none), or None outside Chat."""
     return _CHAT_USER.get()
+
+
+def _typed_user() -> Optional[str]:
+    """A typed turn's user ("" if it has none), or None outside one."""
+    return _TYPED_USER.get()
 
 
 # A spoken yes to a held request (8.33.0). The reply asked, the mic stayed
@@ -259,7 +270,8 @@ def requires_confirmation(hass, domain: str, service: str, entity_id: str = "",
                           device_id: str = "", *, voice: bool = False) -> bool:
     """Whether this call must be confirmed before it runs.
 
-    Guard lowering from voice or Chat, and standing down, always must,
+    Guard lowering from voice or any conversation turn (Chat or typed, 9.8.0),
+    and standing down, always must,
     whatever ``voice_confirm_enabled`` says, so a caller that cannot ask
     (bulk control) skips them. A phrase said exactly needs nothing more.
     Otherwise voice_confirm.action_is_protected decides (the opt in and the
@@ -268,7 +280,8 @@ def requires_confirmation(hass, domain: str, service: str, entity_id: str = "",
     """
     pair = (domain, service)
     if pair in _VOICE_BLOCKED_OPENING and (
-            voice or _chat_user() is not None or _voice_satellite_request(hass, device_id)):
+            voice or _chat_user() is not None or _typed_user() is not None
+            or _voice_satellite_request(hass, device_id)):
         return True
     if pair in _SECURITY_STANDDOWN or pair in _SPECIALIST_ACTIONS:
         return True
@@ -298,10 +311,11 @@ def _blocked_reason(standdown: bool, domain: str) -> str:
 
 
 async def _confirm_from_chat(hass, label: str, ent: str, user_id: str,
-                             standdown: bool, domain: str) -> Tuple[bool, str, str]:
-    """Guard lowering asked in Chat: only a tap on that user's own phone
-    allows it. No phone for the user refuses and says why; a refused,
-    unanswered or failed tap denies it."""
+                             standdown: bool, domain: str,
+                             *, typed: bool = False) -> Tuple[bool, str, str]:
+    """Guard lowering asked in Chat, or typed elsewhere (``typed``): only a tap
+    on that user's own phone allows it. No phone for the user refuses and
+    says why; a refused, unanswered or failed tap denies it."""
     unavailable = (False, "phone confirmation unavailable, so this was not done", "error")
     try:
         from . import voice_confirm
@@ -313,8 +327,11 @@ async def _confirm_from_chat(hass, label: str, ent: str, user_id: str,
     if not phones:
         return False, (f"{what} needs a tap on your phone to confirm, and no phone is "
                        "registered for your Home Assistant account, so it was not done"), "denied"
-    question = (f"{what} was requested from Nova chat. Confirm on your phone to proceed. "
-                f"Chat alone can't {_blocked_reason(standdown, domain)}.")
+    if typed:
+        question = f"{what[:1].upper()}{what[1:]} was requested by text. Confirm on your phone to proceed."
+    else:
+        question = (f"{what} was requested from Nova chat. Confirm on your phone to proceed. "
+                    f"Chat alone can't {_blocked_reason(standdown, domain)}.")
     try:
         result = await voice_confirm.confirm_via_phone_only_typed(hass, question, services=phones)
     except Exception as exc:
@@ -322,8 +339,18 @@ async def _confirm_from_chat(hass, label: str, ent: str, user_id: str,
         return unavailable
     if result == "approved":
         return True, "", "approved"
-    return False, (f"{what} was requested from chat. A request was sent to your phone and "
+    origin = "by text" if typed else "from chat"
+    return False, (f"{what} was requested {origin}. A request was sent to your phone and "
                    "was not approved, so it was not done"), result
+
+
+def _refuse_without_user(label: str, ent: str, domain: str) -> Tuple[bool, str, str]:
+    """Guard lowering typed with no user to ask (conversation.process from an
+    automation, 9.8.0): no phone can be tapped, so it is refused."""
+    what = f"{label} {ent}".strip()
+    return False, (f"{what[:1].upper()}{what[1:]} needs a phone tap, and this request has no "
+                   f"user to ask, so it was not done. An automation should call the "
+                   f"{domain} service directly."), "denied"
 
 
 async def _confirm_from_voice(hass, label: str, ent: str, standdown: bool,
@@ -371,7 +398,9 @@ async def confirm_gate(hass, domain: str, service: str, entity_id: str = "",
     the decision uses ``entity_id``. ``warning`` is what the live check
     found (an open door, open zones): the action is then always asked, and
     the question opens with it. Guard lowering from a voice satellite
-    (``device_id``) always takes a phone tap.
+    (``device_id``) always takes a phone tap; typed in Chat or any other
+    turn (9.8.0) it takes a tap on that user's own phone, and a typed turn
+    with no user is refused.
     """
     label = (action_label or service.replace("_", " ")).strip()
     if target_name:
@@ -388,6 +417,12 @@ async def confirm_gate(hass, domain: str, service: str, entity_id: str = "",
             return await _confirm_from_chat(hass, label, ent, chat_user, standdown, domain)
         if voice or _voice_satellite_request(hass, device_id):
             return await _confirm_from_voice(hass, label, ent, standdown, domain, service)
+        typed_user = _typed_user()
+        if typed_user:
+            return await _confirm_from_chat(hass, label, ent, typed_user, standdown, domain,
+                                            typed=True)
+        if typed_user is not None:
+            return _refuse_without_user(label, ent, domain)
 
     try:
         from . import voice_confirm
