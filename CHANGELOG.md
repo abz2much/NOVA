@@ -1,3 +1,17 @@
+## [9.9.0] - 2026-12-10
+
+### Changed
+
+- **Restoring a backup is for administrators.** `nova.restore` now refuses a
+  user who is not an administrator. Automations can still call it.
+- **Restore reads only Nova's own backups.** The archive must be in
+  `/config/nova_backups`, including after links and `..` are followed. A
+  backups folder that is itself a link to another disk still works.
+- **An archive that holds anything but Nova's state is refused whole.** One
+  file outside Nova's own list, a full path, or a name that climbs with `..`
+  stops the restore before anything is written or any database side file is
+  cleared. Before, such files were written into the config folder.
+
 ## [9.7.1] - 2026-12-09
 
 ### Changed

@@ -570,11 +570,11 @@
     },
     "restore": {
       "name": "Restore Nova",
-      "description": "Brings back Nova's memory, patterns, knowledge and settings from a backup archive, the newest unless one is named. Restart Home Assistant afterwards.",
+      "description": "Brings back Nova's memory, patterns, knowledge and settings from a backup archive, the newest unless one is named. Restart Home Assistant afterwards. Admin users only.",
       "fields": {
         "archive": {
           "name": "Archive",
-          "description": "Optional. A file name in /config/nova_backups, or a full path. Defaults to the newest backup."
+          "description": "Optional. A file name in /config/nova_backups, or a full path to a file there. Defaults to the newest backup."
         }
       }
     },

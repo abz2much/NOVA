@@ -485,6 +485,9 @@ def async_setup_services(hass: HomeAssistant) -> None:
 
     async def _nova_restore(call):
         entry, runtime = async_resolve_loaded(hass)
+        # It overwrites Nova's memory and settings: admins and automations only.
+        from . import nova_state
+        await nova_state.async_check_admin(hass, call)
         from .backup import restore_backup
         archive = (call.data or {}).get("archive", "") or ""
         path = await _log_action(hass, "restore", call,
