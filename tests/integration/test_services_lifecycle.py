@@ -561,6 +561,8 @@ async def test_restore_is_for_admins(hass, monkeypatch, caller, allowed):
         restored.append(archive)
         return "/config/nova_backups/nova-state-test.tar.gz"
     monkeypatch.setattr(backup, "restore_backup", fake_restore)
+    # A finished restore says so in a notification.
+    assert await async_setup_component(hass, "persistent_notification", {})
     await _setup(hass)
     context = await _context_for(hass, caller)
     call = hass.services.async_call(
