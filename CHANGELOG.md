@@ -14,6 +14,9 @@
 - **A plan step can't send a notification to someone it didn't name.**
   `target` joins the keys a plan step's settings may not carry, so a notify
   step can't add recipients that were never checked.
+- **The panel's fonts ship with Nova.** Plus Jakarta Sans and IBM Plex Mono
+  are served from Nova's own folder, so opening the panel no longer asks
+  Google Fonts for anything, and the panel looks the same without internet.
 
 ## [9.8.0] - 2026-12-10
 

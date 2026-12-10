@@ -218,6 +218,8 @@ Only what the features you turn on need:
 Each one is used only when the feature that needs it runs. Home Assistant,
 not Nova, holds the keys for the integrations it uses.
 
+Opening the panel contacts no other site: its fonts ship with Nova.
+
 ## What never leaves
 
 - If you run everything through Ollama and a local text to speech voice,

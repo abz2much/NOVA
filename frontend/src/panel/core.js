@@ -89,7 +89,8 @@ class NovaPanel extends HTMLElement {
       const l = document.createElement("link");
       l.id = "nova-new-fonts";
       l.rel = "stylesheet";
-      l.href = "https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap";
+      // Served by Nova itself (9.9.0): the panel asks no other site for anything.
+      l.href = "/nova_panel_static/fonts/fonts.css";
       document.head.appendChild(l);
     }
     if (this._hass && !this._renderedOnce) {
