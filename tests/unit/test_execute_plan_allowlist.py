@@ -147,10 +147,11 @@ def test_allowlist_excludes_system_domains(agent):
 
 async def test_service_data_cannot_name_another_target(agent, pol, monkeypatch):
     """The step is authorised for its own entity_id, so a second target in
-    service_data would act on something that was never checked."""
+    service_data would act on something that was never checked. That covers
+    notify's own target, a list of recipients the step never named."""
     monkeypatch.setattr(pol, "confirm_gate", _allow_gate)
     hass = _Hass()
-    for key in ("entity_id", "device_id", "area_id", "floor_id", "label_id"):
+    for key in ("entity_id", "device_id", "area_id", "floor_id", "label_id", "target"):
         out = json.loads(await agent._exec_execute_plan(hass, {"goal": "x", "steps": [
             _step("light", "turn_on", "light.kitchen",
                   service_data={key: "lock.front_door"})]}))

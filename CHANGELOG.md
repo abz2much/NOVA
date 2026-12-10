@@ -11,6 +11,9 @@
   file outside Nova's own list, a full path, or a name that climbs with `..`
   stops the restore before anything is written or any database side file is
   cleared. Before, such files were written into the config folder.
+- **A plan step can't send a notification to someone it didn't name.**
+  `target` joins the keys a plan step's settings may not carry, so a notify
+  step can't add recipients that were never checked.
 
 ## [9.8.0] - 2026-12-10
 
