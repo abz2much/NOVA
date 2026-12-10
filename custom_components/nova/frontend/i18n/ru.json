@@ -1461,5 +1461,7 @@
   "Solar + off-peak": "Солнце + льготный тариф",
   "Maximum charge (kWh)": "Максимальный заряд (kWh)",
   "Waiting": "Ожидание",
-  "NOTHING NEEDS YOU": "НИЧЕГО НЕ ТРЕБУЕТ ВНИМАНИЯ"
+  "NOTHING NEEDS YOU": "НИЧЕГО НЕ ТРЕБУЕТ ВНИМАНИЯ",
+  "Only what Assist can see": "Только то, что видит Assist",
+  "Chat and voice see and control only the devices exposed to Assist. Safety checks still see everything": "Чат и голос видят и управляют только устройствами, открытыми для Assist. Проверки безопасности по-прежнему видят всё"
 }

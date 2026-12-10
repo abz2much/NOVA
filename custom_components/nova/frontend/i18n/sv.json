@@ -1461,5 +1461,7 @@
   "Solar + off-peak": "Sol + lågpris",
   "Maximum charge (kWh)": "Maximal laddning (kWh)",
   "Waiting": "Väntar",
-  "NOTHING NEEDS YOU": "INGET VÄNTAR PÅ DIG"
+  "NOTHING NEEDS YOU": "INGET VÄNTAR PÅ DIG",
+  "Only what Assist can see": "Bara det Assist ser",
+  "Chat and voice see and control only the devices exposed to Assist. Safety checks still see everything": "Chatt och röst ser och styr bara de enheter som är exponerade för Assist. Säkerhetskontroller ser fortfarande allt"
 }

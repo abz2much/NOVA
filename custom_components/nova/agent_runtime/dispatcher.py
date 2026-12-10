@@ -14,6 +14,7 @@ from typing import Any, Mapping, Optional
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import llm
 
+from .. import exposure as _exposure
 from .grants import _MUTATING_TOOL_NAMES
 from .ha_tools import _ha_kwargs
 from .models import ToolExecutionContext, ToolGrant, ToolResult
@@ -74,6 +75,9 @@ async def _execute_tool(hass: HomeAssistant, tool_name: str, tool_args: dict,
     if tool_name in _TOOL_MAP:
         try:
             fn = _TOOL_MAP[tool_name]
+            if tool_name in _exposure.FOLLOWING_TOOLS:
+                # Only what Assist may see, when the user chose that (9.10.0).
+                hass = _exposure.assistant_view(hass)
             return await fn(hass, tool_args, **_requester_arguments(fn, ctx))
         except Exception as exc:
             return json.dumps({"error": safe_error_message(

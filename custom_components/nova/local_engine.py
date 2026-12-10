@@ -30,6 +30,8 @@ import time
 from dataclasses import dataclass
 from typing import Optional
 
+from .exposure import SECURING_ACTIONS, assistant_view
+
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -535,6 +537,7 @@ def _find_entity(hass, name_fragment, domain_hint=None, aliases=None):
     with a domain hint and still nothing, the devices in a matching area. A
     winner needs over 25, and a runner up within three quarters of it makes
     the answer ambiguous."""
+    hass = assistant_view(hass)   # only what Assist may see, when chosen (9.10.0)
     fragment = _strip_name(name_fragment)
     if not fragment:
         return None
@@ -591,6 +594,7 @@ def _find_entities_in_area(hass, area_name, domain):
     """(entity_id, name) of every device of the domain in the first area
     whose name contains area_name. Excluded devices take no part in room
     commands, though they can still be named one by one."""
+    hass = assistant_view(hass)
     found = []
     try:
         try:
@@ -617,6 +621,7 @@ def _find_scene_or_script(hass, name_fragment):
     """(entity_id, name, "scene" or "script") for the first scene, then
     script, whose name equals or contains the fragment or whose entity id
     contains it. None when nothing fits."""
+    hass = assistant_view(hass)
     wanted = name_fragment.lower().strip()
     for suffix in ("scene", "script", "routine", "mode"):
         wanted = re.sub(rf"\s+{suffix}$", "", wanted)
@@ -1238,9 +1243,11 @@ async def _bulk(hass, normalized: str, addr: str, device_id):
         if _needs_confirmation(hass, action, "", device_id):
             _LOGGER.info("Local: bulk '%s' needs confirmation — deferring to agent", action)
             return _DEFER
+        # Locking and closing cover every device, exposed or not (9.10.0).
+        seen = (hass if action in SECURING_ACTIONS else assistant_view(hass)).states
         if domain == "all":
             targets = [(s.entity_id, kind) for kind in ("light", "switch", "fan")
-                       for s in hass.states.async_all(kind) if s.state == "on"]
+                       for s in seen.async_all(kind) if s.state == "on"]
             row_ids = await _log_rows(hass, "bulk_control", [
                 {"key": eid, "domain": kind, "service": "turn_off", "entity_id": eid}
                 for eid, kind in targets])
@@ -1250,7 +1257,7 @@ async def _bulk(hass, normalized: str, addr: str, device_id):
         if area:
             targets = _find_entities_in_area(hass, area, domain)
         else:
-            targets = [(s.entity_id, _name_of(s)) for s in hass.states.async_all(domain)]
+            targets = [(s.entity_id, _name_of(s)) for s in seen.async_all(domain)]
         if not targets:
             continue
         row_ids = await _log_rows(hass, "bulk_control", [

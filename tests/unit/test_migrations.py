@@ -37,8 +37,8 @@ def legacy_locks(load):
 
 # ── Module surface ──────────────────────────────────────────────────────────
 
-def test_current_version_is_nine(mig):
-    assert mig.CURRENT_SCHEMA_VERSION == 9
+def test_current_version_is_ten(mig):
+    assert mig.CURRENT_SCHEMA_VERSION == 10
     assert type(mig.CURRENT_SCHEMA_VERSION) is int
 
 
@@ -50,7 +50,7 @@ def test_version_is_a_plain_literal_assignment():
     found = [n for n in ast.parse(src).body
              if isinstance(n, ast.Assign) and isinstance(n.targets[0], ast.Name)
              and n.targets[0].id == "CURRENT_SCHEMA_VERSION"]
-    assert len(found) == 1 and ast.literal_eval(found[0].value) == 9
+    assert len(found) == 1 and ast.literal_eval(found[0].value) == 10
 
 
 def test_step_list_is_ordered_and_complete(mig):
@@ -58,7 +58,8 @@ def test_step_list_is_ordered_and_complete(mig):
     expected = [(1, mig.migrate_1_to_2), (2, mig.migrate_2_to_3),
                 (3, mig.migrate_3_to_4), (4, mig.migrate_4_to_5),
                 (5, mig.migrate_5_to_6), (6, mig.migrate_6_to_7),
-                (7, mig.migrate_7_to_8), (8, mig.migrate_8_to_9)]
+                (7, mig.migrate_7_to_8), (8, mig.migrate_8_to_9),
+                (9, mig.migrate_9_to_10)]
     assert mig.MIGRATIONS == expected
     assert max(src for src, _ in mig.MIGRATIONS) + 1 == mig.CURRENT_SCHEMA_VERSION
 
@@ -83,7 +84,7 @@ def test_logger_is_named_after_the_module(mig):
 
 # ── Common step contract ────────────────────────────────────────────────────
 
-@pytest.mark.parametrize("src", range(1, 9))
+@pytest.mark.parametrize("src", range(1, 10))
 def test_every_step_returns_the_same_objects(mig, src):
     step = dict(mig.MIGRATIONS)[src]
     data, options = {"some_data": 1}, {}
@@ -92,7 +93,7 @@ def test_every_step_returns_the_same_objects(mig, src):
     assert out[0] is data and out[1] is options
 
 
-@pytest.mark.parametrize("src", range(1, 9))
+@pytest.mark.parametrize("src", range(1, 10))
 def test_no_step_touches_data(mig, src):
     step = dict(mig.MIGRATIONS)[src]
     data = {"schema_version": src, "token": "abc", "nested": {"k": [1]}}
@@ -101,7 +102,7 @@ def test_no_step_touches_data(mig, src):
     assert data == snapshot
 
 
-@pytest.mark.parametrize("src", range(1, 9))
+@pytest.mark.parametrize("src", range(1, 10))
 def test_every_step_is_a_no_op_when_repeated(mig, src):
     step = dict(mig.MIGRATIONS)[src]
     options = {"cast_speakers": ["media_player.one"]}
@@ -460,15 +461,15 @@ FULL_CHAIN_KEYS = [
     "tts_premium_engine", "tts_premium_contexts", "directive_preset", "directive",
     "llm_provider", "llm_base_url", "voice_satellites", "reply_speakers",
     "broadcast_speakers", "room_routing", *OBSERVER_DEFAULTS, "bedroom_areas",
-    "lockdown_exempt_locks", *STEP_KEYS_8_41,
+    "lockdown_exempt_locks", *STEP_KEYS_8_41, "assist_exposure",
 ]
 
 
 def test_full_chain_from_one(mig, legacy_locks):
     data, options, version = mig.migrate_config({}, {}, 1)
-    assert version == 9 and type(version) is int
+    assert version == 10 and type(version) is int
     assert data == {}
-    assert list(options) == FULL_CHAIN_KEYS and len(options) == 32
+    assert list(options) == FULL_CHAIN_KEYS and len(options) == 33
     assert options == {
         "tts_premium_engine": "",
         "tts_premium_contexts": ["briefing", "camera", "doorbell", "recognition"],
@@ -482,13 +483,14 @@ def test_full_chain_from_one(mig, legacy_locks):
         "package_detection": True, "recognition_source": "both",
         "departure_alerts_enabled": True, "search_backend": "duckduckgo",
         "auto_bootstrap": True,
+        "assist_exposure": False,
     }
     assert "broadcast_group" not in options
 
 
 def test_default_start_is_version_one(mig):
     _, options, version = mig.migrate_config({}, {})
-    assert version == 9 and "tts_premium_engine" in options
+    assert version == 10 and "tts_premium_engine" in options
 
 
 def test_runner_returns_the_objects_it_was_given(mig):
@@ -498,14 +500,15 @@ def test_runner_returns_the_objects_it_was_given(mig):
     assert data == {"schema_version": 3}          # version key untouched
 
 
-@pytest.mark.parametrize("start", range(1, 9))
+@pytest.mark.parametrize("start", range(1, 10))
 def test_partial_start_runs_only_later_steps(mig, start):
     _, options, version = mig.migrate_config({}, {}, start)
-    assert version == 9
+    assert version == 10
     first_key_of = {1: "tts_premium_engine", 2: "directive_preset",
                     3: "llm_provider", 4: "voice_satellites",
                     5: "observer_enabled", 6: "bedroom_areas",
-                    7: "lockdown_exempt_locks", 8: "package_detection"}
+                    7: "lockdown_exempt_locks", 8: "package_detection",
+                    9: "assist_exposure"}
     for src, key in first_key_of.items():
         assert (key in options) == (src >= start)
 
@@ -513,7 +516,7 @@ def test_partial_start_runs_only_later_steps(mig, start):
 def test_legacy_v4_install_walks_speakers_through(mig):
     legacy = ["media_player.one", "media_player.two"]
     _, options, version = mig.migrate_config({}, {"cast_speakers": legacy}, 4)
-    assert version == 9
+    assert version == 10
     assert options["cast_speakers"] == ["media_player.one", "media_player.two"]
     assert options["broadcast_speakers"] == ["media_player.one", "media_player.two"]
     assert options["broadcast_speakers"] is not options["cast_speakers"]
@@ -531,15 +534,15 @@ def test_user_values_survive_the_chain(mig):
 def test_import_path_starting_at_seven(mig, legacy_locks):
     data = {"schema_version": 7, "llm_provider": "groq"}
     out_data, options, version = mig.migrate_config(data, {}, 7)
-    assert version == 9
+    assert version == 10
     assert out_data == {"schema_version": 7, "llm_provider": "groq"}
     assert options == {"lockdown_exempt_locks": legacy_locks,
-                       **mig.OFF_UNTIL_SET_UP_8_41}
+                       **mig.OFF_UNTIL_SET_UP_8_41, "assist_exposure": False}
 
 
 # ── Runner: at or past current ──────────────────────────────────────────────
 
-@pytest.mark.parametrize("version", [9, 10, 99])
+@pytest.mark.parametrize("version", [10, 11, 99])
 def test_current_or_future_is_returned_untouched(mig, caplog, version):
     data, options = {"a": 1}, {"b": 2}
     with caplog.at_level(logging.DEBUG, logger=mig._LOGGER.name):
@@ -553,7 +556,7 @@ def test_running_twice_is_idempotent(mig):
     _, options, version = mig.migrate_config({}, {}, 1)
     snapshot = {k: (list(v) if isinstance(v, list) else v) for k, v in options.items()}
     _, again, version2 = mig.migrate_config({}, options, version)
-    assert version2 == 9 and again == snapshot
+    assert version2 == 10 and again == snapshot
 
 
 def test_rerunning_from_seven_keeps_a_later_change(mig):
@@ -588,7 +591,7 @@ def test_schema_version_is_valid(mig, version, valid):
 @pytest.mark.parametrize("version", [True, 1.0])
 def test_values_equal_to_one_run_the_full_chain(mig, version):
     _, options, result = mig.migrate_config({}, {}, version)
-    assert result == 9 and type(result) is int
+    assert result == 10 and type(result) is int
     assert "tts_premium_engine" in options
 
 
@@ -634,15 +637,15 @@ def test_bad_legacy_speakers_stall_at_four(mig):
     assert "observer_enabled" not in out
 
 
-def test_none_legacy_speakers_reach_nine(mig):
+def test_none_legacy_speakers_reach_ten(mig):
     _, out, version = mig.migrate_config({}, {"cast_speakers": None}, 4)
-    assert version == 9 and out["broadcast_speakers"] == []
+    assert version == 10 and out["broadcast_speakers"] == []
     assert "broadcast_group" not in out
 
 
 def test_string_legacy_speaker_becomes_the_broadcast_group(mig):
     _, out, version = mig.migrate_config({}, {"cast_speakers": "media_player.one"}, 4)
-    assert version == 9
+    assert version == 10
     assert out["broadcast_speakers"] == ["media_player.one"]
     assert out["broadcast_group"] == "media_player.one"
 

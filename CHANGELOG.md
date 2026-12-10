@@ -1,3 +1,8 @@
+## [9.10.0] - 2026-12-10
+
+### Added
+- **Only what Assist can see.** A new switch in Setup, General. With it on, Nova's chat and voice follow the devices you exposed to Assist in Home Assistant: a device you haven't exposed isn't named to the AI, the AI can't look it up or control it, and Nova's offline commands don't find it by name or room. Safety monitoring, "is the house secure?", lockdown and the goodnight routine still see every device, "lock all doors" and "close all blinds" still cover every lock and cover, and a voice phrase you linked still runs its script or scene. On for new installs; an existing install keeps it off until you turn it on. See [Privacy](docs/privacy.md#what-the-assistant-can-see).
+
 ## [9.9.0] - 2026-12-10
 
 ### Changed

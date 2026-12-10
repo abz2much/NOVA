@@ -154,64 +154,20 @@ def _read_failed_login(hass) -> bool:
     return bool(notices) and LOGIN_NOTIFICATION_ID in notices
 
 
-def _default_exposed(hass, entity_id: str, entry, consts) -> bool:
-    """Home Assistant's own default, worked out without saving it."""
-    if hass.states.get(entity_id) is None:
-        return False
-    if entry is not None and (entry.entity_category is not None or entry.hidden_by is not None):
-        return False
-    domain = entity_id.split(".", 1)[0]
-    if domain in consts["domains"]:
-        return True
-    dclass = device_class_of(hass, entity_id, entry)
-    if domain == "binary_sensor":
-        return dclass in consts["binary_sensor"]
-    if domain == "sensor":
-        return dclass in consts["sensor"]
-    return False
-
-
 def _read_exposed(hass) -> dict | None:
     """Sensitive entities each voice assistant can reach.
 
     Never calls Home Assistant's should-expose helper: it saves a default
     into the entity's options.
     """
-    from homeassistant.components.homeassistant.const import DATA_EXPOSED_ENTITIES
-    from homeassistant.components.homeassistant.exposed_entities import (
-        DEFAULT_EXPOSED_BINARY_SENSOR_DEVICE_CLASSES,
-        DEFAULT_EXPOSED_DOMAINS,
-        DEFAULT_EXPOSED_SENSOR_DEVICE_CLASSES,
-        KNOWN_ASSISTANTS,
-    )
-    store = hass.data.get(DATA_EXPOSED_ENTITIES)
-    if store is None:
+    from homeassistant.components.homeassistant.exposed_entities import KNOWN_ASSISTANTS
+    from ..exposure import reader
+    exposed = reader(hass)
+    if exposed is None:
         return None
-    consts = {"domains": DEFAULT_EXPOSED_DOMAINS,
-              "binary_sensor": DEFAULT_EXPOSED_BINARY_SENSOR_DEVICE_CLASSES,
-              "sensor": DEFAULT_EXPOSED_SENSOR_DEVICE_CLASSES}
-    registry = _entity_registry(hass)
-    legacy = getattr(store, "entities", None) or {}
     targets = sensitive_ids(hass)
-    out: dict[str, list] = {}
-    for assistant in KNOWN_ASSISTANTS:
-        expose_new = bool(store.async_get_expose_new_entities(assistant))
-        exposed = []
-        for entity_id in targets:
-            entry = registry.async_get(entity_id)
-            if entry is not None:
-                options = entry.options.get(assistant) or {}
-            else:
-                held = legacy.get(entity_id)
-                options = (held.assistants.get(assistant) or {}) if held is not None else {}
-            if "should_expose" in options:
-                shown = bool(options["should_expose"])
-            else:
-                shown = expose_new and _default_exposed(hass, entity_id, entry, consts)
-            if shown:
-                exposed.append(entity_id)
-        out[assistant] = sorted(exposed)
-    return out
+    return {assistant: sorted(e for e in targets if exposed(e, assistant))
+            for assistant in KNOWN_ASSISTANTS}
 
 
 def _read_assist_agents(hass) -> list:

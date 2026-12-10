@@ -90,6 +90,8 @@ def _build_home_context(hass: HomeAssistant) -> str:
     for the person asking, fenced against prompt injection.
     """
     from .. import nova_config
+    from ..exposure import assistant_view
+    hass = assistant_view(hass)   # only what Assist may see, when chosen (9.10.0)
     try:
         cap = int(nova_config.get("home_context_max_entities", 15))
     except Exception:

@@ -470,6 +470,10 @@ async def _exec_bulk_control(hass: HomeAssistant, args: dict,
     """One action on every entity of a domain, in one room or everywhere."""
     domain, action = args.get("domain", ""), args.get("action", "")
     area_name = args.get("area_name")
+    from ... import exposure
+    if action in exposure.SECURING_ACTIONS:
+        # Locking and closing cover every device, exposed or not (9.10.0).
+        hass = exposure.full(hass)
     if area_name:
         # Every entity of the domain in that room, not just the first page.
         entities = area_entity_ids(hass, area_name, domain)

@@ -1461,5 +1461,7 @@
   "Solar + off-peak": "Solar + vazio",
   "Maximum charge (kWh)": "Carga máxima (kWh)",
   "Waiting": "Em espera",
-  "NOTHING NEEDS YOU": "NADA PRECISA DE SI"
+  "NOTHING NEEDS YOU": "NADA PRECISA DE SI",
+  "Only what Assist can see": "Só o que o Assist vê",
+  "Chat and voice see and control only the devices exposed to Assist. Safety checks still see everything": "O chat e a voz só veem e controlam os dispositivos expostos ao Assist. As verificações de segurança continuam a ver tudo"
 }

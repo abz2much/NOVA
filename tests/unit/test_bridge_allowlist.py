@@ -46,7 +46,7 @@ FOREIGN_ALLOWLIST = {
     ("security/facts_ha.py", "_read_failed_login",
      'notices = hass.data.get("persistent_notification")'):
         "persistent_notification's notices, read only for the failed-login notice",
-    ("security/facts_ha.py", "_read_exposed",
+    ("exposure.py", "reader",
      "store = hass.data.get(DATA_EXPOSED_ENTITIES)"):
         "the homeassistant integration's exposed-entities store, read without writing",
     ("security/facts_ha.py", "_read_cloud", 'cloud = hass.data.get("cloud")'):

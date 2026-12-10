@@ -10,6 +10,23 @@ config directory Home Assistant reports, so it never writes outside it.
 There is no Nova cloud and no telemetry. Nova never sends anything anywhere
 on its own initiative.
 
+## What the assistant can see
+
+Home Assistant lets you choose which devices its voice assistants can see:
+Settings, Voice assistants, Expose. With **Only what Assist can see** on
+(Setup, General), Nova's chat and voice follow the same list. A device you
+haven't exposed isn't named in what Nova sends the AI, the AI can't look it
+up or control it, and Nova's offline commands don't find it by name or room.
+
+Some things still see every device, because missing one could leave the home
+unsafe: safety monitoring, "is the house secure?", lockdown and the goodnight
+routine. "Lock all doors" and "close all blinds" also cover every lock and
+cover, so none is left unlocked or open while Nova says it is done. A voice
+phrase you linked to a script or scene still runs it.
+
+The switch is on for new installs. An install from before 9.10.0 keeps it off,
+so nothing changes until you turn it on.
+
 ## How long anything is kept
 
 Nothing Nova learns, logs or caches is kept for more than 90 days. Once a
