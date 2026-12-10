@@ -12,6 +12,14 @@
   stops the restore before anything is written or any database side file is
   cleared. Before, such files were written into the config folder.
 
+## [9.8.0] - 2026-12-10
+
+### Breaking
+- **Nova no longer unlocks, opens or disarms for a request with no user behind it.** An automation that calls `conversation.process` to unlock a door, open a garage or cover, disarm the alarm or call off an intrusion is now refused, with a reply that says so. Call the lock, cover or alarm service directly from the automation instead.
+
+### Changed
+- **Typed requests to unlock, open or disarm need a tap on your phone.** The phone tap that Chat already needed now also applies to text typed into Home Assistant's own Assist dialog and the companion app. Unlocking a door, opening a cover, garage door or door, disarming the alarm and calling off an intrusion go to the phone of the person who typed it, and wait for their tap. This holds whatever **Voice confirmation** is set to: a spoken yes on a speaker is no longer enough for these when the request was typed. A refused, unanswered or failed tap means the action is not done. Locking, closing, lights and heating need no tap. Voice requests keep their own rule.
+
 ## [9.7.1] - 2026-12-09
 
 ### Changed

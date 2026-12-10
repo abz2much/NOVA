@@ -220,8 +220,8 @@ after the alarm goes off is still spoken.
 
 In **Security** you can press **I'M LOOKING (HOLD)** to stop the
 automatic escalation, or **CALL OFF (FALSE ALARM)**. Calling off an intrusion
-is always confirmed, and when you ask by voice or from Chat it needs a
-tap on your phone.
+is always confirmed, and when you ask by voice or type it (in Chat, Assist
+or the companion app) it needs a tap on your phone.
 
 ## Chat
 
@@ -240,6 +240,19 @@ their tap. This holds even when **Voice confirmation** is off.
 - Locking, closing, lights and heating need no tap.
 - A message can be up to 1000 characters. You can send 20 a minute, one at a
   time. Over the limit, Chat says "You're sending too fast, wait a moment".
+
+### Typing anywhere else
+
+The same rule covers text typed outside Chat (since 9.8.0): Home Assistant's
+own Assist dialog, the companion app, and `conversation.process`. Unlocking,
+opening, disarming or calling off an intrusion asks the phone of the person
+who typed it, whatever **Voice confirmation** is set to. A spoken yes on a
+speaker is never enough for these.
+
+- A request with no person behind it, such as an automation calling
+  `conversation.process`, is refused, because there is no phone to ask. Call
+  the lock, cover or alarm service directly from the automation instead.
+- Everything else typed outside Chat works as it always did.
 
 ## Asking for a security check
 
@@ -404,8 +417,8 @@ always alerts. One "real" label stops it learning to ignore that pattern.
 ## What it will never do on its own
 
 - Unlock a door, open a garage door or disarm the alarm because of a voice
-  command alone, or because of a message in Chat alone. That always
-  needs a tap on your phone. Toggling a cover, or setting its position, counts
+  command alone, or because of a typed message alone (Chat, Assist or the
+  companion app). That always needs a tap on your phone. Toggling a cover, or setting its position, counts
   as opening it (since 8.49.41). Toggling a switch that looks security related
   is treated like turning it off.
 - Unlock, open, disarm, or run a scene or script by itself. When Nova acts on
@@ -427,10 +440,7 @@ always alerts. One "real" label stops it learning to ignore that pattern.
 - Nova only knows the house is empty from person entities and the trackers
   linked to them, or an armed away alarm. Without them, intrusion stays quiet.
 - A scene or script that unlocks a door is not checked by the voice rule or
-  the Chat rule, because Nova cannot see inside it.
-- The Chat rule applies to Chat only. Text typed into Assist, the
-  Home Assistant companion app and automations follow the settings they
-  always did.
+  the typing rule, because Nova cannot see inside it.
 - Freeze alerts need an outdoor temperature.
 
 ## Troubleshooting
@@ -442,6 +452,7 @@ always alerts. One "real" label stops it learning to ignore that pattern.
 | A thermostat lock is ignored | It is not a door lock | Nothing to do. |
 | Lockdown never engages | **Automatic lockdown** is off, or the alarm entity is not the one you arm | Check **Setup → Security Alarm**. |
 | A door reminder does not come in summer | It is above 10°C outside | Nothing to do. |
+| Nova says a request "has no user to ask" | Something with no Home Assistant user behind it, usually an automation calling `conversation.process`, asked Nova to unlock, open or disarm | Call the lock, cover or alarm service directly from the automation. |
 | Chat says no phone is registered | Your Home Assistant account has no person entity, or that person has no phone with the companion app linked to it | Add a person for your account and link your phone to it. Chat refuses the action until you do. |
 
 ## Settings
