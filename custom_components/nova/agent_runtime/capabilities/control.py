@@ -666,7 +666,8 @@ _EXECUTE_PLAN_ALLOWED_DOMAINS = {
 # service_data may carry settings (brightness, temperature) but never the
 # target. The authority check looks at the step's own entity_id, so a second
 # target inside service_data would act on something that was never checked.
-_PLAN_TARGET_KEYS = ("entity_id", "device_id", "area_id", "floor_id", "label_id")
+# "target" covers notify's recipients and Home Assistant's own target block.
+_PLAN_TARGET_KEYS = ("entity_id", "device_id", "area_id", "floor_id", "label_id", "target")
 
 # Services in an allowed domain that set other entities' states from a
 # configuration the authority check cannot read (scene.apply can unlock a
@@ -765,8 +766,8 @@ async def _exec_execute_plan(hass: HomeAssistant, args: dict, device_id: Optiona
         if not isinstance(extra, dict) or any(k in extra for k in _PLAN_TARGET_KEYS):
             results.append({"step": i + 1, "description": desc, "ok": False,
                             "error": "service_data cannot name a target "
-                                     "(entity_id, device_id, area_id, floor_id or "
-                                     "label_id). Put each device in its own step"})
+                                     "(entity_id, device_id, area_id, floor_id, "
+                                     "label_id or target). Put each device in its own step"})
             await hass.async_add_executor_job(
                 lambda rid=row_id: action_log.set_execution(rid, "failed", reason_code="target_in_service_data")
             )

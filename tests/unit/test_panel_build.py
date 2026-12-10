@@ -78,4 +78,4 @@ def test_version_bump_edits_the_source_and_rebuilds():
 
 def test_shipped_frontend_holds_only_runtime_files():
     shipped = sorted(p.name for p in PANEL.parent.iterdir())
-    assert shipped == ["i18n", "nova-logo.png", "nova-panel.js"]
+    assert shipped == ["fonts", "i18n", "nova-logo.png", "nova-panel.js"]

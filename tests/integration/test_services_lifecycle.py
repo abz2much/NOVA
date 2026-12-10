@@ -500,16 +500,31 @@ async def test_loaded_entry_without_runtime_raises_runtime_unavailable(hass):
 
 # ── Admin only ──────────────────────────────────────────────────────────────
 
-@pytest.mark.parametrize("caller, allowed", [
+ADMIN_CALLERS = pytest.mark.parametrize("caller, allowed", [
     ("non_admin", False),
     ("admin", True),
     ("automation", True),        # no user on the call, as Home Assistant's own admin services allow
 ])
+
+
+async def _context_for(hass, caller):
+    """The call context for a non-admin, an admin, or an automation (none)."""
+    from homeassistant.auth.const import GROUP_ID_ADMIN, GROUP_ID_USER
+    from homeassistant.core import Context
+    if caller == "automation":
+        return None
+    # The first user Home Assistant creates is its owner, and an owner is
+    # an admin, so a throwaway owner goes first.
+    await hass.auth.async_create_user("owner", group_ids=[GROUP_ID_ADMIN])
+    group = GROUP_ID_ADMIN if caller == "admin" else GROUP_ID_USER
+    user = await hass.auth.async_create_user(caller, group_ids=[group])
+    return Context(user_id=user.id)
+
+
+@ADMIN_CALLERS
 async def test_create_automation_is_for_admins(hass, monkeypatch, caller, allowed):
     """It writes actions, lock and cover ones included, into automations.yaml,
     so a user who is not an admin must be refused before anything is written."""
-    from homeassistant.auth.const import GROUP_ID_ADMIN, GROUP_ID_USER
-    from homeassistant.core import Context
     from homeassistant.exceptions import Unauthorized
     from custom_components.nova import automation_creator
 
@@ -520,14 +535,7 @@ async def test_create_automation_is_for_admins(hass, monkeypatch, caller, allowe
         return {"success": False, "error": "stubbed"}
     monkeypatch.setattr(automation_creator, "create_automation", fake_create)
     await _setup(hass)
-    context = None
-    if caller != "automation":
-        # The first user Home Assistant creates is its owner, and an owner is
-        # an admin, so a throwaway owner goes first.
-        await hass.auth.async_create_user("owner", group_ids=[GROUP_ID_ADMIN])
-        group = GROUP_ID_ADMIN if caller == "admin" else GROUP_ID_USER
-        user = await hass.auth.async_create_user(caller, group_ids=[group])
-        context = Context(user_id=user.id)
+    context = await _context_for(hass, caller)
     call = hass.services.async_call(
         DOMAIN, "create_automation", {"alias": "porch", "trigger": [], "action": []},
         blocking=True, context=context)
@@ -538,6 +546,35 @@ async def test_create_automation_is_for_admins(hass, monkeypatch, caller, allowe
         with pytest.raises(Unauthorized):
             await call
     assert created == (["porch"] if allowed else [])
+
+
+@ADMIN_CALLERS
+async def test_restore_is_for_admins(hass, monkeypatch, caller, allowed):
+    """It overwrites Nova's memory, patterns and settings, so a user who is
+    not an admin must be refused before anything is read or written."""
+    from homeassistant.exceptions import Unauthorized
+    from custom_components.nova import backup
+
+    restored = []
+
+    def fake_restore(config_dir, archive=""):
+        restored.append(archive)
+        return "/config/nova_backups/nova-state-test.tar.gz"
+    monkeypatch.setattr(backup, "restore_backup", fake_restore)
+    # A finished restore says so in a notification.
+    assert await async_setup_component(hass, "persistent_notification", {})
+    await _setup(hass)
+    context = await _context_for(hass, caller)
+    call = hass.services.async_call(
+        DOMAIN, "restore", {"archive": "nova-state-test.tar.gz"},
+        blocking=True, context=context)
+
+    if allowed:
+        await call
+    else:
+        with pytest.raises(Unauthorized):
+            await call
+    assert restored == (["nova-state-test.tar.gz"] if allowed else [])
 
 
 # ── Return values and events ────────────────────────────────────────────────

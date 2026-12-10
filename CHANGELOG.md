@@ -1,3 +1,23 @@
+## [9.9.0] - 2026-12-10
+
+### Changed
+
+- **Restoring a backup is for administrators.** `nova.restore` now refuses a
+  user who is not an administrator. Automations can still call it.
+- **Restore reads only Nova's own backups.** The archive must be in
+  `/config/nova_backups`, including after links and `..` are followed. A
+  backups folder that is itself a link to another disk still works.
+- **An archive that holds anything but Nova's state is refused whole.** One
+  file outside Nova's own list, a full path, or a name that climbs with `..`
+  stops the restore before anything is written or any database side file is
+  cleared. Before, such files were written into the config folder.
+- **A plan step can't send a notification to someone it didn't name.**
+  `target` joins the keys a plan step's settings may not carry, so a notify
+  step can't add recipients that were never checked.
+- **The panel's fonts ship with Nova.** Plus Jakarta Sans and IBM Plex Mono
+  are served from Nova's own folder, so opening the panel no longer asks
+  Google Fonts for anything, and the panel looks the same without internet.
+
 ## [9.8.0] - 2026-12-10
 
 ### Breaking

@@ -186,7 +186,10 @@ def create_backup(config_dir: str) -> str:
 
 
 def restore_backup(config_dir: str, archive: str = "") -> str:
-    """Extract an archive (default: newest by modification time) into ``config_dir``."""
+    """Extract an archive (default: newest by modification time) into ``config_dir``.
+
+    The archive must be in the backups folder, and every member must be Nova
+    state (9.9.0): otherwise ValueError is raised and nothing is touched."""
     backup_dir = os.path.join(config_dir, _BACKUP_SUBDIR)
 
     if not archive:
@@ -196,11 +199,13 @@ def restore_backup(config_dir: str, archive: str = "") -> str:
         path = max(candidates, key=lambda p: (os.stat(p).st_mtime_ns, p))
     else:
         path = archive if os.path.isabs(archive) else os.path.join(backup_dir, archive)
-        if not os.path.exists(path):
-            raise FileNotFoundError(path)
+    _check_inside(backup_dir, path)
+    if not os.path.exists(path):
+        raise FileNotFoundError(path)
 
     linked = _linked_state(config_dir)
     with tarfile.open(path, "r:gz") as tar:
+        _check_members(path, tar.getmembers())
         _clear_stale_side_files(config_dir, linked, tar.getmembers())
         if not linked:
             tar.extractall(config_dir, filter="data")
@@ -223,6 +228,27 @@ def restore_backup(config_dir: str, archive: str = "") -> str:
             if moved:
                 tar.extractall(dest, filter="data", members=moved)
     return path
+
+
+def _check_inside(backup_dir: str, path: str) -> None:
+    """Refuse an archive that is not in the backups folder once links and
+    ``..`` are resolved. The folder itself may be a link (to another disk)."""
+    root = os.path.realpath(backup_dir)
+    if os.path.commonpath([root, os.path.realpath(path)]) != root:
+        raise ValueError(f"{path} is not in the Nova backups folder {backup_dir}, "
+                         "so nothing was restored")
+
+
+def _check_members(path: str, members) -> None:
+    """Refuse the whole archive if any member is not Nova state: a name
+    outside the state list, a full path, or one that climbs with ``..``."""
+    for member in members:
+        name = member.name
+        parts = name.split("/")
+        # A full path has an empty first part, which is not in the list.
+        if parts[0] not in _STATE_PATHS or ".." in parts:
+            raise ValueError(f"{path} holds {name}, which is not Nova state, "
+                             "so nothing was restored")
 
 
 def _clear_stale_side_files(config_dir: str, linked: dict[str, str], members) -> None:

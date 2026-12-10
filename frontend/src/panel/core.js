@@ -1,6 +1,6 @@
 /*
  * Nova Command Center Panel.
- * v9.8.0
+ * v9.9.0
  *
  * Started life as "Command Center" — a genuinely separate implementation
  * from the original Classic UI, built with full creative freedom over
@@ -81,7 +81,7 @@ class NovaPanel extends HTMLElement {
   connectedCallback() {
     if (!window.__novaBannerLogged) {
       window.__novaBannerLogged = true;
-      console.log("%c Nova Panel %c v9.8.0 ",
+      console.log("%c Nova Panel %c v9.9.0 ",
         "color: #f4b860; background: #1e0d06; padding: 2px 6px;",   // colour-ok: the browser console banner, not the panel
         "color: #e2542f; background: #050403; padding: 2px 6px;");   // colour-ok: the browser console banner, not the panel
     }
@@ -89,7 +89,8 @@ class NovaPanel extends HTMLElement {
       const l = document.createElement("link");
       l.id = "nova-new-fonts";
       l.rel = "stylesheet";
-      l.href = "https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap";
+      // Served by Nova itself (9.9.0): the panel asks no other site for anything.
+      l.href = "/nova_panel_static/fonts/fonts.css";
       document.head.appendChild(l);
     }
     if (this._hass && !this._renderedOnce) {

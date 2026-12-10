@@ -374,48 +374,74 @@ def test_restore_with_empty_backup_folder_raises(bk, tmp_path):
 
 def test_restore_newest_file_wins_whatever_its_name(bk, tmp_path):
     bdir = tmp_path / "nova_backups"
-    _make_tgz(bdir / "nova-state-20991231-235959.tar.gz", [("w.txt", b"stamp", 0o644, None)])
-    odd = _make_tgz(bdir / "nova-state-zzz.tar.gz", [("w.txt", b"odd", 0o644, None)])
+    _make_tgz(bdir / "nova-state-20991231-235959.tar.gz",
+              [("nova_persona.txt", b"stamp", 0o644, None)])
+    odd = _make_tgz(bdir / "nova-state-zzz.tar.gz", [("nova_persona.txt", b"odd", 0o644, None)])
     assert bk.restore_backup(str(tmp_path)) == str(odd)
-    assert (tmp_path / "w.txt").read_text() == "odd"
+    assert (tmp_path / "nova_persona.txt").read_text() == "odd"
 
 
 def test_restore_none_means_latest(bk, tmp_path):
     arc = _make_tgz(tmp_path / "nova_backups" / "nova-state-20200101-000000.tar.gz",
-                    [("n.txt", b"1", 0o644, None)])
+                    [("nova_persona.txt", b"1", 0o644, None)])
     assert bk.restore_backup(str(tmp_path), None) == str(arc)
 
 
 def test_restore_relative_name_resolves_in_backup_folder(bk, tmp_path):
     bdir = tmp_path / "nova_backups"
-    _make_tgz(bdir / "nova-state-20990101-000000.tar.gz", [("f.txt", b"newest", 0o644, None)])
-    chosen = _make_tgz(bdir / "custom-name.tar.gz", [("f.txt", b"chosen", 0o644, None)])
+    _make_tgz(bdir / "nova-state-20990101-000000.tar.gz",
+              [("nova_persona.txt", b"newest", 0o644, None)])
+    chosen = _make_tgz(bdir / "custom-name.tar.gz", [("nova_persona.txt", b"chosen", 0o644, None)])
     used = bk.restore_backup(str(tmp_path), "custom-name.tar.gz")
     assert used == os.path.join(str(bdir), "custom-name.tar.gz") == str(chosen)
-    assert (tmp_path / "f.txt").read_text() == "chosen"
+    assert (tmp_path / "nova_persona.txt").read_text() == "chosen"
 
 
 def test_restore_relative_subpath_joined_literally(bk, tmp_path):
-    _make_tgz(tmp_path / "nova_backups" / "sub" / "a.tar.gz", [("s.txt", b"s", 0o644, None)])
+    _make_tgz(tmp_path / "nova_backups" / "sub" / "a.tar.gz", [("nova_persona.txt", b"s", 0o644, None)])
     used = bk.restore_backup(str(tmp_path), "sub/a.tar.gz")
     assert used == os.path.join(str(tmp_path), "nova_backups", "sub/a.tar.gz")
 
 
-def test_restore_relative_dotdot_escapes_backup_folder(bk, tmp_path):
+def _archive_outside(tmp_path: Path, how: str) -> tuple[Path, str]:
+    """A config folder and an archive argument that leads out of its
+    backups folder: up with .., by a full path, or through a link."""
     cfg = tmp_path / "cfg"
     (cfg / "nova_backups").mkdir(parents=True)
-    _make_tgz(cfg / "outside.tar.gz", [("e.txt", b"escaped", 0o644, None)])
-    used = bk.restore_backup(str(cfg), "../outside.tar.gz")
-    assert used == os.path.join(str(cfg), "nova_backups", "../outside.tar.gz")
-    assert (cfg / "e.txt").read_text() == "escaped"
+    arc = _make_tgz(tmp_path / "far" / "away.tar.gz",
+                    [("nova_persona.txt", b"ESCAPED", 0o644, None)])
+    if how == "dotdot":
+        return cfg, "../../far/away.tar.gz"
+    if how == "absolute":
+        return cfg, str(arc)
+    os.symlink(arc, cfg / "nova_backups" / "linked.tar.gz")
+    return cfg, "linked.tar.gz"
 
 
-def test_restore_absolute_path_used_anywhere(bk, tmp_path):
-    arc = _make_tgz(tmp_path / "far" / "away.tar.gz", [("abs.txt", b"A", 0o644, None)])
+@pytest.mark.parametrize("how", ["dotdot", "absolute", "link"])
+def test_restore_refuses_an_archive_outside_the_backup_folder(bk, tmp_path, how):
+    cfg, archive = _archive_outside(tmp_path, how)
+    with pytest.raises(ValueError, match="not in the Nova backups folder"):
+        bk.restore_backup(str(cfg), archive)
+    assert not (cfg / "nova_persona.txt").exists()
+
+
+def test_restore_accepts_a_full_path_inside_the_backup_folder(bk, tmp_path):
+    arc = _make_tgz(tmp_path / "nova_backups" / "mine.tar.gz",
+                    [("nova_persona.txt", b"A", 0o644, None)])
+    assert bk.restore_backup(str(tmp_path), str(arc)) == str(arc)
+    assert (tmp_path / "nova_persona.txt").read_text() == "A"
+
+
+def test_restore_follows_a_backup_folder_that_is_itself_a_link(bk, tmp_path):
+    store = tmp_path / "usb" / "backups"
+    _make_tgz(store / "nova-state-20200101-000000.tar.gz",
+              [("nova_persona.txt", b"FROM USB", 0o644, None)])
     cfg = tmp_path / "cfg"
     cfg.mkdir()
-    assert bk.restore_backup(str(cfg), str(arc)) == str(arc)
-    assert (cfg / "abs.txt").read_text() == "A"
+    os.symlink(store, cfg / "nova_backups")
+    bk.restore_backup(str(cfg))
+    assert (cfg / "nova_persona.txt").read_text() == "FROM USB"
 
 
 def test_restore_missing_named_archive_reports_resolved_path(bk, tmp_path):
@@ -427,7 +453,7 @@ def test_restore_missing_named_archive_reports_resolved_path(bk, tmp_path):
 
 
 def test_restore_missing_absolute_archive_reports_it(bk, tmp_path):
-    missing = str(tmp_path / "missing.tar.gz")
+    missing = str(tmp_path / "nova_backups" / "missing.tar.gz")
     with pytest.raises(FileNotFoundError) as err:
         bk.restore_backup(str(tmp_path), missing)
     assert str(err.value) == missing
@@ -459,42 +485,46 @@ def test_restore_overwrites_but_never_deletes(bk, tmp_path):
     assert (tmp_path / "nova" / "stray.txt").read_text() == "stray"
 
 
-def test_restore_writes_members_outside_state_list(bk, tmp_path):
-    arc = _make_tgz(tmp_path / "nova_backups" / "nova-state-20200101-000000.tar.gz",
-                    [("configuration.yaml", b"replaced: true", 0o644, None)])
-    _write(tmp_path / "configuration.yaml", "original: true")
-    bk.restore_backup(str(tmp_path), str(arc))
-    assert (tmp_path / "configuration.yaml").read_text() == "replaced: true"
-
-
-def test_restore_strips_leading_slash(bk, tmp_path):
-    arc = _make_tgz(tmp_path / "x" / "a.tar.gz", [("/rooted.txt", b"r", 0o644, None)])
-    cfg = tmp_path / "cfg"
-    cfg.mkdir()
-    bk.restore_backup(str(cfg), str(arc))
-    assert (cfg / "rooted.txt").read_text() == "r"
-
-
-def test_restore_refuses_member_outside_destination(bk, tmp_path):
-    cfg = tmp_path / "cfg"
-    cfg.mkdir()
-    arc = _make_tgz(tmp_path / "x" / "a.tar.gz", [
-        ("first.txt", b"1", 0o644, None),
-        ("../escape.txt", b"bad", 0o644, None),
+@pytest.mark.parametrize("bad", [
+    "configuration.yaml",            # not Nova state
+    "/nova_persona.txt",             # a full path
+    "../escape.txt",                 # climbs out
+    "nova/../configuration.yaml",    # climbs out from inside Nova state
+])
+def test_restore_refuses_an_archive_with_members_outside_state_list(bk, tmp_path, bad):
+    """One member that is not Nova state refuses the whole archive, and
+    nothing is written, the good members before it included."""
+    arc = _make_tgz(tmp_path / "nova_backups" / "nova-state-20200101-000000.tar.gz", [
+        ("nova_persona.txt", b"RESTORED", 0o644, None),
+        (bad, b"replaced: true", 0o644, None),
     ])
-    with pytest.raises(tarfile.OutsideDestinationError):
-        bk.restore_backup(str(cfg), str(arc))
-    assert not (tmp_path / "escape.txt").exists()
-    assert (cfg / "first.txt").read_text() == "1"   # no rollback
+    _write(tmp_path / "configuration.yaml", "original: true")
+    with pytest.raises(ValueError, match="not Nova state"):
+        bk.restore_backup(str(tmp_path), str(arc))
+    assert (tmp_path / "configuration.yaml").read_text() == "original: true"
+    assert not (tmp_path / "nova_persona.txt").exists()
+    assert not (tmp_path.parent / "escape.txt").exists()
+
+
+def test_restore_refusal_happens_before_any_side_file_is_deleted(bk, tmp_path):
+    arc = _make_tgz(tmp_path / "nova_backups" / "nova-state-20200101-000000.tar.gz", [
+        ("nova.db", b"DB", 0o644, None),
+        ("configuration.yaml", b"replaced: true", 0o644, None),
+    ])
+    _write(tmp_path / "nova.db-wal", "WAL OF THE LIVE DATABASE")
+    with pytest.raises(ValueError):
+        bk.restore_backup(str(tmp_path), str(arc))
+    assert (tmp_path / "nova.db-wal").read_text() == "WAL OF THE LIVE DATABASE"
 
 
 def test_restore_refuses_absolute_symlink_member(bk, tmp_path):
     cfg = tmp_path / "cfg"
     cfg.mkdir()
-    arc = _make_tgz(tmp_path / "x" / "a.tar.gz", [("link", None, 0o777, "/etc/hostname")])
+    arc = _make_tgz(cfg / "nova_backups" / "a.tar.gz",
+                    [("nova/link", None, 0o777, "/etc/hostname")])
     with pytest.raises(tarfile.AbsoluteLinkError):
         bk.restore_backup(str(cfg), str(arc))
-    assert not os.path.lexists(cfg / "link")
+    assert not os.path.lexists(cfg / "nova" / "link")
 
 
 def test_linked_state_folder_restores_as_a_folder_without_the_link(bk, tmp_path, fixed_stamp):
@@ -516,19 +546,19 @@ def test_linked_state_folder_restores_as_a_folder_without_the_link(bk, tmp_path,
 
 
 def test_restore_clears_group_other_write(bk, tmp_path):
-    arc = _make_tgz(tmp_path / "x" / "a.tar.gz", [
-        ("wide.txt", b"w", 0o666, None),
-        ("tight.txt", b"t", 0o600, None),
-    ])
     cfg = tmp_path / "cfg"
-    cfg.mkdir()
+    arc = _make_tgz(cfg / "nova_backups" / "a.tar.gz", [
+        ("nova_persona.txt", b"w", 0o666, None),
+        ("nova_routines.yaml", b"t", 0o600, None),
+    ])
     bk.restore_backup(str(cfg), str(arc))
-    assert stat.S_IMODE(os.stat(cfg / "wide.txt").st_mode) == 0o644
-    assert stat.S_IMODE(os.stat(cfg / "tight.txt").st_mode) == 0o600
+    assert stat.S_IMODE(os.stat(cfg / "nova_persona.txt").st_mode) == 0o644
+    assert stat.S_IMODE(os.stat(cfg / "nova_routines.yaml").st_mode) == 0o600
 
 
 def test_restore_uses_data_filter(bk, tmp_path, monkeypatch):
-    arc = _make_tgz(tmp_path / "x" / "a.tar.gz", [("f.txt", b"f", 0o644, None)])
+    cfg = tmp_path / "cfg"
+    arc = _make_tgz(cfg / "nova_backups" / "a.tar.gz", [("nova_persona.txt", b"f", 0o644, None)])
     calls = []
     real = tarfile.TarFile.extractall
 
@@ -537,8 +567,6 @@ def test_restore_uses_data_filter(bk, tmp_path, monkeypatch):
         return real(self, path, *a, **k)
 
     monkeypatch.setattr(tarfile.TarFile, "extractall", spy)
-    cfg = tmp_path / "cfg"
-    cfg.mkdir()
     bk.restore_backup(str(cfg), str(arc))
     assert calls == [(str(cfg), (), {"filter": "data"})]
 
@@ -618,7 +646,7 @@ def test_learned_aliases_and_ignore_rules_are_backed_up(bk, tmp_path):
 
 def test_type_error_is_not_retried_without_the_data_filter(bk, tmp_path, monkeypatch):
     # 8.49.10 retried extractall with no filter after any TypeError.
-    arc = _make_tgz_bf(tmp_path / "x" / "a.tar.gz", "f.txt", b"f")
+    arc = _make_tgz_bf(tmp_path / "nova_backups" / "a.tar.gz", "nova_persona.txt", b"f")
     calls = []
 
     def raising(self, path=".", *a, **k):
@@ -650,12 +678,12 @@ def test_same_second_backups_get_distinct_names(bk, tmp_path, monkeypatch):
 def test_restore_picks_newest_by_modification_time(bk, tmp_path):
     # 8.49.10 picked the greatest name, not the newest file.
     bdir = tmp_path / "nova_backups"
-    older = _make_tgz_bf(bdir / "nova-state-20991231-235959.tar.gz", "pick.txt", b"older")
-    newer = _make_tgz_bf(bdir / "nova-state-20200101-000000.tar.gz", "pick.txt", b"newer")
+    older = _make_tgz_bf(bdir / "nova-state-20991231-235959.tar.gz", "nova_persona.txt", b"older")
+    newer = _make_tgz_bf(bdir / "nova-state-20200101-000000.tar.gz", "nova_persona.txt", b"newer")
     os.utime(older, (1_000_000, 1_000_000))
     os.utime(newer, (2_000_000, 2_000_000))
     assert bk.restore_backup(str(tmp_path)) == str(newer)
-    assert (tmp_path / "pick.txt").read_text() == "newer"
+    assert (tmp_path / "nova_persona.txt").read_text() == "newer"
 
 
 def test_symlink_outside_nova_data_is_skipped_with_warning(bk, tmp_path, caplog):
@@ -708,14 +736,14 @@ def test_data_folder_that_is_a_link_is_backed_up_and_restored(bk, tmp_path):
 
 
 def test_restore_through_a_linked_folder_stays_inside_it(bk, tmp_path):
-    # The data filter is applied to the linked folder itself, so a member
-    # that climbs out of it is refused instead of landing beside it.
+    # A member that climbs out of a linked folder is refused before
+    # anything is extracted, instead of landing beside it.
     cfg = tmp_path / "cfg"
     cfg.mkdir()
     store = tmp_path / "other_disk" / "memory"
     store.mkdir(parents=True)
     os.symlink(store, cfg / "nova_memory")
-    arc = _make_tgz_bf(tmp_path / "x" / "a.tar.gz", "nova_memory/../beside.txt", b"x")
-    with pytest.raises(tarfile.OutsideDestinationError):
+    arc = _make_tgz_bf(cfg / "nova_backups" / "a.tar.gz", "nova_memory/../beside.txt", b"x")
+    with pytest.raises(ValueError, match="not Nova state"):
         bk.restore_backup(str(cfg), str(arc))
     assert not (tmp_path / "other_disk" / "beside.txt").exists()

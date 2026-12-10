@@ -6590,11 +6590,17 @@ if (require.main === module) setTimeout(async () => {
     const host = (css.match(/:host\{([^}]*)\}/) || [])[1] || "";
     const scale = ["cap:12px", "sm:14px", "body:16px", "title:20px", "h:24px", "fig:32px", "hero:48px"].every(s => host.includes(`--t-${s.replace(":", ":")}`));
     const corners = ["ctl:8px", "tile:12px", "card:16px"].every(s => host.includes(`--r-${s}`));
-    const coreSrc = fs.readFileSync(path.join(srcDir, "core.js"), "utf8");
-    const fontUrl = (coreSrc.match(/fonts\.googleapis\.com\/css2\?[^"]+/) || [""])[0];
+    // The fonts come from Nova itself (9.9.0): the panel asks no other site
+    // for anything, so opening it tells no one when or from where.
+    const fontLink = document.getElementById("nova-new-fonts");
+    const offSite = [...document.head.querySelectorAll("link[href]")]
+      .map(l => l.getAttribute("href")).filter(h => /^(https?:)?\/\//i.test(h));
+    checks.push([`fonts: loaded from Nova's own files, never another site (${offSite.join(", ")})`,
+      !!fontLink && fontLink.getAttribute("href") === "/nova_panel_static/fonts/fonts.css" && offSite.length === 0]);
+    const fontCss = fs.readFileSync(path.join(__dirname, "..", "custom_components", "nova", "frontend", "fonts", "fonts.css"), "utf8");
     checks.push([`type: one font, Plus Jakarta Sans, with the scale and corners defined once`,
       scale && corners && /--font-body:'Plus Jakarta Sans'/.test(host) && /--font-display:'Plus Jakarta Sans'/.test(host)
-      && /Plus\+Jakarta\+Sans/.test(fontUrl) && !/Fraunces|Manrope/.test(fontUrl)]);
+      && /font-family: 'Plus Jakarta Sans'/.test(fontCss) && !/Fraunces|Manrope/.test(fontCss)]);
     const chip = (css.match(/(?:^|\n)\s*\.mode-chip\{([^}]*)\}/) || [])[1] || "";
     checks.push(["type: buttons are in normal case, not capitals", !!chip && !/uppercase/.test(chip)]);
     // Mode names are lower-case values: they start with a capital. The
