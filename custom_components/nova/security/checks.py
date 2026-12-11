@@ -10,7 +10,7 @@ _LOGGER = logging.getLogger(__name__)
 
 DAY = 86400.0
 LONG_LIVED = "long_lived_access_token"
-# Add-ons that give shell, file or database access when reachable.
+# Apps that give shell, file or database access when reachable.
 _HIGH_RISK_ADDONS = ("ssh", "terminal", "samba", "smb", "mariadb", "mysql",
                      "postgres", "mongodb", "influxdb", "database")
 _CLOUD_ASSISTANTS = {"cloud.alexa": "Alexa", "cloud.google_assistant": "Google Assistant"}
@@ -109,9 +109,9 @@ def _remote_ui(facts, ctx):
         return []
     return [Finding(
         "cloud_remote_ui_on", "remote", "low",
-        "Home Assistant is reachable from the internet through Home Assistant Cloud",
+        "Home Assistant is reachable from the internet through Home Assistant Link",
         "This is often wanted. Make sure every account has a strong password and two-factor login.",
-        "Turn off Remote control in Settings, Home Assistant Cloud if you do not use it.")]
+        "Turn off Remote access in Settings, Home Assistant Link if you do not use it.")]
 
 
 def _addons_known(facts):
@@ -126,10 +126,10 @@ def _addon_ports(facts, ctx):
                for a in exposed)
     return [Finding(
         "addon_exposed_port", "addons", "high" if high else "medium",
-        f"{len(exposed)} add-on(s) listen on the host's network ports",
+        f"{len(exposed)} app(s) listen on the host's network ports",
         _few(f"{a.get('name') or a['slug']} ({', '.join(str(p) for p in a['ports'])})"
              for a in exposed) + ".",
-        "Turn off host ports you do not need in each add-on's Network settings.")]
+        "Turn off host ports you do not need in each app's Configuration tab, under Network.")]
 
 
 def _addon_unprotected(facts, ctx):
@@ -139,8 +139,8 @@ def _addon_unprotected(facts, ctx):
     return [Finding(
         "addon_unprotected", "addons", "high",
         f"Protection mode is off for {_few(a.get('name') or a['slug'] for a in bad)}",
-        "Without protection mode an add-on can control the host.",
-        "Turn Protection mode back on in the add-on's Info tab.")]
+        "Without protection mode an app can control the host.",
+        "Turn Protection mode back on in the app's Info tab.")]
 
 
 def _webhooks(facts, ctx):
@@ -415,9 +415,9 @@ GENERIC_TITLES = {
     "new_admin_or_token": "A new administrator account or access token",
     "long_lived_token_old": "Old long-lived access tokens",
     "failed_logins": "Failed logins to Home Assistant",
-    "cloud_remote_ui_on": "Remote access through Home Assistant Cloud is on",
-    "addon_exposed_port": "Add-ons listen on network ports",
-    "addon_unprotected": "An add-on has protection mode off",
+    "cloud_remote_ui_on": "Remote access through Home Assistant Link is on",
+    "addon_exposed_port": "Apps listen on network ports",
+    "addon_unprotected": "An app has protection mode off",
     "webhook_public": "Automation webhooks accept calls from the internet",
     "trusted_networks_bypass_login": "Trusted networks skip the password",
     "ip_ban_off": "Failed logins are not blocked",
@@ -438,6 +438,55 @@ GENERIC_TITLES = {
     "upnp_port_mapping_added": "A device opened a port on the router",
     "public_ip_changed": "The home's public address changed",
 }
+
+
+# Why a check could not run, by the fact it needed ("error" when the check
+# itself failed). Shown in the panel's "Not checked" list; the panel has the
+# same English in security-watch.js so it can be translated, and a test
+# keeps the two identical.
+_READ_ZWAVE = "Nova couldn't read Z-Wave JS. It may still be starting"
+_READ_AUTH = "Nova couldn't read Home Assistant's users and tokens"
+NOT_CHECKED_REASONS = {
+    "upnp": "The UPnP/IGD integration isn't set up or isn't running in Home Assistant. "
+            "That's expected if UPnP is off on your router",
+    "router_clients": "No device tracker in Home Assistant reports connected devices. "
+                      "If your router's integration is set up, check that its device trackers are enabled",
+    "upnp_port_mappings": "The UPnP/IGD sensor Number of port mapping entries (IPv4) is off. "
+                          "Home Assistant turns it off by default. Turn it on in the UPnP/IGD integration to check this",
+    "router_guest_wifi": "Your router's integration doesn't report which devices are on guest Wi-Fi. "
+                         "UniFi Network does",
+    "router_updates": "No router integration in Home Assistant reports firmware updates that Nova can read",
+    "unifi_port_forwards": "Nova reads port forwards only from the UniFi Network integration, and Home "
+                           "Assistant has no UniFi port forward switches. Other routers' port forwards aren't checked",
+    "addons": "Apps need Home Assistant OS or a Supervised install, or Nova couldn't read the app list",
+    "zha_permit_join": "Nova can't tell whether ZHA is accepting new devices",
+    "zwave_nodes": _READ_ZWAVE,
+    "zwave_inclusion_active": _READ_ZWAVE,
+    "z2m_permit_join": "Nova couldn't read Zigbee2MQTT's permit join switch in Home Assistant",
+    "radio_devices": "Nova couldn't read Home Assistant's device list",
+    "coordinator_updates": "Nova couldn't read Home Assistant's devices or updates",
+    "auth_users": _READ_AUTH,
+    "auth_tokens": _READ_AUTH,
+    "failed_login": "Nova couldn't read Home Assistant's login notices",
+    "exposed_sensitive": "Nova couldn't read what's exposed to voice assistants",
+    "assist_agents_outside_nova": "Nova couldn't read your voice assistant settings",
+    "cloud_remote_ui": "Nova couldn't read the remote access settings",
+    "http": "Nova couldn't read Home Assistant's login protection settings",
+    "trusted_networks_bypass": "Nova couldn't read Home Assistant's login settings",
+    "public_webhooks": "Nova couldn't read your automations",
+    "discovered_flows": "Nova couldn't read newly discovered devices",
+    "updates": "Nova couldn't read Home Assistant's updates",
+    "security_unavailable": "Nova couldn't read your security devices",
+    "error": "This check hit an error. Nova runs it again every five minutes",
+}
+
+
+def not_checked_rows(not_checked) -> list[dict]:
+    """[(check id, missing fact or "error")] as the rows the panel and the
+    assistant read: the key, and the reason in plain English."""
+    return [{"check": c, "missing": k,
+             "reason": NOT_CHECKED_REASONS.get(k, "needs " + str(k))}
+            for c, k in not_checked]
 
 
 def _c(cid, needs, fn, family="ha"):
@@ -466,11 +515,11 @@ CHECKS: tuple = (
     _c("radio_new_device_joined", {"radio_devices"}, _radio_new, "radio"),
     _c("radio_coordinator_update_pending", {"coordinator_updates"}, _coordinator_updates, "radio"),
     _c("unknown_device_joined", {"router_clients"}, _unknown_device, "network"),
-    _c("guest_client_present", {"router_clients"}, _guest_present, "network"),
+    _c("guest_client_present", {"router_clients", "router_guest_wifi"}, _guest_present, "network"),
     _c("port_forward_active", {"unifi_port_forwards"}, _port_forwards, "network"),
     _c("router_update_pending", {"router_updates"}, _router_updates, "network"),
     _c("upnp_enabled", {"upnp"}, _upnp_on, "network"),
-    _c("upnp_port_mapping_added", {"upnp"}, _mappings_added, "network"),
+    _c("upnp_port_mapping_added", {"upnp", "upnp_port_mappings"}, _mappings_added, "network"),
     _c("public_ip_changed", {"upnp"}, _public_ip, "network"),
 )
 
@@ -478,7 +527,8 @@ CHECKS: tuple = (
 def run_checks(facts: dict, ctx: Ctx, families: set,
                catalogue: tuple | None = None) -> tuple[list, list]:
     """Run every check of an enabled family. Returns (findings worst first,
-    [(check id, reason)] for the checks that could not run)."""
+    [(check id, the first missing fact or "error")] for the checks that
+    could not run)."""
     found: list[Finding] = []
     skipped: list[tuple[str, str]] = []
     for check in (CHECKS if catalogue is None else catalogue):
@@ -486,7 +536,7 @@ def run_checks(facts: dict, ctx: Ctx, families: set,
             continue
         missing = sorted(k for k in check.needs if facts.get(k) is None)
         if missing:
-            skipped.append((check.id, "needs " + missing[0]))
+            skipped.append((check.id, missing[0]))
             continue
         try:
             found.extend(check.fn(facts, ctx) or [])

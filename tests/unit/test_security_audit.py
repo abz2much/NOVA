@@ -131,7 +131,7 @@ def watched(house, load, monkeypatch):
         m.Finding("addon_unprotected", "addons", "high",
                   "Protection mode is off for Terminal & SSH",
                   "Seen from 192.168.1.20 (AA:BB:CC:DD:EE:01).", "Turn it on.")],
-        not_checked=[("upnp_enabled", "needs upnp")], counts={"high": 1})
+        not_checked=[("upnp_enabled", "upnp")], counts={"high": 1})
     holder = {"report": report}
     monkeypatch.setattr(w, "get_watch", lambda hass: (
         type("W", (), {"last_report": holder["report"]})() if holder["report"] else None))
@@ -154,7 +154,9 @@ async def test_audit_includes_the_watch_for_an_admin(watched):
     (f,) = section["findings"]
     assert f["check"] == "addon_unprotected" and f["severity"] == "high"
     assert "[lan ip]" in f["detail"] and "[mac]" in f["detail"]
-    assert section["not_checked"] == [{"check": "upnp_enabled", "reason": "needs upnp"}]
+    assert section["not_checked"] == [{"check": "upnp_enabled", "missing": "upnp",
+                                       "reason": "The UPnP/IGD integration isn't set up or isn't running in "
+                                                 "Home Assistant. That's expected if UPnP is off on your router"}]
 
 
 @pytest.mark.parametrize("user", [None, "kid"])

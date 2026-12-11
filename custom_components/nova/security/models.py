@@ -47,12 +47,13 @@ class Check:
 class Report:
     run_at: float
     findings: list = field(default_factory=list)
-    not_checked: list = field(default_factory=list)   # (check id, reason)
+    not_checked: list = field(default_factory=list)   # (check id, missing fact)
     counts: dict = field(default_factory=dict)
     quiet: bool = False                               # a first run: learned, no alerts
     snoozed: list = field(default_factory=list)       # (finding, snoozed until)
 
     def as_dict(self) -> dict[str, Any]:
+        from .checks import not_checked_rows   # checks imports this module
         return {
             "run_at": self.run_at,
             "quiet": self.quiet,
@@ -62,5 +63,5 @@ class Report:
                  "title": f.title, "detail": f.detail, "fix": f.fix,
                  "standing": f.standing, "device_key": f.device_key}
                 for f in self.findings],
-            "not_checked": [{"check": c, "reason": r} for c, r in self.not_checked],
+            "not_checked": not_checked_rows(self.not_checked),
         }

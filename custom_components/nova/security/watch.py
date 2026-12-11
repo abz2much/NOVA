@@ -581,7 +581,7 @@ def report_view(report: Optional[Report], admin: bool) -> dict:
     """The last report for the panel. Names, details and the keys the
     buttons need only for an administrator; everything passes the address
     mask. Others get a fixed, name-free title per check."""
-    from .checks import CHECKS, GENERIC_TITLES
+    from .checks import CHECKS, GENERIC_TITLES, not_checked_rows
     # Every check with its name-free title, for Setup's switches.
     catalogue = [{"check": c.id, "family": c.family,
                   "title": GENERIC_TITLES.get(c.id, c.id)} for c in CHECKS]
@@ -600,7 +600,7 @@ def report_view(report: Optional[Report], admin: bool) -> dict:
                              "title": GENERIC_TITLES.get(f.check, f.check)})
     view = {"checked_at": report.run_at, "quiet": report.quiet,
             "counts": dict(report.counts), "findings": findings,
-            "not_checked": [{"check": c, "reason": r} for c, r in report.not_checked],
+            "not_checked": not_checked_rows(report.not_checked),
             "catalogue": catalogue}
     if admin:
         view["snoozed"] = [{"fid": f.fid, "check": f.check, "title": redact(f.title),

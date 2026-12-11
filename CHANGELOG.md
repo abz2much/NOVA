@@ -3,6 +3,22 @@
 ### Added
 - **Daily AI limit.** A new field in Setup → AI Models caps the tokens Nova sends to cloud AI providers in a day, with today's use shown under it. 0, the default, is no limit. Over the limit, cloud calls stop until local midnight: chat and voice answer from Nova's offline commands and say why when they can't, and the phones set up for Nova's alerts get one message that day. A stopped call doesn't count as the provider failing, so Nova doesn't go into offline mode for it. Local models, camera analysis and camera reasoning, sentinel alerts and connection tests are never counted or stopped. See the [settings reference](docs/settings-reference.md).
 
+## [9.11.2] - 2026-12-11
+
+### Fixed
+- **Three Security checks no longer pass when they couldn't look.** They now show under "Not checked" with the reason:
+  - **UPnP/IGD port mappings**, while Home Assistant's "Number of port mapping entries (IPv4)" sensor is off. It's off by default.
+  - **Guest Wi-Fi while nobody is home**, when your router's integration doesn't report guest Wi-Fi. UniFi Network does.
+  - **Z-Wave security classes and Z-Wave inclusion**, while Z-Wave JS is set up but hasn't loaded. A home without Z-Wave JS has nothing to check, as before.
+
+### Changed
+- **Security findings use Home Assistant's current names.** They now say "Home Assistant Link" instead of "Home Assistant Cloud", and "app" instead of "add-on". The fixes point to Remote access in Settings, Home Assistant Link, and to an app's Configuration tab, under Network.
+
+## [9.11.1] - 2026-12-11
+
+### Changed
+- **The "Not checked" list in Security, Security checks, is readable.** Each row now gives the check's name (such as "App host ports" or "IP banning and login attempts threshold") and, underneath, says in plain words why it couldn't run, for example that the UPnP/IGD integration isn't set up, or that apps need Home Assistant OS. Before, it showed the check's internal id and a fact key such as "needs upnp". Translated in all 20 panel languages. Which checks run and how they decide is unchanged.
+
 ## [9.11.0] - 2026-12-11
 
 ### Changed
