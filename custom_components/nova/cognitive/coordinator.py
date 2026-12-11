@@ -175,6 +175,15 @@ _TRANSIENT_KINDS = (
 _TRANSIENT_STATUS = r"(?<!\d)(?:503|429|500)(?!\d)"
 
 
+def record_failure_for(exc: BaseException, tier: str) -> None:
+    """Count a failed call against the tier's breaker, unless Nova's own
+    daily AI limit refused it: the provider is fine (9.12.0)."""
+    if isinstance(exc, ProviderError) and exc.kind == ProviderErrorKind.DAILY_LIMIT:
+        return
+    from .. import connectivity as _connectivity
+    _connectivity.record_failure(tier)
+
+
 def _is_transient(exc: BaseException) -> bool:
     if isinstance(exc, ProviderError):
         return exc.kind in _TRANSIENT_KINDS
@@ -317,7 +326,7 @@ async def decide(hass, provider, *, hooks: Hooks, honorific: str, event_summary:
             raise last_err or RuntimeError("no response after retries")
     except Exception as exc:
         _LOGGER.warning("Reasoning loop failed: %s", exc)
-        connectivity.record_failure("reasoning")
+        record_failure_for(exc, "reasoning")
         return await _provider_failure_fallback(hass, sig, snapshot, honorific, **_traced(trace))
 
     # Provider health follows the validated outcome, not the transport: a

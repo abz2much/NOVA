@@ -337,6 +337,10 @@ _ALL = (
     _n("vision_daily_limit", 300),
     # What the AI calls cost, in the user's own prices: {"provider/model":
     # {"input": x, "output": y}} per million tokens. Nova ships no prices.
+    # Tokens a day Nova may send to cloud AI providers; 0 is no limit
+    # (9.12.0, daily_ai_limit.py). Local models and camera, sentinel and
+    # connection-test calls are never counted.
+    _n("ai_daily_token_limit", 0),
     _j("ai_prices", {}),
     _t("ai_price_currency", "$"),
     # A spoken alert that ends in "?" opens the satellite mic in that room

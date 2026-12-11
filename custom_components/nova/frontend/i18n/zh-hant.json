@@ -1508,5 +1508,10 @@
   "Zigbee, Z-Wave and Bluetooth adapter firmware": "Zigbee、Z-Wave 和藍牙介面卡韌體",
   "Zigbee2MQTT permit join": "Zigbee2MQTT 允許加入",
   "The UPnP/IGD sensor Number of port mapping entries (IPv4) is off. Home Assistant turns it off by default. Turn it on in the UPnP/IGD integration to check this": "UPnP/IGD 感測器「連接埠對應項目數量 (IPv4)」已關閉。Home Assistant 預設會關閉它。請在 UPnP/IGD 整合中開啟它以檢查此項",
-  "Your router's integration doesn't report which devices are on guest Wi-Fi. UniFi Network does": "您的路由器整合不會回報哪些裝置在訪客 Wi-Fi 上。UniFi Network 會回報"
+  "Your router's integration doesn't report which devices are on guest Wi-Fi. UniFi Network does": "您的路由器整合不會回報哪些裝置在訪客 Wi-Fi 上。UniFi Network 會回報",
+  "Daily AI limit": "每日 AI 上限",
+  "Over the limit, cloud AI pauses until midnight and chat and voice use Nova's offline commands. Local models, camera checks and alerts are never counted or paused.": "超過上限後，雲端 AI 會暫停到午夜，聊天和語音改用 Nova 的離線指令。本機模型、攝影機檢查和警報從不計入，也不會暫停。",
+  "Used today: {used} of {limit} tokens.": "今日已用：{used} / {limit} 個權杖。",
+  "Used today: {used} tokens.": "今日已用：{used} 個權杖。",
+  "tokens a day sent to cloud AI; 0 = no limit": "每天傳送到雲端 AI 的權杖數；0 = 不限"
 }

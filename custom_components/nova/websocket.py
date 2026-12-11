@@ -1243,8 +1243,12 @@ async def ws_get_provider_activity(
             partial(provider_activity.report, days,
                     nova_config.get("ai_prices", {}),
                     nova_config.get("ai_price_currency", "$"), db_path=db_path))
+        # The daily AI limit (9.12.0) and today's counted use, for Setup.
+        from . import daily_ai_limit
         connection.send_result(msg["id"], {"days": result["days"],
-                                           "currency": result["currency"]})
+                                           "currency": result["currency"],
+                                           "daily_limit": daily_ai_limit.limit(hass),
+                                           "used_today": await daily_ai_limit.used_today(hass)})
     except Exception as exc:
         _LOGGER.exception("ws_get_provider_activity failed: %s", exc)
         connection.send_error(msg["id"], "get_provider_activity_failed", safe_error_message(exc))

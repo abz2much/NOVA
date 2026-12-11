@@ -47,6 +47,7 @@
     "adaptive_awareness",
     "adaptive_interruption_budget",
     "adaptive_suggestion_threshold",
+    "ai_daily_token_limit",
     "ai_price_currency",
     "ai_prices",
     "announce_notify_only",

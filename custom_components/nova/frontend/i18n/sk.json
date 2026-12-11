@@ -1513,5 +1513,10 @@
   "Zigbee, Z-Wave and Bluetooth adapter firmware": "Firmvér adaptérov Zigbee, Z-Wave a Bluetooth",
   "Zigbee2MQTT permit join": "Permit join v Zigbee2MQTT",
   "The UPnP/IGD sensor Number of port mapping entries (IPv4) is off. Home Assistant turns it off by default. Turn it on in the UPnP/IGD integration to check this": "Senzor UPnP/IGD Počet záznamov mapovania portov (IPv4) je vypnutý. Home Assistant ho predvolene vypína. Na túto kontrolu ho zapnite v integrácii UPnP/IGD",
-  "Your router's integration doesn't report which devices are on guest Wi-Fi. UniFi Network does": "Integrácia vášho smerovača nehlási, ktoré zariadenia sú na Wi-Fi pre hostí. UniFi Network to hlási"
+  "Your router's integration doesn't report which devices are on guest Wi-Fi. UniFi Network does": "Integrácia vášho smerovača nehlási, ktoré zariadenia sú na Wi-Fi pre hostí. UniFi Network to hlási",
+  "Daily AI limit": "Denný limit AI",
+  "Over the limit, cloud AI pauses until midnight and chat and voice use Nova's offline commands. Local models, camera checks and alerts are never counted or paused.": "Po prekročení limitu sa cloudová AI pozastaví do polnoci a chat aj hlas používajú offline príkazy Novy. Miestne modely, kontroly kamier a upozornenia sa nikdy nepočítajú ani nepozastavujú.",
+  "Used today: {used} of {limit} tokens.": "Dnes použité: {used} z {limit} tokenov.",
+  "Used today: {used} tokens.": "Dnes použité: {used} tokenov.",
+  "tokens a day sent to cloud AI; 0 = no limit": "tokeny za deň odoslané do cloudovej AI; 0 = bez limitu"
 }

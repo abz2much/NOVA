@@ -569,7 +569,9 @@
     },
     "literal_response_keys": [
       "currency",
-      "days"
+      "daily_limit",
+      "days",
+      "used_today"
     ],
     "registered": true
   },

@@ -31,6 +31,7 @@ class ProviderErrorKind(str, Enum):
     MALFORMED_RESPONSE = "malformed_response"
     PROVIDER_UNAVAILABLE = "provider_unavailable"
     CANCELLED = "cancelled"
+    DAILY_LIMIT = "daily_limit"      # Nova's own daily AI limit, not the provider
     UNKNOWN = "unknown"
 
 
@@ -51,6 +52,7 @@ _PHRASES = {
     ProviderErrorKind.MALFORMED_RESPONSE: "the provider returned a malformed response",
     ProviderErrorKind.PROVIDER_UNAVAILABLE: "the provider is unavailable",
     ProviderErrorKind.CANCELLED: "the request was cancelled",
+    ProviderErrorKind.DAILY_LIMIT: "Nova's daily AI limit is reached",
     ProviderErrorKind.UNKNOWN: "the provider call failed",
 }
 

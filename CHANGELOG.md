@@ -1,3 +1,8 @@
+## [9.12.0] - 2026-12-11
+
+### Added
+- **Daily AI limit.** A new field in Setup → AI Models caps the tokens Nova sends to cloud AI providers in a day, with today's use shown under it. 0, the default, is no limit. Over the limit, cloud calls stop until local midnight: chat and voice answer from Nova's offline commands and say why when they can't, and the phones set up for Nova's alerts get one message that day. A stopped call doesn't count as the provider failing, so Nova doesn't go into offline mode for it. Local models, camera analysis and camera reasoning, sentinel alerts and connection tests are never counted or stopped. See the [settings reference](docs/settings-reference.md).
+
 ## [9.11.2] - 2026-12-11
 
 ### Fixed

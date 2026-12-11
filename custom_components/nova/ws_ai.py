@@ -149,7 +149,7 @@ _AI_APPLY_KEYS = frozenset({
     for key in (provider_key, model_key)
 } | {
     "ollama_base_url", "custom_base_url", "ollama_num_ctx",
-    "home_context_max_entities",
+    "home_context_max_entities", "ai_daily_token_limit",
 })
 
 
@@ -205,6 +205,16 @@ def _prepare_ai_config_updates(updates: dict) -> dict:
                 raise NovaValidationError("Prompt size must be a number") from exc
             if not 0 <= number <= 50:
                 raise NovaValidationError("Prompt size must be between 0 and 50")
+            clean[key] = number
+        elif key == "ai_daily_token_limit":
+            if isinstance(value, bool):
+                raise NovaValidationError("Daily AI limit must be a number")
+            try:
+                number = int(value)
+            except (TypeError, ValueError) as exc:
+                raise NovaValidationError("Daily AI limit must be a number") from exc
+            if not 0 <= number <= 1_000_000_000:
+                raise NovaValidationError("Daily AI limit must be between 0 and 1000000000")
             clean[key] = number
     return clean
 

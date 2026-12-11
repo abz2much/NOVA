@@ -512,6 +512,7 @@ const hass = {
         ],
       };
     }
+    if (m.type === "nova/get_provider_activity") return { days: [], currency: "$", daily_limit: 250000, used_today: 41250 };
     if (m.type === "nova/apply_ai_config") {
       _applyAiCalls.push({ ...m });
       return { ok: true, message: "AI settings saved. Nova is reloading." };
@@ -2561,8 +2562,21 @@ if (require.main === module) setTimeout(async () => {
     && sRoot.querySelector('.new-model-row[data-role="classifier"] .new-model-select')?.value === "local-tools:latest"
     && sRoot.querySelector('.new-model-row[data-role="llm"] .new-prov-select')?.value === "custom"]);
 
+  // 9.12.0: the daily AI limit sits in the AI card with today's use, and
+  // is saved with the rest of the AI settings on Apply.
+  const limitInput = sRoot.querySelector("#aiDailyTokenLimit");
+  const limitUse = sRoot.querySelector("#aiDailyLimitUse")?.textContent || "";
+  checks.push(["settings tab: the AI card has a Daily AI limit field with today's cloud use",
+    !!limitInput && /Daily AI limit/.test(limitInput.closest(".cfg-row")?.textContent || "")
+    && /41,250/.test(limitUse) && /250,000/.test(limitUse)]);
+  if (limitInput) {
+    limitInput.value = "300000";
+    limitInput.dispatchEvent(new sRoot.ownerDocument.defaultView.Event("input", { bubbles: true }));
+  }
   sRoot.querySelector("#aiApply").click();
   await new Promise(r => setTimeout(r, 20));
+  checks.push(["settings tab: Apply sends the daily AI limit as a number",
+    _applyAiCalls[0]?.updates.ai_daily_token_limit === 300000]);
   checks.push(["settings tab: Apply sends one complete AI transaction and no generic config writes",
     _applyAiCalls.length === 1
     && _applyAiCalls[0].updates.ollama_base_url === "http://ollama.lan:11434"

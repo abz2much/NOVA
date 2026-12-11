@@ -1513,5 +1513,10 @@
   "Zigbee, Z-Wave and Bluetooth adapter firmware": "Firmware degli adattatori Zigbee, Z-Wave e Bluetooth",
   "Zigbee2MQTT permit join": "Permit join di Zigbee2MQTT",
   "The UPnP/IGD sensor Number of port mapping entries (IPv4) is off. Home Assistant turns it off by default. Turn it on in the UPnP/IGD integration to check this": "Il sensore UPnP/IGD Numero di mappature delle porte (IPv4) è disattivato. Home Assistant lo disattiva per impostazione predefinita. Attivalo nell'integrazione UPnP/IGD per controllare questo",
-  "Your router's integration doesn't report which devices are on guest Wi-Fi. UniFi Network does": "L'integrazione del tuo router non indica quali dispositivi sono sul Wi-Fi ospiti. UniFi Network lo indica"
+  "Your router's integration doesn't report which devices are on guest Wi-Fi. UniFi Network does": "L'integrazione del tuo router non indica quali dispositivi sono sul Wi-Fi ospiti. UniFi Network lo indica",
+  "Daily AI limit": "Limite IA giornaliero",
+  "Over the limit, cloud AI pauses until midnight and chat and voice use Nova's offline commands. Local models, camera checks and alerts are never counted or paused.": "Oltre il limite, l'IA cloud si ferma fino a mezzanotte e chat e voce usano i comandi offline di Nova. Modelli locali, controlli delle telecamere e avvisi non vengono mai conteggiati né fermati.",
+  "Used today: {used} of {limit} tokens.": "Usati oggi: {used} di {limit} token.",
+  "Used today: {used} tokens.": "Usati oggi: {used} token.",
+  "tokens a day sent to cloud AI; 0 = no limit": "token al giorno inviati all'IA cloud; 0 = nessun limite"
 }

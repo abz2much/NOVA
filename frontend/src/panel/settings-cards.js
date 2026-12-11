@@ -549,6 +549,11 @@
         <label>Prompt size <span class="toggle-desc">entity names per type; 0 = counts only</span></label>
         <input class="cfg-field" id="aiHomeContextMaxEntities" type="number" min="0" max="50" step="1" value="${this._esc(cfg.home_context_max_entities ?? 15)}">
       </div>
+      <div class="cfg-row">
+        <label>Daily AI limit <span class="toggle-desc">tokens a day sent to cloud AI; 0 = no limit</span></label>
+        <input class="cfg-field" id="aiDailyTokenLimit" type="number" min="0" max="1000000000" step="1000" value="${this._esc(cfg.ai_daily_token_limit ?? 0)}">
+      </div>
+      <div class="stub-body" id="aiDailyLimitUse">Over the limit, cloud AI pauses until midnight and chat and voice use Nova's offline commands. Local models, camera checks and alerts are never counted or paused.</div>
       <div class="new-model-list">${rows}</div>
       <div class="cfg-row" style="margin-top:14px">
         <button class="mode-chip" id="aiApply">Apply</button>

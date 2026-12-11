@@ -685,8 +685,10 @@ async def test_provider_activity_passes_the_database_path(ws, load, monkeypatch)
     seen, one_day = [], {"day": "2026-01-01", "entries": []}
     monkeypatch.setattr(pa, "db_path_for", lambda hass: "/tmp/x.db")
     monkeypatch.setattr(pa, "list_days", lambda days, db_path=None: seen.append(db_path) or [one_day])
+    monkeypatch.setattr(pa, "cloud_tokens_on", lambda day, exempt, db_path=None: seen.append(db_path) or 0)
     conn = await _call(ws.ws_get_provider_activity, _hass(_entry(load)))
-    assert seen == ["/tmp/x.db"] and conn.results == [(3, {"days": [one_day], "currency": "$"})]
+    assert seen == ["/tmp/x.db", "/tmp/x.db"] and conn.results == [
+        (3, {"days": [one_day], "currency": "$", "daily_limit": 0, "used_today": 0})]
 
 
 @pytest.fixture
