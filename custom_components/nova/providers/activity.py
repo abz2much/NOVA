@@ -2,6 +2,7 @@
 
 Every production chat call runs through execute_chat(). It:
 
+* refuses a cloud call over Nova's daily AI limit (daily_ai_limit.py);
 * runs the blocking adapter call in Home Assistant's executor, bounded by the
   adapter's concurrency policy;
 * normalizes every failure to a ProviderError chained to its original;
@@ -115,6 +116,11 @@ async def execute_chat(
         kwargs["tools"] = tools
     if model_override is not None:
         kwargs["model_override"] = model_override
+
+    # The daily AI limit (9.12.0): a cloud call over today's limit is
+    # refused before it starts, and is not recorded as a call.
+    from .. import daily_ai_limit
+    await daily_ai_limit.check(hass, provider_name, execution_location(provider), role)
 
     start: Optional[float] = time.monotonic()
     response: Optional[ChatResponse] = None

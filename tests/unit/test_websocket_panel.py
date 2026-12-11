@@ -329,8 +329,22 @@ async def test_provider_activity_days_are_held_to_1_to_90(ws, load, monkeypatch,
     seen = []
     monkeypatch.setattr(pa, "db_path_for", lambda hass: "db")
     monkeypatch.setattr(pa, "list_days", lambda days, db_path=None: seen.append(days) or [])
+    monkeypatch.setattr(pa, "cloud_tokens_on", lambda day, exempt, db_path=None: 0)
     conn = await _call(ws.ws_get_provider_activity, _hass(_entry(load)), days=asked)
-    assert seen == [used] and conn.results == [(7, {"days": [], "currency": "$"})]
+    assert seen == [used] and conn.results == [(7, {"days": [], "currency": "$",
+                                                    "daily_limit": 0, "used_today": 0})]
+
+
+async def test_provider_activity_carries_the_daily_ai_limit_and_todays_use(ws, load, monkeypatch):
+    pa = load("provider_activity")
+    lim = load("daily_ai_limit")
+    monkeypatch.setattr(pa, "db_path_for", lambda hass: "db")
+    monkeypatch.setattr(pa, "list_days", lambda days, db_path=None: [])
+    monkeypatch.setattr(pa, "cloud_tokens_on", lambda day, exempt, db_path=None: 41_250)
+    monkeypatch.setattr(lim, "limit", lambda hass: 250_000)
+    conn = await _call(ws.ws_get_provider_activity, _hass(_entry(load)), days=1)
+    (_, result), = conn.results
+    assert result["daily_limit"] == 250_000 and result["used_today"] == 41_250
 
 
 async def test_provider_activity_prices_and_currency_come_from_the_settings(ws, load, monkeypatch):
@@ -340,6 +354,7 @@ async def test_provider_activity_prices_and_currency_come_from_the_settings(ws, 
         {"provider": "openai", "model": "gpt-x", "input_tokens": 1_000_000, "output_tokens": 0}]}])
     settings = {"ai_prices": {"openai/gpt-x": {"input": 3, "output": 15}}, "ai_price_currency": "£"}
     monkeypatch.setattr(load("nova_config"), "get", lambda key, default=None: settings.get(key, default))
+    monkeypatch.setattr(pa, "cloud_tokens_on", lambda day, exempt, db_path=None: 0)
     conn = await _call(ws.ws_get_provider_activity, _hass(_entry(load)), days=7)
     (_, result), = conn.results
     assert result["currency"] == "£" and result["days"][0]["entries"][0]["cost"] == 3.0

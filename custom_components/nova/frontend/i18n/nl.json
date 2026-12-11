@@ -1463,5 +1463,10 @@
   "Waiting": "Wacht",
   "NOTHING NEEDS YOU": "NIETS HEEFT JE NODIG",
   "Only what Assist can see": "Alleen wat Assist ziet",
-  "Chat and voice see and control only the devices exposed to Assist. Safety checks still see everything": "Chat en spraak zien en bedienen alleen de apparaten die aan Assist zijn blootgesteld. Veiligheidscontroles zien nog steeds alles"
+  "Chat and voice see and control only the devices exposed to Assist. Safety checks still see everything": "Chat en spraak zien en bedienen alleen de apparaten die aan Assist zijn blootgesteld. Veiligheidscontroles zien nog steeds alles",
+  "Daily AI limit": "Dagelijkse AI-limiet",
+  "Over the limit, cloud AI pauses until midnight and chat and voice use Nova's offline commands. Local models, camera checks and alerts are never counted or paused.": "Boven de limiet pauzeert cloud-AI tot middernacht en gebruiken chat en spraak de offline opdrachten van Nova. Lokale modellen, cameracontroles en meldingen worden nooit meegeteld of gepauzeerd.",
+  "Used today: {used} of {limit} tokens.": "Vandaag gebruikt: {used} van {limit} tokens.",
+  "Used today: {used} tokens.": "Vandaag gebruikt: {used} tokens.",
+  "tokens a day sent to cloud AI; 0 = no limit": "tokens per dag naar cloud-AI; 0 = geen limiet"
 }

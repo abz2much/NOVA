@@ -1458,5 +1458,10 @@
   "Waiting": "等待中",
   "NOTHING NEEDS YOU": "無需處理",
   "Only what Assist can see": "只顯示 Assist 可見的項目",
-  "Chat and voice see and control only the devices exposed to Assist. Safety checks still see everything": "聊天和語音只能看到並控制已開放給 Assist 的裝置。安全檢查仍可看到全部"
+  "Chat and voice see and control only the devices exposed to Assist. Safety checks still see everything": "聊天和語音只能看到並控制已開放給 Assist 的裝置。安全檢查仍可看到全部",
+  "Daily AI limit": "每日 AI 上限",
+  "Over the limit, cloud AI pauses until midnight and chat and voice use Nova's offline commands. Local models, camera checks and alerts are never counted or paused.": "超過上限後，雲端 AI 會暫停到午夜，聊天和語音改用 Nova 的離線指令。本機模型、攝影機檢查和警報從不計入，也不會暫停。",
+  "Used today: {used} of {limit} tokens.": "今日已用：{used} / {limit} 個權杖。",
+  "Used today: {used} tokens.": "今日已用：{used} 個權杖。",
+  "tokens a day sent to cloud AI; 0 = no limit": "每天傳送到雲端 AI 的權杖數；0 = 不限"
 }

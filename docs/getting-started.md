@@ -244,7 +244,10 @@ Start with **Setup › Health & Diagnostics**.
 - **Provider Activity** shows how many AI calls each role made, with the
   model, timings and token totals, and an estimated cost for any model you
   have priced (see `ai_prices` in the settings reference). It never shows
-  what was asked or answered.
+  what was asked or answered. To cap cloud AI use, set **Daily AI limit**
+  in Setup → AI Models: over it, cloud AI pauses until midnight and chat
+  and voice use Nova's offline commands. Camera checks, alerts and local
+  models are never counted or paused.
 - **HOMER** is a read only helper. Ask Nova "why is this device
   unavailable?" or "why is Nova slow?" and it looks into it, then tells you
   the likely cause, how sure it is, and what to try next.

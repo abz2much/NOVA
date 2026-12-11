@@ -1029,6 +1029,8 @@ class NovaAgent(conversation.ConversationEntity):
                         runtime_config_snapshot(self.entry, strict=True))
                     credential = resolve_provider_credential(eff_config, provider_name)
                     endpoint = resolve_provider_endpoint(eff_config, provider_name)
+                    from . import daily_ai_limit as _limit
+                    limit_start = _limit.mark(self.hass)
                     try:
                         response_text = await run_agent(
                             self.hass,
@@ -1055,19 +1057,27 @@ class NovaAgent(conversation.ConversationEntity):
                         else:
                             # The agent's own offline sentence: a failure, and
                             # the local engine gets a try before it is spoken.
-                            connectivity.record_failure()
+                            # A turn the daily AI limit stopped is no failure.
+                            failed = _limit.count_agent_failure(self.hass, limit_start)
                             salvage = await try_local(self.hass, user_input.text, honorific,
                                                       force=True, device_id=device_id)
                             if salvage and salvage.handled:
                                 response_text = salvage.text
+                            elif not failed:
+                                response_text = _limit.limit_reply(addr)
                     except Exception as agent_exc:  # pylint: disable=broad-except
                         _LOGGER.warning("Agent call raised: %s", agent_exc)
-                        connectivity.record_failure()
+                        failed = _limit.count_agent_failure(self.hass, limit_start)
                         salvage = await try_local(self.hass, user_input.text, honorific,
                                                   force=True, device_id=device_id)
-                        response_text = salvage.text if salvage and salvage.handled else (
-                            f"I've lost connection to my reasoning systems{addr}. I can "
-                            "still control devices and report status while I reconnect.")
+                        if salvage and salvage.handled:
+                            response_text = salvage.text
+                        elif not failed:
+                            response_text = _limit.limit_reply(addr)
+                        else:
+                            response_text = (
+                                f"I've lost connection to my reasoning systems{addr}. I can "
+                                "still control devices and report status while I reconnect.")
             from .directive_helper import fill_honorific
             response_text = speech_text(fill_honorific(response_text, honorific))
             # Late duplicates from other satellites get this reply (v5.7.01).

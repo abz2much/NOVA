@@ -151,6 +151,29 @@ def record(
         _close(conn)
 
 
+def cloud_tokens_on(day: str, exempt_roles, db_path: Optional[str] = None) -> int:
+    """Tokens in and out sent to providers that do not run at home on `day`,
+    leaving out `exempt_roles`. For the daily AI limit. A location Nova
+    can't tell ("unknown") counts as not at home. 0 when nothing can be
+    read."""
+    roles = sorted(str(r) for r in exempt_roles)
+    marks = ",".join("?" * len(roles)) or "''"
+    try:
+        conn = _connect(_resolve(db_path))
+    except Exception:
+        return 0
+    try:
+        row = conn.execute(
+            "SELECT COALESCE(SUM(COALESCE(input_tokens, 0) + COALESCE(output_tokens, 0)), 0) "
+            f"FROM provider_activity_daily WHERE day = ? AND location != 'local' "
+            f"AND role NOT IN ({marks})", (day, *roles)).fetchone()
+        return int(row[0] or 0)
+    except Exception:
+        return 0
+    finally:
+        _close(conn)
+
+
 def list_days(days: int = 7, db_path: Optional[str] = None) -> list:
     """Aggregates for the last `days` calendar days, most recent first, with
     per-bucket averages computed at read time from the stored sums — nothing

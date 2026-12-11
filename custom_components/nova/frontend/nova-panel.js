@@ -2,7 +2,7 @@
  * frontend/src/. Edit the sources there, then run the build. */
 /*
  * Nova Command Center Panel.
- * v9.11.0
+ * v9.12.0
  *
  * Started life as "Command Center" — a genuinely separate implementation
  * from the original Classic UI, built with full creative freedom over
@@ -83,7 +83,7 @@ class NovaPanel extends HTMLElement {
   connectedCallback() {
     if (!window.__novaBannerLogged) {
       window.__novaBannerLogged = true;
-      console.log("%c Nova Panel %c v9.11.0 ",
+      console.log("%c Nova Panel %c v9.12.0 ",
         "color: #f4b860; background: #1e0d06; padding: 2px 6px;",   // colour-ok: the browser console banner, not the panel
         "color: #e2542f; background: #050403; padding: 2px 6px;");   // colour-ok: the browser console banner, not the panel
     }
@@ -5794,6 +5794,11 @@ class NovaPanel extends HTMLElement {
         <label>Prompt size <span class="toggle-desc">entity names per type; 0 = counts only</span></label>
         <input class="cfg-field" id="aiHomeContextMaxEntities" type="number" min="0" max="50" step="1" value="${this._esc(cfg.home_context_max_entities ?? 15)}">
       </div>
+      <div class="cfg-row">
+        <label>Daily AI limit <span class="toggle-desc">tokens a day sent to cloud AI; 0 = no limit</span></label>
+        <input class="cfg-field" id="aiDailyTokenLimit" type="number" min="0" max="1000000000" step="1000" value="${this._esc(cfg.ai_daily_token_limit ?? 0)}">
+      </div>
+      <div class="stub-body" id="aiDailyLimitUse">Over the limit, cloud AI pauses until midnight and chat and voice use Nova's offline commands. Local models, camera checks and alerts are never counted or paused.</div>
       <div class="new-model-list">${rows}</div>
       <div class="cfg-row" style="margin-top:14px">
         <button class="mode-chip" id="aiApply">Apply</button>
@@ -5945,6 +5950,21 @@ class NovaPanel extends HTMLElement {
     }
   }
 
+  // The daily AI limit (9.12.0): today's counted cloud use, under the field.
+  async _showDailyAiUse() {
+    const line = this.shadowRoot?.getElementById("aiDailyLimitUse");
+    if (!line || !this._hass) return;
+    try {
+      const res = await this._hass.callWS({ type: "nova/get_provider_activity", days: 1 });
+      const used = Number(res?.used_today || 0).toLocaleString();
+      const cap = Number(res?.daily_limit || 0);
+      const use = cap
+        ? this._t("Used today: {used} of {limit} tokens.", { used, limit: cap.toLocaleString() })
+        : this._t("Used today: {used} tokens.", { used });
+      this._setText(line, `${use} ${this._tx("Over the limit, cloud AI pauses until midnight and chat and voice use Nova's offline commands. Local models, camera checks and alerts are never counted or paused.")}`);
+    } catch (_) { /* the explanation stays as it is */ }
+  }
+
   _wireAiModels() {
     const root = this.shadowRoot;
     const markDirty = message => {
@@ -6009,6 +6029,8 @@ class NovaPanel extends HTMLElement {
     });
     root.getElementById("aiOllamaNumCtx")?.addEventListener("input", () => markDirty());
     root.getElementById("aiHomeContextMaxEntities")?.addEventListener("input", () => markDirty());
+    root.getElementById("aiDailyTokenLimit")?.addEventListener("input", () => markDirty());
+    this._showDailyAiUse();
 
     root.querySelectorAll(".ai-endpoint-test").forEach(button => {
       button.addEventListener("click", async () => {
@@ -6091,6 +6113,7 @@ class NovaPanel extends HTMLElement {
       const updates = {
         ollama_num_ctx: Number(root.getElementById("aiOllamaNumCtx")?.value || 8192),
         home_context_max_entities: Number(root.getElementById("aiHomeContextMaxEntities")?.value ?? 15),
+        ai_daily_token_limit: Number(root.getElementById("aiDailyTokenLimit")?.value || 0),
       };
       // An endpoint field left as it showed its saved address is not sent,
       // the same way a model select keeps its data-current value: the saved

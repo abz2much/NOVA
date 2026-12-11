@@ -1,3 +1,18 @@
+  // The daily AI limit (9.12.0): today's counted cloud use, under the field.
+  async _showDailyAiUse() {
+    const line = this.shadowRoot?.getElementById("aiDailyLimitUse");
+    if (!line || !this._hass) return;
+    try {
+      const res = await this._hass.callWS({ type: "nova/get_provider_activity", days: 1 });
+      const used = Number(res?.used_today || 0).toLocaleString();
+      const cap = Number(res?.daily_limit || 0);
+      const use = cap
+        ? this._t("Used today: {used} of {limit} tokens.", { used, limit: cap.toLocaleString() })
+        : this._t("Used today: {used} tokens.", { used });
+      this._setText(line, `${use} ${this._tx("Over the limit, cloud AI pauses until midnight and chat and voice use Nova's offline commands. Local models, camera checks and alerts are never counted or paused.")}`);
+    } catch (_) { /* the explanation stays as it is */ }
+  }
+
   _wireAiModels() {
     const root = this.shadowRoot;
     const markDirty = message => {
@@ -62,6 +77,8 @@
     });
     root.getElementById("aiOllamaNumCtx")?.addEventListener("input", () => markDirty());
     root.getElementById("aiHomeContextMaxEntities")?.addEventListener("input", () => markDirty());
+    root.getElementById("aiDailyTokenLimit")?.addEventListener("input", () => markDirty());
+    this._showDailyAiUse();
 
     root.querySelectorAll(".ai-endpoint-test").forEach(button => {
       button.addEventListener("click", async () => {
@@ -144,6 +161,7 @@
       const updates = {
         ollama_num_ctx: Number(root.getElementById("aiOllamaNumCtx")?.value || 8192),
         home_context_max_entities: Number(root.getElementById("aiHomeContextMaxEntities")?.value ?? 15),
+        ai_daily_token_limit: Number(root.getElementById("aiDailyTokenLimit")?.value || 0),
       };
       // An endpoint field left as it showed its saved address is not sent,
       // the same way a model select keeps its data-current value: the saved

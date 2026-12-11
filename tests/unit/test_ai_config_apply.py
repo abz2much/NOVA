@@ -121,3 +121,14 @@ def test_suggestion_review_is_an_apply_key(ai_config):
                     "suggestion_review_model": "local-tools:latest"}) == {
         "suggestion_review_provider": "ollama",
         "suggestion_review_model": "local-tools:latest"}
+
+
+@pytest.mark.parametrize("value,ok", [(0, True), (250000, True), ("1000", True), (10**9, True),
+                                      (-1, False), (10**9 + 1, False), ("x", False), (True, False)])
+def test_prepare_validates_the_daily_ai_limit(ai_config, value, ok):
+    prepare = ai_config["_prepare_ai_config_updates"]
+    if ok:
+        assert prepare({"ai_daily_token_limit": value}) == {"ai_daily_token_limit": int(value)}
+    else:
+        with pytest.raises(ai_config["NovaValidationError"]):
+            prepare({"ai_daily_token_limit": value})

@@ -1463,5 +1463,10 @@
   "Waiting": "In attesa",
   "NOTHING NEEDS YOU": "NIENTE TI ASPETTA",
   "Only what Assist can see": "Solo ciò che vede Assist",
-  "Chat and voice see and control only the devices exposed to Assist. Safety checks still see everything": "Chat e voce vedono e controllano solo i dispositivi esposti ad Assist. I controlli di sicurezza continuano a vedere tutto"
+  "Chat and voice see and control only the devices exposed to Assist. Safety checks still see everything": "Chat e voce vedono e controllano solo i dispositivi esposti ad Assist. I controlli di sicurezza continuano a vedere tutto",
+  "Daily AI limit": "Limite IA giornaliero",
+  "Over the limit, cloud AI pauses until midnight and chat and voice use Nova's offline commands. Local models, camera checks and alerts are never counted or paused.": "Oltre il limite, l'IA cloud si ferma fino a mezzanotte e chat e voce usano i comandi offline di Nova. Modelli locali, controlli delle telecamere e avvisi non vengono mai conteggiati né fermati.",
+  "Used today: {used} of {limit} tokens.": "Usati oggi: {used} di {limit} token.",
+  "Used today: {used} tokens.": "Usati oggi: {used} token.",
+  "tokens a day sent to cloud AI; 0 = no limit": "token al giorno inviati all'IA cloud; 0 = nessun limite"
 }

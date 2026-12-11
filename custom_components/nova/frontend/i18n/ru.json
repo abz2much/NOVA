@@ -1463,5 +1463,10 @@
   "Waiting": "Ожидание",
   "NOTHING NEEDS YOU": "НИЧЕГО НЕ ТРЕБУЕТ ВНИМАНИЯ",
   "Only what Assist can see": "Только то, что видит Assist",
-  "Chat and voice see and control only the devices exposed to Assist. Safety checks still see everything": "Чат и голос видят и управляют только устройствами, открытыми для Assist. Проверки безопасности по-прежнему видят всё"
+  "Chat and voice see and control only the devices exposed to Assist. Safety checks still see everything": "Чат и голос видят и управляют только устройствами, открытыми для Assist. Проверки безопасности по-прежнему видят всё",
+  "Daily AI limit": "Дневной лимит ИИ",
+  "Over the limit, cloud AI pauses until midnight and chat and voice use Nova's offline commands. Local models, camera checks and alerts are never counted or paused.": "После превышения лимита облачный ИИ приостанавливается до полуночи, а чат и голос используют офлайн-команды Nova. Локальные модели, проверки камер и оповещения никогда не учитываются и не приостанавливаются.",
+  "Used today: {used} of {limit} tokens.": "Использовано сегодня: {used} из {limit} токенов.",
+  "Used today: {used} tokens.": "Использовано сегодня: {used} токенов.",
+  "tokens a day sent to cloud AI; 0 = no limit": "токенов в день для облачного ИИ; 0 = без лимита"
 }

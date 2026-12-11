@@ -1463,5 +1463,10 @@
   "Waiting": "În așteptare",
   "NOTHING NEEDS YOU": "NIMIC NU TE AȘTEAPTĂ",
   "Only what Assist can see": "Doar ce vede Assist",
-  "Chat and voice see and control only the devices exposed to Assist. Safety checks still see everything": "Chatul și vocea văd și controlează doar dispozitivele expuse către Assist. Verificările de siguranță văd în continuare tot"
+  "Chat and voice see and control only the devices exposed to Assist. Safety checks still see everything": "Chatul și vocea văd și controlează doar dispozitivele expuse către Assist. Verificările de siguranță văd în continuare tot",
+  "Daily AI limit": "Limită zilnică de AI",
+  "Over the limit, cloud AI pauses until midnight and chat and voice use Nova's offline commands. Local models, camera checks and alerts are never counted or paused.": "Peste limită, AI-ul din cloud se oprește până la miezul nopții, iar chatul și vocea folosesc comenzile offline ale Nova. Modelele locale, verificările camerelor și alertele nu sunt niciodată numărate sau oprite.",
+  "Used today: {used} of {limit} tokens.": "Folosit azi: {used} din {limit} tokenuri.",
+  "Used today: {used} tokens.": "Folosit azi: {used} tokenuri.",
+  "tokens a day sent to cloud AI; 0 = no limit": "tokenuri pe zi trimise către AI în cloud; 0 = fără limită"
 }

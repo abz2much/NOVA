@@ -1463,5 +1463,10 @@
   "Waiting": "Čaká",
   "NOTHING NEEDS YOU": "NIČ NA VÁS NEČAKÁ",
   "Only what Assist can see": "Len to, čo vidí Assist",
-  "Chat and voice see and control only the devices exposed to Assist. Safety checks still see everything": "Chat a hlas vidia a ovládajú len zariadenia sprístupnené pre Assist. Bezpečnostné kontroly naďalej vidia všetko"
+  "Chat and voice see and control only the devices exposed to Assist. Safety checks still see everything": "Chat a hlas vidia a ovládajú len zariadenia sprístupnené pre Assist. Bezpečnostné kontroly naďalej vidia všetko",
+  "Daily AI limit": "Denný limit AI",
+  "Over the limit, cloud AI pauses until midnight and chat and voice use Nova's offline commands. Local models, camera checks and alerts are never counted or paused.": "Po prekročení limitu sa cloudová AI pozastaví do polnoci a chat aj hlas používajú offline príkazy Novy. Miestne modely, kontroly kamier a upozornenia sa nikdy nepočítajú ani nepozastavujú.",
+  "Used today: {used} of {limit} tokens.": "Dnes použité: {used} z {limit} tokenov.",
+  "Used today: {used} tokens.": "Dnes použité: {used} tokenov.",
+  "tokens a day sent to cloud AI; 0 = no limit": "tokeny za deň odoslané do cloudovej AI; 0 = bez limitu"
 }

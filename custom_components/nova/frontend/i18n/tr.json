@@ -1463,5 +1463,10 @@
   "Waiting": "Bekliyor",
   "NOTHING NEEDS YOU": "SİZİ BEKLEYEN BİR ŞEY YOK",
   "Only what Assist can see": "Yalnızca Assist'in gördükleri",
-  "Chat and voice see and control only the devices exposed to Assist. Safety checks still see everything": "Sohbet ve ses yalnızca Assist'e açılan cihazları görür ve kontrol eder. Güvenlik denetimleri yine her şeyi görür"
+  "Chat and voice see and control only the devices exposed to Assist. Safety checks still see everything": "Sohbet ve ses yalnızca Assist'e açılan cihazları görür ve kontrol eder. Güvenlik denetimleri yine her şeyi görür",
+  "Daily AI limit": "Günlük yapay zekâ sınırı",
+  "Over the limit, cloud AI pauses until midnight and chat and voice use Nova's offline commands. Local models, camera checks and alerts are never counted or paused.": "Sınır aşılınca bulut yapay zekâ gece yarısına kadar durur; sohbet ve ses Nova'nın çevrimdışı komutlarını kullanır. Yerel modeller, kamera kontrolleri ve uyarılar hiçbir zaman sayılmaz veya durdurulmaz.",
+  "Used today: {used} of {limit} tokens.": "Bugün kullanılan: {used} / {limit} belirteç.",
+  "Used today: {used} tokens.": "Bugün kullanılan: {used} belirteç.",
+  "tokens a day sent to cloud AI; 0 = no limit": "buluttaki yapay zekâya günde gönderilen belirteç; 0 = sınır yok"
 }

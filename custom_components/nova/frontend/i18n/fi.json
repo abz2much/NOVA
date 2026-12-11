@@ -1463,5 +1463,10 @@
   "Waiting": "Odottaa",
   "NOTHING NEEDS YOU": "MIKÄÄN EI ODOTA SINUA",
   "Only what Assist can see": "Vain se, minkä Assist näkee",
-  "Chat and voice see and control only the devices exposed to Assist. Safety checks still see everything": "Chat ja puhe näkevät ja ohjaavat vain Assistille näkyviksi asetettuja laitteita. Turvatarkistukset näkevät edelleen kaiken"
+  "Chat and voice see and control only the devices exposed to Assist. Safety checks still see everything": "Chat ja puhe näkevät ja ohjaavat vain Assistille näkyviksi asetettuja laitteita. Turvatarkistukset näkevät edelleen kaiken",
+  "Daily AI limit": "Päivittäinen tekoälyraja",
+  "Over the limit, cloud AI pauses until midnight and chat and voice use Nova's offline commands. Local models, camera checks and alerts are never counted or paused.": "Rajan ylittyessä pilvitekoäly on tauolla keskiyöhön asti, ja chat ja puhe käyttävät Novan offline-komentoja. Paikallisia malleja, kameratarkistuksia ja hälytyksiä ei koskaan lasketa eikä keskeytetä.",
+  "Used today: {used} of {limit} tokens.": "Käytetty tänään: {used}/{limit} tokenia.",
+  "Used today: {used} tokens.": "Käytetty tänään: {used} tokenia.",
+  "tokens a day sent to cloud AI; 0 = no limit": "tokenia päivässä pilvitekoälylle; 0 = ei rajaa"
 }

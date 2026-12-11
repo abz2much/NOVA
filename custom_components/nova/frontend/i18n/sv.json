@@ -1463,5 +1463,10 @@
   "Waiting": "Väntar",
   "NOTHING NEEDS YOU": "INGET VÄNTAR PÅ DIG",
   "Only what Assist can see": "Bara det Assist ser",
-  "Chat and voice see and control only the devices exposed to Assist. Safety checks still see everything": "Chatt och röst ser och styr bara de enheter som är exponerade för Assist. Säkerhetskontroller ser fortfarande allt"
+  "Chat and voice see and control only the devices exposed to Assist. Safety checks still see everything": "Chatt och röst ser och styr bara de enheter som är exponerade för Assist. Säkerhetskontroller ser fortfarande allt",
+  "Daily AI limit": "Daglig AI-gräns",
+  "Over the limit, cloud AI pauses until midnight and chat and voice use Nova's offline commands. Local models, camera checks and alerts are never counted or paused.": "Över gränsen pausas moln-AI till midnatt, och chatt och röst använder Novas offlinekommandon. Lokala modeller, kamerakontroller och larm räknas eller pausas aldrig.",
+  "Used today: {used} of {limit} tokens.": "Använt i dag: {used} av {limit} token.",
+  "Used today: {used} tokens.": "Använt i dag: {used} token.",
+  "tokens a day sent to cloud AI; 0 = no limit": "token per dag till moln-AI; 0 = ingen gräns"
 }
