@@ -41,7 +41,7 @@ def test_missing_fact_is_not_checked(m, ck):
            m.Check("needs_b", "ha", frozenset({"b"}), _fires("low")))
     found, skipped = ck.run_checks({"a": [], "b": None}, _ctx(m), {"ha"}, catalogue=cat)
     assert [f.severity for f in found] == ["high"]
-    assert skipped == [("needs_b", "needs b")]
+    assert skipped == [("needs_b", "b")]
 
 
 def test_family_off_is_skipped(m, ck):

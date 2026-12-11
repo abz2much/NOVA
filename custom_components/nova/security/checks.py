@@ -440,6 +440,51 @@ GENERIC_TITLES = {
 }
 
 
+# Why a check could not run, by the fact it needed ("error" when the check
+# itself failed). Shown in the panel's "Not checked" list; the panel has the
+# same English in security-watch.js so it can be translated, and a test
+# keeps the two identical.
+_READ_ZWAVE = "Nova couldn't read Z-Wave JS. It may still be starting"
+_READ_AUTH = "Nova couldn't read Home Assistant's users and tokens"
+NOT_CHECKED_REASONS = {
+    "upnp": "The UPnP/IGD integration isn't set up or isn't running in Home Assistant. "
+            "That's expected if UPnP is off on your router",
+    "router_clients": "No device tracker in Home Assistant reports connected devices. "
+                      "If your router's integration is set up, check that its device trackers are enabled",
+    "router_updates": "No router integration in Home Assistant reports firmware updates that Nova can read",
+    "unifi_port_forwards": "Nova reads port forwards only from the UniFi Network integration, and Home "
+                           "Assistant has no UniFi port forward switches. Other routers' port forwards aren't checked",
+    "addons": "Apps need Home Assistant OS or a Supervised install, or Nova couldn't read the app list",
+    "zha_permit_join": "Nova can't tell whether ZHA is accepting new devices",
+    "zwave_nodes": _READ_ZWAVE,
+    "zwave_inclusion_active": _READ_ZWAVE,
+    "z2m_permit_join": "Nova couldn't read Zigbee2MQTT's permit join switch in Home Assistant",
+    "radio_devices": "Nova couldn't read Home Assistant's device list",
+    "coordinator_updates": "Nova couldn't read Home Assistant's devices or updates",
+    "auth_users": _READ_AUTH,
+    "auth_tokens": _READ_AUTH,
+    "failed_login": "Nova couldn't read Home Assistant's login notices",
+    "exposed_sensitive": "Nova couldn't read what's exposed to voice assistants",
+    "assist_agents_outside_nova": "Nova couldn't read your voice assistant settings",
+    "cloud_remote_ui": "Nova couldn't read the remote access settings",
+    "http": "Nova couldn't read Home Assistant's login protection settings",
+    "trusted_networks_bypass": "Nova couldn't read Home Assistant's login settings",
+    "public_webhooks": "Nova couldn't read your automations",
+    "discovered_flows": "Nova couldn't read newly discovered devices",
+    "updates": "Nova couldn't read Home Assistant's updates",
+    "security_unavailable": "Nova couldn't read your security devices",
+    "error": "This check hit an error. Nova runs it again every five minutes",
+}
+
+
+def not_checked_rows(not_checked) -> list[dict]:
+    """[(check id, missing fact or "error")] as the rows the panel and the
+    assistant read: the key, and the reason in plain English."""
+    return [{"check": c, "missing": k,
+             "reason": NOT_CHECKED_REASONS.get(k, "needs " + str(k))}
+            for c, k in not_checked]
+
+
 def _c(cid, needs, fn, family="ha"):
     return Check(cid, family, frozenset(needs), fn)
 
@@ -478,7 +523,8 @@ CHECKS: tuple = (
 def run_checks(facts: dict, ctx: Ctx, families: set,
                catalogue: tuple | None = None) -> tuple[list, list]:
     """Run every check of an enabled family. Returns (findings worst first,
-    [(check id, reason)] for the checks that could not run)."""
+    [(check id, the first missing fact or "error")] for the checks that
+    could not run)."""
     found: list[Finding] = []
     skipped: list[tuple[str, str]] = []
     for check in (CHECKS if catalogue is None else catalogue):
@@ -486,7 +532,7 @@ def run_checks(facts: dict, ctx: Ctx, families: set,
             continue
         missing = sorted(k for k in check.needs if facts.get(k) is None)
         if missing:
-            skipped.append((check.id, "needs " + missing[0]))
+            skipped.append((check.id, missing[0]))
             continue
         try:
             found.extend(check.fn(facts, ctx) or [])

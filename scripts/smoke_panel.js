@@ -790,7 +790,8 @@ if (require.main === module) setTimeout(async () => {
           title: "Trusted networks skip the login", detail: "", fix: "Turn off allow_bypass_login.", standing: true, device_key: "" },
         { fid: "unknown_device_joined:k9", check: "unknown_device_joined", severity: "medium",
           title: "An unknown device joined your network: Kitchen tablet", detail: "", fix: "Trust it if it is yours.", standing: false, device_key: "k9" }],
-      not_checked: [{ check: "addon_exposed_port", reason: "needs addons" }, { check: "upnp_enabled", reason: "needs upnp" }] };
+      not_checked: [{ check: "addon_exposed_port", missing: "addons", reason: "server wording" },
+        { check: "made_up_check", missing: "made_up", reason: "needs made_up" }] };
     elNew._hass.callWS = async (m) => {
       if (m.type && m.type.startsWith("nova/security_")) { secCalls.push(m); return m.type === "nova/security_report" ? report : {}; }
       return realWS(m);
@@ -812,6 +813,13 @@ if (require.main === module) setTimeout(async () => {
     checks.push(["security checks: the checks that could not run are folded, with their count",
       !!fold && fold.getAttribute("aria-expanded") === "false" && /Not checked/.test(fold.textContent) && /\(2\)/.test(fold.textContent)
       && newRoot.getElementById("fold-sec-not-checked")?.hidden === true]);
+    // 9.11.1: each row names the check and says why in plain words, never
+    // the check id or the fact key. An unknown one falls back to the server.
+    const notText = newRoot.getElementById("fold-sec-not-checked")?.textContent || "";
+    checks.push(["security checks: Not checked rows show the check's name and a plain reason",
+      /App host ports/.test(notText) && /Apps need Home Assistant OS or a Supervised install/.test(notText)
+      && !/addon exposed port|needs addons|server wording/.test(notText)
+      && /made up check/.test(notText) && /needs made_up/.test(notText)]);
     trust?.click();
     await new Promise(r => setTimeout(r, 30));
     checks.push(["security checks: Trust calls nova/security_trust with the key and reloads",
@@ -853,7 +861,7 @@ if (require.main === module) setTimeout(async () => {
     checks.push(["security checks: Unsnooze calls nova/security_snooze with mode off",
       secCalls.some(c => c.type === "nova/security_snooze" && c.fid === "webhook_public:webhooks" && c.mode === "off")]);
     report = { checked_at: 1700000000, quiet: false, counts: {}, findings: [],
-      not_checked: [{ check: "addon_exposed_port", reason: "needs addons" }] };
+      not_checked: [{ check: "addon_exposed_port", missing: "addons", reason: "server wording" }] };
     await elNew._fetchSecurityReport();
     checks.push(["security checks: nothing found says so, and still counts what could not run",
       /No problems found in the checks that ran/.test(text()) && /Not checked/.test(text()) && /\(1\)/.test(text())]);

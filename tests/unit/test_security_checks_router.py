@@ -50,9 +50,9 @@ def _run(m, ck, facts, **ctxargs):
 
 def test_router_checks_quiet_on_safe_facts(m, ck):
     found, skipped = _run(m, ck, {})
-    assert found == [] and skipped == [("upnp_enabled", "needs upnp"),
-                                        ("upnp_port_mapping_added", "needs upnp"),
-                                        ("public_ip_changed", "needs upnp")]
+    assert found == [] and skipped == [("upnp_enabled", "upnp"),
+                                        ("upnp_port_mapping_added", "upnp"),
+                                        ("public_ip_changed", "upnp")]
 
 
 @pytest.mark.parametrize("away,night,severity", [(False, False, "medium"),
