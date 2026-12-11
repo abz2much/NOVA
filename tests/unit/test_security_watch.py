@@ -116,7 +116,7 @@ async def test_family_switched_off_is_not_collected(setup, load):
 async def test_report_lists_checks_not_run(setup):
     watch, facts, deliver = setup
     report = await watch.run_once(SETTINGS, T0)
-    assert ("addon_exposed_port", "needs addons") in report.not_checked
+    assert ("addon_exposed_port", "addons") in report.not_checked
     assert watch.last_report is report
 
 

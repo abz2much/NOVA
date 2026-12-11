@@ -354,7 +354,9 @@ new public webhook, another port forward, one more old token), Nova
 reports it again. A one-off event, such as a failed login, has no Snooze
 always, because the next one may be an attack.
 Snoozed findings are listed under **Snoozed**, each with **Unsnooze** to
-turn it back on. Only administrators see names and fixes; others see a short
+turn it back on.
+Checks that couldn't run are listed under **Not checked**, each with its
+name and the reason, such as an integration that isn't set up. Only administrators see names and fixes; others see a short
 title per check. The phone message names the device or account; its copy
 in the activity log, which every panel user can read, uses only the short
 titles. Ask "is the house secure?" and Nova adds the same

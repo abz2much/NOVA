@@ -2,7 +2,7 @@
  * frontend/src/. Edit the sources there, then run the build. */
 /*
  * Nova Command Center Panel.
- * v9.11.0
+ * v9.11.1
  *
  * Started life as "Command Center" — a genuinely separate implementation
  * from the original Classic UI, built with full creative freedom over
@@ -83,7 +83,7 @@ class NovaPanel extends HTMLElement {
   connectedCallback() {
     if (!window.__novaBannerLogged) {
       window.__novaBannerLogged = true;
-      console.log("%c Nova Panel %c v9.11.0 ",
+      console.log("%c Nova Panel %c v9.11.1 ",
         "color: #f4b860; background: #1e0d06; padding: 2px 6px;",   // colour-ok: the browser console banner, not the panel
         "color: #e2542f; background: #050403; padding: 2px 6px;");   // colour-ok: the browser console banner, not the panel
     }
@@ -2398,6 +2398,65 @@ class NovaPanel extends HTMLElement {
   // only where the report carries a key.
   static SEC_SEVERITY = { high: "High", medium: "Medium", low: "Low" };
   static SEC_CHIP_CLS = { high: "diag-down", medium: "diag-warn", low: "diag-idle" };
+  // The "Not checked" list: each check's name, and why it could not run by
+  // the fact it needed. The reasons are the server's own English
+  // (security/checks.py NOT_CHECKED_REASONS), kept here so they translate;
+  // a test keeps the two identical. Anything unknown shows the server's text.
+  static SEC_CHECK_NAMES = {
+    ip_ban_off: "IP banning and login attempts threshold",
+    trusted_networks_bypass_login: "Trusted networks login bypass",
+    cloud_remote_ui_on: "Home Assistant Link remote access",
+    failed_logins: "Failed logins",
+    new_admin_or_token: "New administrators and long-lived access tokens",
+    long_lived_token_old: "Old long-lived access tokens",
+    voice_unlock_without_nova: "Locks and doors reachable by voice assistants that don't use Nova",
+    sensitive_entity_exposed: "Locks, alarms and doors exposed to Alexa or Google Assistant",
+    addon_exposed_port: "App host ports",
+    addon_unprotected: "App protection mode",
+    webhook_public: "Automation webhook triggers that aren't local only",
+    discovered_unconfigured_device: "Devices Home Assistant discovered",
+    security_update_pending: "Updates for locks, alarms and cameras",
+    security_device_offline: "Lock, alarm and camera availability",
+    zwave_insecure_security_class: "Z-Wave security classes",
+    zwave_inclusion_active: "Z-Wave inclusion",
+    zigbee_permit_join_open: "Zigbee2MQTT permit join",
+    zha_permit_join_open: "ZHA permit join",
+    radio_new_device_joined: "New Zigbee, Z-Wave and Matter devices",
+    radio_coordinator_update_pending: "Zigbee, Z-Wave and Bluetooth adapter firmware",
+    unknown_device_joined: "New devices connected to your router",
+    guest_client_present: "Guest Wi-Fi while nobody is home (UniFi)",
+    port_forward_active: "UniFi port forwards",
+    router_update_pending: "Router and network device firmware",
+    upnp_enabled: "UPnP/IGD",
+    upnp_port_mapping_added: "UPnP/IGD port mappings",
+    public_ip_changed: "Public IP address",
+  };
+  static SEC_NOT_CHECKED_REASONS = {
+    upnp: "The UPnP/IGD integration isn't set up or isn't running in Home Assistant. That's expected if UPnP is off on your router",
+    router_clients: "No device tracker in Home Assistant reports connected devices. If your router's integration is set up, check that its device trackers are enabled",
+    router_updates: "No router integration in Home Assistant reports firmware updates that Nova can read",
+    unifi_port_forwards: "Nova reads port forwards only from the UniFi Network integration, and Home Assistant has no UniFi port forward switches. Other routers' port forwards aren't checked",
+    addons: "Apps need Home Assistant OS or a Supervised install, or Nova couldn't read the app list",
+    zha_permit_join: "Nova can't tell whether ZHA is accepting new devices",
+    zwave_nodes: "Nova couldn't read Z-Wave JS. It may still be starting",
+    zwave_inclusion_active: "Nova couldn't read Z-Wave JS. It may still be starting",
+    z2m_permit_join: "Nova couldn't read Zigbee2MQTT's permit join switch in Home Assistant",
+    radio_devices: "Nova couldn't read Home Assistant's device list",
+    coordinator_updates: "Nova couldn't read Home Assistant's devices or updates",
+    auth_users: "Nova couldn't read Home Assistant's users and tokens",
+    auth_tokens: "Nova couldn't read Home Assistant's users and tokens",
+    failed_login: "Nova couldn't read Home Assistant's login notices",
+    exposed_sensitive: "Nova couldn't read what's exposed to voice assistants",
+    assist_agents_outside_nova: "Nova couldn't read your voice assistant settings",
+    cloud_remote_ui: "Nova couldn't read the remote access settings",
+    http: "Nova couldn't read Home Assistant's login protection settings",
+    trusted_networks_bypass: "Nova couldn't read Home Assistant's login settings",
+    public_webhooks: "Nova couldn't read your automations",
+    discovered_flows: "Nova couldn't read newly discovered devices",
+    updates: "Nova couldn't read Home Assistant's updates",
+    security_unavailable: "Nova couldn't read your security devices",
+    error: "This check hit an error. Nova runs it again every five minutes",
+  };
 
   _securityWatchHtml() {
     return `
@@ -2467,9 +2526,15 @@ class NovaPanel extends HTMLElement {
           </div>`;
     }).join("");
     const none = findings.length ? "" : `<div class="stub-body">No problems found in the checks that ran.</div>`;
-    const notRows = notChecked.map(n => `
-          <div class="cfg-row"><label>${this._esc(String(n.check || "").replace(/_/g, " "))}</label>
-            <span class="toggle-desc">${this._esc(n.reason || "")}</span></div>`).join("");
+    const notRows = notChecked.map(n => {
+      const name = NovaPanel.SEC_CHECK_NAMES[n.check]
+        ? this._tx(NovaPanel.SEC_CHECK_NAMES[n.check]) : String(n.check || "").replace(/_/g, " ");
+      const reason = NovaPanel.SEC_NOT_CHECKED_REASONS[n.missing]
+        ? this._tx(NovaPanel.SEC_NOT_CHECKED_REASONS[n.missing]) : String(n.reason || "");
+      return `
+          <div class="cfg-row sec-not-row"><label>${this._esc(name)}</label>
+            <span class="toggle-desc">${this._esc(reason)}</span></div>`;
+    }).join("");
     const fold = notChecked.length ? this._foldHtml("sec-not-checked", this._tx("Not checked"), notChecked.length, notRows) : "";
     // Snoozed findings, administrators only: each can be turned back on.
     const snoozed = r.snoozed || [];
@@ -11930,6 +11995,7 @@ ${this._phoneBarCss(".wrap.narrow ")}
       .diag-ok{color:var(--good)} .diag-warn{color:var(--warn)} .diag-idle{color:var(--ink-dim)}
       .diag-down{color:var(--bad)} .diag-off{color:var(--ink-faint)}
       .sec-chip{flex:0 0 5.5em;font-weight:600} #secWatchBody{margin-top:10px} #secWatchBody .fold{margin-top:10px}
+      .sec-not-row{flex-direction:column;align-items:flex-start;gap:2px}
       .new-model-list{display:flex;flex-direction:column;gap:10px}
       .new-model-row{display:grid;grid-template-columns:88px 1fr 1.3fr auto;gap:6px;align-items:center}
       .model-label{font-family:var(--font-body);font-size:var(--t-cap);letter-spacing:.06em;color:var(--ink-faint);text-transform:uppercase}

@@ -69,7 +69,7 @@ def test_zwave_client_not_ready_is_not_checked(m, ck):
 
 def test_zha_permit_join_is_not_checked_when_zha_present(m, ck):
     _, skipped = ck.run_checks(dict(SAFE, zha_permit_join=None), _ctx(m), {"radio"})
-    assert skipped == [("zha_permit_join_open", "needs zha_permit_join")]
+    assert skipped == [("zha_permit_join_open", "zha_permit_join")]
 
 
 def test_new_protocol_devices_are_not_new(m, ck):
