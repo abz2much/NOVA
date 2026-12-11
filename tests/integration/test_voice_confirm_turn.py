@@ -14,6 +14,7 @@ from unittest.mock import patch
 
 from homeassistant.core import Context
 
+from .ha_test_common import harmless_scripts
 from .test_chat_turn import _isolate_conversations_db, _setup_nova, _speech
 from .test_wiring_smoke import _make_entry  # noqa: F401  (same entry as _setup_nova)
 
@@ -61,6 +62,7 @@ def _recorders(hass):
             calls[bucket].append((call.service, dict(call.data)))
         return handler
     hass.services.async_register("script", "turn_on", rec("script"))
+    harmless_scripts(hass)
     for svc in ("start_conversation", "ask_question", "announce"):
         hass.services.async_register("assist_satellite", svc, rec("assist_satellite"))
     hass.services.async_register("tts", "speak", rec("tts"))
