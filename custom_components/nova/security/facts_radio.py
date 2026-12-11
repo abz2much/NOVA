@@ -113,10 +113,14 @@ def _present(hass, devices: list) -> list:
 def _read_zwave(hass) -> tuple[dict, bool]:
     """Each Z-Wave node's highest security class, and whether inclusion is on.
 
-    Raises when any loaded controller cannot be read, so both facts are None.
+    Raises when any loaded controller cannot be read, or Z-Wave JS is set up
+    but not loaded yet, so both facts are None. No Z-Wave JS: nothing to check.
     """
     entries = hass.config_entries.async_loaded_entries("zwave_js")
     if not entries:
+        if any(getattr(e, "disabled_by", None) is None
+               for e in hass.config_entries.async_entries("zwave_js")):
+            raise RuntimeError("Z-Wave JS is set up but not loaded")
         return {}, False
     from homeassistant.helpers import device_registry as dr
     devices = dr.async_get(hass)

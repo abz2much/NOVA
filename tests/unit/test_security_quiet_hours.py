@@ -50,7 +50,7 @@ async def test_a_daily_repeat_waits_for_quiet_hours_to_end(make):
     clock["night"] = False
     await watch.run_once(SETTINGS, T0 + DAY + 900)         # morning
     assert len(deliver.requests) == 3
-    assert "Home Assistant Cloud" in deliver.requests[-1].message
+    assert "Home Assistant Link" in deliver.requests[-1].message
 
 
 async def test_a_new_low_finding_waits_for_quiet_hours_to_end(make):

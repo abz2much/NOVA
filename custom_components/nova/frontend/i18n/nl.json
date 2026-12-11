@@ -1380,7 +1380,7 @@
   "Token age (days)": "Leeftijd token (dagen)",
   "Trust": "Vertrouwen",
   "Zigbee, Z-Wave and Matter": "Zigbee, Z-Wave en Matter",
-  "accounts, tokens, logins, remote access, add-ons, updates": "accounts, tokens, aanmeldingen, toegang op afstand, add-ons, updates",
+  "accounts, tokens, logins, remote access, apps, updates": "accounts, tokens, aanmeldingen, toegang op afstand, apps, updates",
   "how long a new network device may stay before it is reported": "hoe lang een nieuw netwerkapparaat mag blijven voordat het wordt gemeld",
   "new devices on your router, port forwards, UPnP": "nieuwe apparaten op je router, port forwards, UPnP",
   "off: nothing is checked": "uit: er wordt niets gecontroleerd",
@@ -1511,5 +1511,7 @@
   "Z-Wave security classes": "Z-Wave-beveiligingsklassen",
   "ZHA permit join": "Permit join van ZHA",
   "Zigbee, Z-Wave and Bluetooth adapter firmware": "Firmware van Zigbee-, Z-Wave- en Bluetooth-adapters",
-  "Zigbee2MQTT permit join": "Permit join van Zigbee2MQTT"
+  "Zigbee2MQTT permit join": "Permit join van Zigbee2MQTT",
+  "The UPnP/IGD sensor Number of port mapping entries (IPv4) is off. Home Assistant turns it off by default. Turn it on in the UPnP/IGD integration to check this": "De UPnP/IGD-sensor Aantal port mappings (IPv4) staat uit. Home Assistant zet hem standaard uit. Zet hem aan in de UPnP/IGD-integratie om dit te controleren",
+  "Your router's integration doesn't report which devices are on guest Wi-Fi. UniFi Network does": "De integratie van je router meldt niet welke apparaten op de gast-wifi zitten. UniFi Network meldt dat wel"
 }

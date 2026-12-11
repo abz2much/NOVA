@@ -1380,7 +1380,7 @@
   "Token age (days)": "Вік токена (дні)",
   "Trust": "Довіряти",
   "Zigbee, Z-Wave and Matter": "Zigbee, Z-Wave і Matter",
-  "accounts, tokens, logins, remote access, add-ons, updates": "облікові записи, токени, входи, віддалений доступ, доповнення, оновлення",
+  "accounts, tokens, logins, remote access, apps, updates": "облікові записи, токени, входи, віддалений доступ, застосунки, оновлення",
   "how long a new network device may stay before it is reported": "як довго новий мережевий пристрій може залишатися, перш ніж про нього повідомлять",
   "new devices on your router, port forwards, UPnP": "нові пристрої на роутері, переадресація портів, UPnP",
   "off: nothing is checked": "вимк.: нічого не перевіряється",
@@ -1511,5 +1511,7 @@
   "Z-Wave security classes": "Класи безпеки Z-Wave",
   "ZHA permit join": "Permit join у ZHA",
   "Zigbee, Z-Wave and Bluetooth adapter firmware": "Прошивка адаптерів Zigbee, Z-Wave і Bluetooth",
-  "Zigbee2MQTT permit join": "Permit join у Zigbee2MQTT"
+  "Zigbee2MQTT permit join": "Permit join у Zigbee2MQTT",
+  "The UPnP/IGD sensor Number of port mapping entries (IPv4) is off. Home Assistant turns it off by default. Turn it on in the UPnP/IGD integration to check this": "Датчик UPnP/IGD «Кількість записів переадресації портів (IPv4)» вимкнено. Home Assistant вимикає його за замовчуванням. Увімкніть його в інтеграції UPnP/IGD, щоб перевірити це",
+  "Your router's integration doesn't report which devices are on guest Wi-Fi. UniFi Network does": "Інтеграція вашого роутера не повідомляє, які пристрої підключені до гостьової Wi-Fi. UniFi Network повідомляє"
 }

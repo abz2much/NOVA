@@ -1,3 +1,14 @@
+## [9.11.2] - 2026-12-11
+
+### Fixed
+- **Three Security checks no longer pass when they couldn't look.** They now show under "Not checked" with the reason:
+  - **UPnP/IGD port mappings**, while Home Assistant's "Number of port mapping entries (IPv4)" sensor is off. It's off by default.
+  - **Guest Wi-Fi while nobody is home**, when your router's integration doesn't report guest Wi-Fi. UniFi Network does.
+  - **Z-Wave security classes and Z-Wave inclusion**, while Z-Wave JS is set up but hasn't loaded. A home without Z-Wave JS has nothing to check, as before.
+
+### Changed
+- **Security findings use Home Assistant's current names.** They now say "Home Assistant Link" instead of "Home Assistant Cloud", and "app" instead of "add-on". The fixes point to Remote access in Settings, Home Assistant Link, and to an app's Configuration tab, under Network.
+
 ## [9.11.1] - 2026-12-11
 
 ### Changed

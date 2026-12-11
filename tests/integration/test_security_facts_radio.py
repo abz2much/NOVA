@@ -73,3 +73,9 @@ async def test_z2m_permit_join_switch_on(hass):
     assert facts["z2m_permit_join"] == [sw.entity_id]
     hass.states.async_set(sw.entity_id, "off")
     assert (await facts_radio.collect_radio(hass))["z2m_permit_join"] == []
+
+
+async def test_zwave_set_up_but_not_loaded_is_not_read(hass):
+    _entry(hass, "zwave_js", loaded=False)
+    facts = await facts_radio.collect_radio(hass)
+    assert facts["zwave_nodes"] is None and facts["zwave_inclusion_active"] is None

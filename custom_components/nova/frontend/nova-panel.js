@@ -2,7 +2,7 @@
  * frontend/src/. Edit the sources there, then run the build. */
 /*
  * Nova Command Center Panel.
- * v9.11.1
+ * v9.11.2
  *
  * Started life as "Command Center" — a genuinely separate implementation
  * from the original Classic UI, built with full creative freedom over
@@ -83,7 +83,7 @@ class NovaPanel extends HTMLElement {
   connectedCallback() {
     if (!window.__novaBannerLogged) {
       window.__novaBannerLogged = true;
-      console.log("%c Nova Panel %c v9.11.1 ",
+      console.log("%c Nova Panel %c v9.11.2 ",
         "color: #f4b860; background: #1e0d06; padding: 2px 6px;",   // colour-ok: the browser console banner, not the panel
         "color: #e2542f; background: #050403; padding: 2px 6px;");   // colour-ok: the browser console banner, not the panel
     }
@@ -2434,6 +2434,8 @@ class NovaPanel extends HTMLElement {
   static SEC_NOT_CHECKED_REASONS = {
     upnp: "The UPnP/IGD integration isn't set up or isn't running in Home Assistant. That's expected if UPnP is off on your router",
     router_clients: "No device tracker in Home Assistant reports connected devices. If your router's integration is set up, check that its device trackers are enabled",
+    upnp_port_mappings: "The UPnP/IGD sensor Number of port mapping entries (IPv4) is off. Home Assistant turns it off by default. Turn it on in the UPnP/IGD integration to check this",
+    router_guest_wifi: "Your router's integration doesn't report which devices are on guest Wi-Fi. UniFi Network does",
     router_updates: "No router integration in Home Assistant reports firmware updates that Nova can read",
     unifi_port_forwards: "Nova reads port forwards only from the UniFi Network integration, and Home Assistant has no UniFi port forward switches. Other routers' port forwards aren't checked",
     addons: "Apps need Home Assistant OS or a Supervised install, or Nova couldn't read the app list",
@@ -2593,7 +2595,7 @@ class NovaPanel extends HTMLElement {
     return `
       <div class="stub-body">The first check learns what is here and sends one summary. After that Nova sends one phone message when something changes, and never speaks it. A problem that stays is sent again once a day, so switch off any check you do not need. The findings are in Security.</div>
       ${toggle("security_watch_enabled", "Security watch", "off: nothing is checked", true)}
-      ${toggle("security_watch_ha", "Home Assistant", "accounts, tokens, logins, remote access, add-ons, updates", enabled)}
+      ${toggle("security_watch_ha", "Home Assistant", "accounts, tokens, logins, remote access, apps, updates", enabled)}
       ${toggle("security_watch_radio", "Zigbee, Z-Wave and Matter", "pairing left open, new devices, weak Z-Wave security", enabled)}
       ${toggle("security_watch_network", "Network", "new devices on your router, port forwards, UPnP", enabled)}
       ${num("security_token_age_days", "Token age (days)", "report a long-lived token older than this", 7, 3650, 90)}

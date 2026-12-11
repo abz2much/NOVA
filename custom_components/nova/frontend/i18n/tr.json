@@ -1380,7 +1380,7 @@
   "Token age (days)": "Token yaşı (gün)",
   "Trust": "Güven",
   "Zigbee, Z-Wave and Matter": "Zigbee, Z-Wave ve Matter",
-  "accounts, tokens, logins, remote access, add-ons, updates": "hesaplar, tokenlar, girişler, uzaktan erişim, eklentiler, güncellemeler",
+  "accounts, tokens, logins, remote access, apps, updates": "hesaplar, tokenlar, girişler, uzaktan erişim, uygulamalar, güncellemeler",
   "how long a new network device may stay before it is reported": "yeni bir ağ cihazının bildirilmeden önce ne kadar kalabileceği",
   "new devices on your router, port forwards, UPnP": "yönlendiricinizdeki yeni cihazlar, port yönlendirmeleri, UPnP",
   "off: nothing is checked": "kapalı: hiçbir şey denetlenmez",
@@ -1511,5 +1511,7 @@
   "Z-Wave security classes": "Z-Wave güvenlik sınıfları",
   "ZHA permit join": "ZHA permit join özelliği",
   "Zigbee, Z-Wave and Bluetooth adapter firmware": "Zigbee, Z-Wave ve Bluetooth adaptörü bellenimi",
-  "Zigbee2MQTT permit join": "Zigbee2MQTT permit join özelliği"
+  "Zigbee2MQTT permit join": "Zigbee2MQTT permit join özelliği",
+  "The UPnP/IGD sensor Number of port mapping entries (IPv4) is off. Home Assistant turns it off by default. Turn it on in the UPnP/IGD integration to check this": "UPnP/IGD sensörü Port eşleme girişi sayısı (IPv4) kapalı. Home Assistant bunu varsayılan olarak kapatır. Bunu denetlemek için UPnP/IGD entegrasyonunda açın",
+  "Your router's integration doesn't report which devices are on guest Wi-Fi. UniFi Network does": "Yönlendiricinizin entegrasyonu hangi cihazların misafir Wi-Fi'da olduğunu bildirmiyor. UniFi Network bildirir"
 }

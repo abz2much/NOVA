@@ -1375,7 +1375,7 @@
   "Token age (days)": "令牌年龄（天）",
   "Trust": "信任",
   "Zigbee, Z-Wave and Matter": "Zigbee、Z-Wave 和 Matter",
-  "accounts, tokens, logins, remote access, add-ons, updates": "账户、令牌、登录、远程访问、加载项、更新",
+  "accounts, tokens, logins, remote access, apps, updates": "账户、令牌、登录、远程访问、应用、更新",
   "how long a new network device may stay before it is reported": "新网络设备在被报告前可以停留多久",
   "new devices on your router, port forwards, UPnP": "路由器上的新设备、端口转发、UPnP",
   "off: nothing is checked": "关闭：不检查任何内容",
@@ -1506,5 +1506,7 @@
   "Z-Wave security classes": "Z-Wave 安全等级",
   "ZHA permit join": "ZHA 允许加入",
   "Zigbee, Z-Wave and Bluetooth adapter firmware": "Zigbee、Z-Wave 和蓝牙适配器固件",
-  "Zigbee2MQTT permit join": "Zigbee2MQTT 允许加入"
+  "Zigbee2MQTT permit join": "Zigbee2MQTT 允许加入",
+  "The UPnP/IGD sensor Number of port mapping entries (IPv4) is off. Home Assistant turns it off by default. Turn it on in the UPnP/IGD integration to check this": "UPnP/IGD 传感器“端口映射条目数 (IPv4)”已关闭。Home Assistant 默认关闭它。请在 UPnP/IGD 集成中开启它以检查此项",
+  "Your router's integration doesn't report which devices are on guest Wi-Fi. UniFi Network does": "你的路由器集成不会报告哪些设备在访客 Wi-Fi 上。UniFi Network 会报告"
 }

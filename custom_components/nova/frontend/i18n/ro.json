@@ -1380,7 +1380,7 @@
   "Token age (days)": "Vechimea tokenului (zile)",
   "Trust": "Ai încredere",
   "Zigbee, Z-Wave and Matter": "Zigbee, Z-Wave și Matter",
-  "accounts, tokens, logins, remote access, add-ons, updates": "conturi, tokenuri, autentificări, acces de la distanță, suplimente, actualizări",
+  "accounts, tokens, logins, remote access, apps, updates": "conturi, tokenuri, autentificări, acces de la distanță, aplicații, actualizări",
   "how long a new network device may stay before it is reported": "cât timp poate rămâne un dispozitiv de rețea nou înainte de a fi raportat",
   "new devices on your router, port forwards, UPnP": "dispozitive noi pe router, redirecționări de porturi, UPnP",
   "off: nothing is checked": "oprit: nu se verifică nimic",
@@ -1511,5 +1511,7 @@
   "Z-Wave security classes": "Clase de securitate Z-Wave",
   "ZHA permit join": "Permit join pentru ZHA",
   "Zigbee, Z-Wave and Bluetooth adapter firmware": "Firmware-ul adaptoarelor Zigbee, Z-Wave și Bluetooth",
-  "Zigbee2MQTT permit join": "Permit join pentru Zigbee2MQTT"
+  "Zigbee2MQTT permit join": "Permit join pentru Zigbee2MQTT",
+  "The UPnP/IGD sensor Number of port mapping entries (IPv4) is off. Home Assistant turns it off by default. Turn it on in the UPnP/IGD integration to check this": "Senzorul UPnP/IGD Număr de mapări de porturi (IPv4) este oprit. Home Assistant îl oprește implicit. Pornește-l în integrarea UPnP/IGD pentru a verifica acest lucru",
+  "Your router's integration doesn't report which devices are on guest Wi-Fi. UniFi Network does": "Integrarea routerului tău nu raportează ce dispozitive sunt pe Wi-Fi-ul pentru oaspeți. UniFi Network raportează"
 }
