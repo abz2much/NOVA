@@ -820,6 +820,12 @@ if (require.main === module) setTimeout(async () => {
       /App host ports/.test(notText) && /Apps need Home Assistant OS or a Supervised install/.test(notText)
       && !/addon exposed port|needs addons|server wording/.test(notText)
       && /made up check/.test(notText) && /needs made_up/.test(notText)]);
+    // 9.11.1: each row stacks the name above its reason, so neither is
+    // squeezed on a phone (owner approved, 11 Dec 2026).
+    const notRow = newRoot.querySelector("#fold-sec-not-checked .sec-not-row");
+    checks.push(["security checks: a Not checked row stacks the name above its reason",
+      !!notRow && notRow.firstElementChild?.tagName === "LABEL"
+      && /\.sec-not-row\{[^}]*flex-direction:column/.test(fs.readFileSync(COMPONENT, "utf8"))]);
     trust?.click();
     await new Promise(r => setTimeout(r, 30));
     checks.push(["security checks: Trust calls nova/security_trust with the key and reloads",

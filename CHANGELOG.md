@@ -1,7 +1,7 @@
 ## [9.11.1] - 2026-12-11
 
 ### Changed
-- **The "Not checked" list in Security, Security checks, is readable.** Each row now gives the check's name (such as "App host ports" or "IP banning and login attempts threshold") and says in plain words why it couldn't run, for example that the UPnP/IGD integration isn't set up, or that apps need Home Assistant OS. Before, it showed the check's internal id and a fact key such as "needs upnp". Translated in all 20 panel languages. Which checks run and how they decide is unchanged.
+- **The "Not checked" list in Security, Security checks, is readable.** Each row now gives the check's name (such as "App host ports" or "IP banning and login attempts threshold") and, underneath, says in plain words why it couldn't run, for example that the UPnP/IGD integration isn't set up, or that apps need Home Assistant OS. Before, it showed the check's internal id and a fact key such as "needs upnp". Translated in all 20 panel languages. Which checks run and how they decide is unchanged.
 
 ## [9.11.0] - 2026-12-11
 

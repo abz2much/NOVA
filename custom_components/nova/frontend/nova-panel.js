@@ -2532,7 +2532,7 @@ class NovaPanel extends HTMLElement {
       const reason = NovaPanel.SEC_NOT_CHECKED_REASONS[n.missing]
         ? this._tx(NovaPanel.SEC_NOT_CHECKED_REASONS[n.missing]) : String(n.reason || "");
       return `
-          <div class="cfg-row"><label>${this._esc(name)}</label>
+          <div class="cfg-row sec-not-row"><label>${this._esc(name)}</label>
             <span class="toggle-desc">${this._esc(reason)}</span></div>`;
     }).join("");
     const fold = notChecked.length ? this._foldHtml("sec-not-checked", this._tx("Not checked"), notChecked.length, notRows) : "";
@@ -11995,6 +11995,7 @@ ${this._phoneBarCss(".wrap.narrow ")}
       .diag-ok{color:var(--good)} .diag-warn{color:var(--warn)} .diag-idle{color:var(--ink-dim)}
       .diag-down{color:var(--bad)} .diag-off{color:var(--ink-faint)}
       .sec-chip{flex:0 0 5.5em;font-weight:600} #secWatchBody{margin-top:10px} #secWatchBody .fold{margin-top:10px}
+      .sec-not-row{flex-direction:column;align-items:flex-start;gap:2px}
       .new-model-list{display:flex;flex-direction:column;gap:10px}
       .new-model-row{display:grid;grid-template-columns:88px 1fr 1.3fr auto;gap:6px;align-items:center}
       .model-label{font-family:var(--font-body);font-size:var(--t-cap);letter-spacing:.06em;color:var(--ink-faint);text-transform:uppercase}

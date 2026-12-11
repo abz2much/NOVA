@@ -139,7 +139,7 @@
       const reason = NovaPanel.SEC_NOT_CHECKED_REASONS[n.missing]
         ? this._tx(NovaPanel.SEC_NOT_CHECKED_REASONS[n.missing]) : String(n.reason || "");
       return `
-          <div class="cfg-row"><label>${this._esc(name)}</label>
+          <div class="cfg-row sec-not-row"><label>${this._esc(name)}</label>
             <span class="toggle-desc">${this._esc(reason)}</span></div>`;
     }).join("");
     const fold = notChecked.length ? this._foldHtml("sec-not-checked", this._tx("Not checked"), notChecked.length, notRows) : "";
