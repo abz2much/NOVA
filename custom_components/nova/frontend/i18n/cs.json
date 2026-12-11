@@ -1380,7 +1380,7 @@
   "Token age (days)": "Stáří tokenu (dny)",
   "Trust": "Důvěřovat",
   "Zigbee, Z-Wave and Matter": "Zigbee, Z-Wave a Matter",
-  "accounts, tokens, logins, remote access, add-ons, updates": "účty, tokeny, přihlášení, vzdálený přístup, doplňky, aktualizace",
+  "accounts, tokens, logins, remote access, apps, updates": "účty, tokeny, přihlášení, vzdálený přístup, aplikace, aktualizace",
   "how long a new network device may stay before it is reported": "jak dlouho smí nové síťové zařízení zůstat, než je nahlášeno",
   "new devices on your router, port forwards, UPnP": "nová zařízení na routeru, přesměrování portů, UPnP",
   "off: nothing is checked": "vypnuto: nic se nekontroluje",
@@ -1511,5 +1511,7 @@
   "Z-Wave security classes": "Bezpečnostní třídy Z-Wave",
   "ZHA permit join": "Permit join v ZHA",
   "Zigbee, Z-Wave and Bluetooth adapter firmware": "Firmware adaptérů Zigbee, Z-Wave a Bluetooth",
-  "Zigbee2MQTT permit join": "Permit join v Zigbee2MQTT"
+  "Zigbee2MQTT permit join": "Permit join v Zigbee2MQTT",
+  "The UPnP/IGD sensor Number of port mapping entries (IPv4) is off. Home Assistant turns it off by default. Turn it on in the UPnP/IGD integration to check this": "Senzor UPnP/IGD Počet záznamů mapování portů (IPv4) je vypnutý. Home Assistant ho ve výchozím stavu vypíná. Pro tuto kontrolu ho zapněte v integraci UPnP/IGD",
+  "Your router's integration doesn't report which devices are on guest Wi-Fi. UniFi Network does": "Integrace vašeho routeru nehlásí, která zařízení jsou na Wi-Fi pro hosty. UniFi Network to hlásí"
 }

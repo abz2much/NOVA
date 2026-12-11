@@ -93,3 +93,28 @@ async def test_upnp_sensors(hass):
     assert facts["upnp"]["enabled"] is True
     assert facts["upnp"]["port_mappings"] == 3
     assert facts["upnp"]["public_ip_key"] and "203.0" not in facts["upnp"]["public_ip_key"]
+
+
+async def test_port_mapping_sensor_off_reads_as_unknown(hass):
+    """Home Assistant disables the port mapping sensor by default: the count
+    is unknown, so the port mapping check says Not checked."""
+    upnp = MockConfigEntry(domain="upnp", state=ConfigEntryState.LOADED)
+    upnp.add_to_hass(hass)
+    reg = er.async_get(hass)
+    ip = reg.async_get_or_create("sensor", "upnp", "uuid:gw_ip", config_entry=upnp)
+    reg.async_get_or_create("sensor", "upnp", "uuid:gw_port_mapping_number_of_entries",
+                            config_entry=upnp,
+                            disabled_by=er.RegistryEntryDisabler.INTEGRATION)
+    hass.states.async_set(ip.entity_id, "203.0.113.7")
+    facts = await facts_router.collect_router(hass, SALT)
+    assert facts["upnp"]["enabled"] is True
+    assert facts["upnp_port_mappings"] is None
+
+
+async def test_guest_wifi_known_only_when_a_tracker_reports_it(hass):
+    _tracker(hass, "phone", MAC_PHONE)
+    facts = await facts_router.collect_router(hass, SALT)
+    assert facts["router_clients"] and facts["router_guest_wifi"] is None
+    _tracker(hass, "tablet", MAC_PLUG, is_guest=False)
+    facts = await facts_router.collect_router(hass, SALT)
+    assert facts["router_guest_wifi"] is True

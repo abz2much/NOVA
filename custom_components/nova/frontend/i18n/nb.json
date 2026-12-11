@@ -1380,7 +1380,7 @@
   "Token age (days)": "Tokenalder (dager)",
   "Trust": "Stol på",
   "Zigbee, Z-Wave and Matter": "Zigbee, Z-Wave og Matter",
-  "accounts, tokens, logins, remote access, add-ons, updates": "kontoer, tokener, pålogginger, fjerntilgang, tillegg, oppdateringer",
+  "accounts, tokens, logins, remote access, apps, updates": "kontoer, tokener, pålogginger, fjerntilgang, apper, oppdateringer",
   "how long a new network device may stay before it is reported": "hvor lenge en ny nettverksenhet kan bli før den meldes",
   "new devices on your router, port forwards, UPnP": "nye enheter på ruteren, portvideresendinger, UPnP",
   "off: nothing is checked": "av: ingenting kontrolleres",
@@ -1511,5 +1511,7 @@
   "Z-Wave security classes": "Z-Wave-sikkerhetsklasser",
   "ZHA permit join": "ZHA-permit join",
   "Zigbee, Z-Wave and Bluetooth adapter firmware": "Fastvare for Zigbee-, Z-Wave- og Bluetooth-adaptere",
-  "Zigbee2MQTT permit join": "Zigbee2MQTT-permit join"
+  "Zigbee2MQTT permit join": "Zigbee2MQTT-permit join",
+  "The UPnP/IGD sensor Number of port mapping entries (IPv4) is off. Home Assistant turns it off by default. Turn it on in the UPnP/IGD integration to check this": "UPnP/IGD-sensoren Antall porttilordninger (IPv4) er av. Home Assistant slår den av som standard. Slå den på i UPnP/IGD-integrasjonen for å sjekke dette",
+  "Your router's integration doesn't report which devices are on guest Wi-Fi. UniFi Network does": "Integrasjonen for ruteren din oppgir ikke hvilke enheter som er på gjeste-Wi-Fi. Det gjør UniFi Network"
 }

@@ -295,14 +295,14 @@ setting, a device or your router.
 **What it checks**
 
 - **Home Assistant:** a new administrator or long-lived token, tokens older
-  than 90 days, failed logins, remote access through Home Assistant Cloud,
-  add-ons that listen on network ports or have protection mode off,
+  than 90 days, failed logins, remote access through Home Assistant Link,
+  apps that listen on network ports or have protection mode off,
   automation webhooks open to the internet, trusted networks that skip the
   password, failed logins that are not blocked, new devices Home Assistant
   found but nobody set up, updates waiting for a lock, alarm or camera, and
   a lock, alarm or camera offline for 30 minutes. It also warns when a
   voice assistant other than Nova can unlock things, and when a lock, door
-  or alarm is exposed to Alexa or Google while Home Assistant Cloud is
+  or alarm is exposed to Alexa or Google while Home Assistant Link is
   logged in.
 - **Radios:** Zigbee (ZHA or Zigbee2MQTT) or Z-Wave left open to new
   devices, a Z-Wave device that joined without strong security, a new radio
@@ -356,7 +356,11 @@ always, because the next one may be an attack.
 Snoozed findings are listed under **Snoozed**, each with **Unsnooze** to
 turn it back on.
 Checks that couldn't run are listed under **Not checked**, each with its
-name and the reason, such as an integration that isn't set up. Only administrators see names and fixes; others see a short
+name and the reason, such as an integration that isn't set up. A check
+that can't look is listed there too, rather than passing: UPnP port
+mappings while Home Assistant's port mapping sensor is off (it is off by
+default), guest Wi-Fi when your router doesn't report it (UniFi Network
+does), and Z-Wave while Z-Wave JS is set up but not loaded. Only administrators see names and fixes; others see a short
 title per check. The phone message names the device or account; its copy
 in the activity log, which every panel user can read, uses only the short
 titles. Ask "is the house secure?" and Nova adds the same

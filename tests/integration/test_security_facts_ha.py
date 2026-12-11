@@ -89,3 +89,27 @@ async def test_router_updates_are_left_to_the_router_check(hass):
     hass.states.async_set(upd.entity_id, "on")
     (row,) = facts_ha.collect_sync(hass, only=("updates",))["updates"]
     assert row["router"] is True and row["security"] is False
+
+
+async def test_app_reader_imports_work_on_this_home_assistant(hass, monkeypatch):
+    """The app reader's imports are only reached on Home Assistant OS, so CI
+    never ran them. Force that path: before the Supervisor data loads the
+    reader returns None, it does not raise."""
+    from homeassistant.helpers import hassio as hassio_helper
+    monkeypatch.setattr(hassio_helper, "is_hassio", lambda hass: True)
+    assert facts_ha._read_addons(hass) is None
+
+
+async def test_app_reader_reads_the_supervisor_shapes(hass, monkeypatch):
+    """Rows built from the shapes Home Assistant's Supervisor helpers return."""
+    from homeassistant.components import hassio
+    from homeassistant.helpers import hassio as hassio_helper
+    monkeypatch.setattr(hassio_helper, "is_hassio", lambda hass: True)
+    monkeypatch.setattr(hassio, "get_addons_list", lambda hass: [
+        {"slug": "core_example", "name": "Example app", "state": "started"}])
+    monkeypatch.setattr(hassio, "get_addons_info", lambda hass: {
+        "core_example": {"network": {"8080/tcp": 8080, "53/udp": None},
+                         "protected": False, "state": "started"}})
+    assert facts_ha._read_addons(hass) == [{
+        "slug": "core_example", "name": "Example app", "ports": [8080],
+        "protected": False, "running": True, "info_known": True}]

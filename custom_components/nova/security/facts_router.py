@@ -180,10 +180,24 @@ def _read_upnp(hass, salt: str) -> dict | None:
     return {"enabled": enabled, "public_ip_key": public_ip_key, "port_mappings": mappings}
 
 
+def derived_facts(facts: dict) -> dict:
+    """Facts some checks need on their own, so a check that cannot look says
+    "Not checked" instead of passing: the UPnP/IGD port mapping count (its
+    sensor is off by default) and whether the router reports guest Wi-Fi."""
+    upnp = facts.get("upnp")
+    clients = facts.get("router_clients")
+    guest_known = clients is not None and any(
+        isinstance(c.get("is_guest"), bool) for c in clients)
+    return {
+        "upnp_port_mappings": upnp.get("port_mappings") if isinstance(upnp, dict) else None,
+        "router_guest_wifi": True if guest_known else None,
+    }
+
+
 async def collect_router(hass, salt: str) -> dict:
     """Every network fact, each guarded on its own."""
     trackers = _guarded("router_clients", lambda: _router_trackers(hass))
-    return {
+    facts = {
         "router_clients": None if trackers is None else _guarded(
             "router_clients", lambda: _read_clients(hass, salt, trackers)),
         "unifi_port_forwards": _guarded("unifi_port_forwards",
@@ -191,3 +205,5 @@ async def collect_router(hass, salt: str) -> dict:
         "router_updates": _guarded("router_updates", lambda: _read_router_updates(hass)),
         "upnp": _guarded("upnp", lambda: _read_upnp(hass, salt)),
     }
+    facts.update(derived_facts(facts))
+    return facts

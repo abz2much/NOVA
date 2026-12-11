@@ -1,6 +1,7 @@
 """Security watch, Phase 3: the network checks (any router, then UniFi)."""
 import pytest
 
+_DERIVE = None
 DAY = 86400.0
 BOOT = 1000.0
 NOW = BOOT + 10 * DAY
@@ -44,8 +45,16 @@ def _ctx(m, known=None, away=False, night=False, people=1, grace=5):
                  night=night, known=dict(known or _known(), people_tracked=people))
 
 
+@pytest.fixture(autouse=True)
+def _derive(load):
+    global _DERIVE
+    _DERIVE = load("security.facts_router").derived_facts
+
+
 def _run(m, ck, facts, **ctxargs):
-    return ck.run_checks(dict(SAFE, **facts), _ctx(m, **ctxargs), {"network"})
+    merged = dict(SAFE, **facts)
+    merged.update(_DERIVE(merged))
+    return ck.run_checks(merged, _ctx(m, **ctxargs), {"network"})
 
 
 def test_router_checks_quiet_on_safe_facts(m, ck):

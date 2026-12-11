@@ -20,6 +20,11 @@ REASONS = {
     "router_clients": "No device tracker in Home Assistant reports connected devices. "
                       "If your router's integration is set up, check that its device trackers are enabled",
     "router_updates": "No router integration in Home Assistant reports firmware updates that Nova can read",
+    # Added with the silent-pass fix: these checks said nothing when they could not look.
+    "upnp_port_mappings": "The UPnP/IGD sensor Number of port mapping entries (IPv4) is off. "
+                          "Home Assistant turns it off by default. Turn it on in the UPnP/IGD integration to check this",
+    "router_guest_wifi": "Your router's integration doesn't report which devices are on guest Wi-Fi. "
+                         "UniFi Network does",
     "unifi_port_forwards": "Nova reads port forwards only from the UniFi Network integration, and Home "
                            "Assistant has no UniFi port forward switches. Other routers' port forwards aren't checked",
     "addons": "Apps need Home Assistant OS or a Supervised install, or Nova couldn't read the app list",

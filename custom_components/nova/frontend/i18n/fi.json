@@ -1380,7 +1380,7 @@
   "Token age (days)": "Tunnuksen ikä (päivää)",
   "Trust": "Luota",
   "Zigbee, Z-Wave and Matter": "Zigbee, Z-Wave ja Matter",
-  "accounts, tokens, logins, remote access, add-ons, updates": "tilit, tunnukset, kirjautumiset, etäkäyttö, lisäosat, päivitykset",
+  "accounts, tokens, logins, remote access, apps, updates": "tilit, tunnukset, kirjautumiset, etäkäyttö, sovellukset, päivitykset",
   "how long a new network device may stay before it is reported": "kuinka kauan uusi verkkolaite saa olla ennen kuin siitä ilmoitetaan",
   "new devices on your router, port forwards, UPnP": "uudet laitteet reitittimessä, porttiohjaukset, UPnP",
   "off: nothing is checked": "pois: mitään ei tarkisteta",
@@ -1511,5 +1511,7 @@
   "Z-Wave security classes": "Z-Waven suojausluokat",
   "ZHA permit join": "ZHA:n permit join",
   "Zigbee, Z-Wave and Bluetooth adapter firmware": "Zigbee-, Z-Wave- ja Bluetooth-sovittimien laiteohjelmisto",
-  "Zigbee2MQTT permit join": "Zigbee2MQTT:n permit join"
+  "Zigbee2MQTT permit join": "Zigbee2MQTT:n permit join",
+  "The UPnP/IGD sensor Number of port mapping entries (IPv4) is off. Home Assistant turns it off by default. Turn it on in the UPnP/IGD integration to check this": "UPnP/IGD-anturi Porttiohjausten määrä (IPv4) on pois päältä. Home Assistant pitää sen oletuksena pois päältä. Ota se käyttöön UPnP/IGD-integraatiossa, jotta tämä voidaan tarkistaa",
+  "Your router's integration doesn't report which devices are on guest Wi-Fi. UniFi Network does": "Reitittimesi integraatio ei kerro, mitkä laitteet ovat vieras-Wi-Fissä. UniFi Network kertoo sen"
 }

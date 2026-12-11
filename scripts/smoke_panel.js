@@ -318,7 +318,7 @@ const hass = {
     }
     if (m.type === "nova/get_panel_data") return PANEL;
     if (m.type === "nova/security_report") return { status: "first check still running", catalogue: [
-      { check: "cloud_remote_ui_on", family: "ha", title: "Remote access through Home Assistant Cloud is on" },
+      { check: "cloud_remote_ui_on", family: "ha", title: "Remote access through Home Assistant Link is on" },
       { check: "zigbee_permit_join_open", family: "radio", title: "Zigbee is accepting new devices" },
       { check: "upnp_enabled", family: "network", title: "UPnP is on" }] };
     if (m.type && m.type.startsWith("nova/voice_phrases_")) {
