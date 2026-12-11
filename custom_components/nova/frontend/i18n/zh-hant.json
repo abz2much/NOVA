@@ -1456,5 +1456,7 @@
   "Solar + off-peak": "太陽能 + 離峰",
   "Maximum charge (kWh)": "最大充電 (kWh)",
   "Waiting": "等待中",
-  "NOTHING NEEDS YOU": "無需處理"
+  "NOTHING NEEDS YOU": "無需處理",
+  "Only what Assist can see": "只顯示 Assist 可見的項目",
+  "Chat and voice see and control only the devices exposed to Assist. Safety checks still see everything": "聊天和語音只能看到並控制已開放給 Assist 的裝置。安全檢查仍可看到全部"
 }

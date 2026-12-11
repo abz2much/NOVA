@@ -1461,5 +1461,7 @@
   "Solar + off-peak": "Solár + nízký tarif",
   "Maximum charge (kWh)": "Maximální nabití (kWh)",
   "Waiting": "Čeká",
-  "NOTHING NEEDS YOU": "NIC NA VÁS NEČEKÁ"
+  "NOTHING NEEDS YOU": "NIC NA VÁS NEČEKÁ",
+  "Only what Assist can see": "Jen to, co vidí Assist",
+  "Chat and voice see and control only the devices exposed to Assist. Safety checks still see everything": "Chat a hlas vidí a ovládají jen zařízení zpřístupněná pro Assist. Bezpečnostní kontroly dál vidí vše"
 }

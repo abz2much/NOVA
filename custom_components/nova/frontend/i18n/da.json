@@ -1461,5 +1461,7 @@
   "Solar + off-peak": "Sol + lavlast",
   "Maximum charge (kWh)": "Maksimal opladning (kWh)",
   "Waiting": "Venter",
-  "NOTHING NEEDS YOU": "INTET VENTER PÅ DIG"
+  "NOTHING NEEDS YOU": "INTET VENTER PÅ DIG",
+  "Only what Assist can see": "Kun det, Assist kan se",
+  "Chat and voice see and control only the devices exposed to Assist. Safety checks still see everything": "Chat og stemme ser og styrer kun de enheder, der er eksponeret for Assist. Sikkerhedstjek ser stadig alt"
 }

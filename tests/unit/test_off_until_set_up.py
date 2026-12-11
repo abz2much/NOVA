@@ -28,7 +28,7 @@ def test_a_fresh_install_saves_none_of_them(m):
 
 def test_an_existing_install_keeps_the_old_defaults(m):
     _, options, ver = m.migrate_config({}, {}, current_version=8)
-    assert ver == 9
+    assert ver == 10
     assert {k: options[k] for k in OLD} == OLD
 
 

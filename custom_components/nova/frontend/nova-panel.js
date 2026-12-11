@@ -2,7 +2,7 @@
  * frontend/src/. Edit the sources there, then run the build. */
 /*
  * Nova Command Center Panel.
- * v9.9.0
+ * v9.10.0
  *
  * Started life as "Command Center" — a genuinely separate implementation
  * from the original Classic UI, built with full creative freedom over
@@ -83,7 +83,7 @@ class NovaPanel extends HTMLElement {
   connectedCallback() {
     if (!window.__novaBannerLogged) {
       window.__novaBannerLogged = true;
-      console.log("%c Nova Panel %c v9.9.0 ",
+      console.log("%c Nova Panel %c v9.10.0 ",
         "color: #f4b860; background: #1e0d06; padding: 2px 6px;",   // colour-ok: the browser console banner, not the panel
         "color: #e2542f; background: #050403; padding: 2px 6px;");   // colour-ok: the browser console banner, not the panel
     }
@@ -5409,6 +5409,7 @@ class NovaPanel extends HTMLElement {
         ${onOff("sentinel_enabled", "Sentinel", "Doors, windows and locks left open")}
         ${onOff("observer_enabled", "Observer", "AI event awareness (uses API)")}
         ${onOff("cognition_enabled", "Cognition", "Local triage — sees telemetry and decides what deserves deeper reasoning")}
+        ${onOff("assist_exposure", "Only what Assist can see", "Chat and voice see and control only the devices exposed to Assist. Safety checks still see everything")}
         ${onOff("rich_reasoning", "Rich Reasoning", "Use the configured reasoning model first for medium and high-priority events")}
         ${onOff("light_control_enabled", "Dashboard Light Control", "")}
       </div>`;

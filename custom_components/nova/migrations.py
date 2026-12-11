@@ -14,7 +14,7 @@ from typing import Any, Callable
 
 _LOGGER = logging.getLogger(__name__)
 
-CURRENT_SCHEMA_VERSION = 9
+CURRENT_SCHEMA_VERSION = 10
 
 # Settings that later releases ship switched off until set up; installs that
 # predate that change keep the value they effectively had.
@@ -150,10 +150,20 @@ def migrate_8_to_9(data: dict, options: dict) -> tuple[dict, dict]:
     return data, options
 
 
+def migrate_9_to_10(data: dict, options: dict) -> tuple[dict, dict]:
+    """Keep the assistant seeing every entity on an install from before
+    "Follow Assist's exposed entities" (9.10.0), which new installs have on."""
+    key = "assist_exposure"
+    if _saved_setting(key) is None and key not in options and key not in data:
+        options[key] = False
+        _LOGGER.info("Nova migration v9->v10: the assistant keeps seeing every entity")
+    return data, options
+
+
 MIGRATIONS: list[tuple[int, Callable[[dict, dict], tuple[dict, dict]]]] = [
     (1, migrate_1_to_2), (2, migrate_2_to_3), (3, migrate_3_to_4),
     (4, migrate_4_to_5), (5, migrate_5_to_6), (6, migrate_6_to_7),
-    (7, migrate_7_to_8), (8, migrate_8_to_9),
+    (7, migrate_7_to_8), (8, migrate_8_to_9), (9, migrate_9_to_10),
 ]
 
 

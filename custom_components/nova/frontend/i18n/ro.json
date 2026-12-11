@@ -1461,5 +1461,7 @@
   "Solar + off-peak": "Solar + tarif redus",
   "Maximum charge (kWh)": "Încărcare maximă (kWh)",
   "Waiting": "În așteptare",
-  "NOTHING NEEDS YOU": "NIMIC NU TE AȘTEAPTĂ"
+  "NOTHING NEEDS YOU": "NIMIC NU TE AȘTEAPTĂ",
+  "Only what Assist can see": "Doar ce vede Assist",
+  "Chat and voice see and control only the devices exposed to Assist. Safety checks still see everything": "Chatul și vocea văd și controlează doar dispozitivele expuse către Assist. Verificările de siguranță văd în continuare tot"
 }

@@ -164,6 +164,7 @@
         ${onOff("sentinel_enabled", "Sentinel", "Doors, windows and locks left open")}
         ${onOff("observer_enabled", "Observer", "AI event awareness (uses API)")}
         ${onOff("cognition_enabled", "Cognition", "Local triage — sees telemetry and decides what deserves deeper reasoning")}
+        ${onOff("assist_exposure", "Only what Assist can see", "Chat and voice see and control only the devices exposed to Assist. Safety checks still see everything")}
         ${onOff("rich_reasoning", "Rich Reasoning", "Use the configured reasoning model first for medium and high-priority events")}
         ${onOff("light_control_enabled", "Dashboard Light Control", "")}
       </div>`;

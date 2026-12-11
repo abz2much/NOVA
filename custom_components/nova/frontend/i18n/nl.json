@@ -1461,5 +1461,7 @@
   "Solar + off-peak": "Zon + daltarief",
   "Maximum charge (kWh)": "Maximale lading (kWh)",
   "Waiting": "Wacht",
-  "NOTHING NEEDS YOU": "NIETS HEEFT JE NODIG"
+  "NOTHING NEEDS YOU": "NIETS HEEFT JE NODIG",
+  "Only what Assist can see": "Alleen wat Assist ziet",
+  "Chat and voice see and control only the devices exposed to Assist. Safety checks still see everything": "Chat en spraak zien en bedienen alleen de apparaten die aan Assist zijn blootgesteld. Veiligheidscontroles zien nog steeds alles"
 }

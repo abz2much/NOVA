@@ -1461,5 +1461,7 @@
   "Solar + off-peak": "Güneş + ucuz saatler",
   "Maximum charge (kWh)": "Maksimum şarj (kWh)",
   "Waiting": "Bekliyor",
-  "NOTHING NEEDS YOU": "SİZİ BEKLEYEN BİR ŞEY YOK"
+  "NOTHING NEEDS YOU": "SİZİ BEKLEYEN BİR ŞEY YOK",
+  "Only what Assist can see": "Yalnızca Assist'in gördükleri",
+  "Chat and voice see and control only the devices exposed to Assist. Safety checks still see everything": "Sohbet ve ses yalnızca Assist'e açılan cihazları görür ve kontrol eder. Güvenlik denetimleri yine her şeyi görür"
 }

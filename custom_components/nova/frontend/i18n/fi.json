@@ -1461,5 +1461,7 @@
   "Solar + off-peak": "Aurinko + halpa aika",
   "Maximum charge (kWh)": "Suurin lataus (kWh)",
   "Waiting": "Odottaa",
-  "NOTHING NEEDS YOU": "MIKÄÄN EI ODOTA SINUA"
+  "NOTHING NEEDS YOU": "MIKÄÄN EI ODOTA SINUA",
+  "Only what Assist can see": "Vain se, minkä Assist näkee",
+  "Chat and voice see and control only the devices exposed to Assist. Safety checks still see everything": "Chat ja puhe näkevät ja ohjaavat vain Assistille näkyviksi asetettuja laitteita. Turvatarkistukset näkevät edelleen kaiken"
 }

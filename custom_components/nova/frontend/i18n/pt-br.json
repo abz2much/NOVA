@@ -1461,5 +1461,7 @@
   "Solar + off-peak": "Solar + fora de ponta",
   "Maximum charge (kWh)": "Carga máxima (kWh)",
   "Waiting": "Aguardando",
-  "NOTHING NEEDS YOU": "NADA PRECISA DE VOCÊ"
+  "NOTHING NEEDS YOU": "NADA PRECISA DE VOCÊ",
+  "Only what Assist can see": "Só o que o Assist vê",
+  "Chat and voice see and control only the devices exposed to Assist. Safety checks still see everything": "O chat e a voz só veem e controlam os dispositivos expostos ao Assist. As verificações de segurança continuam vendo tudo"
 }

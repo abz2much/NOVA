@@ -32,7 +32,7 @@
     "CONF_USE_HASS_API": "use_hass_api",
     "CONF_VOICE_SATELLITES": "voice_satellites"
   },
-  "config_entry_schema_version": 9,
+  "config_entry_schema_version": 10,
   "config_entry_unique_id_calls": [
     "DOMAIN"
   ],
@@ -53,6 +53,7 @@
     "announcement_speakers",
     "announcements_enabled",
     "arrival_front_door_entity",
+    "assist_exposure",
     "auto_bootstrap",
     "banter_level",
     "basement_mode",

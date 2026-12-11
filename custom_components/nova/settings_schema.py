@@ -164,6 +164,9 @@ _ALL = (
     _j("voice_id_hidden_people", []),
     _b("voice_id_identity", False, exact_true=True),
     _b("voice_id_learning", False, exact_true=True),
+    # The assistant sees only what Assist may see (9.10.0). On for new
+    # installs; the v9->v10 migration saves it off for older ones.
+    _b("assist_exposure", True),
     # Leaving home and routines
     _b("departure_alerts_enabled", False),
     _b("routine_alerts_enabled", True),
