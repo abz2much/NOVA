@@ -1,3 +1,8 @@
+## [9.11.0] - 2026-12-11
+
+### Changed
+- **A script, scene or automation that unlocks needs the phone tap too.** Asked for by voice or typed in Chat, Assist or the companion app, Nova now reads what one would do before running it: every step, nested and called scripts included, and the states a scene sets. If it would unlock a door, open a cover or garage door, or disarm the alarm, it needs the same phone tap as asking for that directly. One Nova can't read in full (a templated action, or one it can't find) is treated the same way. Scripts that only lock, close, arm or set lights are unchanged, and so is running anything from the Nova panel. See [Safety and security](docs/safety-and-security.md#scripts-scenes-and-automations-that-unlock).
+
 ## [9.10.0] - 2026-12-10
 
 ### Added

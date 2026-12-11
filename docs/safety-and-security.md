@@ -254,6 +254,21 @@ speaker is never enough for these.
   the lock, cover or alarm service directly from the automation instead.
 - Everything else typed outside Chat works as it always did.
 
+### Scripts, scenes and automations that unlock
+
+The voice and typing rules also cover a script, scene or automation that
+would unlock, open or disarm something inside itself (since 9.11.0). Before
+running one asked for by voice or a typed message, Nova reads what it does:
+every step, steps inside choices, repeats and other scripts it calls, and the
+states a scene sets. If any step unlocks a door, opens a cover or garage door,
+or disarms the alarm, it needs the same phone tap as asking for that directly.
+
+- A script Nova can't read in full, such as one whose action is a template,
+  or one it can't find, is treated as one that unlocks.
+- Scripts that only lock, close, arm or set lights need no tap.
+- Running one from the Nova panel, or from Home Assistant itself, is
+  unchanged.
+
 ## Asking for a security check
 
 Ask "is the house secure?", "did I leave anything open?" or "check security",
@@ -439,8 +454,9 @@ always alerts. One "real" label stops it learning to ignore that pattern.
 
 - Nova only knows the house is empty from person entities and the trackers
   linked to them, or an armed away alarm. Without them, intrusion stays quiet.
-- A scene or script that unlocks a door is not checked by the voice rule or
-  the typing rule, because Nova cannot see inside it.
+- Nova reads scripts, scenes and automations written in Home Assistant. A
+  scene from another integration (Hue, say) is not read; it only sets that
+  integration's own devices.
 - Freeze alerts need an outdoor temperature.
 
 ## Troubleshooting

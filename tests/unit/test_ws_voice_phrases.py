@@ -11,6 +11,7 @@ import sys
 
 import pytest
 
+from conftest import harmless_indirection
 from fakes import FakeHass
 from ws_kit import _Conn, _stub_ws_api, store  # noqa: F401
 
@@ -30,7 +31,7 @@ def hass():
     h.services.register("script", "turn_on")
     h.services.register("shell_command", "heat_boost")
     h.states.set("script.heating_boost", "off")
-    return h
+    return harmless_indirection(h)
 
 
 async def _call(handler, hass, **msg):

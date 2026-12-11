@@ -12,7 +12,7 @@ import json
 
 import pytest
 
-from conftest import readable_devices
+from conftest import harmless_indirection, readable_devices
 
 
 @pytest.fixture(autouse=True)
@@ -20,6 +20,7 @@ def _readable(fake_hass):
     """The lock, garage and alarm read a state that is not already secure,
     so the live check (8.46.0) lets the policy decide."""
     readable_devices(fake_hass, "lock.front", "cover.garage", "alarm_control_panel.home")
+    harmless_indirection(fake_hass)
 
 from test_authority import _VC
 

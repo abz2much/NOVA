@@ -553,3 +553,24 @@ def nova_runtime():
     """install(hass, runtime_config=None, **fields) -> entry. See
     _install_nova_runtime."""
     return _install_nova_runtime
+
+
+class _HarmlessComponent:
+    """An entity component whose every script, scene or automation only turns
+    a light on (9.11.0): the gate can read it and finds no guard lowered."""
+
+    def get_entity(self, entity_id):
+        import types
+        light = [{"action": "light.turn_on", "target": {"entity_id": "light.hall"}}]
+        return types.SimpleNamespace(
+            script=types.SimpleNamespace(sequence=light),
+            action_script=types.SimpleNamespace(sequence=light),
+            scene_config=types.SimpleNamespace(states={}))
+
+
+def harmless_indirection(hass):
+    """Give a fake hass readable, harmless scripts, scenes and automations, for
+    tests about how a confirmation is asked rather than what one runs."""
+    for domain in ("script", "scene", "automation"):
+        hass.data[domain] = _HarmlessComponent()
+    return hass

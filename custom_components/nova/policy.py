@@ -51,7 +51,8 @@ _SECURITY_SAFE = {"lock", "close", "close_cover"}
 _READ_ONLY = {"", "update", "reload"}
 
 # Scenes, scripts and automations can unlock, disarm or open things inside
-# themselves, and the gate cannot look in first. This works on the whole
+# themselves. Rated medium by domain here; indirect_guard reads what one
+# would do (9.11.0). This works on the whole
 # domain, not on (domain, service) pairs: every script also gets its own
 # script.<object_id> service, and listing pairs would repeat the naming gap
 # once found with cover.open_cover. Must match voice_confirm's copy.
@@ -67,8 +68,8 @@ _SWITCH_OFF_SERVICES = ("turn_off", "toggle")
 # Actions that let someone in, so a voice alone never authorises them: a
 # voice can be imitated. From a voice satellite (or a Chat turn) they always
 # need a phone tap, never a spoken yes, whatever voice_confirm_enabled says.
-# Locking and closing carry no such risk. Known gap: a scene or script that
-# unlocks a door inside itself is not seen here (see _INDIRECTION_DOMAINS).
+# Locking and closing carry no such risk. A scene, script or automation that
+# would do one of these inside itself counts too (9.11.0, indirect_guard).
 _VOICE_BLOCKED_OPENING = _COVER_OPENING | {
     ("lock", "unlock"),
     ("lock", "open"),                 # releases the latch, so it lets someone in
@@ -96,6 +97,23 @@ def _guard_lowering(domain: str, service: str) -> bool:
     tap may allow when asked by voice or in Chat."""
     pair = (domain, service)
     return pair in _VOICE_BLOCKED_OPENING or pair in _SECURITY_STANDDOWN
+
+
+def _lowers_guard(hass, domain: str, service: str, entity_id: str = "") -> bool:
+    """_guard_lowering, plus a scene, script or automation that would unlock,
+    open or disarm something inside itself (9.11.0). A reader that fails
+    counts as yes: unknown fails closed."""
+    if _guard_lowering(domain, service):
+        return True
+    if domain not in _INDIRECTION_DOMAINS:
+        return False
+    try:
+        from . import indirect_guard
+        return bool(indirect_guard.lowers_guard(hass, domain, service, entity_id))
+    except Exception as exc:
+        _LOGGER.warning("policy: could not read what %s.%s runs (%s); treating it as "
+                        "lowering a guard", domain, service, exc)
+        return True
 
 
 def classify(domain: str, service: str, entity_id: str = "") -> Tuple[str, str]:
@@ -279,7 +297,7 @@ def requires_confirmation(hass, domain: str, service: str, entity_id: str = "",
     higher must be confirmed.
     """
     pair = (domain, service)
-    if pair in _VOICE_BLOCKED_OPENING and (
+    if _lowers_guard(hass, domain, service, entity_id) and (
             voice or _chat_user() is not None or _typed_user() is not None
             or _voice_satellite_request(hass, device_id)):
         return True
@@ -411,7 +429,7 @@ async def confirm_gate(hass, domain: str, service: str, entity_id: str = "",
     specialist = (domain, service) in _SPECIALIST_ACTIONS
     if specialist and _chat_user() is not None:
         return await _confirm_from_chat(hass, label, ent, _chat_user() or "", False, domain)
-    if _guard_lowering(domain, service):
+    if _lowers_guard(hass, domain, service, entity_id):
         chat_user = _chat_user()
         if chat_user is not None:
             return await _confirm_from_chat(hass, label, ent, chat_user, standdown, domain)
