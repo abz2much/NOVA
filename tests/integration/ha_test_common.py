@@ -18,3 +18,20 @@ except ImportError:
         async_fire_time_changed,
         async_mock_service,
     )
+
+
+class _HarmlessScripts:
+    """Stands in for the script component when a test registers fake script
+    services: every script it is asked about only turns a light on, so the
+    gate (indirect_guard, 9.11.0) reads it and finds no guard lowered."""
+
+    def get_entity(self, entity_id):
+        import types
+        light = [{"action": "light.turn_on", "target": {"entity_id": "light.hall"}}]
+        return types.SimpleNamespace(script=types.SimpleNamespace(sequence=light))
+
+
+def harmless_scripts(hass):
+    """For tests that fake the script services: make each script readable and
+    harmless, as a real one that turns on the heating would be."""
+    hass.data["script"] = _HarmlessScripts()

@@ -10,6 +10,7 @@ from unittest.mock import AsyncMock, patch
 
 from homeassistant.core import Context
 
+from .ha_test_common import harmless_scripts
 from .test_chat_turn import (
     AMBIENT_TEXT, _converse, _isolate_conversations_db, _setup_nova, _speech,
 )
@@ -38,6 +39,7 @@ def _script_calls(hass):
     async def handler(call):
         calls.append(dict(call.data))
     hass.services.async_register("script", "turn_on", handler)
+    harmless_scripts(hass)
     return calls
 
 

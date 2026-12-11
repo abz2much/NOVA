@@ -25,7 +25,7 @@ You don't need cameras or voice hardware to start. All you need is Home Assistan
 Nova can control your home when you ask. What it won't do on its own is take big steps without you.
 
 - It never installs a suggested automation until you approve it, in the panel or on your phone. With **Always**, only newer versions of that same automation install on their own, and each one can be undone.
-- It can't unlock a door, open a garage or disarm the alarm by voice or a typed message alone. Those need a tap on your phone.
+- It can't unlock a door, open a garage or disarm the alarm by voice or a typed message alone, directly or through a script or scene that does it. Those need a tap on your phone.
 - It tells you what it knows. "The lock is locked" means Nova checked. "I sent the command" means it hasn't confirmed yet.
 - Before it locks, closes or arms anything, it reads the device again. If it can't read the device, it says so and sends nothing. Arming the alarm with a door or window open asks you first.
 - At night, everyday alerts are dropped rather than queued. High alerts go to your phone, and critical ones always speak.
@@ -72,7 +72,7 @@ Nova's settings live in two places. Day to day settings (AI models, cameras, saf
 | You want to | What Nova does | Guide |
 |---|---|---|
 | Talk to your home | Voice and text conversation, with a calm, dry personality you can turn up or down | [Voice and speakers](docs/voice-and-speakers.md) |
-| Type to Nova from the panel | Chat gives each person their own thread. Unlocking, opening and disarming typed in Chat, Assist or the companion app need a tap on your own phone, and an automation can't ask for them through Nova | [Safety and security](docs/safety-and-security.md#chat) |
+| Type to Nova from the panel | Chat gives each person their own thread. Unlocking, opening and disarming typed in Chat, Assist or the companion app need a tap on your own phone, also when a script or scene would do it, and an automation can't ask for them through Nova | [Safety and security](docs/safety-and-security.md#chat) |
 | Find anything in two taps | Eight places in a rail on a computer, or a bottom bar on a phone: Home, Security, Energy, Needs you, Chat, Activity, Knowledge and Setup. Needs you counts what waits for your yes. Each place has its own address, so bookmarks work. On a phone, a menu button opens Home Assistant's sidebar and one Back leaves Nova | [Getting started](docs/getting-started.md#a-tour-of-the-panel) |
 | See the house at a glance | Home shows Nova's core inside turning rings that change with its mood, live cards round it (security, who is home, energy, indoor, weather), Nova's latest line, and pop-up cards that settle into place | [Getting started](docs/getting-started.md#a-tour-of-the-panel) |
 | Run things with your own words | "Nova, the house is cold" runs the script, automation or scene you link to it. Works offline, with the usual safety checks | [Voice phrases](docs/voice-and-speakers.md#voice-phrases) |
