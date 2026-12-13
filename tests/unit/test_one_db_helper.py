@@ -24,12 +24,13 @@ def test_only_the_helper_calls_sqlite3_connect():
 
 def test_no_store_turns_wal_off():
     # provider_activity negotiates WAL itself under its own lock, then sets it.
+    # backup holds other stores' files open and must never change their mode.
     off = []
     for where, node in _calls("_store.connect"):
         for kw in node.keywords:
             if kw.arg == "wal" and isinstance(kw.value, ast.Constant) and kw.value.value is False:
                 off.append(where)
-    assert off == ["provider_activity.py"]
+    assert off == ["backup.py", "provider_activity.py"]
     assert 'conn.execute("PRAGMA journal_mode=WAL")' in (
         COMP / "provider_activity.py").read_text(encoding="utf-8")
 

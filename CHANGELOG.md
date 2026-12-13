@@ -1,3 +1,8 @@
+## [9.12.1] - 2026-12-13
+
+### Fixed
+- **Home Assistant backups no longer fail when a Nova database closes mid-backup.** On a Home Assistant OS or Supervised install, the backup copies Nova's folder file by file. If Nova closed its last connection to a database during the copy, SQLite deleted that database's temporary -shm file and the whole backup stopped with "No such file or directory". Nova now keeps each of its databases open from the moment a backup starts until it ends.
+
 ## [9.12.0] - 2026-12-11
 
 ### Added
