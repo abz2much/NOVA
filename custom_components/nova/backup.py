@@ -118,6 +118,56 @@ def _database_snapshots(root: str, arcroot: str, snap_dir: str) -> dict[str, tup
     return found
 
 
+# Home Assistant's backup hooks (13 Dec 2026). The Supervisor copies
+# <config>/nova file by file and skips -shm files only at the top of the
+# config folder. When a database's last connection closes mid-copy, SQLite
+# deletes its -shm and -wal files and the whole backup fails. One connection
+# held open from async_pre_backup to async_post_backup keeps them.
+_held: list[sqlite3.Connection] = []
+
+
+def _hold_databases(folder: str) -> list[sqlite3.Connection]:
+    """An open connection to each SQLite database in ``folder``, each having
+    read once so it holds the -shm file. Opened with the pragmas off, so the
+    journal mode is never changed."""
+    from .persistence import sqlite as _store
+    held = []
+    for path in sorted(glob.glob(os.path.join(folder, "*.db"))):
+        if not _is_sqlite(path):
+            continue
+        try:
+            conn = _store.connect(path, timeout=10, busy_timeout_ms=None, wal=False,
+                                  row_factory=False, mkdir=False)
+        except sqlite3.Error as exc:
+            _LOGGER.warning("Backup could not hold %s open (%s)", path, exc)
+            continue
+        try:
+            conn.execute("PRAGMA schema_version").fetchone()
+        except sqlite3.Error as exc:
+            conn.close()
+            _LOGGER.warning("Backup could not hold %s open (%s)", path, exc)
+            continue
+        held.append(conn)
+    return held
+
+
+async def async_pre_backup(hass) -> None:
+    """Before Home Assistant backs up: hold Nova's databases open."""
+    _held.extend(await hass.async_add_executor_job(_hold_databases, hass.config.path("nova")))
+
+
+async def async_post_backup(hass) -> None:
+    """After Home Assistant's backup: let them go."""
+    held = _held[:]
+    _held.clear()
+
+    def close_all() -> None:
+        for conn in held:
+            conn.close()
+
+    await hass.async_add_executor_job(close_all)
+
+
 def create_backup(config_dir: str) -> str:
     """Write a gzip tarball of the present state paths and return its path.
     SQLite databases go in as consistent snapshots, without their -wal and

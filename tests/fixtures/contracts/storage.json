@@ -35,6 +35,12 @@
     ],
     "tables": []
   },
+  "backup": {
+    "paths": [
+      "nova"
+    ],
+    "tables": []
+  },
   "bootstrap": {
     "paths": [
       "nova/.bootstrap_done"

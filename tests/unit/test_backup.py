@@ -271,6 +271,30 @@ def test_a_live_database_is_backed_up_as_one_consistent_file(bk, tmp_path, fixed
     assert _rows_in(out, "nova/patterns.db", tmp_path) == 50
 
 
+class _Hass:
+    """Just what Home Assistant's backup hooks use."""
+
+    def __init__(self, root: Path):
+        self.config = type("C", (), {"path": lambda _self, *p: str(root.joinpath(*p))})()
+
+    async def async_add_executor_job(self, fn, *args):
+        return fn(*args)
+
+
+async def test_database_side_files_stay_while_home_assistant_backs_up(bk, tmp_path):
+    """The Supervisor copies <config>/nova file by file and skips -shm files
+    only at the top of the config folder. On 13 Dec 2026 a Nova connection
+    closed mid-copy, SQLite deleted patterns.db-shm, and the backup failed."""
+    db = tmp_path / "nova" / "patterns.db"
+    conn = _live_database(db)
+    hass = _Hass(tmp_path)
+    await bk.async_pre_backup(hass)
+    conn.close()  # Nova's own last connection closes during the backup
+    assert Path(f"{db}-shm").exists() and Path(f"{db}-wal").exists()
+    await bk.async_post_backup(hass)
+    assert not Path(f"{db}-shm").exists()
+
+
 def test_a_state_path_that_is_a_database_is_backed_up_the_same_way(bk, tmp_path, fixed_stamp):
     conn = _live_database(tmp_path / "nova.db", rows=7)
     try:
