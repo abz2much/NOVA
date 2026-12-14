@@ -284,6 +284,43 @@ async def test_an_empty_image_is_no_snapshot(intr, monkeypatch):
     assert intr.last_snapshot() is None
 
 
+async def test_snapshot_disk_work_stays_off_the_event_loop(intr, monkeypatch):
+    os.makedirs(intr.SNAPSHOT_DIR)
+    for i in range(40):
+        path = os.path.join(intr.SNAPSHOT_DIR, f"s{i}.jpg")
+        open(path, "wb").close()
+        os.utime(path, (i, i))
+    hass, on_loop = _Hass(), []
+    hass.in_job = False
+
+    async def job(fn, *a):
+        hass.in_job = True
+        try:
+            return fn(*a)
+        finally:
+            hass.in_job = False
+    hass.async_add_executor_job = job
+
+    def watch(name, real):
+        def wrapped(*a, **kw):
+            if not hass.in_job:
+                on_loop.append(name)
+            return real(*a, **kw)
+        return wrapped
+    for name in ("makedirs", "listdir", "remove"):
+        monkeypatch.setattr(intr.os, name, watch(name, getattr(os, name)))
+    monkeypatch.setattr(intr.os.path, "getmtime", watch("getmtime", os.path.getmtime))
+    cam = types.ModuleType("homeassistant.components.camera")
+
+    async def get_image(hass, entity, timeout=10):
+        return types.SimpleNamespace(content=b"jpg")
+    cam.async_get_image = get_image
+    monkeypatch.setitem(sys.modules, "homeassistant.components.camera", cam)
+    assert await intr.capture_snapshot(hass, "camera.front_door") is not None
+    assert on_loop == []
+    assert len(os.listdir(intr.SNAPSHOT_DIR)) == 40
+
+
 def test_pruning_keeps_the_newest_forty(intr):
     os.makedirs(intr.SNAPSHOT_DIR)
     for i in range(43):

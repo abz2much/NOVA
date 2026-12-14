@@ -403,8 +403,9 @@ async def scan_backlog(hass, analyze_image: Callable, honorific: str,
                     continue
                 result = await analyze_image(image, _event_label(event_obj))
                 if result and result.get("success"):
-                    log_event(result.get("camera", device_id), f"nest:{device_id}",
-                              "backlog", result)
+                    await hass.async_add_executor_job(
+                        log_event, result.get("camera", device_id),
+                        f"nest:{device_id}", "backlog", result)
                     report["analyzed"] += 1
             except Exception as err:  # noqa: BLE001
                 report["errors"].append(str(err))
