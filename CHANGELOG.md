@@ -1,3 +1,9 @@
+## [9.12.2] - 2026-12-14
+
+### Fixed
+- **Intrusion snapshots no longer block Home Assistant while they write to disk.** Making the snapshot folder, saving the picture and clearing out old pictures now all happen in the background, not on Home Assistant's main loop.
+- **The doorbell backlog scan no longer blocks Home Assistant while it writes its log.** Each analysed event is now added to the doorbell log in the background, not on Home Assistant's main loop.
+
 ## [9.12.1] - 2026-12-13
 
 ### Fixed

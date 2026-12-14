@@ -177,6 +177,12 @@ def _write_bytes(path: str, data: bytes) -> None:
     Path(path).write_bytes(data)
 
 
+def _store_snapshot(folder: str, path: str, data: bytes) -> None:
+    os.makedirs(folder, exist_ok=True)
+    _write_bytes(path, data)
+    _prune_old()
+
+
 async def capture_snapshot(hass, camera_entity: str,
                            tag: str = "intrusion") -> Optional[dict]:
     """Save a still from the camera into the private folder. Returns
@@ -191,12 +197,10 @@ async def capture_snapshot(hass, camera_entity: str,
         if not data:
             return None
         folder = _snapshot_dir()
-        os.makedirs(folder, exist_ok=True)
         taken = int(time.time())
         name = camera_entity.split(".", 1)[-1]
         path = os.path.join(folder, f"{tag}_{name}_{taken}.jpg")
-        await hass.async_add_executor_job(_write_bytes, path, data)
-        _prune_old()
+        await hass.async_add_executor_job(_store_snapshot, folder, path, data)
         _last_snapshot = {"path": path, "camera": camera_entity, "ts": taken}
         _LOGGER.info("Nova: intrusion snapshot from %s saved to %s", camera_entity, path)
         return _last_snapshot

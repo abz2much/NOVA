@@ -337,6 +337,20 @@ async def test_video_small_or_missing_media_is_refused(dbt):
 
 # ── the backlog scan ────────────────────────────────────────────────────────
 
+class _ExecHass:
+    """Runs executor jobs at once and notes whether one is running."""
+
+    def __init__(self):
+        self.in_job = False
+
+    async def async_add_executor_job(self, fn, *a):
+        self.in_job = True
+        try:
+            return fn(*a)
+        finally:
+            self.in_job = False
+
+
 async def test_scan_with_no_nest_explains_why(dbt, monkeypatch):
     monkeypatch.setattr(dbt, "_iter_nest_doorbell_devices", lambda hass: [])
     report = await dbt.scan_backlog(None, None, "sir")
@@ -364,13 +378,40 @@ async def test_scan_analyses_and_logs_up_to_the_limit(dbt, monkeypatch):
             "success": True, "camera": "Porch", "summary": "p"}
     monkeypatch.setattr(dbt, "_events_for_device", events)
     monkeypatch.setattr(dbt, "_event_image_bytes", image)
-    report = await dbt.scan_backlog(None, analyse, "sir", limit=2)
+    report = await dbt.scan_backlog(_ExecHass(), analyse, "sir", limit=2)
     assert labels == ["Chime", "camera_person"]
     assert report["analyzed"] == 2 and report["ok"] is True and report["found"] == 4
     assert report["no_image"] == 0 and report["reason"] == ""
     logged = dbt.load_events()
     assert [(e["camera"], e["entity_id"], e["image_source"]) for e in logged] == [
         ("dev", "nest:dev", "backlog"), ("Porch", "nest:dev", "backlog")]
+
+
+async def test_scan_writes_the_log_off_the_event_loop(dbt, monkeypatch):
+    monkeypatch.setattr(dbt, "_iter_nest_doorbell_devices", lambda hass: [("dev", _Dev())])
+
+    async def events(dev):
+        return [("clip", types.SimpleNamespace(event_type="t"))] * 2
+
+    async def image(dev, kind, ev):
+        return b"jpeg"
+
+    async def analyse(img, label):
+        return {"success": True}
+    hass, on_loop = _ExecHass(), []
+    real = dbt.log_event
+
+    def log_event(*a):
+        if not hass.in_job:
+            on_loop.append(a)
+        real(*a)
+    monkeypatch.setattr(dbt, "_events_for_device", events)
+    monkeypatch.setattr(dbt, "_event_image_bytes", image)
+    monkeypatch.setattr(dbt, "log_event", log_event)
+    report = await dbt.scan_backlog(hass, analyse, "sir")
+    assert report["analyzed"] == 2
+    assert on_loop == []
+    assert len(dbt.load_events()) == 2
 
 
 async def test_scan_reports_events_without_images(dbt, monkeypatch):
