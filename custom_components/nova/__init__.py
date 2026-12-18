@@ -735,6 +735,24 @@ async def _security_tick(hass: HomeAssistant, entry: NovaConfigEntry,
         _LOGGER.warning("Nova security watch error: %s", exc)
 
 
+async def _repairs_tick(hass: HomeAssistant, entry: NovaConfigEntry,
+                        _now: Any) -> None:
+    """The repairs watcher (9.13.0): Home Assistant's Repairs, explained to
+    administrators. Off until switched on in Setup."""
+    try:
+        import time
+        from . import nova_config
+        from .repairs.watch import scheduled_run
+        rc = runtime_config_snapshot(entry)
+        cfg = await hass.async_add_executor_job(
+            nova_config.effective_config_with_runtime, entry, rc)
+        await scheduled_run(hass, current_runtime(entry), cfg, time.time())
+    except NovaRuntimeUnavailable as exc:
+        _LOGGER.debug("Nova repairs watcher skipped: %s", exc)
+    except Exception as exc:
+        _LOGGER.warning("Nova repairs watcher error: %s", exc)
+
+
 async def _hazard_tick(hass: HomeAssistant, _now: Any) -> None:
     """Nearby earthquakes, weather warnings and natural events (off unless
     enabled; each feed fails safe and never invents an event)."""
@@ -981,6 +999,11 @@ def _listen_phone_approvals(hass: HomeAssistant, resources: Any) -> None:
     # The security watch's Trust and Snooze buttons, likewise from setup on.
     from .security import watch as security_watch
     resources.add_unsub(security_watch.async_listen(hass))
+    # The repairs watcher's buttons and repairs changes, and entity renames
+    # (9.13.0), likewise from setup on.
+    from .repairs import renames, watch as repairs_watch
+    resources.add_unsub(repairs_watch.async_listen(hass))
+    resources.add_unsub(renames.async_listen(hass, renames.RenameStore()))
 
 
 def _start_inventory(hass: HomeAssistant, runtime: NovaRuntime,
@@ -1179,6 +1202,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: NovaConfigEntry) -> bool
         _LOGGER.info("Nova: host-health sampling active (every %s)", host_every)
     if sched.add("security", timedelta(minutes=5), partial(_security_tick, hass, entry)):
         _LOGGER.info("Nova: security watch active (every %s min)", 5)
+    # Checks each minute; the watcher itself waits out bursts and restarts.
+    if sched.add("repairs", timedelta(minutes=1), partial(_repairs_tick, hass, entry)):
+        _LOGGER.info("Nova: repairs watcher ready (checked every minute)")
     if sched.add("hazard", timedelta(minutes=10), partial(_hazard_tick, hass)):
         _LOGGER.info("Nova: multi-hazard monitor active (sweep every %s min)", 10)
     if sched.add("documents", timedelta(minutes=10), partial(_docs_tick, hass)):

@@ -953,6 +953,62 @@
     ],
     "registered": true
   },
+  "nova/repairs_approve": {
+    "admin": true,
+    "error_codes": [
+      "repairs_approve_failed"
+    ],
+    "fields": {
+      "domain": {
+        "required": true
+      },
+      "hash": {
+        "required": true
+      },
+      "issue_id": {
+        "required": true
+      },
+      "option": {
+        "required": true
+      }
+    },
+    "literal_response_keys": [
+      "outcome"
+    ],
+    "registered": true
+  },
+  "nova/repairs_ignore": {
+    "admin": true,
+    "error_codes": [
+      "repairs_ignore_failed"
+    ],
+    "fields": {
+      "domain": {
+        "required": true
+      },
+      "hash": {
+        "required": true
+      },
+      "issue_id": {
+        "required": true
+      }
+    },
+    "literal_response_keys": [
+      "outcome"
+    ],
+    "registered": true
+  },
+  "nova/repairs_list": {
+    "admin": true,
+    "error_codes": [
+      "repairs_list_failed"
+    ],
+    "fields": {},
+    "literal_response_keys": [
+      "repairs"
+    ],
+    "registered": true
+  },
   "nova/repeat_spoken": {
     "admin": true,
     "error_codes": [

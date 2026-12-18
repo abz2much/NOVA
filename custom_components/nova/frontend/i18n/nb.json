@@ -1518,5 +1518,14 @@
   "Over the limit, cloud AI pauses until midnight and chat and voice use Nova's offline commands. Local models, camera checks and alerts are never counted or paused.": "Over grensen settes sky-AI på pause til midnatt, og chat og tale bruker Novas frakoblede kommandoer. Lokale modeller, kamerasjekker og varsler blir aldri talt eller satt på pause.",
   "Used today: {used} of {limit} tokens.": "Brukt i dag: {used} av {limit} tokener.",
   "Used today: {used} tokens.": "Brukt i dag: {used} tokener.",
-  "tokens a day sent to cloud AI; 0 = no limit": "tokener per dag sendt til sky-AI; 0 = ingen grense"
+  "tokens a day sent to cloud AI; 0 = no limit": "tokener per dag sendt til sky-AI; 0 = ingen grense",
+  "Ignore": "Ignorer",
+  "Keep it": "Behold den",
+  "Open Repairs": "Åpne reparasjoner",
+  "Repairs": "Reparasjoner",
+  "Repairs watcher": "Reparasjonsvakt",
+  "Repairs {count}": "Reparasjoner {count}",
+  "Run this fix? Home Assistant changes the item it names.": "Kjøre denne rettingen? Home Assistant endrer elementet den nevner.",
+  "That repair was already handled.": "Den reparasjonen er allerede håndtert.",
+  "administrators get new Home Assistant repairs explained, with Approve only for fixes on Nova's safe list": "administratorer får nye Home Assistant-reparasjoner forklart, med Godkjenn bare for rettinger på Novas trygge liste"
 }

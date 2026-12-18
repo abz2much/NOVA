@@ -8,6 +8,8 @@ import ast
 import pathlib
 import types
 
+from contract_extract import button_links
+
 COMP = pathlib.Path(__file__).resolve().parents[2] / "custom_components" / "nova"
 
 
@@ -47,9 +49,20 @@ def test_no_module_hard_codes_config_paths():
     for p in sorted(COMP.rglob("*.py")):
         if p.name == "paths.py":
             continue
-        for n in ast.walk(ast.parse(p.read_text(encoding="utf-8"))):
-            if isinstance(n, ast.Constant) and isinstance(n.value, str):
+        tree = ast.parse(p.read_text(encoding="utf-8"))
+        links = button_links(tree)
+        for n in ast.walk(tree):
+            if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in links:
                 v = n.value
                 if v == "/config" or v.startswith("/config/"):
                     offenders.append(f"{p.relative_to(COMP)}:{n.lineno} {v!r}")
     assert offenders == [], "use paths.py instead: " + ", ".join(offenders)
+
+
+def test_only_a_button_link_may_name_config():
+    tree = ast.parse('A = "/config/x.db"\nB = {"uri": "/config/repairs"}\n'
+                     'C = {"path": "/config/y"}')
+    links = button_links(tree)
+    flagged = sorted(n.value for n in ast.walk(tree) if isinstance(n, ast.Constant)
+                     and str(n.value).startswith("/config/") and id(n) not in links)
+    assert flagged == ["/config/x.db", "/config/y"]

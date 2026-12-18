@@ -69,6 +69,19 @@ def test_entity_references_warn_when_missing(sh, nova_config, fake_hass, monkeyp
     assert "suggested_fix" in out
 
 
+def test_missing_entity_names_its_rename(sh, nova_config, fake_hass, monkeypatch, load, tmp_path):
+    import time
+    renames = load("repairs.renames")
+    store = renames.RenameStore(tmp_path / "renames.json")
+    store.record("sensor.gone", "sensor.new", time.time())
+    monkeypatch.setattr(renames, "RenameStore", lambda *a: store)
+    monkeypatch.setattr(nova_config, "get", _cfg_get(nova_config, {
+        "departure_travel_sensor": "sensor.gone",
+    }))
+    out = sh._check_entity_references(fake_hass)
+    assert "sensor.gone, renamed to sensor.new on " in out["detail"]
+
+
 def test_entity_references_checks_pattern_include_list(sh, nova_config, fake_hass, monkeypatch):
     monkeypatch.setattr(nova_config, "get", _cfg_get(nova_config, {
         "pattern_include_entities": ["light.gone"],

@@ -7632,6 +7632,59 @@ if (require.main === module) setTimeout(async () => {
     hass.callWS = realWS;
   }
 
+  // ── 9.13.0: the repairs watcher's box on Needs you, administrators only ──
+  {
+    const realWS = hass.callWS;
+    const repairCalls = [];
+    const rows = [
+      { domain: "spook", issue_id: "unknown_entity_x", hash: "h1", title: "Unknown entity in a script",
+        explanation: "A script points at light.old, renamed to light.new on 3 Dec.", offers: ["approve", "open"],
+        options: ["remove"], fixable: true },
+      { domain: "zha", issue_id: "old_firmware", hash: "h2", title: "Old radio firmware",
+        explanation: "The Zigbee radio runs old firmware.", offers: ["ignore", "open"], options: [], fixable: false }];
+    hass.callWS = async (m) => {
+      if (m.type && m.type.startsWith("nova/repairs_")) {
+        repairCalls.push(m);
+        return m.type === "nova/repairs_list" ? { repairs: rows } : { outcome: "fixed" };
+      }
+      return realWS(m);
+    };
+    const mount = async (admin) => {
+      const el = document.createElement("nova-panel");
+      el._presentFirstMs = 60000;
+      document.body.appendChild(el);
+      el.hass = { ...hass, user: { id: admin ? "u-admin" : "u-kid", is_admin: admin } };
+      await new Promise(r => setTimeout(r, 200));
+      el._goPlace("needs", { force: true });
+      await new Promise(r => setTimeout(r, 30));
+      return el;
+    };
+    try {
+      const A = await mount(true);
+      const box = A.shadowRoot.getElementById("needsRepairs");
+      const found = box?.querySelectorAll(".repair-row") || [];
+      checks.push([`repairs: an administrator sees the Repairs box with two rows (${found.length})`,
+        found.length === 2 && /renamed to light\.new/.test(box.textContent)]);
+      checks.push(["repairs: the fixable row has Remove, the other has Ignore, both link to Repairs",
+        !!box?.querySelector('[data-repair-approve="remove"]') && box.querySelectorAll("[data-repair-ignore]").length === 1
+        && box.querySelectorAll('a[href="/config/repairs"]').length === 2]);
+      checks.push(["repairs: the summary has a Repairs 2 chip",
+        Array.from(A.shadowRoot.querySelectorAll("#needsFilters [data-needs-filter]")).some(c => /Repairs 2/.test(c.textContent))]);
+      box?.querySelector('[data-repair-approve="remove"]')?.click();
+      await new Promise(r => setTimeout(r, 30));
+      checks.push(["repairs: Remove calls nova/repairs_approve with the option and hash",
+        repairCalls.some(c => c.type === "nova/repairs_approve" && c.issue_id === "unknown_entity_x"
+          && c.option === "remove" && c.hash === "h1")]);
+      A.remove();
+      repairCalls.length = 0;
+      const K = await mount(false);
+      checks.push(["repairs: a non-administrator has no Repairs box and never asks for the list",
+        !K.shadowRoot.getElementById("needsRepairs") && !repairCalls.length]);
+      K.remove();
+    } catch (err) { checks.push([`repairs: the checks ran to the end (${err.message})`, false]); }
+    hass.callWS = realWS;
+  }
+
   let ok = true;
   for (const [n, p] of checks) { console.log((p ? "  PASS  " : "  FAIL  ") + n); if (!p) ok = false; }
   console.log(ok ? "\nSMOKE TEST CLEAN" : "\nSMOKE TEST FAILED");

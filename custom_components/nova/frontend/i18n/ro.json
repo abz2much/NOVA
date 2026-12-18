@@ -1518,5 +1518,14 @@
   "Over the limit, cloud AI pauses until midnight and chat and voice use Nova's offline commands. Local models, camera checks and alerts are never counted or paused.": "Peste limită, AI-ul din cloud se oprește până la miezul nopții, iar chatul și vocea folosesc comenzile offline ale Nova. Modelele locale, verificările camerelor și alertele nu sunt niciodată numărate sau oprite.",
   "Used today: {used} of {limit} tokens.": "Folosit azi: {used} din {limit} tokenuri.",
   "Used today: {used} tokens.": "Folosit azi: {used} tokenuri.",
-  "tokens a day sent to cloud AI; 0 = no limit": "tokenuri pe zi trimise către AI în cloud; 0 = fără limită"
+  "tokens a day sent to cloud AI; 0 = no limit": "tokenuri pe zi trimise către AI în cloud; 0 = fără limită",
+  "Ignore": "Ignoră",
+  "Keep it": "Păstrează",
+  "Open Repairs": "Deschide reparațiile",
+  "Repairs": "Reparații",
+  "Repairs watcher": "Supraveghere reparații",
+  "Repairs {count}": "Reparații {count}",
+  "Run this fix? Home Assistant changes the item it names.": "Rulezi această remediere? Home Assistant modifică elementul pe care îl numește.",
+  "That repair was already handled.": "Această reparație a fost deja rezolvată.",
+  "administrators get new Home Assistant repairs explained, with Approve only for fixes on Nova's safe list": "administratorii primesc noile reparații Home Assistant explicate, cu Aprobă doar pentru remedierile din lista sigură a Nova"
 }
