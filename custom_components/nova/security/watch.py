@@ -9,6 +9,7 @@ tried again on the next run. Nothing here changes Home Assistant."""
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 from typing import Any, Callable, Optional
 
@@ -388,6 +389,21 @@ class SecurityWatch:
                                           for c in facts["router_clients"]], now)
             inv.prune_devices("router", now)
 
+    def _offline_since(self, seen: dict) -> dict:
+        """When each unavailable device first went, kept across restarts (a
+        restart resets Home Assistant's own last_changed). A device back
+        online is forgotten."""
+        inv = self.inventory
+        try:
+            stored = json.loads(inv.get_meta("offline_since") or "{}")
+        except ValueError:
+            stored = {}
+        kept = {eid: min(float(stored.get(eid, since)), float(since))
+                for eid, since in seen.items()}
+        if kept != stored:
+            inv.set_meta("offline_since", json.dumps(kept))
+        return kept
+
     async def run_once(self, settings: dict, now: float) -> Report:
         if not settings.get("security_watch_enabled", True):
             self.last_report = None
@@ -406,6 +422,9 @@ class SecurityWatch:
             facts.update(self._context(self.hass) or {})
         except Exception as exc:
             _LOGGER.debug("security watch: context not read: %s", exc)
+        if "security_unavailable" in facts:
+            facts["security_unavailable"] = await self._io(
+                self._offline_since, facts["security_unavailable"])
 
         sources = _sources(facts)
         new_sources = []

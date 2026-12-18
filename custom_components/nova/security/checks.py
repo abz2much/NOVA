@@ -3,6 +3,7 @@ needs; a home that cannot supply one is told the check did not run."""
 from __future__ import annotations
 
 import logging
+import time
 
 from .models import SEVERITY_RANK, Check, Ctx, Finding
 
@@ -205,15 +206,18 @@ def _updates(facts, ctx):
 
 
 def _offline(facts, ctx):
+    # The text names when it went, not for how long, so it reads the same on
+    # every run and "Snooze always" holds.
     limit = int(ctx.settings.get("security_offline_minutes", 30) or 30)
     return [Finding(
         "security_device_offline", eid, "high",
-        f"{eid} has been unavailable for {minutes} minutes",
+        f"{eid} is unavailable",
+        f"Offline since {time.strftime('%-d %b, %H:%M', time.localtime(since))}. "
         "A lock, alarm panel or camera that is offline cannot protect the home.",
         "Check its power and connection.",
         standing=False)
-        for eid, minutes in sorted(facts["security_unavailable"].items())
-        if int(minutes) >= limit]
+        for eid, since in sorted(facts["security_unavailable"].items())
+        if (ctx.now - float(since)) // 60 >= limit]
 
 
 # ── Phase 2: radios ─────────────────────────────────────────────────────────

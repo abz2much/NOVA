@@ -226,3 +226,33 @@ async def test_public_ip_change_is_remembered(router_setup):
     await watch.run_once(SETTINGS, T0 + 600)
     await watch.run_once(SETTINGS, T0 + 900)
     assert [("address changed" in r.message) for r in deliver.requests] == [False, True]
+
+
+async def test_offline_since_survives_a_restart(setup, load):
+    watch, facts, deliver = setup
+    facts["security_unavailable"] = {"lock.front_door": T0 - 3 * DAY}
+    await watch.run_once(SETTINGS, T0)
+    # Home Assistant restarted: its own last_changed now says "just now".
+    w = load("security.watch")
+    again = w.SecurityWatch(object(), watch.inventory, deliver=deliver,
+                            collectors=watch._collectors, run_in_executor=None,
+                            has_phone=lambda req: True)
+    again._context = watch._context
+    facts["security_unavailable"] = {"lock.front_door": T0 + 600}
+    report = await again.run_once(SETTINGS, T0 + 600)
+    (f,) = [x for x in report.findings if x.check == "security_device_offline"]
+    assert "Offline since" in f.detail
+    first = load("security.checks")._offline(
+        {"security_unavailable": {"lock.front_door": T0 - 3 * DAY}}, again.last_ctx)[0]
+    assert f.detail == first.detail
+
+
+async def test_offline_since_is_forgotten_when_the_device_is_back(setup):
+    watch, facts, deliver = setup
+    facts["security_unavailable"] = {"lock.front_door": T0 - 3 * DAY}
+    await watch.run_once(SETTINGS, T0)
+    facts["security_unavailable"] = {}
+    await watch.run_once(SETTINGS, T0 + 300)
+    facts["security_unavailable"] = {"lock.front_door": T0 + 600}
+    report = await watch.run_once(SETTINGS, T0 + 600)
+    assert not [x for x in report.findings if x.check == "security_device_offline"]

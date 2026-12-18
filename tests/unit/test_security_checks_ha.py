@@ -61,7 +61,7 @@ UNSAFE = [
     ("ip_ban_off", {"http": {"ip_ban_enabled": True, "threshold": -1}}, "low"),
     ("discovered_unconfigured_device", {"discovered_flows": [{"handler": "shelly", "source": "zeroconf", "title": "Shelly Plug"}]}, "low"),
     ("security_update_pending", {"updates": [dict(SAFE["updates"][0], on=True)]}, "medium"),
-    ("security_device_offline", {"security_unavailable": {"lock.front_door": 45}}, "high"),
+    ("security_device_offline", {"security_unavailable": {"lock.front_door": NOW - 45 * 60}}, "high"),
 ]
 
 
@@ -82,15 +82,24 @@ def test_ha_checks_quiet_on_safe_facts(m, ck):
 
 
 def test_offline_under_threshold_is_quiet(m, ck):
-    facts = dict(SAFE, security_unavailable={"lock.front_door": 29})
+    facts = dict(SAFE, security_unavailable={"lock.front_door": NOW - 29 * 60})
     found, _ = ck.run_checks(facts, _ctx(m), {"ha"})
     assert found == []
 
 
 def test_offline_is_an_event(m, ck):
-    facts = dict(SAFE, security_unavailable={"lock.front_door": 45})
+    facts = dict(SAFE, security_unavailable={"lock.front_door": NOW - 45 * 60})
     (f,) = ck.run_checks(facts, _ctx(m), {"ha"})[0]
     assert f.standing is False and f.key == "lock.front_door"
+
+
+def test_offline_finding_reads_the_same_on_every_run(m, ck, load):
+    facts = dict(SAFE, security_unavailable={"lock.front_door": NOW - 45 * 60})
+    (a,) = ck.run_checks(facts, _ctx(m), {"ha"})[0]
+    (b,) = ck.run_checks(facts, _ctx(m, now=NOW + 300), {"ha"})[0]
+    fp = load("security.watch").fingerprint
+    assert fp(a) == fp(b)                  # so "Snooze always" holds
+    assert "Offline since" in a.detail
 
 
 def test_running_addon_without_details_is_not_judged(m, ck):

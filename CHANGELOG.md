@@ -3,6 +3,10 @@
 ### Changed
 - **Error text sent to the AI no longer holds secrets or home addresses.** When a Home Assistant action fails, its error text goes to the AI so it can explain the problem. Passwords in addresses, tokens, webhook ids, IP addresses (also with a port), MAC addresses and local hostnames are now hidden first. The diagnostics download also hides bearer tokens and JWTs, and the security watch masks an IP address that has a port.
 
+### Fixed
+- **An offline lock, alarm or camera keeps its real offline time through a restart.** Home Assistant resets each device's "last changed" time when it restarts, so a lock offline for days read as offline since the restart, and with an offline limit above 30 minutes it was alerted again as new. Nova now remembers when each device went offline. The message says "Offline since 3 Dec, 14:20" instead of a minute count.
+- **"Snooze always" holds for an offline device.** The message included a minute count that changed on every check, which ended the snooze within five minutes and sent the alert again.
+
 ## [9.13.4] - 2026-12-18
 
 ### Fixed
