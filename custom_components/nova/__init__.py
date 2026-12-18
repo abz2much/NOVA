@@ -753,6 +753,25 @@ async def _repairs_tick(hass: HomeAssistant, entry: NovaConfigEntry,
         _LOGGER.warning("Nova repairs watcher error: %s", exc)
 
 
+async def _updates_tick(hass: HomeAssistant, entry: NovaConfigEntry,
+                        _now: Any) -> None:
+    """Update approvals (9.15.0): integration updates explained to
+    administrators, installed and restarted only on their taps. Off until
+    switched on in Setup."""
+    try:
+        import time
+        from . import nova_config
+        from .updates.watch import scheduled_run
+        rc = runtime_config_snapshot(entry)
+        cfg = await hass.async_add_executor_job(
+            nova_config.effective_config_with_runtime, entry, rc)
+        await scheduled_run(hass, current_runtime(entry), cfg, time.time())
+    except NovaRuntimeUnavailable as exc:
+        _LOGGER.debug("Nova update approvals skipped: %s", exc)
+    except Exception as exc:
+        _LOGGER.warning("Nova update approvals error: %s", exc)
+
+
 async def _hazard_tick(hass: HomeAssistant, _now: Any) -> None:
     """Nearby earthquakes, weather warnings and natural events (off unless
     enabled; each feed fails safe and never invents an event)."""
@@ -1003,6 +1022,9 @@ def _listen_phone_approvals(hass: HomeAssistant, resources: Any) -> None:
     # (9.13.0), likewise from setup on.
     from .repairs import renames, watch as repairs_watch
     resources.add_unsub(repairs_watch.async_listen(hass))
+    # Update approvals' buttons and update entity changes (9.15.0).
+    from .updates import watch as update_watch
+    resources.add_unsub(update_watch.async_listen(hass))
     resources.add_unsub(renames.async_listen(hass, renames.RenameStore()))
 
 
@@ -1205,6 +1227,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: NovaConfigEntry) -> bool
     # Checks each minute; the watcher itself waits out bursts and restarts.
     if sched.add("repairs", timedelta(minutes=1), partial(_repairs_tick, hass, entry)):
         _LOGGER.info("Nova: repairs watcher ready (checked every minute)")
+    if sched.add("updates", timedelta(minutes=1), partial(_updates_tick, hass, entry)):
+        _LOGGER.info("Nova: update approvals ready (checked every minute)")
     if sched.add("hazard", timedelta(minutes=10), partial(_hazard_tick, hass)):
         _LOGGER.info("Nova: multi-hazard monitor active (sweep every %s min)", 10)
     if sched.add("documents", timedelta(minutes=10), partial(_docs_tick, hass)):

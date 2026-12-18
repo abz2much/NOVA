@@ -14,7 +14,7 @@ import hashlib
 import logging
 import secrets
 from dataclasses import dataclass
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 from . import review
 from ..persistence.files import OK, read_json, write_json_atomic
@@ -529,3 +529,48 @@ def ensure_watch(hass, runtime) -> Optional[UpdateWatch]:
         runtime.update_watch = UpdateWatch(hass)
         runtime.update_watch.started(time.time())
     return runtime.update_watch
+
+
+def async_listen(hass, runtime_of=None) -> Callable:
+    """Phone taps and update entity changes, from setup on. Returns the
+    unsubscribe. ``runtime_of`` is for tests."""
+    import time
+    try:
+        from homeassistant.core import callback
+    except ImportError:          # tests without Home Assistant
+        def callback(fn):
+            return fn
+    runtime_of = runtime_of or _runtime
+
+    @callback
+    def _on_action(event) -> None:
+        action = event.data.get("action")
+        if not isinstance(action, str) or not action.startswith(PREFIX):
+            return
+        watch = ensure_watch(hass, runtime_of(hass))
+        if watch is not None:
+            user_id = getattr(getattr(event, "context", None), "user_id", None)
+            hass.async_create_task(watch.handle_action(action, user_id, time.time()))
+
+    @callback
+    def _on_change(event) -> None:
+        if not str(event.data.get("entity_id", "")).startswith("update."):
+            return
+        watch = ensure_watch(hass, runtime_of(hass))
+        if watch is not None:
+            watch.note_change(time.time())
+
+    unsubs = [hass.bus.async_listen("mobile_app_notification_action", _on_action),
+              hass.bus.async_listen("state_changed", _on_change)]
+
+    def _unsub() -> None:
+        for unsub in unsubs:
+            unsub()
+    return _unsub
+
+
+async def scheduled_run(hass, runtime, settings: dict, now: float) -> Optional[list]:
+    watch = ensure_watch(hass, runtime)
+    if watch is None:
+        return None
+    return await watch.run_once(settings, now)
