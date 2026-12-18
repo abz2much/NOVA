@@ -385,8 +385,8 @@ async def run_setup_health(hass) -> dict:
 
     for fn, needs_executor in (
         (_check_entity_references, True),  # reads the renames file
-        (_check_room_speakers, False),
-        (_check_camera_overrides, False),
+        (_check_room_speakers, True),      # reads the renames file
+        (_check_camera_overrides, True),   # reads the renames file
         (_check_notify_service, False),
         (_check_assist_pipeline, False),
         (_check_person_entities, False),

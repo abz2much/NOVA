@@ -1,6 +1,6 @@
 /*
  * Nova Command Center Panel.
- * v9.13.3
+ * v9.13.4
  *
  * Started life as "Command Center" — a genuinely separate implementation
  * from the original Classic UI, built with full creative freedom over
@@ -66,6 +66,7 @@ class NovaPanel extends HTMLElement {
       this._render();
       this._startIntervals();
       this._loadUiStrings();
+      this._fetchRepairs();   // the Needs you badge counts repairs from the start (9.13.4)
     }
   }
   get hass() { return this._hass; }
@@ -81,7 +82,7 @@ class NovaPanel extends HTMLElement {
   connectedCallback() {
     if (!window.__novaBannerLogged) {
       window.__novaBannerLogged = true;
-      console.log("%c Nova Panel %c v9.13.3 ",
+      console.log("%c Nova Panel %c v9.13.4 ",
         "color: #f4b860; background: #1e0d06; padding: 2px 6px;",   // colour-ok: the browser console banner, not the panel
         "color: #e2542f; background: #050403; padding: 2px 6px;");   // colour-ok: the browser console banner, not the panel
     }

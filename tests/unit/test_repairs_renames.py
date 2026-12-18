@@ -25,6 +25,13 @@ def test_lookup_follows_chain(store):
     assert store.lookup("sensor.zzz", T0) is None
 
 
+def test_renamed_back_is_not_called_renamed(store):
+    store.record("sensor.a", "sensor.b", T0)
+    store.record("sensor.b", "sensor.a", T0 + DAY)
+    assert store.lookup("sensor.a", T0 + 2 * DAY) is None
+    assert store.lookup("sensor.b", T0 + 2 * DAY) == ("sensor.a", T0 + DAY)
+
+
 def test_entry_older_than_90_days_is_dropped(r, tmp_path):
     first = r.RenameStore(tmp_path / "renames.json")
     first.record("sensor.a", "sensor.b", T0)

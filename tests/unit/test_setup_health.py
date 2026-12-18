@@ -561,3 +561,30 @@ def test_missing_camera_override_names_its_rename(sh, nova_config, fake_hass, mo
     }))
     out = sh._check_camera_overrides(fake_hass)
     assert "camera.gone, renamed to camera.new on " in out["detail"]
+
+
+async def test_checks_that_read_the_renames_file_run_off_the_event_loop(sh, fake_hass, monkeypatch):
+    async def _no_services(hass):
+        return {"services": []}
+    cleanup = _install_fake_diagnostics(_no_services)
+    on_executor = []
+
+    async def _executor(fn, *args):
+        on_executor.append(fn.__name__)
+        return fn(*args)
+    monkeypatch.setattr(fake_hass, "async_add_executor_job", _executor, raising=False)
+    try:
+        for name in ("_check_entity_references", "_check_room_speakers", "_check_camera_overrides",
+                     "_check_notify_service", "_check_assist_pipeline", "_check_person_entities",
+                     "_check_required_integrations", "_check_persistence"):
+            def _stub(hass, _n=name):
+                return {"name": _n, "key": _n, "status": "off", "detail": ""}
+            _stub.__name__ = name
+            monkeypatch.setattr(sh, name, _stub)
+        monkeypatch.setattr(sh, "_check_ai_roles", lambda hass, entry=None: {
+            "name": "ai", "key": "ai_roles", "status": "off", "detail": ""})
+        await sh.run_setup_health(fake_hass)
+        assert {"_check_entity_references", "_check_room_speakers",
+                "_check_camera_overrides"} <= set(on_executor)
+    finally:
+        cleanup()

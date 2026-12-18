@@ -36,6 +36,7 @@ class RenameStore:
     def record(self, old: str, new: str, now: float) -> None:
         data = {k: v for k, v in self._read().items()
                 if now - float(v.get("at", 0)) <= MAX_AGE}
+        data.pop(new, None)   # renamed back: the old entry no longer holds
         data[old] = {"new": new, "at": now}
         try:
             write_json_atomic(self.path, data)
