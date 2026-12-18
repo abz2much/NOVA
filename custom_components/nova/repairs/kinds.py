@@ -20,7 +20,28 @@ class AllowEntry:
 
 
 # Keyed "domain|translation_key". Each entry joins only with the owner's yes.
-ALLOW_LIST: dict[str, AllowEntry] = {}
+# 9.13.0 (owner approved): Spook's tidy-up and reference fixes, checked
+# against Spook v6.0.0 repairs.py:3922-3953. Each one looks again before it
+# removes anything. Not listed: fixes that delete a helper, a blueprint,
+# integration code or statistics, and icon files (no Remove to approve).
+_SPOOK = "custom_components.spook.repairs"
+ALLOW_LIST: dict[str, AllowEntry] = {
+    f"spook|{key}": AllowEntry(_SPOOK, cls, ("remove", "ignore"))
+    for key, cls in (
+        ("empty_areas", "EmptyAreaFixFlow"),
+        ("empty_floors", "EmptyFloorFixFlow"),
+        ("unused_labels", "UnusedLabelFixFlow"),
+        ("lovelace_duplicate_resources", "DuplicateResourceFixFlow"),
+        ("person_unknown_device_trackers", "PersonUnknownDeviceTrackerFixFlow"),
+        ("group_unknown_members", "GroupUnknownMembersFixFlow"),
+        ("min_max_unknown_sources", "MinMaxUnknownSourcesFixFlow"),
+        ("unknown_area_sensors_temperature", "AreaUnknownSensorsFixFlow"),
+        ("unknown_area_sensors_humidity", "AreaUnknownSensorsFixFlow"),
+        ("unknown_area_sensors_both", "AreaUnknownSensorsFixFlow"),
+        ("energy_unknown_references", "EnergyUnknownReferencesFixFlow"),
+        ("energy_unknown_solar_forecasts", "EnergyUnknownSolarForecastsFixFlow"),
+    )
+}
 
 NEVER: frozenset[tuple[str, str]] = frozenset({("spook", "restart_required")})
 _NEVER_CLASSES = frozenset({"ConfirmRepairFlow", "RestartRequiredFixFlow"})
