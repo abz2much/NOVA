@@ -1,3 +1,10 @@
+## [9.13.4] - 2026-12-18
+
+### Fixed
+- **Setup Doctor no longer reads a file on Home Assistant's main loop.** The room speaker and camera override checks look up renames in a file, so they now run in the background, like the entity check.
+- **The Needs you badge counts repairs from the start.** Before, waiting repairs were left out of the badge until you opened Needs you.
+- **An entity renamed back is no longer called renamed.** Renaming A to B and then back to A made repair details say A was "renamed to B".
+
 ## [9.13.3] - 2026-12-18
 
 ### Fixed

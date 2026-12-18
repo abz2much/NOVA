@@ -7649,17 +7649,26 @@ if (require.main === module) setTimeout(async () => {
       }
       return realWS(m);
     };
-    const mount = async (admin) => {
+    const mount = async (admin, stayHome) => {
       const el = document.createElement("nova-panel");
       el._presentFirstMs = 60000;
       document.body.appendChild(el);
       el.hass = { ...hass, user: { id: admin ? "u-admin" : "u-kid", is_admin: admin } };
       await new Promise(r => setTimeout(r, 200));
+      if (stayHome) return el;
       el._goPlace("needs", { force: true });
       await new Promise(r => setTimeout(r, 30));
       return el;
     };
     try {
+      // 9.13.4: the Needs you badge counts repairs before Needs you is opened.
+      const H = await mount(true, true);
+      const homeBadge = H.shadowRoot.querySelector('.nav-tab[data-tab="needs"] .nav-badge');
+      checks.push(["repairs: on Home the Needs you badge already counts the repairs",
+        repairCalls.some(c => c.type === "nova/repairs_list") && H._needsCounts().repairs === 2
+        && !!homeBadge && homeBadge.textContent.includes(String(H._needsCounts().all))]);
+      H.remove();
+      repairCalls.length = 0;
       const A = await mount(true);
       const box = A.shadowRoot.getElementById("needsRepairs");
       const found = box?.querySelectorAll(".repair-row") || [];
