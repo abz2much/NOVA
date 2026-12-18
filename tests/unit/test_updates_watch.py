@@ -450,7 +450,7 @@ async def test_restart_now_from_an_admin_restarts_as_that_admin(setup, w):
     call = setup.services.calls[-1]
     assert (call.domain, call.service, call.blocking, call.context.user_id) == (
         "homeassistant", "restart", True, ADMIN)
-    assert setup.sent[-1]["message"] == "Restarting Home Assistant."
+    assert setup.sent[-1]["message"] == "Restarting Home Assistant if its configuration check passes."
 
 
 async def test_restart_now_from_a_non_admin_does_nothing(setup, w):
@@ -525,3 +525,68 @@ async def test_the_panel_list_reads_the_waiting_restart_after_a_reload(setup, w)
     await installed_needing_restart(setup, w)
     setup.watch._installed = {}
     assert await setup.watch.panel() == {"updates": [], "restart": ["Demo Lights"]}
+
+
+# ── final review fixes ─────────────────────────────────────────────────────
+async def test_a_version_that_changes_during_the_batch_is_skipped(setup, w):
+    await told(setup, w, cand(w, "a"), cand(w, "b"))
+    real = setup.services.async_call
+
+    async def store_refreshes(domain, service, data, blocking=False, context=None):
+        await real(domain, service, data, blocking, context)
+        if data.get("entity_id") == "update.demo_a":     # b gets a newer version meanwhile
+            setup.current["update.demo_b"] = state("update.demo_b", latest="1.2.0")
+    setup.services.async_call = store_refreshes
+    await setup.watch.handle_action(button(setup, "Install now"), ADMIN, READY + 10)
+    assert [c.data["entity_id"] for c in setup.services.calls] == ["update.demo_a"]
+    assert setup.sent[-1]["message"] == "Installed: Demo A. Changed, see Needs you: Demo B."
+
+
+async def test_the_shown_version_is_asked_for_when_the_store_allows_it(setup, w):
+    await told(setup, w, cand(w, "a"))
+    setup.current["update.demo_a"].attributes["supported_features"] = 23
+    await setup.watch.handle_action(button(setup, "Install now"), ADMIN, READY + 10)
+    assert setup.services.calls[0].data == {"entity_id": "update.demo_a", "version": "1.1.0"}
+
+
+async def test_without_specific_versions_no_version_is_sent(setup, w):
+    await told(setup, w, cand(w, "a"))
+    setup.current["update.demo_a"].attributes["supported_features"] = 1
+    await setup.watch.handle_action(button(setup, "Install now"), ADMIN, READY + 10)
+    assert setup.services.calls[0].data == {"entity_id": "update.demo_a"}
+
+
+async def test_no_message_claims_a_restart_that_was_refused(setup, w):
+    await installed_needing_restart(setup, w)
+    before = len(setup.sent)
+    setup.services.restart_error = RuntimeError("Config invalid")
+    await setup.watch.handle_action(button(setup, "Restart now"), ADMIN, READY + 20)
+    said = [p["message"] for p in setup.sent[before:]]
+    assert said[0] == "Restarting Home Assistant if its configuration check passes."
+    assert "Restarting Home Assistant." not in said
+    assert said[-1].startswith("Home Assistant did not restart: ")
+
+
+async def test_the_repairs_watcher_sees_each_restart_repair_as_soon_as_it_is_made(setup, w):
+    setup.restart_for.add("4242")
+    await told(setup, w, cand(w, "a", uid="4242"), cand(w, "b"))
+    seen = []
+    real = setup.services.async_call
+
+    async def watch_between(domain, service, data, blocking=False, context=None):
+        if data.get("entity_id") == "update.demo_b":     # a repairs run during the second install
+            seen.append(setup.watch.installed_keys())
+        await real(domain, service, data, blocking, context)
+    setup.services.async_call = watch_between
+    await setup.watch.handle_action(button(setup, "Install now"), ADMIN, READY + 10)
+    assert seen == [{"marketplace|restart_required_4242_tags/v1.1.0"}]
+
+
+async def test_the_repair_its_own_install_made_is_recorded_not_an_older_one(setup, w):
+    import json
+    setup.issues.add("marketplace", "restart_required_4242_tags/v1.0.0")   # an earlier hand install
+    setup.restart_for.add("4242")
+    await told(setup, w, cand(w, "lights", uid="4242"))
+    await setup.watch.handle_action(button(setup, "Install now"), ADMIN, READY + 10)
+    installed = json.loads(setup.watch._path().read_text())["installed"]
+    assert list(installed) == ["marketplace|restart_required_4242_tags/v1.1.0"]

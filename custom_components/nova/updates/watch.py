@@ -30,6 +30,7 @@ RETRY_WAIT = 3600.0
 KEEP = 90 * 86400.0
 SUMMARY_NAMES = 5
 PLATFORMS = ("marketplace", "hacs")
+_SPECIFIC_VERSION = 2   # UpdateEntityFeature.SPECIFIC_VERSION on every supported core
 NEEDS_YOU_URI = "/nova/needs-you"
 STALE = "Those updates were already handled."
 NO_RESTART = "Nothing waits for a restart."
@@ -346,25 +347,37 @@ class UpdateWatch:
         return bool(st is not None and st.state == "on"
                     and str(st.attributes.get("latest_version") or "") == row["latest"])
 
-    def _restart_issue(self, row: dict) -> Optional[str]:
-        """The store's restart repair for this repository, if one is open."""
+    def _restart_issues(self, row: dict) -> list[str]:
+        """The store's open restart repairs for this repository."""
         uid = row.get("unique_id")
         if not uid:
-            return None
+            return []
         prefix = f"restart_required_{uid}_"
-        for issue in list(self._reg().issues.values()):
-            if (issue.domain in PLATFORMS and issue.issue_id.startswith(prefix)
-                    and getattr(issue, "active", True)):
-                return f"{issue.domain}|{issue.issue_id}"
-        return None
+        return [f"{i.domain}|{i.issue_id}" for i in list(self._reg().issues.values())
+                if i.domain in PLATFORMS and i.issue_id.startswith(prefix)
+                and getattr(i, "active", True)]
+
+    def _restart_issue(self, row: dict, before: list[str]) -> Optional[str]:
+        """The restart repair this install made: a new one first, else one
+        naming the version (live: restart_required_{id}_tags/v{version}).
+        An older repair from a hand install is left to the repairs watcher."""
+        found = self._restart_issues(row)
+        new = [k for k in found if k not in before]
+        named = [k for k in found if k.endswith(row["latest"])]
+        pick = new or named
+        return pick[0] if pick else None
 
     async def _install_one(self, row: dict, user_id: Optional[str]) -> bool:
         try:
             from homeassistant.core import Context
         except ImportError:      # tests without Home Assistant
             from types import SimpleNamespace as Context
+        data = {"entity_id": row["entity_id"]}
+        st = self._state_of(row["entity_id"])
+        if st is not None and int(st.attributes.get("supported_features") or 0) & _SPECIFIC_VERSION:
+            data["version"] = row["latest"]      # the version shown, never a newer one
         try:
-            await self._svc().async_call("update", "install", {"entity_id": row["entity_id"]},
+            await self._svc().async_call("update", "install", data,
                                          blocking=True, context=Context(user_id=user_id))
         except Exception as exc:
             _LOGGER.warning("updates: an install failed: %s", type(exc).__name__)
@@ -376,21 +389,29 @@ class UpdateWatch:
         rows = []
         for key in keys:
             row = state["waiting"].get(key)
-            if row is None or not self._still_offered(row):
-                done["changed"].append(row["name"] if row else key.split("|")[0])
-                state["waiting"].pop(key, None)
+            if row is None:
+                done["changed"].append(key.split("|")[0])
                 continue
             rows.append(row)
         # Nova's own last: its files change on disk as it installs.
         repo = await self._repo()
         rows.sort(key=lambda r: self._is_nova(r, repo))
         for row in rows:
+            # Each install can take a while: the store may offer a newer
+            # version by the time this one's turn comes.
+            if not self._still_offered(row):
+                done["changed"].append(row["name"])
+                state["waiting"].pop(row["key"], None)
+                continue
+            before = self._restart_issues(row)
             if await self._install_one(row, user_id):
                 done["installed"].append(row["name"])
                 state["waiting"].pop(row["key"], None)
-                issue = self._restart_issue(row)
+                issue = self._restart_issue(row, before)
                 if issue:
                     state["installed"][issue] = {"name": row["name"], "at": now}
+                    # Saved at once: the repairs watcher may look before the batch ends.
+                    await self._io(self._write_state, state)
             else:
                 done["failed"].append(row["name"])
         self.rows = list(state["waiting"].values())
@@ -504,7 +525,9 @@ class UpdateWatch:
                 await self._ask_restart(state, now)
                 await self._io(self._write_state, state)
         if text is None:     # Restart now: the reply goes before Home Assistant stops
-            outcome = await self.restart(user_id, announce=lambda: say("Restarting Home Assistant."))
+            # Home Assistant checks its configuration and may still refuse.
+            outcome = await self.restart(
+                user_id, announce=lambda: say("Restarting Home Assistant if its configuration check passes."))
             if outcome == "stale":
                 await say(NO_RESTART)
             elif outcome.startswith("failed: "):
