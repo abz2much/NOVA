@@ -418,3 +418,104 @@ async def test_later_leaves_the_updates_waiting_and_never_asks_again(setup, w):
     rows = await setup.watch.run_once(ON, READY + 200)
     assert [r["entity_id"] for r in rows] == ["update.demo_lights"]
     assert len(setup.deliver.requests) == 1
+
+
+# ── the restart question ───────────────────────────────────────────────────
+async def installed_needing_restart(s, w):
+    s.restart_for.add("4242")
+    await told(s, w, cand(w, "lights", uid="4242"))
+    await s.watch.handle_action(button(s, "Install now"), ADMIN, READY + 10)
+
+
+async def test_an_install_that_needs_a_restart_sends_one_restart_question(setup, w):
+    await installed_needing_restart(setup, w)
+    p = setup.sent[-1]
+    assert p["message"] == "Restart Home Assistant to finish Demo Lights?"
+    assert [a["title"] for a in actions(p)] == ["Restart now", "Later", "Open Needs you"]
+    assert actions(p)[0]["action"].startswith("NOVA_UPDATE_RESTART_tok00001_")
+    assert actions(p)[1]["action"].startswith("NOVA_UPDATE_WAIT_tok00001_")
+    assert setup.sent[-2]["message"] == "Installed: Demo Lights."
+    assert not any(c.domain == "homeassistant" for c in setup.services.calls)
+
+
+async def test_an_install_with_no_restart_repair_sends_no_restart_question(setup, w):
+    await told(setup, w, cand(w, "lights"))
+    await setup.watch.handle_action(button(setup, "Install now"), ADMIN, READY + 10)
+    assert setup.sent[-1]["message"] == "Installed: Demo Lights."
+
+
+async def test_restart_now_from_an_admin_restarts_as_that_admin(setup, w):
+    await installed_needing_restart(setup, w)
+    assert await setup.watch.handle_action(button(setup, "Restart now"), ADMIN, READY + 20)
+    call = setup.services.calls[-1]
+    assert (call.domain, call.service, call.blocking, call.context.user_id) == (
+        "homeassistant", "restart", True, ADMIN)
+    assert setup.sent[-1]["message"] == "Restarting Home Assistant."
+
+
+async def test_restart_now_from_a_non_admin_does_nothing(setup, w):
+    await installed_needing_restart(setup, w)
+    assert not await setup.watch.handle_action(button(setup, "Restart now"), KID, READY + 20)
+    assert not any(c.domain == "homeassistant" for c in setup.services.calls)
+
+
+async def test_a_refused_restart_says_why_and_does_not_claim_it_restarted(setup, w):
+    await installed_needing_restart(setup, w)
+    setup.services.restart_error = RuntimeError("Config invalid: bad.yaml line 3\nmore detail")
+    await setup.watch.handle_action(button(setup, "Restart now"), ADMIN, READY + 20)
+    # Not a Home Assistant error here (no HA in unit tests): its text stays in the
+    # log. Home Assistant's own refusal text is checked in the integration test.
+    assert setup.sent[-1]["message"] == \
+        "Home Assistant did not restart: RuntimeError (details are in the Home Assistant log)"
+    assert setup.watch.pending_restart() == ["Demo Lights"]
+
+
+async def test_restart_now_after_the_restart_already_happened_is_stale(setup, w):
+    await installed_needing_restart(setup, w)
+    setup.issues.issues.clear()                     # the restart cleared the repair
+    action = button(setup, "Restart now")
+    await setup.watch.handle_action(action, ADMIN, READY + 20)
+    assert not any(c.domain == "homeassistant" for c in setup.services.calls)
+    assert setup.sent[-1]["message"] == "Nothing waits for a restart."
+
+
+async def test_later_on_the_restart_never_asks_again(setup, w):
+    await installed_needing_restart(setup, w)
+    asked = len(setup.sent)
+    await setup.watch.handle_action(button(setup, "Later"), ADMIN, READY + 20)
+    assert setup.sent[-1]["message"] == "The restart waits in Needs you."
+    setup.watch.note_change(READY + 100)
+    await setup.watch.run_once(ON, READY + 200)
+    assert len(setup.sent) == asked + 1
+    assert setup.watch.pending_restart() == ["Demo Lights"]
+
+
+async def test_a_restart_repair_from_a_hand_install_never_raises_the_question(setup, w):
+    setup.issues.add("marketplace", "restart_required_77_tags/v3.0.0")   # installed by hand
+    await told(setup, w, cand(w, "lights"))
+    await setup.watch.handle_action(button(setup, "Install now"), ADMIN, READY + 10)
+    assert setup.sent[-1]["message"] == "Installed: Demo Lights."
+    assert setup.watch.pending_restart() == []
+
+
+async def test_restart_from_the_panel(setup, w):
+    await installed_needing_restart(setup, w)
+    assert await setup.watch.restart(KID) == "refused"
+    assert await setup.watch.restart(ADMIN) == "restarting"
+    setup.issues.issues.clear()
+    assert await setup.watch.restart(ADMIN) == "stale"
+
+
+async def test_a_gone_restart_repair_is_forgotten(setup, w):
+    import json
+    await installed_needing_restart(setup, w)
+    setup.issues.issues.clear()
+    setup.watch.note_change(READY + 100)
+    await setup.watch.run_once(ON, READY + 200)
+    assert json.loads(setup.watch._path().read_text())["installed"] == {}
+
+
+async def test_restart_after_a_nova_reload_still_finds_the_waiting_restart(setup, w):
+    await installed_needing_restart(setup, w)
+    setup.watch._installed = {}                     # a fresh watcher after a reload
+    assert await setup.watch.restart(ADMIN) == "restarting"

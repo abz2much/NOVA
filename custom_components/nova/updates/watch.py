@@ -32,6 +32,7 @@ SUMMARY_NAMES = 5
 PLATFORMS = ("marketplace", "hacs")
 NEEDS_YOU_URI = "/nova/needs-you"
 STALE = "Those updates were already handled."
+NO_RESTART = "Nothing waits for a restart."
 
 
 @dataclass(frozen=True)
@@ -123,6 +124,7 @@ class UpdateWatch:
         # Runs and taps read and write one state file: one at a time.
         self._lock = asyncio.Lock()
         self.rows: list[dict] = []
+        self._installed: dict = {}    # restart repairs Nova's installs caused
 
     # ── parts ──────────────────────────────────────────────────────────
     async def _io(self, fn, *args):
@@ -257,6 +259,10 @@ class UpdateWatch:
             waiting[c.key] = row
         state["waiting"] = waiting
         self.rows = list(waiting.values())
+        # A restart repair Nova caused is kept until it is gone, at most 90 days.
+        state["installed"] = {k: v for k, v in state["installed"].items()
+                              if self._open(k) and now - float(v.get("at", 0)) <= KEEP}
+        self._installed = state["installed"]
         # A still-offered update stays told; a gone one is forgotten 90 days on.
         state["told"] = {k: (now if k in waiting else t) for k, t in state["told"].items()
                          if k in waiting or now - t <= KEEP}
@@ -375,8 +381,53 @@ class UpdateWatch:
             else:
                 done["failed"].append(row["name"])
         self.rows = list(state["waiting"].values())
+        self._installed = state["installed"]
         self._note(f"{len(done['installed'])} update(s) installed, {len(done['failed'])} failed")
         return done
+
+    def _open(self, key: str) -> bool:
+        domain, _, issue_id = key.partition("|")
+        issue = self._reg().async_get_issue(domain, issue_id)
+        return bool(issue is not None and getattr(issue, "active", True))
+
+    def pending_restart(self) -> list[str]:
+        """Names of the updates Nova installed that wait for a restart."""
+        return [v["name"] for k, v in self._installed.items() if self._open(k)]
+
+    async def _ask_restart(self, state: dict, now: float) -> None:
+        names = self.pending_restart()
+        if not names:
+            return
+        acts = self._buttons(state, "restart", [], now, ("RESTART", "Restart now"), ("WAIT", "Later"))
+        await self._push({"title": TITLE, "data": {"actions": acts},
+                          "message": f"Restart Home Assistant to finish {', '.join(names)}?"},
+                         f"restart:{int(now)}", "Restart needed after updates")
+
+    async def restart(self, user_id: Optional[str], announce=None) -> str:
+        """Restart Home Assistant as this administrator, only while an
+        install Nova ran waits for it. Home Assistant checks the
+        configuration first and refuses when it is broken."""
+        if not await self._admin(user_id):
+            return "refused"
+        async with self._lock:
+            self._installed = (await self._io(self._read_state))["installed"]
+        if not self.pending_restart():
+            return "stale"
+        try:
+            from homeassistant.core import Context
+        except ImportError:      # tests without Home Assistant
+            from types import SimpleNamespace as Context
+        if announce is not None:
+            await announce()
+        try:
+            await self._svc().async_call("homeassistant", "restart", {}, blocking=True,
+                                         context=Context(user_id=user_id))
+        except Exception as exc:
+            from ..safe_errors import safe_error_message
+            line = safe_error_message(exc, where="update approvals restart", log=True,
+                                      keep_ha_text=True)
+            return "failed: " + (line.splitlines() or [""])[0][:150]
+        return "restarting"
 
     @staticmethod
     def _install_text(done: dict) -> str:
@@ -394,6 +445,8 @@ class UpdateWatch:
         async with self._lock:
             state = await self._io(self._read_state)
             done = await self._install(keys, user_id, state, now)
+            if done["installed"]:
+                await self._ask_restart(state, now)
             await self._io(self._write_state, state)
         return done
 
@@ -402,20 +455,37 @@ class UpdateWatch:
             return False
         kind, _, rest = action[len(PREFIX):].partition("_")
         token, _, ref = rest.partition("_")
-        if kind not in ("INSTALL", "LATER") or token != self.token():
+        if kind not in ("INSTALL", "LATER", "RESTART", "WAIT") or token != self.token():
             return False
         if not await self._admin(user_id):
             return False
+        say = (lambda text: self._send({"title": TITLE, "message": text}))
         async with self._lock:
             state = await self._io(self._read_state)
+            self._installed = state["installed"]
             sent = state["refs"].pop(ref, None)
+            done = None
             if not sent or now - float(sent.get("sent", 0)) > BUTTON_TTL:
                 text = STALE
             elif kind == "LATER":
                 text = "Left in Needs you."
+            elif kind == "WAIT":
+                text = "The restart waits in Needs you."
+            elif kind == "INSTALL":
+                done = await self._install(list(sent.get("keys") or []), user_id, state, now)
+                text = self._install_text(done)
             else:
-                text = self._install_text(
-                    await self._install(list(sent.get("keys") or []), user_id, state, now))
+                text = None
             await self._io(self._write_state, state)
-        await self._send({"title": TITLE, "message": text})
+            if text is not None:
+                await say(text)
+            if done and done["installed"]:
+                await self._ask_restart(state, now)
+                await self._io(self._write_state, state)
+        if text is None:     # Restart now: the reply goes before Home Assistant stops
+            outcome = await self.restart(user_id, announce=lambda: say("Restarting Home Assistant."))
+            if outcome == "stale":
+                await say(NO_RESTART)
+            elif outcome.startswith("failed: "):
+                await say(f"Home Assistant did not restart: {outcome[len('failed: '):]}")
         return True
