@@ -100,7 +100,8 @@ async def _ask_n8n_specialist(hass: HomeAssistant, path: str, message: str,
     except TimeoutError:
         return json.dumps({"error": f"{path} timed out after {timeout}s — no reply"})
     except Exception as exc:
-        return json.dumps({"error": f"{path} unreachable: {exc}"})
+        from ...safe_errors import tool_error_text
+        return json.dumps({"error": f"{path} unreachable: " + tool_error_text(exc, path)})
 
     # Different specialists' last node shapes differ (SSH stdout vs. agent
     # output) — take whichever text field is present, never invent one.

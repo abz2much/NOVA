@@ -339,3 +339,30 @@ async def test_long_open_repair_that_comes_back_is_not_sent_again(setup):
     setup.watch.note_change(later + 2 * 86400 - 100)
     await setup.watch.run_once(ON, later + 2 * 86400)      # back again
     assert len(setup.deliver.requests) == 2
+
+
+async def test_a_run_waiting_on_research_is_not_overlapped(setup):
+    import asyncio
+    release = asyncio.Event()
+
+    async def slow_research(hass, title_tpl, desc_tpl):
+        await release.wait()
+        return "{name} uses an option that was removed."
+
+    async def executor(fn, *args):                   # file work yields, as in HA
+        await asyncio.sleep(0)
+        return fn(*args)
+
+    setup.watch._research = slow_research
+    setup.watch._io = executor
+    setup.registry.issues = Registry(issue()).issues
+    first = asyncio.ensure_future(setup.watch.run_once(ON, READY))
+    for _ in range(5):
+        await asyncio.sleep(0)
+    setup.watch.note_change(READY)                   # another repair change arrives
+    second = asyncio.ensure_future(setup.watch.run_once(ON, READY + 61))  # next tick
+    for _ in range(5):
+        await asyncio.sleep(0)
+    release.set()
+    await asyncio.wait_for(asyncio.gather(first, second), 5)
+    assert len(setup.deliver.requests) == 1

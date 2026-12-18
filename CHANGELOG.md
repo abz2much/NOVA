@@ -1,3 +1,20 @@
+## [9.14.0] - 2026-12-18
+
+### Added
+- **Ask why an automation didn't run.** With Home Assistant 2026.12 or newer, administrators chatting with Nova get Home Assistant's own trace tools, which read an automation's or script's last runs. They only read. Passwords, tokens and home addresses are hidden from what they return, and the AI reads it as quoted data, not instructions. Other people and voice requests not linked to an administrator do not get them.
+
+### Changed
+- **Error text sent to the AI no longer holds secrets or home addresses.** When an action fails, its error text goes to the AI so it can explain the problem. Passwords in addresses, basic and bearer credentials, tokens, webhook ids, IP addresses (also with a port), MAC addresses and local hostnames are now hidden first. Entity ids such as zone.home and version numbers stay. Nova's own device control, weather, memory and specialist tools now send the same safe text instead of the raw error. The diagnostics download also hides bearer and basic credentials and JWTs, and the security watch masks an IP address that has a port.
+
+### Fixed
+- **Home Assistant's own tools reach the AI with their inputs again.** Home Assistant no longer ships the library Nova used to describe tool inputs, so on every supported version tools such as turn on and turn off reached the AI with no inputs listed. Nova now uses the same converter as Home Assistant's own AI integrations.
+- **Home Assistant tool results reach the AI as data.** They were sent as Python text, and a tool that reported a failure was logged as a success.
+- **Repair rename hints are kept when a device renames many entities at once.** Saves made at the same moment overwrote each other.
+- **A new repair is sent once.** A run still waiting on its explanation could overlap the next minute's run, and both sent the same repair.
+- **Rename hint dates use Home Assistant's time zone**, not the system's.
+- **An offline lock, alarm or camera keeps its real offline time through a restart.** Home Assistant resets each device's "last changed" time when it restarts, so a lock offline for days read as offline since the restart, and with an offline limit above 30 minutes it was alerted again as new. Nova now remembers when each device went offline. The message says "Offline since 3 Dec, 14:20", in Home Assistant's time zone, instead of a minute count.
+- **"Snooze always" holds for an offline device.** The message included a minute count that changed on every check, which ended the snooze within five minutes and sent the alert again.
+
 ## [9.13.4] - 2026-12-18
 
 ### Fixed

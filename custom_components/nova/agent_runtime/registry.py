@@ -231,7 +231,10 @@ TOOL_REGISTRY: dict = {
 
 def trust_of(tool_name: str) -> Trust:
     """A Nova tool's result trust; anything else (Home Assistant's own LLM API
-    tools) returns household data."""
+    tools) returns household data. A trace quotes what triggered an automation
+    (webhook bodies, event data), so it is fenced as quoted data."""
+    if tool_name.startswith("trace__"):
+        return Trust.UNTRUSTED_EXTERNAL
     row = TOOL_REGISTRY.get(tool_name)
     return row.trust if row is not None else Trust.HOUSEHOLD_DATA
 

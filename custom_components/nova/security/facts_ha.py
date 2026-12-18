@@ -334,8 +334,8 @@ def _read_unavailable(hass) -> dict:
     for state in hass.states.async_all(list(SECURITY_DOMAINS)):
         if state.state != "unavailable":
             continue
-        since = _epoch(state.last_changed)
-        out[state.entity_id] = int(max(0.0, now - since) // 60) if since is not None else 0
+        since = _epoch(state.last_changed)       # when it went unavailable
+        out[state.entity_id] = since if since is not None else now
     return out
 
 

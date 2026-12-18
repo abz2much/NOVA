@@ -19,7 +19,7 @@ from .grants import _MUTATING_TOOL_NAMES
 from .ha_tools import _ha_kwargs
 from .models import ToolExecutionContext, ToolGrant, ToolResult
 from .registry import _TOOL_MAP, trust_of
-from ..safe_errors import safe_error_message
+from ..safe_errors import safe_error_message, scrub_for_ai
 
 # The agent logs under …nova.agent from every module, so filters and levels
 # set for it keep applying.
@@ -106,8 +106,17 @@ async def _execute_tool(hass: HomeAssistant, tool_name: str, tool_args: dict,
             try:
                 outcome = await hass_api.async_call_tool(
                     _assist_tool_input(tool_name, tool_args, user_input))
-                await assist_policy.async_record_execution(hass, decision, True)
-                return json.dumps(outcome) if isinstance(outcome, dict) else str(outcome)
+                # Home Assistant returns an llm.ToolResult: the reply is its data,
+                # and a failure is flagged in error, not raised.
+                failed = getattr(outcome, "error", False) is True
+                outcome = getattr(outcome, "data", outcome)
+                await assist_policy.async_record_execution(hass, decision, not failed)
+                if failed and not (isinstance(outcome, dict) and "error" in outcome):
+                    outcome = {"error": outcome}
+                text = (json.dumps(outcome, default=str) if isinstance(outcome, (dict, list))
+                        else str(outcome))
+                # A trace can hold webhook bodies, tokens and addresses.
+                return scrub_for_ai(text) if tool_name.startswith("trace__") else text
             except Exception as exc:
                 if attempt >= tries - 1:
                     await assist_policy.async_record_execution(hass, decision, False)

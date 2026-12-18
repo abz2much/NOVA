@@ -299,7 +299,7 @@ async def _exec_control_device(hass: HomeAssistant, args: dict, device_id: Optio
             lambda: action_log.set_execution(action_id, "failed", reason_code="service_call_failed")
         )
         return json.dumps({
-            "error": f"Failed: {exc}", "status": "error", "success": False,
+            "error": "Failed: " + tool_error_text(exc, "control_device"), "status": "error", "success": False,
             "entity_id": entity_id,
         })
 

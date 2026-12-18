@@ -1,4 +1,4 @@
-"""Home Assistant's LLM tools describe their parameters with voluptuous
+"""Home Assistant's LLM tools describe their parameters with probatio
 schemas, and those cannot be sent as JSON.
 
 _ha_tools_to_openai_format turns each one into a JSON Schema dict. Without
@@ -50,27 +50,27 @@ class _Unsupported:
 
 @pytest.fixture
 def converter(monkeypatch):
-    """Replace voluptuous_openapi with a converter the test controls."""
+    """Replace probatio with a converter the test controls."""
     seen = []
     box = {"result": {"type": "object", "properties": {"x": {"type": "string"}}}}
 
-    def convert(raw, custom_serializer=None):
+    def to_openapi(raw, custom_serializer=None, openapi_version="3.0"):
+        assert openapi_version == "3.1.0"
         seen.append((raw, custom_serializer))
         if isinstance(box["result"], Exception):
             raise box["result"]
         return box["result"]
 
-    module = types.ModuleType("voluptuous_openapi")
-    module.convert = convert
-    monkeypatch.setitem(sys.modules, "voluptuous_openapi", module)
+    module = types.ModuleType("probatio")
+    module.to_openapi = to_openapi
+    monkeypatch.setitem(sys.modules, "probatio", module)
     return types.SimpleNamespace(seen=seen, box=box)
 
 
-# ── real voluptuous schemas ──────────────────────────────────────────────────
+# ── real probatio schemas ────────────────────────────────────────────────────
 
-def test_a_voluptuous_schema_comes_out_as_serialisable_json_schema():
-    vol = pytest.importorskip("voluptuous")
-    pytest.importorskip("voluptuous_openapi")
+def test_a_probatio_schema_comes_out_as_serialisable_json_schema():
+    vol = pytest.importorskip("probatio")
     to_openai = _extract("_json_safe", "_ha_tools_to_openai_format")[1]
     schema = vol.Schema({vol.Required("name"): str, vol.Optional("count"): int})
     out = to_openai([_Tool("do_thing", schema)])
@@ -84,7 +84,7 @@ def test_a_voluptuous_schema_comes_out_as_serialisable_json_schema():
 
 
 def test_something_that_is_not_a_schema_falls_back_to_the_empty_object():
-    pytest.importorskip("voluptuous_openapi")
+    pytest.importorskip("probatio")
     to_openai = _extract("_json_safe", "_ha_tools_to_openai_format")[1]
 
     class Weird:
@@ -148,7 +148,7 @@ def test_an_empty_conversion_gets_the_empty_object_schema(converter):
 
 def test_without_the_converter_every_tool_gets_the_empty_object_schema(monkeypatch):
     to_openai = _extract("_json_safe", "_ha_tools_to_openai_format")[1]
-    monkeypatch.setitem(sys.modules, "voluptuous_openapi", None)
+    monkeypatch.setitem(sys.modules, "probatio", None)
     out = to_openai([_Tool("a", "s"), _Tool("b", "s")])
     assert [t["function"]["parameters"] for t in out] == [EMPTY, EMPTY]
     assert [t["function"]["name"] for t in out] == ["a", "b"]

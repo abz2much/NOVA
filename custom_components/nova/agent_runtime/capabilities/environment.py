@@ -142,16 +142,16 @@ async def _exec_weather_forecast(hass: HomeAssistant, args: dict) -> str:
             reply = await _forecast(hass, entity_id, kind)
         except Exception as exc:
             if kind == "daily":
-                return json.dumps({"error": f"forecast unavailable: {exc}"})
+                return json.dumps({"error": "forecast unavailable: " + tool_error_text(exc, "weather_forecast")})
             try:
                 reply = await _forecast(hass, entity_id, "daily")
             except Exception:
-                return json.dumps({"error": f"forecast unavailable: {exc}"})
+                return json.dumps({"error": "forecast unavailable: " + tool_error_text(exc, "weather_forecast")})
             kind = "daily"
         try:
             entries = _forecast_entries(reply, entity_id)
         except Exception as exc:
-            return json.dumps({"error": f"could not read forecast: {exc}"})
+            return json.dumps({"error": "could not read forecast: " + tool_error_text(exc, "weather_forecast")})
         now = hass.states.get(entity_id)
         return json.dumps({
             "entity_id": entity_id,

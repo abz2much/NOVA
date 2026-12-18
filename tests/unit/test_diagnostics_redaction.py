@@ -229,3 +229,7 @@ async def test_connectivity_status_reaches_the_dump(diag, monkeypatch):
     assert dump["connectivity"] == breaker
     assert "connectivity_error" not in dump
 
+
+def test_diagnostics_uses_the_shared_scrubber(diag):
+    fn = diag._scrub_text
+    assert fn.__name__ == "scrub_secrets" and fn.__module__.endswith("safe_errors")

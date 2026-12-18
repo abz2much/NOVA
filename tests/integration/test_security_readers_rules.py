@@ -2,6 +2,7 @@
 tests leave open (which entities are sensitive, Z-Wave nodes and inclusion,
 Zigbee2MQTT bridges, coordinator firmware, UPnP values that must be
 skipped)."""
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -77,7 +78,8 @@ async def test_failed_login_security_unavailable_and_updates(hass):
     facts = facts_ha.collect_sync(hass, only=("failed_login", "security_unavailable",
                                               "updates", "http", "cloud_remote_ui"))
     assert facts["failed_login"] is True
-    assert facts["security_unavailable"] == {"camera.porch": 0}
+    since = facts["security_unavailable"]
+    assert set(since) == {"camera.porch"} and abs(since["camera.porch"] - time.time()) < 60
     assert facts["updates"] == [{"entity_id": upd, "on": True, "router": False, "security": True}]
     assert facts["http"] is None and facts["cloud_remote_ui"] is False
 

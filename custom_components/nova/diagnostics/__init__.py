@@ -8,9 +8,8 @@ site". Everything in the file has credentials taken out.
 from __future__ import annotations
 
 import logging
-import re
 
-from ..safe_errors import REDACTED
+from ..safe_errors import REDACTED, scrub_secrets as _scrub_text
 
 from .fault_log import FaultLog
 from .monitor import Finding, InfrastructureTriage
@@ -32,24 +31,7 @@ _REDACT_KEYS = {
     "webhook",   # a webhook URL's path is itself the secret (n8n_webhook_base_url)
 }
 
-# Values are scrubbed too, whatever their key: credentials embedded in a URL
-# (scheme://user:pass@host) and credential-like query parameters.
-_URL_USERINFO = re.compile(r"(?i)\b([a-z][a-z0-9+.\-]*://)[^/\s?#@]+@")
-_SECRET_QUERY = re.compile(
-    r"(?i)([?&](?:access_token|api_key|apikey|auth|key|password|pass|pwd|secret|"
-    r"sig|signature|token)=)[^&#\s]*")
-# A webhook address's path is itself the secret, so in free text (an error, a
-# log line) everything after the webhook segment goes: n8n /webhook/<id> and
-# /webhook-test/<id>, Home Assistant /api/webhook/<id>, Discord
-# /api/webhooks/<id>/<token> and Slack hooks.slack.com/services/<path>.
-_WEBHOOK_PATH = re.compile(
-    r"(?i)(/webhooks?(?:-test)?/|hooks\.slack\.com/services/)[^\s?#\"'<>]+")
-
-
-def _scrub_text(value: str) -> str:
-    value = _URL_USERINFO.sub(r"\1" + REDACTED + "@", value)
-    value = _SECRET_QUERY.sub(r"\1" + REDACTED, value)
-    return _WEBHOOK_PATH.sub(r"\1" + REDACTED, value)
+# Values are scrubbed too, whatever their key, by safe_errors.scrub_secrets.
 
 
 def _err(exc: BaseException) -> str:

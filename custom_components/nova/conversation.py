@@ -598,6 +598,14 @@ class NovaAgent(conversation.ConversationEntity):
         except Exception as exc:  # pylint: disable=broad-except
             _LOGGER.debug("Nova: HA Assist API unavailable (%s) — chat-only mode", exc)
             return None
+        # Home Assistant's own trace tools (2026.12+) answer "why didn't it
+        # run?". They sit in its admin-only API, which refuses anyone else.
+        try:
+            admin_api = await llm.async_get_api(
+                self.hass, "homeassistant", llm.LLMContext(**fields))
+            api.tools.extend(t for t in admin_api.tools if t.name.startswith("trace__"))
+        except Exception as exc:  # pylint: disable=broad-except
+            _LOGGER.debug("Nova: HA trace tools unavailable (%s)", exc)
         _LOGGER.debug("Nova: %d HA tools available", len(api.tools))
         return api
 
