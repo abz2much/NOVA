@@ -42,6 +42,18 @@ def _cfg_json(key: str, default):
     return decode_json(_cfg(key, default), default)
 
 
+def _with_rename(entity_id: str) -> str:
+    """The id, with "renamed to X on date" when Nova saw it renamed (reads a
+    file: the check runs in the executor)."""
+    try:
+        import time
+        from .repairs import renames
+        note = renames.describe(entity_id, renames.RenameStore(), time.time())
+    except Exception:
+        note = None
+    return f"{entity_id}, {note}" if note else entity_id
+
+
 def _entity_exists(hass, entity_id: str) -> bool:
     try:
         return hass.states.get(entity_id) is not None
@@ -70,7 +82,7 @@ def _check_entity_references(hass) -> dict:
         out["detail"] = "no tracked entity references configured"
         return out
 
-    missing = [f"{label} ({eid})" for label, eid in configured.items()
+    missing = [f"{label} ({_with_rename(eid)})" for label, eid in configured.items()
               if not _entity_exists(hass, eid)]
     if missing:
         out["status"] = _WARN
@@ -372,7 +384,7 @@ async def run_setup_health(hass) -> dict:
                        "status": _DOWN, "detail": str(exc)})
 
     for fn, needs_executor in (
-        (_check_entity_references, False),
+        (_check_entity_references, True),  # reads the renames file
         (_check_room_speakers, False),
         (_check_camera_overrides, False),
         (_check_notify_service, False),
