@@ -177,7 +177,7 @@ class RepairsWatch:
             return False
         if now - self._last_change < QUIET_WAIT:
             return False
-        return self._dirty or (self._retry_after and now >= self._retry_after)
+        return self._dirty or bool(self._retry_after and now >= self._retry_after)
 
     # ── one run ────────────────────────────────────────────────────────
     def _active(self) -> list:
