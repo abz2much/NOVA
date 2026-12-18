@@ -1,3 +1,9 @@
+## [9.13.0] - 2026-12-18
+
+### Added
+- **Repairs watcher.** New Home Assistant repairs reach administrators' phones in plain words. One new repair gets one message; several at once get one summary that opens Needs you. Nova never restarts Home Assistant and never runs a fix that isn't on its safe list. The safe list is 12 of Spook's tidy-up fixes, such as removing an empty area or a deleted member from a group, and each gets Remove and Keep it buttons. A repair with no fix gets Ignore. Every message has Open Repairs. Off by default: turn on **Repairs watcher** in Setup → Anticipation & Memory. Administrators also see the repairs on Needs you. See [Safety and security](docs/safety-and-security.md#home-assistant-repairs).
+- **Missing entities name their new ID.** Nova remembers entity renames for 90 days, so Setup Doctor and the repairs watcher say "renamed to light.new on 3 Dec" when something points at an old ID.
+
 ## [9.12.2] - 2026-12-14
 
 ### Fixed

@@ -369,6 +369,49 @@ findings to its answer.
 The **nova.security_trust_device** action trusts a device by its key, for
 administrators only.
 
+## Home Assistant repairs
+
+Off by default. Turn on **Repairs watcher** in **Setup → Anticipation &
+Memory**.
+
+When Home Assistant lists a new repair, Nova tells the administrators' own
+phones. It waits 5 minutes after a restart, and until nothing has changed
+for a minute, so a burst of repairs becomes one message. One new repair gets
+its own message; several get one summary that opens **Needs you**.
+
+Each message explains the repair in plain words. The first time Nova sees a
+kind of repair, it asks the Suggestion Review model to explain it. It sends
+only Home Assistant's own wording for that kind, with the blanks left empty:
+never your entity names, areas or values. Nova fills the blanks in itself,
+and keeps the explanation for that kind until it goes 90 days unused. With
+no AI, the message uses Home Assistant's own text.
+
+What each repair offers:
+
+| Repair | Buttons |
+|---|---|
+| A fix on Nova's safe list | Remove, Keep it, Open Repairs |
+| Any other fix | Open Repairs |
+| No fix | Ignore, Open Repairs |
+
+The safe list is 12 of Spook's fixes, each checked against Spook's code:
+an empty area, an empty floor, an unused label, a dashboard resource listed
+twice, and references to deleted entities in a person, a group, a min/max
+helper, an area's temperature or humidity sensor, and the energy settings.
+Each of them looks again before it removes anything. Fixes that delete a
+helper, a blueprint, integration code or statistics are not on it. Nova
+never restarts Home Assistant and never opens a fix that is not on the list.
+
+A tap counts only from an administrator, within 24 hours, and only while
+the repair is unchanged. Otherwise Nova replies "That repair was already
+handled." Administrators also see the repairs on **Needs you**, with the
+same buttons. Other users don't see them, as on Home Assistant's own
+Repairs page.
+
+Nova also remembers entity renames for 90 days. When a repair or Setup
+Doctor names an entity that no longer exists, Nova adds "renamed to … on …"
+if it saw the rename.
+
 ## Checking what Nova did
 
 Before any lock, cover, garage door or alarm command, Nova reads the device
@@ -519,6 +562,10 @@ Panel, **Setup → Security Watch**:
 | Offline (minutes) | Report a lock, alarm or camera offline this long. 30 by default, 5 to 1440. |
 | New device wait (minutes) | How long a new network device may stay before it is reported. 5 by default, 1 to 120. |
 | Checks | One switch per check. A check switched off never runs and never sends anything. All on by default. |
+
+Panel, **Setup → Anticipation & Memory**: **Repairs watcher** sends new
+Home Assistant repairs to administrators' phones (see
+[Home Assistant repairs](#home-assistant-repairs)). Off by default.
 
 Only in `/config/nova/config.json`:
 
