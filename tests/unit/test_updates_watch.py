@@ -219,7 +219,8 @@ async def test_one_update_is_one_message_with_install_and_later(setup, w):
     assert req.source == "updates" and req.phone_only and req.push == "always"
     assert rows == [{"entity_id": "update.demo_lights", "name": "Demo Lights", "installed": "1.0.0",
                      "latest": "1.1.0", "summary": "Fixes the login loop.", "release_url": None,
-                     "key": "update.demo_lights|1.1.0"}]
+                     "key": "update.demo_lights|1.1.0", "unique_id": "lights",
+                     "platform": "marketplace"}]
     assert setup.logs == [] or all("Demo" not in line for line in setup.logs)
 
 
@@ -319,3 +320,101 @@ async def test_told_keys_are_forgotten_after_90_days(setup, w):
     await setup.watch.run_once(ON, READY + 91 * 86400 + 100)
     told = json.loads(setup.watch._path().read_text())["told"]
     assert told == {}
+
+
+# ── Install now and Later ──────────────────────────────────────────────────
+def button(s, title):
+    return next(a["action"] for a in actions(s.sent[-1]) if a["title"] == title)
+
+
+async def told(s, w, *cands):
+    offer(s, *cands)
+    await s.watch.run_once(ON, READY)
+    return s.sent[-1]
+
+
+async def test_install_now_from_an_admin_installs_every_update_as_that_admin(setup, w):
+    await told(setup, w, cand(w, "a"), cand(w, "b"))
+    assert await setup.watch.handle_action(button(setup, "Install now"), ADMIN, READY + 10)
+    calls = setup.services.calls
+    assert [(c.domain, c.service, c.data["entity_id"]) for c in calls] == [
+        ("update", "install", "update.demo_a"), ("update", "install", "update.demo_b")]
+    assert all(c.context.user_id == ADMIN and c.blocking for c in calls)
+    assert setup.sent[-1]["message"] == "Installed: Demo A, Demo B."
+    assert setup.watch.rows == []
+    assert all("Demo" not in line for line in setup.logs)
+
+
+async def test_a_non_admin_tap_installs_nothing(setup, w):
+    await told(setup, w, cand(w, "a"))
+    sent = len(setup.sent)
+    assert not await setup.watch.handle_action(button(setup, "Install now"), KID, READY + 10)
+    assert setup.services.calls == [] and len(setup.sent) == sent
+
+
+async def test_a_tap_after_24_hours_is_stale(setup, w):
+    await told(setup, w, cand(w, "a"))
+    await setup.watch.handle_action(button(setup, "Install now"), ADMIN, READY + 24 * 3600 + 1)
+    assert setup.services.calls == []
+    assert setup.sent[-1]["message"] == "Those updates were already handled."
+
+
+async def test_a_tap_with_another_installs_token_is_ignored(setup, w):
+    await told(setup, w, cand(w, "a"))
+    action = button(setup, "Install now").replace("tok00001", "tok99999")
+    assert not await setup.watch.handle_action(action, ADMIN, READY + 10)
+    assert setup.services.calls == []
+
+
+async def test_a_version_changed_since_the_message_is_skipped_and_listed(setup, w):
+    await told(setup, w, cand(w, "lights"))
+    setup.current["update.demo_lights"] = state("update.demo_lights", latest="1.2.0")
+    await setup.watch.handle_action(button(setup, "Install now"), ADMIN, READY + 10)
+    assert setup.services.calls == []
+    assert setup.sent[-1]["message"] == "Changed, see Needs you: Demo Lights."
+
+
+async def test_one_failure_does_not_stop_the_rest(setup, w):
+    await told(setup, w, cand(w, "a"), cand(w, "b"))
+    setup.services.fail.add("update.demo_a")
+    await setup.watch.handle_action(button(setup, "Install now"), ADMIN, READY + 10)
+    assert len(setup.services.calls) == 2
+    assert setup.sent[-1]["message"] == "Installed: Demo B. Failed: Demo A."
+    assert [r["entity_id"] for r in setup.watch.rows] == ["update.demo_a"]
+
+
+async def test_novas_own_update_goes_last(setup, w):
+    nova = cand(w, "a_nova", url=REPO.upper() + "/releases/tag/v9.15.0")
+    await told(setup, w, nova, cand(w, "b"), cand(w, "c"))
+    await setup.watch.handle_action(button(setup, "Install now"), ADMIN, READY + 10)
+    assert [c.data["entity_id"] for c in setup.services.calls] == [
+        "update.demo_b", "update.demo_c", "update.demo_a_nova"]
+
+
+async def test_the_restart_repair_of_an_install_is_recorded(setup, w):
+    import json
+    setup.restart_for.add("4242")
+    await told(setup, w, cand(w, "lights", uid="4242"))
+    await setup.watch.handle_action(button(setup, "Install now"), ADMIN, READY + 10)
+    installed = json.loads(setup.watch._path().read_text())["installed"]
+    assert list(installed) == ["marketplace|restart_required_4242_tags/v1.1.0"]
+    assert installed["marketplace|restart_required_4242_tags/v1.1.0"]["name"] == "Demo Lights"
+
+
+async def test_a_restart_repair_of_another_repository_is_not_recorded(setup, w):
+    import json
+    setup.issues.add("marketplace", "restart_required_42_tags/v2.0.0")   # 42 is not 4242
+    await told(setup, w, cand(w, "lights", uid="4"))
+    await setup.watch.handle_action(button(setup, "Install now"), ADMIN, READY + 10)
+    assert json.loads(setup.watch._path().read_text())["installed"] == {}
+
+
+async def test_later_leaves_the_updates_waiting_and_never_asks_again(setup, w):
+    await told(setup, w, cand(w, "lights"))
+    assert await setup.watch.handle_action(button(setup, "Later"), ADMIN, READY + 10)
+    assert setup.services.calls == []
+    assert setup.sent[-1]["message"] == "Left in Needs you."
+    setup.watch.note_change(READY + 100)
+    rows = await setup.watch.run_once(ON, READY + 200)
+    assert [r["entity_id"] for r in rows] == ["update.demo_lights"]
+    assert len(setup.deliver.requests) == 1

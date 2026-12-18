@@ -9,6 +9,7 @@ no names.
 """
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import logging
 import secrets
@@ -30,6 +31,7 @@ KEEP = 90 * 86400.0
 SUMMARY_NAMES = 5
 PLATFORMS = ("marketplace", "hacs")
 NEEDS_YOU_URI = "/nova/needs-you"
+STALE = "Those updates were already handled."
 
 
 @dataclass(frozen=True)
@@ -89,7 +91,8 @@ def _default_token(hass) -> str:
 
 def _row(c: Candidate, summary: str) -> dict:
     return {"entity_id": c.entity_id, "name": c.name, "installed": c.installed,
-            "latest": c.latest, "summary": summary, "release_url": c.release_url, "key": c.key}
+            "latest": c.latest, "summary": summary, "release_url": c.release_url, "key": c.key,
+            "unique_id": c.unique_id, "platform": c.platform}
 
 
 class UpdateWatch:
@@ -117,6 +120,8 @@ class UpdateWatch:
         self._retry_after = 0.0
         self._running = False
         self._no_phones = False
+        # Runs and taps read and write one state file: one at a time.
+        self._lock = asyncio.Lock()
         self.rows: list[dict] = []
 
     # ── parts ──────────────────────────────────────────────────────────
@@ -168,6 +173,30 @@ class UpdateWatch:
         except Exception:
             pass
 
+    def _reg(self):
+        if self._registry is not None:
+            return self._registry
+        from homeassistant.helpers import issue_registry as ir
+        return ir.async_get(self.hass)
+
+    def _svc(self):
+        return self._services if self._services is not None else self.hass.services
+
+    def _state_of(self, entity_id: str):
+        if self._get_state is not None:
+            return self._get_state(entity_id)
+        return self.hass.states.get(entity_id)
+
+    async def _repo(self) -> str:
+        """Nova's repository, from its manifest (HA caches it: no file read)."""
+        if self._repo_url is None:
+            try:
+                from homeassistant.loader import async_get_integration
+                self._repo_url = (await async_get_integration(self.hass, "nova")).documentation or ""
+            except Exception:
+                self._repo_url = ""
+        return self._repo_url
+
     def _path(self):
         if self._state_path is not None:
             return self._state_path
@@ -210,7 +239,8 @@ class UpdateWatch:
             return self.rows
         self._running = True
         try:
-            return await self._run(now)
+            async with self._lock:
+                return await self._run(now)
         finally:
             self._running = False
 
@@ -285,3 +315,107 @@ class UpdateWatch:
         payload = self._payload(new, state, now)
         digest = hashlib.sha256("|".join(sorted(r["key"] for r in new)).encode("utf-8")).hexdigest()[:12]
         return await self._push(payload, digest, f"{len(new)} integration update(s)")
+
+    # ── acting ─────────────────────────────────────────────────────────
+    @staticmethod
+    def _is_nova(row: dict, repo: str) -> bool:
+        repo = repo.lower().rstrip("/")
+        return bool(repo) and str(row.get("release_url") or "").lower().startswith(repo + "/")
+
+    def _still_offered(self, row: dict) -> bool:
+        st = self._state_of(row["entity_id"])
+        return bool(st is not None and st.state == "on"
+                    and str(st.attributes.get("latest_version") or "") == row["latest"])
+
+    def _restart_issue(self, row: dict) -> Optional[str]:
+        """The store's restart repair for this repository, if one is open."""
+        uid = row.get("unique_id")
+        if not uid:
+            return None
+        prefix = f"restart_required_{uid}_"
+        for issue in list(self._reg().issues.values()):
+            if (issue.domain in PLATFORMS and issue.issue_id.startswith(prefix)
+                    and getattr(issue, "active", True)):
+                return f"{issue.domain}|{issue.issue_id}"
+        return None
+
+    async def _install_one(self, row: dict, user_id: str) -> bool:
+        try:
+            from homeassistant.core import Context
+        except ImportError:      # tests without Home Assistant
+            from types import SimpleNamespace as Context
+        try:
+            await self._svc().async_call("update", "install", {"entity_id": row["entity_id"]},
+                                         blocking=True, context=Context(user_id=user_id))
+        except Exception as exc:
+            _LOGGER.warning("updates: an install failed: %s", type(exc).__name__)
+            return False
+        return not self._still_offered(row)
+
+    async def _install(self, keys: list[str], user_id: str, state: dict, now: float) -> dict:
+        done: dict = {"installed": [], "failed": [], "changed": []}
+        rows = []
+        for key in keys:
+            row = state["waiting"].get(key)
+            if row is None or not self._still_offered(row):
+                done["changed"].append(row["name"] if row else key.split("|")[0])
+                state["waiting"].pop(key, None)
+                continue
+            rows.append(row)
+        # Nova's own last: its files change on disk as it installs.
+        repo = await self._repo()
+        rows.sort(key=lambda r: self._is_nova(r, repo))
+        for row in rows:
+            if await self._install_one(row, user_id):
+                done["installed"].append(row["name"])
+                state["waiting"].pop(row["key"], None)
+                issue = self._restart_issue(row)
+                if issue:
+                    state["installed"][issue] = {"name": row["name"], "at": now}
+            else:
+                done["failed"].append(row["name"])
+        self.rows = list(state["waiting"].values())
+        self._note(f"{len(done['installed'])} update(s) installed, {len(done['failed'])} failed")
+        return done
+
+    @staticmethod
+    def _install_text(done: dict) -> str:
+        parts = []
+        for key, label in (("installed", "Installed"), ("failed", "Failed"),
+                           ("changed", "Changed, see Needs you")):
+            if done[key]:
+                parts.append(f"{label}: {', '.join(done[key])}.")
+        return " ".join(parts) or STALE
+
+    async def install(self, keys: list[str], user_id: Optional[str], now: float) -> dict:
+        """Install these waiting updates as this administrator."""
+        if not await self._admin(user_id):
+            return {"refused": True}
+        async with self._lock:
+            state = await self._io(self._read_state)
+            done = await self._install(keys, user_id, state, now)
+            await self._io(self._write_state, state)
+        return done
+
+    async def handle_action(self, action: Any, user_id: Optional[str], now: float) -> bool:
+        if not isinstance(action, str) or not action.startswith(PREFIX):
+            return False
+        kind, _, rest = action[len(PREFIX):].partition("_")
+        token, _, ref = rest.partition("_")
+        if kind not in ("INSTALL", "LATER") or token != self.token():
+            return False
+        if not await self._admin(user_id):
+            return False
+        async with self._lock:
+            state = await self._io(self._read_state)
+            sent = state["refs"].pop(ref, None)
+            if not sent or now - float(sent.get("sent", 0)) > BUTTON_TTL:
+                text = STALE
+            elif kind == "LATER":
+                text = "Left in Needs you."
+            else:
+                text = self._install_text(
+                    await self._install(list(sent.get("keys") or []), user_id, state, now))
+            await self._io(self._write_state, state)
+        await self._send({"title": TITLE, "message": text})
+        return True
