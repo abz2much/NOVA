@@ -1527,5 +1527,18 @@
   "Repairs {count}": "Reparații {count}",
   "Run this fix? Home Assistant changes the item it names.": "Rulezi această remediere? Home Assistant modifică elementul pe care îl numește.",
   "That repair was already handled.": "Această reparație a fost deja rezolvată.",
-  "administrators get new Home Assistant repairs explained, with Approve only for fixes on Nova's safe list": "administratorii primesc noile reparații Home Assistant explicate, cu Aprobă doar pentru remedierile din lista sigură a Nova"
+  "administrators get new Home Assistant repairs explained, with Approve only for fixes on Nova's safe list": "administratorii primesc noile reparații Home Assistant explicate, cu Aprobă doar pentru remedierile din lista sigură a Nova",
+  "Install": "Instalează",
+  "Installed.": "Instalat.",
+  "Nothing waits for a restart.": "Nimic nu așteaptă o repornire.",
+  "Release notes": "Note de lansare",
+  "Restart": "Repornește",
+  "Restart Home Assistant now?": "Repornești Home Assistant acum?",
+  "Restart Home Assistant to finish {names}": "Repornește Home Assistant pentru a finaliza {names}",
+  "Restarting Home Assistant.": "Home Assistant repornește.",
+  "That update changed; the list is refreshed.": "Actualizarea s-a schimbat; lista a fost reîmprospătată.",
+  "Update approvals": "Aprobarea actualizărilor",
+  "Updates": "Actualizări",
+  "Updates {count}": "Actualizări {count}",
+  "administrators get integration updates explained, with Install now; a restart only after a second yes": "administratorii primesc actualizările integrărilor explicate, cu Instalează acum; o repornire doar după un al doilea da"
 }

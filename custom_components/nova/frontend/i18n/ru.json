@@ -1527,5 +1527,18 @@
   "Repairs {count}": "Исправления {count}",
   "Run this fix? Home Assistant changes the item it names.": "Запустить это исправление? Home Assistant изменит указанный элемент.",
   "That repair was already handled.": "Это исправление уже обработано.",
-  "administrators get new Home Assistant repairs explained, with Approve only for fixes on Nova's safe list": "администраторы получают новые исправления Home Assistant с объяснением, а кнопку «Одобрить» — только для исправлений из безопасного списка Nova"
+  "administrators get new Home Assistant repairs explained, with Approve only for fixes on Nova's safe list": "администраторы получают новые исправления Home Assistant с объяснением, а кнопку «Одобрить» — только для исправлений из безопасного списка Nova",
+  "Install": "Установить",
+  "Installed.": "Установлено.",
+  "Nothing waits for a restart.": "Перезапуска ничего не ждёт.",
+  "Release notes": "Примечания к выпуску",
+  "Restart": "Перезапустить",
+  "Restart Home Assistant now?": "Перезапустить Home Assistant сейчас?",
+  "Restart Home Assistant to finish {names}": "Перезапустите Home Assistant, чтобы завершить {names}",
+  "Restarting Home Assistant.": "Home Assistant перезапускается.",
+  "That update changed; the list is refreshed.": "Это обновление изменилось; список обновлён.",
+  "Update approvals": "Одобрение обновлений",
+  "Updates": "Обновления",
+  "Updates {count}": "Обновления {count}",
+  "administrators get integration updates explained, with Install now; a restart only after a second yes": "администраторы получают объяснённые обновления интеграций с кнопкой «Установить сейчас»; перезапуск только после второго согласия"
 }

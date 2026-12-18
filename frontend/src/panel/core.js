@@ -67,6 +67,7 @@ class NovaPanel extends HTMLElement {
       this._startIntervals();
       this._loadUiStrings();
       this._fetchRepairs();   // the Needs you badge counts repairs from the start (9.13.4)
+      this._fetchUpdates();   // and integration updates (9.15.0)
     }
   }
   get hass() { return this._hass; }
