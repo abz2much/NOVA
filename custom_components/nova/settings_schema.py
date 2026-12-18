@@ -309,6 +309,8 @@ _ALL = (
     _b("security_watch_network", True),
     # Repairs watcher (9.13.0): off until switched on.
     _b("repairs_watch_enabled", False),
+    # Update approvals (9.15.0): off until switched on.
+    _b("update_approvals_enabled", False),
     _n("security_token_age_days", 90),
     _n("security_offline_minutes", 30),
     _n("security_unknown_grace_minutes", 5),
