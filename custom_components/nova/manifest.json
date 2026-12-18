@@ -15,7 +15,8 @@
     "automation",
     "stt",
     "hassio",
-    "repairs"
+    "repairs",
+    "update"
   ],
   "codeowners": [
     "@abz2much"

@@ -187,8 +187,8 @@ class RepairsWatch:
         approvals asks about those, so they are not told twice."""
         if self._skip is not None:
             return self._skip()
-        from ..updates.watch import installed_by_nova
-        return installed_by_nova()
+        updates = getattr(_runtime(self.hass), "update_watch", None)
+        return updates.installed_keys() if updates is not None else set()
 
     def _active(self, skip: frozenset = frozenset()) -> list:
         return [i for i in list(self._reg().issues.values())

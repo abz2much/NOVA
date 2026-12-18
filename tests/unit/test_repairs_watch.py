@@ -386,6 +386,11 @@ async def test_a_restart_repair_from_a_hand_install_is_still_told(setup):
     assert len(setup.deliver.requests) == 1
 
 
+def test_without_update_approvals_nothing_is_skipped(load):
+    w = load("repairs.watch")
+    assert w.RepairsWatch(None)._skipped() == set()
+
+
 def test_installed_by_nova_reads_the_update_state(load, tmp_path):
     import json
     u = load("updates.watch")

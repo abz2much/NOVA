@@ -314,6 +314,12 @@
     ],
     "tables": []
   },
+  "updates.watch": {
+    "paths": [
+      "nova/update_approvals_state.json"
+    ],
+    "tables": []
+  },
   "ws_log": {
     "paths": [
       "nova/nova.log"

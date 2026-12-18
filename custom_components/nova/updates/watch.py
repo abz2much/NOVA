@@ -79,12 +79,9 @@ def find_candidates(hass, *, states=None, entities=None, devices=None) -> list[C
     return sorted(found, key=lambda c: c.entity_id)
 
 
-def installed_by_nova(path=None) -> set[str]:
+def installed_by_nova(path) -> set[str]:
     """The restart repairs ("domain|issue_id") that Nova's own installs
     caused, for the repairs watcher to leave alone. Call off the loop."""
-    if path is None:
-        from .. import paths
-        path = paths.nova_path("update_approvals_state.json")
     got = read_json(path)
     state = got.value if got.status == OK and isinstance(got.value, dict) else {}
     installed = state.get("installed")
@@ -216,6 +213,10 @@ class UpdateWatch:
             return self._state_path
         from .. import paths
         return paths.nova_path("update_approvals_state.json")
+
+    def installed_keys(self) -> set[str]:
+        """For the repairs watcher (through the runtime). Call off the loop."""
+        return installed_by_nova(self._path())
 
     def _read_state(self) -> dict:
         got = read_json(self._path())
