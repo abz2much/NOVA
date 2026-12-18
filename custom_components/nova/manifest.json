@@ -14,7 +14,8 @@
     "energy",
     "automation",
     "stt",
-    "hassio"
+    "hassio",
+    "repairs"
   ],
   "codeowners": [
     "@abz2much"

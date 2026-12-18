@@ -241,6 +241,7 @@
     "reasoning_model",
     "reasoning_provider",
     "recognition_source",
+    "repairs_watch_enabled",
     "review_model",
     "review_provider",
     "rich_reasoning",

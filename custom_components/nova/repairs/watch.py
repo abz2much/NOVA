@@ -28,7 +28,6 @@ RETRY_WAIT = 3600.0
 BUTTON_TTL = 24 * 3600.0
 KEEP_REPORTED = 90 * 86400.0
 SUMMARY_TITLES = 5
-REPAIRS_URI = "/config/repairs"
 NEEDS_YOU_URI = "/nova/needs-you"
 _OPTION_TITLES = {"remove": "Remove", "ignore": "Keep it"}
 STALE = "That repair was already handled."
@@ -51,8 +50,14 @@ def _ignored(issue) -> bool:
 
 
 def _default_token(hass) -> str:
-    from ..automation.phone_approvals import _entry_secret
-    return hashlib.sha256(f"nova-repairs|{_entry_secret(hass)}".encode("utf-8")).hexdigest()[:8]
+    """Eight hex of this install's own: a button another install sent is
+    never acted on."""
+    try:
+        entries = hass.config_entries.async_entries("nova")
+        secret = entries[0].entry_id if entries else ""
+    except Exception:
+        secret = ""
+    return hashlib.sha256(f"nova-repairs|{secret}".encode("utf-8")).hexdigest()[:8]
 
 
 class RepairsWatch:
@@ -105,14 +110,26 @@ class RepairsWatch:
     async def _send(self, payload: dict) -> list:
         if self._send_fn is not None:
             return list(await self._send_fn(payload) or [])
-        from ..automation.phone_approvals import send_to_admins
-        return await send_to_admins(self.hass, payload)
+        from ..voice_confirm import admin_phone_services
+        sent = []
+        for service in await admin_phone_services(self.hass):
+            try:
+                await self.hass.services.async_call("notify", service, dict(payload))
+                sent.append(service)
+            except Exception as exc:
+                _LOGGER.warning("repairs: %s not reached: %s", service, exc)
+        return sent
 
     async def _admin(self, user_id: Optional[str]) -> bool:
         if self._is_admin is not None:
             return bool(await self._is_admin(user_id))
-        from ..automation.phone_approvals import _is_admin
-        return await _is_admin(self.hass, user_id)
+        if not user_id:
+            return False
+        try:
+            user = await self.hass.auth.async_get_user(user_id)
+        except Exception:
+            return False
+        return bool(user and user.is_admin and user.is_active)
 
     def _note(self, text: str) -> None:
         if self._log is not None:
@@ -236,7 +253,7 @@ class RepairsWatch:
                       "title": _OPTION_TITLES.get(o, o.title())} for o in row["options"][:2]]
         if "ignore" in row["offers"]:
             acts.append({"action": f"{PREFIX}IGNORE_{self.token()}_{ref}", "title": "Ignore"})
-        acts.append({"action": "URI", "title": "Open Repairs", "uri": REPAIRS_URI})
+        acts.append({"action": "URI", "title": "Open Repairs", "uri": "/config/repairs"})
         return {"title": TITLE, "message": f"{row['title']}: {row['explanation']}",
                 "data": {"actions": acts}}
 

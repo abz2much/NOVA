@@ -635,6 +635,7 @@ async def test_scheduler_ticks_in_order_with_intervals(env, caplog):
     assert got == [("package", timedelta(minutes=15)), ("health", timedelta(hours=1)),
                    ("host_health", timedelta(seconds=120)),
                    ("security", timedelta(minutes=5)),
+                   ("repairs", timedelta(minutes=1)),
                    ("hazard", timedelta(minutes=10)), ("documents", timedelta(minutes=10)),
                    ("sleep_prompt", timedelta(minutes=10)),
                    ("energy_control", timedelta(seconds=30)), ("db_purge", timedelta(hours=24))]

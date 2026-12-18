@@ -266,6 +266,24 @@
     ],
     "tables": []
   },
+  "repairs.explain": {
+    "paths": [
+      "nova/repairs.json"
+    ],
+    "tables": []
+  },
+  "repairs.renames": {
+    "paths": [
+      "nova/renames.json"
+    ],
+    "tables": []
+  },
+  "repairs.watch": {
+    "paths": [
+      "nova/repairs_state.json"
+    ],
+    "tables": []
+  },
   "retention": {
     "paths": [
       "nova.db"

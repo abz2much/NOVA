@@ -374,6 +374,14 @@ def _paths_call(n) -> str:
     return rel
 
 
+def button_links(tree: ast.AST) -> set:
+    """ids of string literals that are a phone button's "uri" value: a
+    frontend address such as /config/repairs, not a file under /config."""
+    return {id(v) for n in ast.walk(tree) if isinstance(n, ast.Dict)
+            for k, v in zip(n.keys, n.values)
+            if isinstance(k, ast.Constant) and k.value == "uri"}
+
+
 def storage_contract() -> dict:
     """Persisted file paths (relative to HA's config dir) and SQLite table
     names each module owns, read from literals in the source. Nothing is
@@ -384,8 +392,10 @@ def storage_contract() -> dict:
         src = path.read_text(encoding="utf-8")
         tree = ast.parse(src)
         paths, tables = set(), set()
+        links = button_links(tree)
         for n in ast.walk(tree):
-            if isinstance(n, ast.Constant) and isinstance(n.value, str) and n.value.startswith(_CONFIG_ROOT):
+            if (isinstance(n, ast.Constant) and isinstance(n.value, str)
+                    and n.value.startswith(_CONFIG_ROOT) and id(n) not in links):
                 rel = n.value[len(_CONFIG_ROOT):]
                 if rel and "{" not in rel:
                     paths.add(rel)

@@ -41,6 +41,9 @@ from ws_sources import ws_text
 ADMIN_GATED_TYPES = [
     "security_trust",
     "security_snooze",
+    "repairs_list",
+    "repairs_approve",
+    "repairs_ignore",
     "reload_appliances",
     "set_lockdown",
     "add_knowledge",
@@ -139,7 +142,7 @@ def test_require_admin_used_at_least_once_per_gated_command():
     # Exactly one decorator per listed command: a new admin gated command that
     # is not added to ADMIN_GATED_TYPES (or a listed one that lost its gate)
     # changes the count and fails here.
-    assert src.count("@websocket_api.require_admin") == len(ADMIN_GATED_TYPES) == 64
+    assert src.count("@websocket_api.require_admin") == len(ADMIN_GATED_TYPES) == 67
 
 
 def test_require_admin_sits_above_websocket_command_not_below():

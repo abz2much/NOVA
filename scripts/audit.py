@@ -206,6 +206,7 @@ ALLOWED_PACKAGE_DEPS = {
     "diagnostics": set(),
     "intent": {"automation"},
     "providers": set(),
+    "repairs": {"persistence", "providers"},
     "security": {"persistence"},
 }
 LEAF_PACKAGES = {"persistence", "audio", "vision"}
