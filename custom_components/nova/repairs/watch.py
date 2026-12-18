@@ -64,7 +64,7 @@ class RepairsWatch:
     def __init__(self, hass, *, deliver=None, send=None, is_admin=None, registry=None,
                  research=None, templates=None, store=None, renames=None, state_path=None,
                  allow=None, flows=None, token=None, log=None, language=None,
-                 run_in_executor: Any = "hass") -> None:
+                 skip=None, run_in_executor: Any = "hass") -> None:
         self.hass = hass
         self._deliver = deliver
         self._send_fn = send
@@ -80,6 +80,7 @@ class RepairsWatch:
         self._token = token
         self._log = log
         self._language = language
+        self._skip = skip
         self._executor = run_in_executor
         self._started: Optional[float] = None
         self._last_change = 0.0
@@ -181,9 +182,18 @@ class RepairsWatch:
         return self._dirty or bool(self._retry_after and now >= self._retry_after)
 
     # ── one run ────────────────────────────────────────────────────────
-    def _active(self) -> list:
+    def _skipped(self) -> set:
+        """Restart repairs Nova's own update installs caused (9.15.0): update
+        approvals asks about those, so they are not told twice."""
+        if self._skip is not None:
+            return self._skip()
+        from ..updates.watch import installed_by_nova
+        return installed_by_nova()
+
+    def _active(self, skip: frozenset = frozenset()) -> list:
         return [i for i in list(self._reg().issues.values())
-                if getattr(i, "active", True) and not _ignored(i) and i.domain != "nova"]
+                if getattr(i, "active", True) and not _ignored(i) and i.domain != "nova"
+                and f"{i.domain}|{i.issue_id}" not in skip]
 
     async def _explain(self, issue, now: float, researched: dict) -> tuple[str, str]:
         """(title, explanation) with Nova's own values filled in."""
@@ -235,7 +245,8 @@ class RepairsWatch:
     async def _run(self, now: float) -> list[dict]:
         self._dirty, self._retry_after = False, 0.0
         researched: dict = {}
-        self.rows = [await self._row(i, now, researched) for i in self._active()]
+        skip = await self._io(self._skipped)
+        self.rows = [await self._row(i, now, researched) for i in self._active(skip)]
         state = await self._io(self._read_state)
         # A still-open repair stays told; a gone one is forgotten 90 days on.
         active = {f"{r['domain']}|{r['issue_id']}|{r['hash']}" for r in self.rows}

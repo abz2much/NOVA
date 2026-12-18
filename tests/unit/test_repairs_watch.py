@@ -79,7 +79,8 @@ def setup(load, tmp_path):
         research=research, templates=templates, store=ex.ExplanationStore(tmp_path / "r.json"),
         renames=rn.RenameStore(tmp_path / "n.json"), state_path=tmp_path / "s.json",
         allow={"spook|unused_label": k.AllowEntry("m", "MenuFlow", ("remove", "ignore"))},
-        flows=flows, token="tok00001", log=logs.append, language="en", run_in_executor=None)
+        flows=flows, token="tok00001", log=logs.append, language="en", run_in_executor=None,
+        skip=lambda: set())
     watch.started(T0)
     s = types.SimpleNamespace(w=w, watch=watch, registry=registry, deliver=deliver,
                               flows=flows, sent=sent, researched=researched, logs=logs)
@@ -366,3 +367,31 @@ async def test_a_run_waiting_on_research_is_not_overlapped(setup):
     release.set()
     await asyncio.wait_for(asyncio.gather(first, second), 5)
     assert len(setup.deliver.requests) == 1
+
+
+# ── 9.15.0: restart repairs Nova's own update installs caused ───────────────
+async def test_a_restart_repair_from_novas_install_is_not_told(setup):
+    setup.watch._skip = lambda: {"marketplace|restart_required_4242_x"}
+    setup.registry.issues = Registry(issue(domain="marketplace", issue_id="restart_required_4242_x",
+                                           key="restart_required")).issues
+    rows = await setup.watch.run_once(ON, READY)
+    assert rows == [] and setup.deliver.requests == []
+
+
+async def test_a_restart_repair_from_a_hand_install_is_still_told(setup):
+    setup.watch._skip = lambda: {"marketplace|restart_required_4242_x"}
+    setup.registry.issues = Registry(issue(domain="marketplace", issue_id="restart_required_77_y",
+                                           key="restart_required")).issues
+    await setup.watch.run_once(ON, READY)
+    assert len(setup.deliver.requests) == 1
+
+
+def test_installed_by_nova_reads_the_update_state(load, tmp_path):
+    import json
+    u = load("updates.watch")
+    path = tmp_path / "u.json"
+    assert u.installed_by_nova(path) == set()
+    path.write_text(json.dumps({"installed": {"hacs|restart_required_1_v2": {"name": "X", "at": 1}}}))
+    assert u.installed_by_nova(path) == {"hacs|restart_required_1_v2"}
+    path.write_text("[1]")
+    assert u.installed_by_nova(path) == set()

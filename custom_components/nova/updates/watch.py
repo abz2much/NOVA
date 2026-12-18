@@ -79,6 +79,18 @@ def find_candidates(hass, *, states=None, entities=None, devices=None) -> list[C
     return sorted(found, key=lambda c: c.entity_id)
 
 
+def installed_by_nova(path=None) -> set[str]:
+    """The restart repairs ("domain|issue_id") that Nova's own installs
+    caused, for the repairs watcher to leave alone. Call off the loop."""
+    if path is None:
+        from .. import paths
+        path = paths.nova_path("update_approvals_state.json")
+    got = read_json(path)
+    state = got.value if got.status == OK and isinstance(got.value, dict) else {}
+    installed = state.get("installed")
+    return set(installed) if isinstance(installed, dict) else set()
+
+
 def _default_token(hass) -> str:
     """Eight hex of this install's own: a button another install sent is
     never acted on."""
