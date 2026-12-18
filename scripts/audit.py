@@ -208,6 +208,8 @@ ALLOWED_PACKAGE_DEPS = {
     "providers": set(),
     "repairs": {"persistence", "providers"},
     "security": {"persistence"},
+    # 9.15.0: update approvals reuse the repairs link check and the AI model lease.
+    "updates": {"persistence", "providers", "repairs"},
 }
 LEAF_PACKAGES = {"persistence", "audio", "vision"}
 

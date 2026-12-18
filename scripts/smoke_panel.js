@@ -1495,6 +1495,8 @@ if (require.main === module) setTimeout(async () => {
         !!sRoot.querySelector(`.toggle-btn[data-cfg-key="${k}"]`))
       && ["security_token_age_days", "security_offline_minutes", "security_unknown_grace_minutes"].every(k =>
         !!sRoot.querySelector(`input.cfg-num[data-cfg-key="${k}"]`))],
+    ["settings tab: the Update approvals switch is there and off by default (9.15.0)",
+      !!sRoot.querySelector('.toggle-btn.off[data-cfg-key="update_approvals_enabled"]')],
     ["settings tab: General restores cognition, rich reasoning, and dashboard light controls",
       !!sRoot.querySelector('.toggle-btn[data-cfg-key="cognition_enabled"]')
       && !!sRoot.querySelector('.toggle-btn[data-cfg-key="rich_reasoning"]')
@@ -7704,6 +7706,86 @@ if (require.main === module) setTimeout(async () => {
         !K.shadowRoot.getElementById("needsRepairs") && !repairCalls.length]);
       K.remove();
     } catch (err) { checks.push([`repairs: the checks ran to the end (${err.message})`, false]); }
+    hass.callWS = realWS;
+  }
+
+  // ── 9.15.0: update approvals' box on Needs you, administrators only ──
+  {
+    const realWS = hass.callWS;
+    const updCalls = [];
+    let restart = [];
+    const rows = [
+      { entity_id: "update.demo_lights", name: "Demo Lights", installed: "1.0.0", latest: "1.1.0",
+        summary: "Fixes the login loop.", release_url: "https://example.invalid/r", key: "update.demo_lights|1.1.0" },
+      { entity_id: "update.demo_locks", name: "Demo Locks", installed: "2.0.0", latest: "2.1.0",
+        summary: "No release notes. Update to 2.1.0", release_url: null, key: "update.demo_locks|2.1.0" }];
+    hass.callWS = async (m) => {
+      if (m.type && m.type.startsWith("nova/updates_")) {
+        updCalls.push(m);
+        if (m.type === "nova/updates_list") return { updates: rows, restart };
+        if (m.type === "nova/updates_install") return { outcome: "installed", restart };
+        return { outcome: "restarting" };
+      }
+      return realWS(m);
+    };
+    const mount = async (admin, stayHome) => {
+      const el = document.createElement("nova-panel");
+      el._presentFirstMs = 60000;
+      document.body.appendChild(el);
+      el.hass = { ...hass, user: { id: admin ? "u-admin" : "u-kid", is_admin: admin } };
+      await new Promise(r => setTimeout(r, 200));
+      if (stayHome) return el;
+      el._goPlace("needs", { force: true });
+      await new Promise(r => setTimeout(r, 30));
+      return el;
+    };
+    try {
+      const H = await mount(true, true);
+      checks.push(["updates: on Home the Needs you badge already counts the updates",
+        updCalls.some(c => c.type === "nova/updates_list") && H._needsCounts().updates === 2]);
+      H.remove();
+      updCalls.length = 0;
+      const A = await mount(true);
+      const box = A.shadowRoot.getElementById("needsUpdates");
+      const found = box?.querySelectorAll(".update-row") || [];
+      checks.push([`updates: an administrator sees the Updates box with two rows (${found.length})`,
+        found.length === 2 && /Fixes the login loop/.test(box.textContent) && /1\.0\.0 → 1\.1\.0/.test(box.textContent)]);
+      checks.push(["updates: each row has Install; only the row with notes links them",
+        box?.querySelectorAll("[data-update-install]").length === 2
+        && box.querySelectorAll('a[href="https://example.invalid/r"][rel="noopener"]').length === 1]);
+      checks.push(["updates: no Restart button while nothing waits for a restart",
+        !box?.querySelector("[data-update-restart]")]);
+      checks.push(["updates: the summary has an Updates 2 chip",
+        Array.from(A.shadowRoot.querySelectorAll("#needsFilters [data-needs-filter]")).some(c => /Updates 2/.test(c.textContent))]);
+      restart = ["Demo Lights"];
+      box.querySelector('[data-update-install="update.demo_lights"]')?.click();
+      await new Promise(r => setTimeout(r, 50));
+      checks.push(["updates: Install calls nova/updates_install with the entity and version",
+        updCalls.some(c => c.type === "nova/updates_install" && c.entity_id === "update.demo_lights" && c.latest === "1.1.0")]);
+      const btn = A.shadowRoot.querySelector("#needsUpdates [data-update-restart]");
+      checks.push(["updates: a waiting restart shows a red Restart button",
+        !!btn && btn.classList.contains("danger")]);
+      const asked = [];
+      const realConfirm = window.confirm;
+      window.confirm = (m) => { asked.push(m); return false; };
+      btn?.click();
+      await new Promise(r => setTimeout(r, 30));
+      checks.push(["updates: Restart asks first and does nothing on No",
+        asked.length === 1 && /Restart Home Assistant now\?/.test(asked[0]) && !updCalls.some(c => c.type === "nova/updates_restart")]);
+      window.confirm = () => true;
+      A.shadowRoot.querySelector("#needsUpdates [data-update-restart]")?.click();
+      await new Promise(r => setTimeout(r, 30));
+      checks.push(["updates: Restart on Yes calls nova/updates_restart",
+        updCalls.some(c => c.type === "nova/updates_restart")]);
+      window.confirm = realConfirm;
+      checks.push(["updates: a waiting restart counts as one more in Needs you", A._needsCounts().updates === 3]);
+      A.remove();
+      updCalls.length = 0;
+      const K = await mount(false);
+      checks.push(["updates: a non-administrator has no Updates box and never asks for the list",
+        !K.shadowRoot.getElementById("needsUpdates") && !updCalls.length]);
+      K.remove();
+    } catch (err) { checks.push([`updates: the checks ran to the end (${err.message})`, false]); }
     hass.callWS = realWS;
   }
 

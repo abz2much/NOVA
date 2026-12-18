@@ -1527,5 +1527,18 @@
   "Repairs {count}": "Korjaukset {count}",
   "Run this fix? Home Assistant changes the item it names.": "Suoritetaanko tämä korjaus? Home Assistant muuttaa nimeämäänsä kohdetta.",
   "That repair was already handled.": "Korjaus on jo käsitelty.",
-  "administrators get new Home Assistant repairs explained, with Approve only for fixes on Nova's safe list": "ylläpitäjät saavat uudet Home Assistantin korjaukset selitettyinä, ja Hyväksy-painikkeen vain Novan turvallisen listan korjauksille"
+  "administrators get new Home Assistant repairs explained, with Approve only for fixes on Nova's safe list": "ylläpitäjät saavat uudet Home Assistantin korjaukset selitettyinä, ja Hyväksy-painikkeen vain Novan turvallisen listan korjauksille",
+  "Install": "Asenna",
+  "Installed.": "Asennettu.",
+  "Nothing waits for a restart.": "Mikään ei odota uudelleenkäynnistystä.",
+  "Release notes": "Julkaisutiedot",
+  "Restart": "Käynnistä uudelleen",
+  "Restart Home Assistant now?": "Käynnistetäänkö Home Assistant uudelleen nyt?",
+  "Restart Home Assistant to finish {names}": "Käynnistä Home Assistant uudelleen viimeistelläksesi {names}",
+  "Restarting Home Assistant.": "Home Assistant käynnistyy uudelleen.",
+  "That update changed; the list is refreshed.": "Päivitys muuttui; lista on päivitetty.",
+  "Update approvals": "Päivitysten hyväksyntä",
+  "Updates": "Päivitykset",
+  "Updates {count}": "Päivitykset {count}",
+  "administrators get integration updates explained, with Install now; a restart only after a second yes": "ylläpitäjät saavat integraatioiden päivitykset selitettyinä, Asenna nyt -painikkeella; uudelleenkäynnistys vasta toisen kyllä-vastauksen jälkeen"
 }

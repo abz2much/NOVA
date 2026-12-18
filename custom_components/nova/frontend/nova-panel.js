@@ -2,7 +2,7 @@
  * frontend/src/. Edit the sources there, then run the build. */
 /*
  * Nova Command Center Panel.
- * v9.14.0
+ * v9.15.0
  *
  * Started life as "Command Center" — a genuinely separate implementation
  * from the original Classic UI, built with full creative freedom over
@@ -69,6 +69,7 @@ class NovaPanel extends HTMLElement {
       this._startIntervals();
       this._loadUiStrings();
       this._fetchRepairs();   // the Needs you badge counts repairs from the start (9.13.4)
+      this._fetchUpdates();   // and integration updates (9.15.0)
     }
   }
   get hass() { return this._hass; }
@@ -84,7 +85,7 @@ class NovaPanel extends HTMLElement {
   connectedCallback() {
     if (!window.__novaBannerLogged) {
       window.__novaBannerLogged = true;
-      console.log("%c Nova Panel %c v9.14.0 ",
+      console.log("%c Nova Panel %c v9.15.0 ",
         "color: #f4b860; background: #1e0d06; padding: 2px 6px;",   // colour-ok: the browser console banner, not the panel
         "color: #e2542f; background: #050403; padding: 2px 6px;");   // colour-ok: the browser console banner, not the panel
     }
@@ -819,6 +820,7 @@ class NovaPanel extends HTMLElement {
       + `<div class="panel" id="needsEmpty" hidden><div class="stub-body">All clear</div></div>`
       + `<div class="needs-kind" data-needs-kind="suggestions" id="needsSuggestions">${this._htmlLearnedOpportunities()}</div>`
       + this._htmlRepairs()
+      + this._htmlUpdates()
       + `<div class="needs-kind" data-needs-kind="facts">${this._htmlPendingFacts()}</div>`
       + `<div class="needs-kind" data-needs-kind="links">${this._htmlPendingRelations()}</div>`
       + `<div class="needs-kind" data-needs-kind="doctor"><div class="panel" id="needsDoctor" hidden></div></div>`;
@@ -837,7 +839,10 @@ class NovaPanel extends HTMLElement {
     const facts = this._knowledgeLoaded ? n(this._knowledge?.pending?.length) : n(live.knowledge?.pending);
     const links = this._relationsLoaded ? n(this._relations?.pending?.length) : n(live.knowledge?.relations?.pending);
     const repairs = this._repairsAdmin() ? n(this._repairs?.length) : 0;
-    return { suggestions, repairs, facts, links, all: suggestions + repairs + facts + links };
+    // A waiting restart is one more thing to say yes to.
+    const updates = this._repairsAdmin()
+      ? n(this._updates?.updates?.length) + (this._updates?.restart?.length ? 1 : 0) : 0;
+    return { suggestions, repairs, updates, facts, links, all: suggestions + repairs + updates + facts + links };
   }
 
   // The summary card, its filters and the Setup Doctor card, after each poll.
@@ -854,10 +859,11 @@ class NovaPanel extends HTMLElement {
       all: this._t("All {count}", { count: c.all }),
       suggestions: this._t("Suggestions {count}", { count: c.suggestions }),
       repairs: this._t("Repairs {count}", { count: c.repairs }),
+      updates: this._t("Updates {count}", { count: c.updates }),
       facts: this._t("Facts {count}", { count: c.facts }),
       links: this._t("Links {count}", { count: c.links }),
     };
-    const chips = ["all", "suggestions", "repairs", "facts", "links"].filter(k => k === "all" || c[k] > 0)
+    const chips = ["all", "suggestions", "repairs", "updates", "facts", "links"].filter(k => k === "all" || c[k] > 0)
       .map(k => `<button class="mode-chip${k === f ? " mode-chip-on" : ""}" data-needs-filter="${k}">${this._esc(label[k])}</button>`).join("");
     this._setHtml(root.getElementById("needsFilters"), chips);
     root.querySelectorAll(".needs-kind").forEach(k => { k.hidden = f !== "all" && k.getAttribute("data-needs-kind") !== f; });
@@ -4484,6 +4490,86 @@ class NovaPanel extends HTMLElement {
         b.getAttribute("data-repair-approve") === "remove"));   // Keep it only ignores
     panel.querySelectorAll("[data-repair-ignore]").forEach(b => act(b, "nova/repairs_ignore", {}, false));
   }
+  // ── Needs you: integration updates waiting for an administrator (9.15.0) ──
+  // Administrators only: for anyone else the box is not drawn and the list
+  // is never asked for. Install and Restart run as the signed-in
+  // administrator; Restart asks first.
+  _htmlUpdates() {
+    if (!this._repairsAdmin()) return "";
+    return `<div class="needs-kind" data-needs-kind="updates" id="needsUpdates"><div class="panel" id="updatesPanel" hidden></div></div>`;
+  }
+
+  async _fetchUpdates() {
+    if (!this._hass || !this._repairsAdmin() || this._updatesPending) return;
+    this._updatesPending = true;
+    try {
+      const res = await this._hass.callWS({ type: "nova/updates_list" });
+      this._updates = { updates: res?.updates || [], restart: res?.restart || [] };
+    } catch (_) {
+      this._updates = { updates: [], restart: [] };   // quiet: a background fetch; the box stays hidden
+    } finally {
+      this._updatesPending = false;
+    }
+    this._renderUpdates();
+    this._emptyStatesUpdate();
+    this._badgeUpdate();
+  }
+
+  _renderUpdates() {
+    const panel = this.shadowRoot?.getElementById("updatesPanel");
+    if (!panel) return;
+    const list = this._updates?.updates || [];
+    const restart = this._updates?.restart || [];
+    panel.hidden = !list.length && !restart.length;
+    if (panel.hidden) return;
+    const rows = list.map(u => {
+      const notes = u.release_url
+        ? `<a class="mode-chip" href="${this._esc(u.release_url)}" target="_blank" rel="noopener">${this._esc(this._tx("Release notes"))}</a>` : "";
+      return `
+          <div class="update-row">
+            <div class="stub-body"><b>${this._esc(u.name || "")}</b> ${this._esc(u.installed || "")} → ${this._esc(u.latest || "")}: ${this._esc(u.summary || "")}</div>
+            <div class="mode-grid"><button class="mode-chip" data-update-install="${this._esc(u.entity_id)}" data-update-latest="${this._esc(u.latest)}">${this._esc(this._tx("Install"))}</button>${notes}</div>
+          </div>`;
+    }).join("");
+    const waiting = restart.length ? `
+          <div class="update-row">
+            <div class="stub-body">${this._esc(this._t("Restart Home Assistant to finish {names}", { names: restart.join(", ") }))}</div>
+            <div class="mode-grid"><button class="mode-chip danger" data-update-restart="1">${this._esc(this._tx("Restart"))}</button></div>
+          </div>` : "";
+    this._setHtml(panel, `
+          <div class="panel-head"><div class="panel-title">Updates</div><div class="panel-meta">${this._esc(String(list.length))}</div></div>
+          ${rows}${waiting}`);
+    panel.querySelectorAll("[data-update-install]").forEach(btn => btn.addEventListener("click", async () => {
+      btn.disabled = true;
+      try {
+        const res = await this._hass.callWS({ type: "nova/updates_install",
+          entity_id: btn.getAttribute("data-update-install"), latest: btn.getAttribute("data-update-latest") });
+        const outcome = res?.outcome;
+        if (outcome === "installed") this._notice(this._tx("Installed."));
+        else if (outcome === "changed") this._notice(this._tx("That update changed; the list is refreshed."));
+        else this._fail({ message: outcome }, "nova/updates_install");
+        await this._fetchUpdates();
+      } catch (err) {
+        this._fail(err, "nova/updates_install");
+        btn.disabled = false;
+      }
+    }));
+    panel.querySelector("[data-update-restart]")?.addEventListener("click", async (e) => {
+      if (!window.confirm(this._tx("Restart Home Assistant now?"))) return;
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      try {
+        const outcome = (await this._hass.callWS({ type: "nova/updates_restart" }))?.outcome || "";
+        if (outcome === "restarting") this._notice(this._tx("Restarting Home Assistant."));
+        else if (outcome === "stale") this._notice(this._tx("Nothing waits for a restart."));
+        else this._fail({ message: outcome }, "nova/updates_restart");
+        await this._fetchUpdates();
+      } catch (err) {
+        this._fail(err, "nova/updates_restart");
+        btn.disabled = false;
+      }
+    });
+  }
   // ─── Settings ─────────────────────────────────────────────────────────
   // Reorganized around what you're trying to do rather than which Nova
   // subsystem it touches — the old Classic split (System Diagnostics
@@ -6872,6 +6958,7 @@ class NovaPanel extends HTMLElement {
       ${onOff("routine_alerts_enabled", false, { label: "Routine alerts" })}
       ${onOff("suggestion_review_enabled", false, { label: "Review suggestions with AI", sub: "checks each new learned suggestion with the Suggestion Review model (AI Models card) before showing it; sends device and room names to that provider, or keeps them at home with Ollama" })}
       ${onOff("repairs_watch_enabled", false, { label: "Repairs watcher", sub: "administrators get new Home Assistant repairs explained, with Approve only for fixes on Nova's safe list" })}
+      ${onOff("update_approvals_enabled", false, { label: "Update approvals", sub: "administrators get integration updates explained, with Install now; a restart only after a second yes" })}
       ${onOff("suggestions_to_phone", true, { label: "Suggestion notifications", sub: "administrators get new suggestions with Approve, Always and Reject buttons, and Undo after an install" })}
       ${onOff("memory_threading_enabled", false, { label: "Memory threading" })}
       ${onOff("pattern_learn_motion", false, { label: "Learn motion/presence triggers" })}
@@ -8188,7 +8275,7 @@ class NovaPanel extends HTMLElement {
       root.getElementById("placeMain")?.focus();
     });
 
-    if (this._shows("suggestions")) { this._wireNeeds(); this._fetchRepairs(); }
+    if (this._shows("suggestions")) { this._wireNeeds(); this._fetchRepairs(); this._fetchUpdates(); }
     if (this._shows("menu")) this._menuEnergyRead();
     if (this._shows("settings")) this._wireSettings();
     if (this._shows("logs")) {

@@ -78,6 +78,7 @@ from .ws_chat import ws_chat, ws_chat_new
 from .ws_convenience import ws_convenience_choice, ws_convenience_status
 from .ws_security import ws_security_report, ws_security_snooze, ws_security_trust
 from .ws_repairs import ws_repairs_approve, ws_repairs_ignore, ws_repairs_list
+from .ws_updates import ws_updates_install, ws_updates_list, ws_updates_restart
 from .ws_decisions import (
     ws_get_calibration, ws_get_cognitive_status, ws_get_decision, ws_list_decisions,
     ws_root_cause, ws_run_analysis, ws_set_decision_outcome,
@@ -190,6 +191,10 @@ def async_register(hass: HomeAssistant) -> None:
         ws_repairs_list,
         ws_repairs_approve,
         ws_repairs_ignore,
+        # Update approvals (9.15.0).
+        ws_updates_list,
+        ws_updates_install,
+        ws_updates_restart,
         # Decisions and cognition.
         ws_get_calibration,
         ws_get_cognitive_status,

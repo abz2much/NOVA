@@ -299,6 +299,7 @@
       + `<div class="panel" id="needsEmpty" hidden><div class="stub-body">All clear</div></div>`
       + `<div class="needs-kind" data-needs-kind="suggestions" id="needsSuggestions">${this._htmlLearnedOpportunities()}</div>`
       + this._htmlRepairs()
+      + this._htmlUpdates()
       + `<div class="needs-kind" data-needs-kind="facts">${this._htmlPendingFacts()}</div>`
       + `<div class="needs-kind" data-needs-kind="links">${this._htmlPendingRelations()}</div>`
       + `<div class="needs-kind" data-needs-kind="doctor"><div class="panel" id="needsDoctor" hidden></div></div>`;
@@ -317,7 +318,10 @@
     const facts = this._knowledgeLoaded ? n(this._knowledge?.pending?.length) : n(live.knowledge?.pending);
     const links = this._relationsLoaded ? n(this._relations?.pending?.length) : n(live.knowledge?.relations?.pending);
     const repairs = this._repairsAdmin() ? n(this._repairs?.length) : 0;
-    return { suggestions, repairs, facts, links, all: suggestions + repairs + facts + links };
+    // A waiting restart is one more thing to say yes to.
+    const updates = this._repairsAdmin()
+      ? n(this._updates?.updates?.length) + (this._updates?.restart?.length ? 1 : 0) : 0;
+    return { suggestions, repairs, updates, facts, links, all: suggestions + repairs + updates + facts + links };
   }
 
   // The summary card, its filters and the Setup Doctor card, after each poll.
@@ -334,10 +338,11 @@
       all: this._t("All {count}", { count: c.all }),
       suggestions: this._t("Suggestions {count}", { count: c.suggestions }),
       repairs: this._t("Repairs {count}", { count: c.repairs }),
+      updates: this._t("Updates {count}", { count: c.updates }),
       facts: this._t("Facts {count}", { count: c.facts }),
       links: this._t("Links {count}", { count: c.links }),
     };
-    const chips = ["all", "suggestions", "repairs", "facts", "links"].filter(k => k === "all" || c[k] > 0)
+    const chips = ["all", "suggestions", "repairs", "updates", "facts", "links"].filter(k => k === "all" || c[k] > 0)
       .map(k => `<button class="mode-chip${k === f ? " mode-chip-on" : ""}" data-needs-filter="${k}">${this._esc(label[k])}</button>`).join("");
     this._setHtml(root.getElementById("needsFilters"), chips);
     root.querySelectorAll(".needs-kind").forEach(k => { k.hidden = f !== "all" && k.getAttribute("data-needs-kind") !== f; });

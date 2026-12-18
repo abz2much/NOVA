@@ -1527,5 +1527,18 @@
   "Repairs {count}": "Riparazioni {count}",
   "Run this fix? Home Assistant changes the item it names.": "Eseguire questa correzione? Home Assistant modifica l'elemento indicato.",
   "That repair was already handled.": "Questa riparazione è già stata gestita.",
-  "administrators get new Home Assistant repairs explained, with Approve only for fixes on Nova's safe list": "gli amministratori ricevono le nuove riparazioni di Home Assistant spiegate, con Approva solo per le correzioni nell'elenco sicuro di Nova"
+  "administrators get new Home Assistant repairs explained, with Approve only for fixes on Nova's safe list": "gli amministratori ricevono le nuove riparazioni di Home Assistant spiegate, con Approva solo per le correzioni nell'elenco sicuro di Nova",
+  "Install": "Installa",
+  "Installed.": "Installato.",
+  "Nothing waits for a restart.": "Nulla attende un riavvio.",
+  "Release notes": "Note di rilascio",
+  "Restart": "Riavvia",
+  "Restart Home Assistant now?": "Riavviare Home Assistant ora?",
+  "Restart Home Assistant to finish {names}": "Riavvia Home Assistant per completare {names}",
+  "Restarting Home Assistant.": "Riavvio di Home Assistant.",
+  "That update changed; the list is refreshed.": "Quell'aggiornamento è cambiato; l'elenco è stato aggiornato.",
+  "Update approvals": "Approvazione aggiornamenti",
+  "Updates": "Aggiornamenti",
+  "Updates {count}": "Aggiornamenti {count}",
+  "administrators get integration updates explained, with Install now; a restart only after a second yes": "gli amministratori ricevono gli aggiornamenti delle integrazioni spiegati, con Installa ora; un riavvio solo dopo un secondo sì"
 }

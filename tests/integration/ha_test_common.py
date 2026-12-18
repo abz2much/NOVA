@@ -12,6 +12,7 @@ try:
         MockModule,
         async_fire_time_changed,
         async_mock_service,
+        mock_config_flow,
         mock_integration,
         mock_platform,
     )
@@ -21,6 +22,7 @@ except ImportError:
         MockModule,
         async_fire_time_changed,
         async_mock_service,
+        mock_config_flow,
         mock_integration,
         mock_platform,
     )

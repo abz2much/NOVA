@@ -71,6 +71,8 @@ class NovaRuntime:
     security_watch: Any = None
     # The repairs watcher (9.13.0); built on first use by repairs/watch.py.
     repairs_watch: Any = None
+    # Update approvals (9.15.0); built on first use by updates/watch.py.
+    update_watch: Any = None
     # True while a proactive-audio infrastructure audit is in progress, so a
     # slow announcement never overlaps the next tick.
     audit_running: bool = False

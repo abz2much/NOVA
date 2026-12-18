@@ -1527,5 +1527,18 @@
   "Repairs {count}": "Opravy {count}",
   "Run this fix? Home Assistant changes the item it names.": "Spustiť túto opravu? Home Assistant zmení položku, ktorú uvádza.",
   "That repair was already handled.": "Táto oprava už bola vybavená.",
-  "administrators get new Home Assistant repairs explained, with Approve only for fixes on Nova's safe list": "správcovia dostanú nové opravy Home Assistanta s vysvetlením a Schváliť len pri opravách z bezpečného zoznamu Novy"
+  "administrators get new Home Assistant repairs explained, with Approve only for fixes on Nova's safe list": "správcovia dostanú nové opravy Home Assistanta s vysvetlením a Schváliť len pri opravách z bezpečného zoznamu Novy",
+  "Install": "Inštalovať",
+  "Installed.": "Nainštalované.",
+  "Nothing waits for a restart.": "Na reštart nič nečaká.",
+  "Release notes": "Poznámky k vydaniu",
+  "Restart": "Reštartovať",
+  "Restart Home Assistant now?": "Reštartovať Home Assistant teraz?",
+  "Restart Home Assistant to finish {names}": "Reštartujte Home Assistant na dokončenie {names}",
+  "Restarting Home Assistant.": "Home Assistant sa reštartuje.",
+  "That update changed; the list is refreshed.": "Táto aktualizácia sa zmenila; zoznam je obnovený.",
+  "Update approvals": "Schvaľovanie aktualizácií",
+  "Updates": "Aktualizácie",
+  "Updates {count}": "Aktualizácie {count}",
+  "administrators get integration updates explained, with Install now; a restart only after a second yes": "správcovia dostanú vysvetlené aktualizácie integrácií s tlačidlom Inštalovať; reštart až po druhom súhlase"
 }

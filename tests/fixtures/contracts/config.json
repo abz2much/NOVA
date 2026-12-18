@@ -276,6 +276,7 @@
     "tts_use_ha_voice",
     "ui_language",
     "ui_theme",
+    "update_approvals_enabled",
     "vision_daily_limit",
     "vision_model",
     "vision_provider",

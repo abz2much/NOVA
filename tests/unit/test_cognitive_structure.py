@@ -162,6 +162,10 @@ SERVICE_CALLERS = {
     # 9.13.0: the repairs watcher, the same notify.mobile_app_* push to
     # administrators' own phones for a repair's Approve/Keep buttons.
     "repairs/watch.py",
+    # 9.15.0: update approvals. The same admin-phone push, plus update.install
+    # and homeassistant.restart, each only on an administrator's tap and run
+    # as that administrator (Home Assistant checks the config before a restart).
+    "updates/watch.py",
     # Energy control: the one place Nova changes an energy device (charger,
     # hot water, heat pump), every call through policy.authorize_now.
     "energy_act.py",

@@ -1527,5 +1527,18 @@
   "Repairs {count}": "Reparaties {count}",
   "Run this fix? Home Assistant changes the item it names.": "Deze oplossing uitvoeren? Home Assistant wijzigt het genoemde item.",
   "That repair was already handled.": "Die reparatie is al afgehandeld.",
-  "administrators get new Home Assistant repairs explained, with Approve only for fixes on Nova's safe list": "beheerders krijgen nieuwe Home Assistant-reparaties uitgelegd, met Goedkeuren alleen voor oplossingen op de veilige lijst van Nova"
+  "administrators get new Home Assistant repairs explained, with Approve only for fixes on Nova's safe list": "beheerders krijgen nieuwe Home Assistant-reparaties uitgelegd, met Goedkeuren alleen voor oplossingen op de veilige lijst van Nova",
+  "Install": "Installeren",
+  "Installed.": "Geïnstalleerd.",
+  "Nothing waits for a restart.": "Er wacht niets op een herstart.",
+  "Release notes": "Release-opmerkingen",
+  "Restart": "Herstarten",
+  "Restart Home Assistant now?": "Home Assistant nu herstarten?",
+  "Restart Home Assistant to finish {names}": "Herstart Home Assistant om {names} af te ronden",
+  "Restarting Home Assistant.": "Home Assistant wordt herstart.",
+  "That update changed; the list is refreshed.": "Die update is gewijzigd; de lijst is vernieuwd.",
+  "Update approvals": "Goedkeuring van updates",
+  "Updates": "Updates",
+  "Updates {count}": "Updates {count}",
+  "administrators get integration updates explained, with Install now; a restart only after a second yes": "beheerders krijgen integratie-updates uitgelegd, met Nu installeren; een herstart pas na een tweede ja"
 }

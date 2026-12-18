@@ -1522,5 +1522,18 @@
   "Repairs {count}": "修復 {count}",
   "Run this fix? Home Assistant changes the item it names.": "要執行此修正嗎？Home Assistant 會變更它所指的項目。",
   "That repair was already handled.": "該修復已處理。",
-  "administrators get new Home Assistant repairs explained, with Approve only for fixes on Nova's safe list": "管理員會收到附說明的新 Home Assistant 修復項目，只有 Nova 安全清單上的修正才有「核准」"
+  "administrators get new Home Assistant repairs explained, with Approve only for fixes on Nova's safe list": "管理員會收到附說明的新 Home Assistant 修復項目，只有 Nova 安全清單上的修正才有「核准」",
+  "Install": "安裝",
+  "Installed.": "已安裝。",
+  "Nothing waits for a restart.": "沒有等待重新啟動的項目。",
+  "Release notes": "版本說明",
+  "Restart": "重新啟動",
+  "Restart Home Assistant now?": "現在重新啟動 Home Assistant？",
+  "Restart Home Assistant to finish {names}": "重新啟動 Home Assistant 以完成 {names}",
+  "Restarting Home Assistant.": "正在重新啟動 Home Assistant。",
+  "That update changed; the list is refreshed.": "該更新已變更；清單已重新整理。",
+  "Update approvals": "更新核准",
+  "Updates": "更新",
+  "Updates {count}": "更新 {count}",
+  "administrators get integration updates explained, with Install now; a restart only after a second yes": "管理員會收到整合更新的說明，並可選擇立即安裝；重新啟動需再次同意"
 }

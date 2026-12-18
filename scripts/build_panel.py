@@ -38,6 +38,7 @@ SOURCES = (
     "panel/energy.js",               # Energy tab: energy management, solar, appliances
     "panel/suggestions.js",          # suggestions and automation probation
     "panel/repairs.js",              # Needs you: Home Assistant repairs, administrators only
+    "panel/updates.js",              # Needs you: integration updates, administrators only
     "panel/settings-catalogue.js",   # settings groups and cards
     "panel/home-layout.js",          # Settings: Home layout card (doors, exit doors)
     "panel/voice-phrases.js",        # Settings: Voice Phrases card

@@ -1527,5 +1527,18 @@
   "Repairs {count}": "Reparasjoner {count}",
   "Run this fix? Home Assistant changes the item it names.": "Kjøre denne rettingen? Home Assistant endrer elementet den nevner.",
   "That repair was already handled.": "Den reparasjonen er allerede håndtert.",
-  "administrators get new Home Assistant repairs explained, with Approve only for fixes on Nova's safe list": "administratorer får nye Home Assistant-reparasjoner forklart, med Godkjenn bare for rettinger på Novas trygge liste"
+  "administrators get new Home Assistant repairs explained, with Approve only for fixes on Nova's safe list": "administratorer får nye Home Assistant-reparasjoner forklart, med Godkjenn bare for rettinger på Novas trygge liste",
+  "Install": "Installer",
+  "Installed.": "Installert.",
+  "Nothing waits for a restart.": "Ingenting venter på en omstart.",
+  "Release notes": "Versjonsnotater",
+  "Restart": "Start på nytt",
+  "Restart Home Assistant now?": "Starte Home Assistant på nytt nå?",
+  "Restart Home Assistant to finish {names}": "Start Home Assistant på nytt for å fullføre {names}",
+  "Restarting Home Assistant.": "Home Assistant starter på nytt.",
+  "That update changed; the list is refreshed.": "Oppdateringen er endret; listen er oppdatert.",
+  "Update approvals": "Godkjenning av oppdateringer",
+  "Updates": "Oppdateringer",
+  "Updates {count}": "Oppdateringer {count}",
+  "administrators get integration updates explained, with Install now; a restart only after a second yes": "administratorer får integrasjonsoppdateringer forklart, med Installer nå; omstart først etter et nytt ja"
 }

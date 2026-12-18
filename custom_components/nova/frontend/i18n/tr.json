@@ -1527,5 +1527,18 @@
   "Repairs {count}": "Onarımlar {count}",
   "Run this fix? Home Assistant changes the item it names.": "Bu düzeltme çalıştırılsın mı? Home Assistant adını verdiği öğeyi değiştirir.",
   "That repair was already handled.": "Bu onarım zaten ele alındı.",
-  "administrators get new Home Assistant repairs explained, with Approve only for fixes on Nova's safe list": "yöneticiler yeni Home Assistant onarımlarını açıklamasıyla alır; Onayla yalnızca Nova'nın güvenli listesindeki düzeltmeler için gösterilir"
+  "administrators get new Home Assistant repairs explained, with Approve only for fixes on Nova's safe list": "yöneticiler yeni Home Assistant onarımlarını açıklamasıyla alır; Onayla yalnızca Nova'nın güvenli listesindeki düzeltmeler için gösterilir",
+  "Install": "Yükle",
+  "Installed.": "Yüklendi.",
+  "Nothing waits for a restart.": "Yeniden başlatma bekleyen bir şey yok.",
+  "Release notes": "Sürüm notları",
+  "Restart": "Yeniden başlat",
+  "Restart Home Assistant now?": "Home Assistant şimdi yeniden başlatılsın mı?",
+  "Restart Home Assistant to finish {names}": "{names} işlemini bitirmek için Home Assistant'ı yeniden başlatın",
+  "Restarting Home Assistant.": "Home Assistant yeniden başlatılıyor.",
+  "That update changed; the list is refreshed.": "Bu güncelleme değişti; liste yenilendi.",
+  "Update approvals": "Güncelleme onayları",
+  "Updates": "Güncellemeler",
+  "Updates {count}": "Güncellemeler {count}",
+  "administrators get integration updates explained, with Install now; a restart only after a second yes": "yöneticiler entegrasyon güncellemelerini açıklamalı ve Şimdi yükle düğmesiyle alır; yeniden başlatma yalnızca ikinci bir onaydan sonra"
 }
