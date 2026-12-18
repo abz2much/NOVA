@@ -9,9 +9,14 @@ no names.
 """
 from __future__ import annotations
 
+import hashlib
 import logging
+import secrets
 from dataclasses import dataclass
-from typing import Optional
+from typing import Any, Optional
+
+from . import review
+from ..persistence.files import OK, read_json, write_json_atomic
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -20,9 +25,11 @@ TITLE = "Nova: updates"
 START_WAIT = 300.0
 QUIET_WAIT = 60.0
 BUTTON_TTL = 24 * 3600.0
+RETRY_WAIT = 3600.0
 KEEP = 90 * 86400.0
 SUMMARY_NAMES = 5
 PLATFORMS = ("marketplace", "hacs")
+NEEDS_YOU_URI = "/nova/needs-you"
 
 
 @dataclass(frozen=True)
@@ -67,3 +74,214 @@ def find_candidates(hass, *, states=None, entities=None, devices=None) -> list[C
             unique_id=str(entry.unique_id), platform=entry.platform,
             release_url=attrs.get("release_url")))
     return sorted(found, key=lambda c: c.entity_id)
+
+
+def _default_token(hass) -> str:
+    """Eight hex of this install's own: a button another install sent is
+    never acted on."""
+    try:
+        entries = hass.config_entries.async_entries("nova")
+        secret = entries[0].entry_id if entries else ""
+    except Exception:
+        secret = ""
+    return hashlib.sha256(f"nova-updates|{secret}".encode("utf-8")).hexdigest()[:8]
+
+
+def _row(c: Candidate, summary: str) -> dict:
+    return {"entity_id": c.entity_id, "name": c.name, "installed": c.installed,
+            "latest": c.latest, "summary": summary, "release_url": c.release_url, "key": c.key}
+
+
+class UpdateWatch:
+    def __init__(self, hass, *, deliver=None, send=None, is_admin=None, find=None, notes=None,
+                 summarise=None, services=None, registry=None, get_state=None, repo_url=None,
+                 state_path=None, token=None, log=None, run_in_executor: Any = "hass") -> None:
+        self.hass = hass
+        self._deliver = deliver
+        self._send_fn = send
+        self._is_admin = is_admin
+        self._find = find or find_candidates
+        self._notes = notes or review.release_notes
+        self._summarise = summarise or review.summarise
+        self._services = services
+        self._registry = registry
+        self._get_state = get_state
+        self._repo_url = repo_url
+        self._state_path = state_path
+        self._token = token
+        self._log = log
+        self._executor = run_in_executor
+        self._started: Optional[float] = None
+        self._last_change = 0.0
+        self._dirty = True
+        self._retry_after = 0.0
+        self._running = False
+        self._no_phones = False
+        self.rows: list[dict] = []
+
+    # ── parts ──────────────────────────────────────────────────────────
+    async def _io(self, fn, *args):
+        if self._executor == "hass":
+            return await self.hass.async_add_executor_job(fn, *args)
+        return fn(*args)
+
+    def token(self) -> str:
+        if self._token is None:
+            self._token = _default_token(self.hass)
+        return self._token
+
+    async def _send(self, payload: dict) -> list:
+        if self._send_fn is not None:
+            sent = list(await self._send_fn(payload) or [])
+            self._no_phones = not sent
+            return sent
+        from ..voice_confirm import admin_phone_services
+        services = await admin_phone_services(self.hass)
+        self._no_phones = not services
+        sent = []
+        for service in services:
+            try:
+                await self.hass.services.async_call("notify", service, dict(payload))
+                sent.append(service)
+            except Exception as exc:
+                _LOGGER.warning("updates: %s not reached: %s", service, exc)
+        return sent
+
+    async def _admin(self, user_id: Optional[str]) -> bool:
+        if self._is_admin is not None:
+            return bool(await self._is_admin(user_id))
+        if not user_id:
+            return False
+        try:
+            user = await self.hass.auth.async_get_user(user_id)
+        except Exception:
+            return False
+        return bool(user and user.is_admin and user.is_active)
+
+    def _note(self, text: str) -> None:
+        if self._log is not None:
+            self._log(text)
+            return
+        try:
+            from ..websocket import nova_log
+            nova_log("UPDATES", text)
+        except Exception:
+            pass
+
+    def _path(self):
+        if self._state_path is not None:
+            return self._state_path
+        from .. import paths
+        return paths.nova_path("update_approvals_state.json")
+
+    def _read_state(self) -> dict:
+        got = read_json(self._path())
+        state = got.value if got.status == OK and isinstance(got.value, dict) else {}
+        return {k: dict(state.get(k) or {}) for k in ("told", "waiting", "refs", "installed")}
+
+    def _write_state(self, state: dict) -> None:
+        try:
+            write_json_atomic(self._path(), state)
+        except Exception as exc:
+            _LOGGER.debug("updates: state not saved: %s", exc)
+
+    # ── timing ─────────────────────────────────────────────────────────
+    def started(self, now: float) -> None:
+        self._started = now
+
+    def note_change(self, now: float) -> None:
+        self._last_change, self._dirty = now, True
+
+    def _due(self, now: float) -> bool:
+        if self._started is None or now < self._started + START_WAIT:
+            return False
+        if now - self._last_change < QUIET_WAIT:
+            return False
+        return self._dirty or bool(self._retry_after and now >= self._retry_after)
+
+    # ── one run ────────────────────────────────────────────────────────
+    async def run_once(self, settings: dict, now: float) -> list[dict]:
+        if not settings.get("update_approvals_enabled", False):
+            self.rows, self._dirty = [], True   # switched back on: look again at once
+            return []
+        # A run waiting on a summary must not be overlapped by the next tick,
+        # or both tell the same update.
+        if self._running or not self._due(now):
+            return self.rows
+        self._running = True
+        try:
+            return await self._run(now)
+        finally:
+            self._running = False
+
+    async def _run(self, now: float) -> list[dict]:
+        self._dirty, self._retry_after = False, 0.0
+        found = self._find(self.hass)
+        state = await self._io(self._read_state)
+        waiting = {}
+        for c in found:
+            row = state["waiting"].get(c.key)
+            if row is None:      # each version is summarised once
+                notes = await self._notes(self.hass, c.entity_id)
+                row = _row(c, await self._summarise(self.hass, c.name, c.installed, c.latest, notes))
+            waiting[c.key] = row
+        state["waiting"] = waiting
+        self.rows = list(waiting.values())
+        # A still-offered update stays told; a gone one is forgotten 90 days on.
+        state["told"] = {k: (now if k in waiting else t) for k, t in state["told"].items()
+                         if k in waiting or now - t <= KEEP}
+        state["refs"] = {r: v for r, v in state["refs"].items() if now - v["sent"] <= BUTTON_TTL}
+        new = [r for r in self.rows if r["key"] not in state["told"]]
+        if new:
+            self._no_phones = False
+            if await self._tell(new, state, now):
+                for r in new:
+                    state["told"][r["key"]] = now
+            elif not self._no_phones:   # no admin phone: wait for the next change
+                self._retry_after = now + RETRY_WAIT
+        await self._io(self._write_state, state)
+        return self.rows
+
+    def _buttons(self, state: dict, kind: str, keys: list[str], now: float,
+                 yes: tuple[str, str], no: tuple[str, str]) -> list[dict]:
+        ref = secrets.token_hex(4)
+        state["refs"][ref] = {"kind": kind, "keys": keys, "sent": now}
+        return [{"action": f"{PREFIX}{yes[0]}_{self.token()}_{ref}", "title": yes[1]},
+                {"action": f"{PREFIX}{no[0]}_{self.token()}_{ref}", "title": no[1]},
+                {"action": "URI", "title": "Open Needs you", "uri": NEEDS_YOU_URI}]
+
+    def _payload(self, new: list[dict], state: dict, now: float) -> dict:
+        if len(new) == 1:
+            r = new[0]
+            message = f"{r['name']} {r['installed']} → {r['latest']}: {r['summary']}"
+        else:
+            names = ", ".join(f"{r['name']} {r['latest']}" for r in new[:SUMMARY_NAMES])
+            more = f" and {len(new) - SUMMARY_NAMES} more" if len(new) > SUMMARY_NAMES else ""
+            message = f"{len(new)} integration updates: {names}{more}."
+        acts = self._buttons(state, "install", [r["key"] for r in new], now,
+                             ("INSTALL", "Install now"), ("LATER", "Later"))
+        return {"title": TITLE, "message": message, "data": {"actions": acts}}
+
+    async def _push(self, payload: dict, source_key: str, log_message: str) -> bool:
+        from ..delivery import PUSH_ALWAYS, DeliveryRequest
+        req = DeliveryRequest(source="updates", message=payload["message"], title=TITLE,
+                              push=PUSH_ALWAYS, phone_only=True,
+                              dedup_key=f"updates:{source_key}", log_message=log_message)
+
+        async def push(_request_id: str) -> list:
+            return await self._send(payload)
+
+        deliver = self._deliver
+        if deliver is None:
+            from ..delivery import async_deliver as deliver
+        try:
+            outcome = await deliver(self.hass, req, push=push)
+        except Exception as exc:
+            _LOGGER.warning("updates: delivery failed: %s", exc)
+            return False
+        return bool(getattr(outcome, "pushed", None))
+
+    async def _tell(self, new: list[dict], state: dict, now: float) -> bool:
+        payload = self._payload(new, state, now)
+        digest = hashlib.sha256("|".join(sorted(r["key"] for r in new)).encode("utf-8")).hexdigest()[:12]
+        return await self._push(payload, digest, f"{len(new)} integration update(s)")

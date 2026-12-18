@@ -76,3 +76,246 @@ def test_an_entity_with_no_registry_entry_or_no_device_is_skipped(w):
 
 def test_setting_is_off_by_default(load):
     assert load("settings_schema").default("update_approvals_enabled") is False
+
+
+# ── the watcher ────────────────────────────────────────────────────────────
+ON = {"update_approvals_enabled": True}
+READY = T0 + 301
+REPO = "https://github.com/demo/nova"
+
+
+def cand(w, n, installed="1.0.0", latest="1.1.0", uid=None, url=None, platform="marketplace"):
+    return w.Candidate(entity_id=f"update.demo_{n}", name=f"Demo {n.title()}",
+                       installed=installed, latest=latest, unique_id=uid or n,
+                       platform=platform, release_url=url)
+
+
+class Deliver:
+    def __init__(self):
+        self.requests = []
+
+    async def __call__(self, hass, req, push=None):
+        self.requests.append(req)
+        pushed = await push("r1") if push else []
+        return types.SimpleNamespace(pushed=pushed)
+
+
+class Issues:
+    """An issue registry: (domain, issue_id) -> issue."""
+    def __init__(self):
+        self.issues = {}
+
+    def add(self, domain, issue_id):
+        self.issues[(domain, issue_id)] = types.SimpleNamespace(
+            domain=domain, issue_id=issue_id, active=True, dismissed_version=None)
+
+    def async_get_issue(self, domain, issue_id):
+        return self.issues.get((domain, issue_id))
+
+
+class Call:
+    def __init__(self, domain, service, data, blocking, context):
+        self.domain, self.service, self.data = domain, service, data
+        self.blocking, self.context = blocking, context
+
+
+class Services:
+    """update.install flips the fake state off and may add a restart repair;
+    homeassistant.restart may raise."""
+    def __init__(self, s):
+        self.s, self.calls, self.fail, self.restart_error = s, [], set(), None
+
+    async def async_call(self, domain, service, data, blocking=False, context=None):
+        self.calls.append(Call(domain, service, data, blocking, context))
+        if domain == "homeassistant":
+            if self.restart_error:
+                raise self.restart_error
+            return
+        eid = data["entity_id"]
+        if eid in self.fail:
+            raise RuntimeError("download failed")
+        c = self.s.current[eid]
+        self.s.current[eid] = state(eid, on=False, installed=c.attributes["latest_version"],
+                                    latest=c.attributes["latest_version"])
+        uid = self.s.uids.get(eid)
+        if uid in self.s.restart_for:
+            self.s.issues.add("marketplace", f"restart_required_{uid}_tags/v1.1.0")
+
+
+@pytest.fixture
+def setup(w, tmp_path):
+    s = types.SimpleNamespace(w=w, candidates=[], deliver=Deliver(), sent=[], summarised=[],
+                              logs=[], issues=Issues(), current={}, uids={}, restart_for=set(),
+                              phones=["notify.mobile_app_admin"])
+    s.services = Services(s)
+
+    def find(hass):
+        return list(s.candidates)
+
+    async def notes(hass, entity_id):
+        return "## 1.1\nFixes the login loop."
+
+    async def summarise(hass, name, old, new, notes_):
+        s.summarised.append((name, new))
+        return "Fixes the login loop."
+
+    async def send(payload):
+        s.sent.append(payload)
+        return list(s.phones)
+
+    async def is_admin(user_id):
+        return user_id == ADMIN
+
+    s.watch = w.UpdateWatch(
+        None, deliver=s.deliver, send=send, is_admin=is_admin, find=find, notes=notes,
+        summarise=summarise, services=s.services, registry=s.issues,
+        get_state=lambda eid: s.current.get(eid), repo_url=REPO,
+        state_path=tmp_path / "u.json", token="tok00001", log=s.logs.append,
+        run_in_executor=None)
+    s.watch.started(T0)
+    return s
+
+
+def offer(s, *cands):
+    s.candidates = list(cands)
+    for c in cands:
+        s.current[c.entity_id] = state(c.entity_id, installed=c.installed, latest=c.latest)
+        s.uids[c.entity_id] = c.unique_id
+
+
+def actions(payload):
+    return payload.get("data", {}).get("actions", [])
+
+
+async def test_off_reads_nothing_and_sends_nothing(setup, w):
+    def boom(hass):
+        raise AssertionError("read while off")
+    setup.watch._find = boom
+    assert await setup.watch.run_once({"update_approvals_enabled": False}, READY) == []
+    assert setup.deliver.requests == []
+
+
+async def test_waits_five_minutes_after_start_then_sixty_seconds_quiet(setup, w):
+    offer(setup, cand(w, "lights"))
+    await setup.watch.run_once(ON, T0 + 299)
+    assert setup.deliver.requests == []
+    setup.watch.note_change(READY)
+    await setup.watch.run_once(ON, READY + 59)
+    assert setup.deliver.requests == []
+    await setup.watch.run_once(ON, READY + 61)
+    assert len(setup.deliver.requests) == 1
+
+
+async def test_one_update_is_one_message_with_install_and_later(setup, w):
+    offer(setup, cand(w, "lights"))
+    rows = await setup.watch.run_once(ON, READY)
+    p = setup.sent[-1]
+    assert p["title"] == "Nova: updates"
+    assert p["message"] == "Demo Lights 1.0.0 → 1.1.0: Fixes the login loop."
+    assert [a["title"] for a in actions(p)] == ["Install now", "Later", "Open Needs you"]
+    assert actions(p)[0]["action"].startswith("NOVA_UPDATE_INSTALL_tok00001_")
+    assert actions(p)[1]["action"].startswith("NOVA_UPDATE_LATER_tok00001_")
+    req = setup.deliver.requests[0]
+    assert req.source == "updates" and req.phone_only and req.push == "always"
+    assert rows == [{"entity_id": "update.demo_lights", "name": "Demo Lights", "installed": "1.0.0",
+                     "latest": "1.1.0", "summary": "Fixes the login loop.", "release_url": None,
+                     "key": "update.demo_lights|1.1.0"}]
+    assert setup.logs == [] or all("Demo" not in line for line in setup.logs)
+
+
+async def test_three_updates_are_one_message(setup, w):
+    offer(setup, cand(w, "a"), cand(w, "b"), cand(w, "c"))
+    await setup.watch.run_once(ON, READY)
+    assert len(setup.deliver.requests) == 1
+    assert setup.sent[-1]["message"] == "3 integration updates: Demo A 1.1.0, Demo B 1.1.0, Demo C 1.1.0."
+
+
+async def test_seven_updates_name_five_and_say_two_more(setup, w):
+    offer(setup, *[cand(w, n) for n in "abcdefg"])
+    await setup.watch.run_once(ON, READY)
+    msg = setup.sent[-1]["message"]
+    assert msg.startswith("7 integration updates: Demo A 1.1.0,") and msg.endswith("Demo E 1.1.0 and 2 more.")
+
+
+async def test_a_told_update_is_not_told_again(setup, w):
+    offer(setup, cand(w, "lights"))
+    await setup.watch.run_once(ON, READY)
+    setup.watch.note_change(READY + 100)
+    await setup.watch.run_once(ON, READY + 200)
+    assert len(setup.deliver.requests) == 1
+
+
+async def test_a_newer_version_of_a_told_update_is_told(setup, w):
+    offer(setup, cand(w, "lights"))
+    await setup.watch.run_once(ON, READY)
+    offer(setup, cand(w, "lights", latest="1.2.0"))
+    setup.watch.note_change(READY + 100)
+    await setup.watch.run_once(ON, READY + 200)
+    assert len(setup.deliver.requests) == 2
+    assert setup.sent[-1]["message"].startswith("Demo Lights 1.0.0 → 1.2.0")
+
+
+async def test_each_version_is_summarised_once(setup, w):
+    offer(setup, cand(w, "lights"))
+    await setup.watch.run_once(ON, READY)
+    setup.watch.note_change(READY + 100)
+    await setup.watch.run_once(ON, READY + 200)
+    assert setup.summarised == [("Demo Lights", "1.1.0")]
+
+
+async def test_runs_never_overlap(setup, w):
+    import asyncio
+    release = asyncio.Event()
+
+    async def slow(hass, name, old, new, notes_):
+        await release.wait()
+        return "Fixes."
+
+    async def executor(fn, *args):
+        await asyncio.sleep(0)
+        return fn(*args)
+
+    setup.watch._summarise = slow
+    setup.watch._io = executor
+    offer(setup, cand(w, "lights"))
+    first = asyncio.ensure_future(setup.watch.run_once(ON, READY))
+    for _ in range(5):
+        await asyncio.sleep(0)
+    setup.watch.note_change(READY)
+    second = asyncio.ensure_future(setup.watch.run_once(ON, READY + 61))
+    for _ in range(5):
+        await asyncio.sleep(0)
+    release.set()
+    await asyncio.wait_for(asyncio.gather(first, second), 5)
+    assert len(setup.deliver.requests) == 1
+
+
+async def test_no_admin_phone_means_not_told(setup, w):
+    setup.phones = []
+    offer(setup, cand(w, "lights"))
+    await setup.watch.run_once(ON, READY)
+    setup.phones = ["notify.mobile_app_admin"]
+    setup.watch.note_change(READY + 100)
+    await setup.watch.run_once(ON, READY + 200)
+    assert len(setup.deliver.requests) == 2
+
+
+async def test_a_gone_update_leaves_the_list(setup, w):
+    offer(setup, cand(w, "lights"))
+    await setup.watch.run_once(ON, READY)
+    offer(setup)
+    setup.watch.note_change(READY + 100)
+    assert await setup.watch.run_once(ON, READY + 200) == []
+
+
+async def test_told_keys_are_forgotten_after_90_days(setup, w):
+    import json
+    offer(setup, cand(w, "lights"))
+    await setup.watch.run_once(ON, READY)
+    offer(setup)
+    setup.watch.note_change(READY + 100)
+    await setup.watch.run_once(ON, READY + 200)
+    setup.watch.note_change(READY + 91 * 86400)
+    await setup.watch.run_once(ON, READY + 91 * 86400 + 100)
+    told = json.loads(setup.watch._path().read_text())["told"]
+    assert told == {}
