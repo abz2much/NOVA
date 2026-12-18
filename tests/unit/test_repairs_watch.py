@@ -317,3 +317,25 @@ async def test_refused_repair_stays_on_the_list(setup):
     await setup.watch.run_once(ON, READY)
     assert await setup.watch.ignore("hue", "i1", ADMIN) == "refused"
     assert [r["issue_id"] for r in setup.watch.rows] == ["i1"]
+
+
+async def test_switching_off_and_on_lists_the_repairs_again(setup):
+    setup.registry.issues = Registry(issue()).issues
+    await setup.watch.run_once(ON, READY)
+    await setup.watch.run_once({"repairs_watch_enabled": False}, READY + 10)
+    assert len(await setup.watch.run_once(ON, READY + 20)) == 1
+
+
+async def test_long_open_repair_that_comes_back_is_not_sent_again(setup):
+    setup.registry.issues = Registry(issue()).issues
+    await setup.watch.run_once(ON, READY)
+    later = READY + 100 * 86400
+    setup.watch.note_change(later - 100)
+    await setup.watch.run_once(ON, later)                  # still open: its date is kept
+    setup.registry.issues = Registry(issue(issue_id="i2")).issues
+    setup.watch.note_change(later + 86400 - 100)
+    await setup.watch.run_once(ON, later + 86400)          # gone a day; another one is new
+    setup.registry.issues = Registry(issue(), issue(issue_id="i2")).issues
+    setup.watch.note_change(later + 2 * 86400 - 100)
+    await setup.watch.run_once(ON, later + 2 * 86400)      # back again
+    assert len(setup.deliver.requests) == 2
