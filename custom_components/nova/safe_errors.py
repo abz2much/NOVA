@@ -10,13 +10,15 @@ type only, plus three kinds of text that are safe by construction:
   in the settings screen);
 - with ``keep_ha_text``, a HomeAssistantError's message. Home Assistant's own
   conversation chat log returns that text to the model as ``error_text``, so a
-  tool error from Home Assistant reads the same through Nova.
+  tool error from Home Assistant reads the same through Nova. Credentials and
+  home network addresses in it are hidden first (9.14.0).
 
 The full exception stays in the Home Assistant log.
 """
 from __future__ import annotations
 
 import logging
+import re
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -27,6 +29,33 @@ _MAX_LEN = 240
 # panel shows saved URLs that way. The one copy (8.7.24); nothing that holds
 # it is ever a real value, so a write containing it is refused.
 REDACTED = "**REDACTED**"
+
+# Values are scrubbed too, whatever their key: credentials embedded in a URL
+# (scheme://user:pass@host) and credential-like query parameters.
+_URL_USERINFO = re.compile(r"(?i)\b([a-z][a-z0-9+.\-]*://)[^/\s?#@]+@")
+_SECRET_QUERY = re.compile(
+    r"(?i)([?&](?:access_token|api_key|apikey|auth|key|password|pass|pwd|secret|"
+    r"sig|signature|token)=)[^&#\s]*")
+# A webhook address's path is itself the secret, so in free text (an error, a
+# log line) everything after the webhook segment goes: n8n /webhook/<id> and
+# /webhook-test/<id>, Home Assistant /api/webhook/<id>, Discord
+# /api/webhooks/<id>/<token> and Slack hooks.slack.com/services/<path>.
+_WEBHOOK_PATH = re.compile(
+    r"(?i)(/webhooks?(?:-test)?/|hooks\.slack\.com/services/)[^\s?#\"'<>]+")
+
+
+_BEARER = re.compile(r"(?i)\b(bearer\s+)(?=[^\s\"']*\d)[^\s\"']+")   # a token has a digit
+_JWT = re.compile(r"\beyJ[\w-]+\.[\w-]+\.[\w-]*")
+
+
+def scrub_secrets(value: str) -> str:
+    """The text with credentials hidden: user:pass@ in URLs, credential-like
+    query values, webhook ids, bearer tokens and JWTs."""
+    value = _URL_USERINFO.sub(r"\1" + REDACTED + "@", value)
+    value = _SECRET_QUERY.sub(r"\1" + REDACTED, value)
+    value = _WEBHOOK_PATH.sub(r"\1" + REDACTED, value)
+    value = _BEARER.sub(r"\1" + REDACTED, value)
+    return _JWT.sub(REDACTED, value)
 
 
 class NovaValidationError(ValueError):
@@ -58,6 +87,11 @@ def safe_error_message(exc: BaseException, *, where: str = "",
         return str(exc)[:_MAX_LEN]
     if isinstance(exc, ProviderError) or (keep_ha_text and _is_ha_error(exc)):
         text = str(exc).strip()
+        if text and not isinstance(exc, ProviderError):
+            # Home Assistant's text may hold credentials or home addresses: hide
+            # them before the cut, so no secret is left half-cut.
+            from .security.redact import redact
+            text = redact(scrub_secrets(text))
         if text:
             return f"{name}: {text}"[:_MAX_LEN]
     return f"{name} (details are in the Home Assistant log)"

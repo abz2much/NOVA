@@ -192,3 +192,44 @@ def test_websocket_returns_no_raw_exception_text():
 def test_dispatcher_returns_no_raw_exception_text():
     src = (COMP / "agent_runtime" / "dispatcher.py").read_text(encoding="utf-8")
     assert "str(exc)" not in src and "{exc}" not in src
+
+
+def test_scrub_secrets_hides_bearer_tokens(se):
+    assert (se.scrub_secrets("401 for Authorization: Bearer abc.DEF-123")
+            == "401 for Authorization: Bearer **REDACTED**")
+    assert se.scrub_secrets("bearer required") == "bearer required"
+
+
+def test_scrub_secrets_hides_jwts(se):
+    jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.sig_part-1"
+    assert se.scrub_secrets(f"token {jwt} expired") == "token **REDACTED** expired"
+
+
+def test_scrub_secrets_keeps_url_query_and_webhook_rules(se):
+    assert (se.scrub_secrets("http://u:p@h/x?token=t")
+            == "http://**REDACTED**@h/x?token=**REDACTED**")
+    assert se.scrub_secrets("/api/webhook/abc123") == "/api/webhook/**REDACTED**"
+
+
+
+def test_ha_error_text_hides_credentials_and_addresses(se, ha_error):
+    exc = ha_error.ServiceValidationError(
+        "Cannot reach http://admin:pw@192.168.1.20:8123/api?token=abc on nas.local")
+    msg = se.safe_error_message(exc, keep_ha_text=True)
+    for leak in ("admin:pw", "token=abc", "192.168.1.20", "nas.local"):
+        assert leak not in msg
+    for mark in ("**REDACTED**", "[lan ip]", "[hostname]"):
+        assert mark in msg
+
+
+def test_ha_error_text_without_secrets_is_unchanged(se, ha_error):
+    exc = ha_error.ServiceValidationError("Entity light.x not found")
+    assert (se.safe_error_message(exc, keep_ha_text=True)
+            == "ServiceValidationError: Entity light.x not found")
+    exc = ha_error.ServiceValidationError("Needs 2026.12.2 at 12:30")
+    assert se.safe_error_message(exc, keep_ha_text=True).endswith("Needs 2026.12.2 at 12:30")
+
+
+def test_ha_error_secret_at_the_cut_never_shows(se, ha_error):
+    exc = ha_error.ServiceValidationError("x" * 200 + " Bearer s1" + "s" * 40)
+    assert "sss" not in se.safe_error_message(exc, keep_ha_text=True)

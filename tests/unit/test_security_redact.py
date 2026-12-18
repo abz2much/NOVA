@@ -15,3 +15,14 @@ import pytest
 ])
 def test_redact_masks(load, text, expected):
     assert load("security.redact").redact(text) == expected
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("host 192.168.1.20:8123 down", "host [lan ip]:8123 down"),
+    ("8.8.8.8:53", "[public ip]:53"),
+    ("at 192.168.1.20 now", "at [lan ip] now"),
+    ("[fe80::1]:80", "[[lan ip]]:80"),
+    ("Needs 2026.12.2 at 12:30", "Needs 2026.12.2 at 12:30"),
+])
+def test_ipv4_with_port_is_masked_and_keeps_the_port(load, text, expected):
+    assert load("security.redact").redact(text) == expected

@@ -1,3 +1,8 @@
+## [9.14.0] - 2026-12-18
+
+### Changed
+- **Error text sent to the AI no longer holds secrets or home addresses.** When a Home Assistant action fails, its error text goes to the AI so it can explain the problem. Passwords in addresses, tokens, webhook ids, IP addresses (also with a port), MAC addresses and local hostnames are now hidden first. The diagnostics download also hides bearer tokens and JWTs, and the security watch masks an IP address that has a port.
+
 ## [9.13.4] - 2026-12-18
 
 ### Fixed

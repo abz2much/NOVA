@@ -45,7 +45,14 @@ def _mask_address(match: re.Match[str]) -> str:
     try:
         ip = ipaddress.ip_address(core)
     except ValueError:
-        return token
+        host, sep, port = core.rpartition(":")   # an IPv4 address with a port
+        if not (sep and port.isdigit() and "." in host and ":" not in host):
+            return token
+        try:
+            ip = ipaddress.IPv4Address(host)
+        except ValueError:
+            return token
+        return f"{_classify(ip)}:{port}{tail}"
     return _classify(ip) + tail
 
 
