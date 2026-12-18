@@ -1,3 +1,9 @@
+## [9.13.2] - 2026-12-18
+
+### Fixed
+- **A handled repair leaves Needs you at once.** After Remove, Keep it or Ignore works, the repair drops off the list straight away instead of staying until the next check.
+- **Keep it no longer asks first.** Only Remove is red and asks "Run this fix?". Keep it only hides the repair, so it is a plain button.
+
 ## [9.13.1] - 2026-12-18
 
 ### Fixed

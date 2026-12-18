@@ -293,6 +293,11 @@ class RepairsWatch:
             return None
         return issue
 
+    def _drop(self, domain: str, issue_id: str) -> None:
+        """A handled repair leaves the panel's list now, not at the next run."""
+        self.rows = [r for r in self.rows
+                     if (r["domain"], r["issue_id"]) != (domain, issue_id)]
+
     async def approve(self, domain: str, issue_id: str, option: str, user_id: Optional[str],
                       expect_hash: Optional[str] = None) -> str:
         if not await self._admin(user_id):
@@ -305,6 +310,8 @@ class RepairsWatch:
             return "refused"
         outcome = await self._flows.run(self.hass, issue, entry, option)
         self._note(f"{_general(issue)}: {outcome}")
+        if outcome in ("fixed", "ignored"):
+            self._drop(domain, issue_id)
         return outcome
 
     async def ignore(self, domain: str, issue_id: str, user_id: Optional[str],
@@ -318,6 +325,7 @@ class RepairsWatch:
             return "refused"
         self._reg().async_ignore(domain, issue_id, True)
         self._note(f"{_general(issue)}: ignored")
+        self._drop(domain, issue_id)
         return "ignored"
 
     async def handle_action(self, action: Any, user_id: Optional[str], now: float) -> bool:
