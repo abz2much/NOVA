@@ -1513,5 +1513,14 @@
   "Over the limit, cloud AI pauses until midnight and chat and voice use Nova's offline commands. Local models, camera checks and alerts are never counted or paused.": "超过上限后，云端 AI 会暂停到午夜，聊天和语音改用 Nova 的离线命令。本地模型、摄像头检查和警报从不计入，也不会暂停。",
   "Used today: {used} of {limit} tokens.": "今日已用：{used} / {limit} 个令牌。",
   "Used today: {used} tokens.": "今日已用：{used} 个令牌。",
-  "tokens a day sent to cloud AI; 0 = no limit": "每天发送到云端 AI 的令牌数；0 = 不限"
+  "tokens a day sent to cloud AI; 0 = no limit": "每天发送到云端 AI 的令牌数；0 = 不限",
+  "Ignore": "忽略",
+  "Keep it": "保留",
+  "Open Repairs": "打开修复",
+  "Repairs": "修复",
+  "Repairs watcher": "修复监视",
+  "Repairs {count}": "修复 {count}",
+  "Run this fix? Home Assistant changes the item it names.": "要运行此修复吗？Home Assistant 会更改它所指的项目。",
+  "That repair was already handled.": "该修复已处理。",
+  "administrators get new Home Assistant repairs explained, with Approve only for fixes on Nova's safe list": "管理员会收到附说明的新 Home Assistant 修复项，只有 Nova 安全列表上的修复才有“批准”"
 }

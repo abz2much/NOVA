@@ -817,6 +817,7 @@ class NovaPanel extends HTMLElement {
         </div>`
       + `<div class="panel" id="needsEmpty" hidden><div class="stub-body">All clear</div></div>`
       + `<div class="needs-kind" data-needs-kind="suggestions" id="needsSuggestions">${this._htmlLearnedOpportunities()}</div>`
+      + this._htmlRepairs()
       + `<div class="needs-kind" data-needs-kind="facts">${this._htmlPendingFacts()}</div>`
       + `<div class="needs-kind" data-needs-kind="links">${this._htmlPendingRelations()}</div>`
       + `<div class="needs-kind" data-needs-kind="doctor"><div class="panel" id="needsDoctor" hidden></div></div>`;
@@ -834,7 +835,8 @@ class NovaPanel extends HTMLElement {
     const suggestions = n(live.suggestions?.length);
     const facts = this._knowledgeLoaded ? n(this._knowledge?.pending?.length) : n(live.knowledge?.pending);
     const links = this._relationsLoaded ? n(this._relations?.pending?.length) : n(live.knowledge?.relations?.pending);
-    return { suggestions, facts, links, all: suggestions + facts + links };
+    const repairs = this._repairsAdmin() ? n(this._repairs?.length) : 0;
+    return { suggestions, repairs, facts, links, all: suggestions + repairs + facts + links };
   }
 
   // The summary card, its filters and the Setup Doctor card, after each poll.
@@ -850,10 +852,11 @@ class NovaPanel extends HTMLElement {
     const label = {
       all: this._t("All {count}", { count: c.all }),
       suggestions: this._t("Suggestions {count}", { count: c.suggestions }),
+      repairs: this._t("Repairs {count}", { count: c.repairs }),
       facts: this._t("Facts {count}", { count: c.facts }),
       links: this._t("Links {count}", { count: c.links }),
     };
-    const chips = ["all", "suggestions", "facts", "links"].filter(k => k === "all" || c[k] > 0)
+    const chips = ["all", "suggestions", "repairs", "facts", "links"].filter(k => k === "all" || c[k] > 0)
       .map(k => `<button class="mode-chip${k === f ? " mode-chip-on" : ""}" data-needs-filter="${k}">${this._esc(label[k])}</button>`).join("");
     this._setHtml(root.getElementById("needsFilters"), chips);
     root.querySelectorAll(".needs-kind").forEach(k => { k.hidden = f !== "all" && k.getAttribute("data-needs-kind") !== f; });
@@ -4411,6 +4414,74 @@ class NovaPanel extends HTMLElement {
     });
   }
 
+  // ── Needs you: Home Assistant repairs, explained (9.13.0) ──
+  // Administrators only, as Home Assistant's own Repairs page: for anyone
+  // else the box is not drawn and the list is never asked for.
+  static REPAIR_OPTION = { remove: "Remove", ignore: "Keep it" };
+
+  _repairsAdmin() { return !!this._hass?.user?.is_admin; }
+
+  _htmlRepairs() {
+    if (!this._repairsAdmin()) return "";
+    return `<div class="needs-kind" data-needs-kind="repairs" id="needsRepairs"><div class="panel" id="repairsPanel" hidden></div></div>`;
+  }
+
+  async _fetchRepairs() {
+    if (!this._hass || !this._repairsAdmin() || this._repairsPending) return;
+    this._repairsPending = true;
+    try {
+      this._repairs = (await this._hass.callWS({ type: "nova/repairs_list" }))?.repairs || [];
+    } catch (_) {
+      this._repairs = [];   // quiet: a background fetch; the box stays hidden
+    } finally {
+      this._repairsPending = false;
+    }
+    this._renderRepairs();
+    this._emptyStatesUpdate();
+    this._badgeUpdate();
+  }
+
+  _renderRepairs() {
+    const panel = this.shadowRoot?.getElementById("repairsPanel");
+    if (!panel) return;
+    const list = this._repairs || [];
+    panel.hidden = !list.length;
+    if (!list.length) return;
+    const rows = list.map(r => {
+      const attrs = `data-repair-domain="${this._esc(r.domain)}" data-repair-issue="${this._esc(r.issue_id)}" data-repair-hash="${this._esc(r.hash)}"`;
+      const approve = (r.offers || []).includes("approve") ? (r.options || []).map(o =>
+        `<button class="mode-chip danger" data-repair-approve="${this._esc(o)}" ${attrs}>${this._esc(this._tx(NovaPanel.REPAIR_OPTION[o] || o))}</button>`).join("") : "";
+      const ignore = (r.offers || []).includes("ignore")
+        ? `<button class="mode-chip" data-repair-ignore="1" ${attrs}>Ignore</button>` : "";
+      return `
+          <div class="repair-row">
+            <div class="stub-body"><b>${this._esc(r.title || "")}</b>: ${this._esc(r.explanation || "")}</div>
+            <div class="mode-grid">${approve}${ignore}<a class="mode-chip" href="/config/repairs">${this._esc(this._tx("Open Repairs"))}</a></div>
+          </div>`;
+    }).join("");
+    this._setHtml(panel, `
+          <div class="panel-head"><div class="panel-title">Repairs</div><div class="panel-meta">${this._esc(String(list.length))}</div></div>
+          ${rows}`);
+    const act = (btn, type, extra, ask) => btn.addEventListener("click", async () => {
+      if (ask && !window.confirm(this._tx("Run this fix? Home Assistant changes the item it names."))) return;
+      btn.disabled = true;
+      try {
+        const res = await this._hass.callWS({ type, domain: btn.getAttribute("data-repair-domain"),
+          issue_id: btn.getAttribute("data-repair-issue"), hash: btn.getAttribute("data-repair-hash"), ...extra });
+        const outcome = res?.outcome;
+        if (outcome === "fixed" || outcome === "ignored") this._notice(this._tx("Done."));
+        else if (outcome === "stale") this._notice(this._tx("That repair was already handled."));
+        else this._fail({ message: outcome }, type);
+        await this._fetchRepairs();
+      } catch (err) {
+        this._fail(err, type);
+        btn.disabled = false;
+      }
+    });
+    panel.querySelectorAll("[data-repair-approve]").forEach(b =>
+      act(b, "nova/repairs_approve", { option: b.getAttribute("data-repair-approve") }, true));
+    panel.querySelectorAll("[data-repair-ignore]").forEach(b => act(b, "nova/repairs_ignore", {}, false));
+  }
   // ─── Settings ─────────────────────────────────────────────────────────
   // Reorganized around what you're trying to do rather than which Nova
   // subsystem it touches — the old Classic split (System Diagnostics
@@ -6798,6 +6869,7 @@ class NovaPanel extends HTMLElement {
       ${onOff("departure_use_google", true, { label: "Time journeys with Google Maps Travel Time", sub: "when that integration is set up in Home Assistant" })}
       ${onOff("routine_alerts_enabled", false, { label: "Routine alerts" })}
       ${onOff("suggestion_review_enabled", false, { label: "Review suggestions with AI", sub: "checks each new learned suggestion with the Suggestion Review model (AI Models card) before showing it; sends device and room names to that provider, or keeps them at home with Ollama" })}
+      ${onOff("repairs_watch_enabled", false, { label: "Repairs watcher", sub: "administrators get new Home Assistant repairs explained, with Approve only for fixes on Nova's safe list" })}
       ${onOff("suggestions_to_phone", true, { label: "Suggestion notifications", sub: "administrators get new suggestions with Approve, Always and Reject buttons, and Undo after an install" })}
       ${onOff("memory_threading_enabled", false, { label: "Memory threading" })}
       ${onOff("pattern_learn_motion", false, { label: "Learn motion/presence triggers" })}
@@ -8114,7 +8186,7 @@ class NovaPanel extends HTMLElement {
       root.getElementById("placeMain")?.focus();
     });
 
-    if (this._shows("suggestions")) this._wireNeeds();
+    if (this._shows("suggestions")) { this._wireNeeds(); this._fetchRepairs(); }
     if (this._shows("menu")) this._menuEnergyRead();
     if (this._shows("settings")) this._wireSettings();
     if (this._shows("logs")) {

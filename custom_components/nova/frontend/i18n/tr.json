@@ -1518,5 +1518,14 @@
   "Over the limit, cloud AI pauses until midnight and chat and voice use Nova's offline commands. Local models, camera checks and alerts are never counted or paused.": "Sınır aşılınca bulut yapay zekâ gece yarısına kadar durur; sohbet ve ses Nova'nın çevrimdışı komutlarını kullanır. Yerel modeller, kamera kontrolleri ve uyarılar hiçbir zaman sayılmaz veya durdurulmaz.",
   "Used today: {used} of {limit} tokens.": "Bugün kullanılan: {used} / {limit} belirteç.",
   "Used today: {used} tokens.": "Bugün kullanılan: {used} belirteç.",
-  "tokens a day sent to cloud AI; 0 = no limit": "buluttaki yapay zekâya günde gönderilen belirteç; 0 = sınır yok"
+  "tokens a day sent to cloud AI; 0 = no limit": "buluttaki yapay zekâya günde gönderilen belirteç; 0 = sınır yok",
+  "Ignore": "Yok say",
+  "Keep it": "Kalsın",
+  "Open Repairs": "Onarımları aç",
+  "Repairs": "Onarımlar",
+  "Repairs watcher": "Onarım izleyici",
+  "Repairs {count}": "Onarımlar {count}",
+  "Run this fix? Home Assistant changes the item it names.": "Bu düzeltme çalıştırılsın mı? Home Assistant adını verdiği öğeyi değiştirir.",
+  "That repair was already handled.": "Bu onarım zaten ele alındı.",
+  "administrators get new Home Assistant repairs explained, with Approve only for fixes on Nova's safe list": "yöneticiler yeni Home Assistant onarımlarını açıklamasıyla alır; Onayla yalnızca Nova'nın güvenli listesindeki düzeltmeler için gösterilir"
 }

@@ -1518,5 +1518,14 @@
   "Over the limit, cloud AI pauses until midnight and chat and voice use Nova's offline commands. Local models, camera checks and alerts are never counted or paused.": "Acima do limite, a IA na nuvem fica em pausa até à meia-noite e o chat e a voz usam os comandos offline do Nova. Modelos locais, verificações de câmaras e alertas nunca são contados nem pausados.",
   "Used today: {used} of {limit} tokens.": "Usado hoje: {used} de {limit} tokens.",
   "Used today: {used} tokens.": "Usado hoje: {used} tokens.",
-  "tokens a day sent to cloud AI; 0 = no limit": "tokens por dia enviados para IA na nuvem; 0 = sem limite"
+  "tokens a day sent to cloud AI; 0 = no limit": "tokens por dia enviados para IA na nuvem; 0 = sem limite",
+  "Ignore": "Ignorar",
+  "Keep it": "Manter",
+  "Open Repairs": "Abrir reparações",
+  "Repairs": "Reparações",
+  "Repairs watcher": "Vigilância de reparações",
+  "Repairs {count}": "Reparações {count}",
+  "Run this fix? Home Assistant changes the item it names.": "Executar esta correção? O Home Assistant altera o item que indica.",
+  "That repair was already handled.": "Essa reparação já foi tratada.",
+  "administrators get new Home Assistant repairs explained, with Approve only for fixes on Nova's safe list": "os administradores recebem as novas reparações do Home Assistant explicadas, com Aprovar apenas para correções da lista segura do Nova"
 }

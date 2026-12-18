@@ -1518,5 +1518,14 @@
   "Over the limit, cloud AI pauses until midnight and chat and voice use Nova's offline commands. Local models, camera checks and alerts are never counted or paused.": "Po překročení limitu se cloudová AI pozastaví do půlnoci a chat i hlas používají offline příkazy Novy. Místní modely, kontroly kamer a upozornění se nikdy nepočítají ani nepozastavují.",
   "Used today: {used} of {limit} tokens.": "Dnes použito: {used} z {limit} tokenů.",
   "Used today: {used} tokens.": "Dnes použito: {used} tokenů.",
-  "tokens a day sent to cloud AI; 0 = no limit": "tokeny za den odeslané do cloudové AI; 0 = bez limitu"
+  "tokens a day sent to cloud AI; 0 = no limit": "tokeny za den odeslané do cloudové AI; 0 = bez limitu",
+  "Ignore": "Ignorovat",
+  "Keep it": "Ponechat",
+  "Open Repairs": "Otevřít opravy",
+  "Repairs": "Opravy",
+  "Repairs watcher": "Hlídání oprav",
+  "Repairs {count}": "Opravy {count}",
+  "Run this fix? Home Assistant changes the item it names.": "Spustit tuto opravu? Home Assistant změní položku, kterou uvádí.",
+  "That repair was already handled.": "Tato oprava už byla vyřízena.",
+  "administrators get new Home Assistant repairs explained, with Approve only for fixes on Nova's safe list": "správci dostanou nové opravy Home Assistantu s vysvětlením a Schválit jen u oprav ze seznamu bezpečných oprav Novy"
 }
