@@ -219,7 +219,7 @@ class RepairsWatch:
 
     async def run_once(self, settings: dict, now: float) -> list[dict]:
         if not settings.get("repairs_watch_enabled", False):
-            self.rows = []
+            self.rows, self._dirty = [], True   # switched back on: look again at once
             return []
         if not self._due(now):
             return self.rows
@@ -241,7 +241,7 @@ class RepairsWatch:
                     state["reported"][f"{r['domain']}|{r['issue_id']}|{r['hash']}"] = now
             elif not self._no_phones:   # no admin phone: wait for the next change
                 self._retry_after = now + RETRY_WAIT
-            await self._io(self._write_state, state)
+        await self._io(self._write_state, state)
         return self.rows
 
     def _payload(self, new: list[dict], state: dict, now: float) -> dict:

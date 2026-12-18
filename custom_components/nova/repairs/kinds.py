@@ -62,12 +62,9 @@ def allow_entry(domain: str, translation_key: Optional[str],
     return entry
 
 
-def offers(is_fixable: bool, entry: Optional[AllowEntry],
-           own_dialog: bool = False) -> tuple[str, ...]:
+def offers(is_fixable: bool, entry: Optional[AllowEntry]) -> tuple[str, ...]:
     """Approve only for an allow-listed fix, Ignore only for a repair with
     no fix (as Home Assistant's Repairs page), Open Repairs always."""
-    if own_dialog:
-        return ("open",)
     if is_fixable:
         return ("approve", "open") if entry is not None else ("open",)
     return ("ignore", "open")

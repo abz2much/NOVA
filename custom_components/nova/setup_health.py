@@ -102,10 +102,10 @@ def _check_room_speakers(hass) -> dict:
         out["detail"] = "no room speakers configured"
         return out
 
-    missing = [f"{area}: {eid}" for area, eid in room_speakers.items()
+    missing = [f"{area}: {_with_rename(eid)}" for area, eid in room_speakers.items()
                if not _entity_exists(hass, eid)]
     if general_speaker and not _entity_exists(hass, general_speaker):
-        missing.append(f"general speaker: {general_speaker}")
+        missing.append(f"general speaker: {_with_rename(general_speaker)}")
 
     if missing:
         out["status"] = _WARN
@@ -125,7 +125,7 @@ def _check_camera_overrides(hass) -> dict:
         out["detail"] = "no camera overrides configured"
         return out
 
-    missing = [eid for eid in overrides if not _entity_exists(hass, eid)]
+    missing = [_with_rename(eid) for eid in overrides if not _entity_exists(hass, eid)]
     if missing:
         out["status"] = _WARN
         out["detail"] = f"{len(missing)} overridden camera(s) no longer exist: {', '.join(missing)}"

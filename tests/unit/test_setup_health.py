@@ -124,6 +124,19 @@ def test_room_speakers_checks_general_speaker_too(sh, nova_config, fake_hass, mo
     assert "general speaker" in out["detail"]
 
 
+def test_missing_speaker_names_its_rename(sh, nova_config, fake_hass, monkeypatch, load, tmp_path):
+    import time
+    renames = load("repairs.renames")
+    store = renames.RenameStore(tmp_path / "renames.json")
+    store.record("media_player.gone", "media_player.new", time.time())
+    monkeypatch.setattr(renames, "RenameStore", lambda *a: store)
+    monkeypatch.setattr(nova_config, "get", _cfg_get(nova_config, {
+        "room_speakers": {"kitchen": "media_player.gone"},
+    }))
+    out = sh._check_room_speakers(fake_hass)
+    assert "media_player.gone, renamed to media_player.new on " in out["detail"]
+
+
 # ── camera overrides ──────────────────────────────────────────────────────────
 
 def test_camera_overrides_off_when_unconfigured(sh, nova_config, fake_hass, monkeypatch):
@@ -534,3 +547,17 @@ def test_the_learning_list_saved_by_the_panel_is_checked(sh, nova_config, fake_h
     }))
     out = sh._check_entity_references(fake_hass)
     assert out["status"] == "warn" and "light.gone" in out["detail"]
+
+
+def test_missing_camera_override_names_its_rename(sh, nova_config, fake_hass, monkeypatch, load,
+                                                  tmp_path):
+    import time
+    renames = load("repairs.renames")
+    store = renames.RenameStore(tmp_path / "renames.json")
+    store.record("camera.gone", "camera.new", time.time())
+    monkeypatch.setattr(renames, "RenameStore", lambda *a: store)
+    monkeypatch.setattr(nova_config, "get", _cfg_get(nova_config, {
+        "camera_overrides": {"camera.gone": "rtsp://x"},
+    }))
+    out = sh._check_camera_overrides(fake_hass)
+    assert "camera.gone, renamed to camera.new on " in out["detail"]

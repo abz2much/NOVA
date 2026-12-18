@@ -13,15 +13,13 @@ def entry(k):
     return k.AllowEntry("m", "MenuFlow", ("remove", "ignore"))
 
 
-@pytest.mark.parametrize("fixable,listed,own,expected", [
-    (True, True, False, ("approve", "open")),
-    (True, False, False, ("open",)),
-    (False, False, False, ("ignore", "open")),
-    (False, False, True, ("open",)),
-    (True, True, True, ("open",)),
+@pytest.mark.parametrize("fixable,listed,expected", [
+    (True, True, ("approve", "open")),
+    (True, False, ("open",)),
+    (False, False, ("ignore", "open")),
 ])
-def test_offers(k, entry, fixable, listed, own, expected):
-    assert k.offers(fixable, entry if listed else None, own) == expected
+def test_offers(k, entry, fixable, listed, expected):
+    assert k.offers(fixable, entry if listed else None) == expected
 
 
 def test_restart_and_plain_confirm_are_never_allowed(k):

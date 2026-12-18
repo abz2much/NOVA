@@ -1,3 +1,10 @@
+## [9.13.3] - 2026-12-18
+
+### Fixed
+- **Turning the repairs watcher off and on lists the repairs again.** Before, Needs you stayed empty until a repair changed or Home Assistant restarted.
+- **A repair that stays open a long time is not sent twice.** The watcher now saves what it has told you after every check, so a repair open more than 90 days that closes and comes back is still known.
+- **Setup Doctor names renamed speakers and camera overrides.** A missing room speaker or camera override now says "renamed to X on date", as missing entities already did.
+
 ## [9.13.2] - 2026-12-18
 
 ### Fixed
