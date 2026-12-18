@@ -2,7 +2,7 @@
  * frontend/src/. Edit the sources there, then run the build. */
 /*
  * Nova Command Center Panel.
- * v9.13.1
+ * v9.13.2
  *
  * Started life as "Command Center" — a genuinely separate implementation
  * from the original Classic UI, built with full creative freedom over
@@ -83,7 +83,7 @@ class NovaPanel extends HTMLElement {
   connectedCallback() {
     if (!window.__novaBannerLogged) {
       window.__novaBannerLogged = true;
-      console.log("%c Nova Panel %c v9.13.1 ",
+      console.log("%c Nova Panel %c v9.13.2 ",
         "color: #f4b860; background: #1e0d06; padding: 2px 6px;",   // colour-ok: the browser console banner, not the panel
         "color: #e2542f; background: #050403; padding: 2px 6px;");   // colour-ok: the browser console banner, not the panel
     }
@@ -4450,7 +4450,7 @@ class NovaPanel extends HTMLElement {
     const rows = list.map(r => {
       const attrs = `data-repair-domain="${this._esc(r.domain)}" data-repair-issue="${this._esc(r.issue_id)}" data-repair-hash="${this._esc(r.hash)}"`;
       const approve = (r.offers || []).includes("approve") ? (r.options || []).map(o =>
-        `<button class="mode-chip danger" data-repair-approve="${this._esc(o)}" ${attrs}>${this._esc(this._tx(NovaPanel.REPAIR_OPTION[o] || o))}</button>`).join("") : "";
+        `<button class="mode-chip${o === "remove" ? " danger" : ""}" data-repair-approve="${this._esc(o)}" ${attrs}>${this._esc(this._tx(NovaPanel.REPAIR_OPTION[o] || o))}</button>`).join("") : "";
       const ignore = (r.offers || []).includes("ignore")
         ? `<button class="mode-chip" data-repair-ignore="1" ${attrs}>Ignore</button>` : "";
       return `
@@ -4479,7 +4479,8 @@ class NovaPanel extends HTMLElement {
       }
     });
     panel.querySelectorAll("[data-repair-approve]").forEach(b =>
-      act(b, "nova/repairs_approve", { option: b.getAttribute("data-repair-approve") }, true));
+      act(b, "nova/repairs_approve", { option: b.getAttribute("data-repair-approve") },
+        b.getAttribute("data-repair-approve") === "remove"));   // Keep it only ignores
     panel.querySelectorAll("[data-repair-ignore]").forEach(b => act(b, "nova/repairs_ignore", {}, false));
   }
   // ─── Settings ─────────────────────────────────────────────────────────

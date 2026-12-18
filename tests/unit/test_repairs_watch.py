@@ -295,3 +295,25 @@ def test_watch_fits_on_the_real_runtime(load):
     w = load("repairs.watch")
     watch = w.ensure_watch(None, runtime)
     assert watch is not None and w.ensure_watch(None, runtime) is watch
+
+
+async def test_fixed_repair_leaves_the_list_at_once(setup):
+    setup.registry.issues = Registry(issue(domain="spook", key="unused_label", fixable=True),
+                                     issue(issue_id="i2")).issues
+    await setup.watch.run_once(ON, READY)
+    assert await setup.watch.approve("spook", "i1", "remove", ADMIN) == "fixed"
+    assert [r["issue_id"] for r in setup.watch.rows] == ["i2"]
+
+
+async def test_ignored_repair_leaves_the_list_at_once(setup):
+    setup.registry.issues = Registry(issue(), issue(issue_id="i2")).issues
+    await setup.watch.run_once(ON, READY)
+    assert await setup.watch.ignore("hue", "i1", ADMIN) == "ignored"
+    assert [r["issue_id"] for r in setup.watch.rows] == ["i2"]
+
+
+async def test_refused_repair_stays_on_the_list(setup):
+    setup.registry.issues = Registry(issue(fixable=True)).issues
+    await setup.watch.run_once(ON, READY)
+    assert await setup.watch.ignore("hue", "i1", ADMIN) == "refused"
+    assert [r["issue_id"] for r in setup.watch.rows] == ["i1"]

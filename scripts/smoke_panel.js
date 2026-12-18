@@ -7639,7 +7639,7 @@ if (require.main === module) setTimeout(async () => {
     const rows = [
       { domain: "spook", issue_id: "unknown_entity_x", hash: "h1", title: "Unknown entity in a script",
         explanation: "A script points at light.old, renamed to light.new on 3 Dec.", offers: ["approve", "open"],
-        options: ["remove"], fixable: true },
+        options: ["remove", "ignore"], fixable: true },
       { domain: "zha", issue_id: "old_firmware", hash: "h2", title: "Old radio firmware",
         explanation: "The Zigbee radio runs old firmware.", offers: ["ignore", "open"], options: [], fixable: false }];
     hass.callWS = async (m) => {
@@ -7670,6 +7670,19 @@ if (require.main === module) setTimeout(async () => {
         && box.querySelectorAll('a[href="/config/repairs"]').length === 2]);
       checks.push(["repairs: the summary has a Repairs 2 chip",
         Array.from(A.shadowRoot.querySelectorAll("#needsFilters [data-needs-filter]")).some(c => /Repairs 2/.test(c.textContent))]);
+      // 9.13.2: only Remove asks first and is red; Keep it only ignores.
+      const keep = box?.querySelector('[data-repair-approve="ignore"]');
+      const remove = box?.querySelector('[data-repair-approve="remove"]');
+      const asked = [];
+      const realConfirm = window.confirm;
+      window.confirm = (m) => { asked.push(m); return true; };
+      keep?.click();
+      await new Promise(r => setTimeout(r, 30));
+      checks.push(["repairs: Keep it is a plain button that never asks first",
+        !!keep && /Keep it/.test(keep.textContent) && !keep.classList.contains("danger") && !asked.length
+        && repairCalls.some(c => c.type === "nova/repairs_approve" && c.option === "ignore")]);
+      checks.push(["repairs: Remove is red", !!remove && remove.classList.contains("danger")]);
+      window.confirm = realConfirm;
       box?.querySelector('[data-repair-approve="remove"]')?.click();
       await new Promise(r => setTimeout(r, 30));
       checks.push(["repairs: Remove calls nova/repairs_approve with the option and hash",
