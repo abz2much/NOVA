@@ -1,3 +1,8 @@
+## [9.13.1] - 2026-12-18
+
+### Fixed
+- **The repairs watcher now runs.** In 9.13.0 it stopped at its first check with "'NovaRuntime' object has no attribute 'repairs_watch'", so no repair reached a phone and Needs you showed none. Nova now has a place to keep the watcher.
+
 ## [9.13.0] - 2026-12-18
 
 ### Added

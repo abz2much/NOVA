@@ -14,7 +14,8 @@ async def test_rename_is_saved_without_an_error(hass, tmp_path, caplog):
     reg = er.async_get(hass)
     e = reg.async_get_or_create("sensor", "fake", "u1", suggested_object_id="old")
     reg.async_update_entity(e.entity_id, new_entity_id="sensor.new")
-    await hass.async_block_till_done()
-    await hass.async_block_till_done()
+    # The write is started from an event listener, so HA files it under
+    # background tasks, which a plain block_till_done does not wait for.
+    await hass.async_block_till_done(wait_background_tasks=True)
     assert store.lookup("sensor.old", time.time())[0] == "sensor.new"
     assert not [r for r in caplog.records if r.levelno >= logging.ERROR]
