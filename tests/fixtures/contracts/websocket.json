@@ -1317,6 +1317,45 @@
     ],
     "registered": true
   },
+  "nova/updates_install": {
+    "admin": true,
+    "error_codes": [
+      "updates_install_failed"
+    ],
+    "fields": {
+      "entity_id": {
+        "required": true
+      },
+      "latest": {
+        "required": true
+      }
+    },
+    "literal_response_keys": [
+      "outcome",
+      "restart"
+    ],
+    "registered": true
+  },
+  "nova/updates_list": {
+    "admin": true,
+    "error_codes": [
+      "updates_list_failed"
+    ],
+    "fields": {},
+    "literal_response_keys": [],
+    "registered": true
+  },
+  "nova/updates_restart": {
+    "admin": true,
+    "error_codes": [
+      "updates_restart_failed"
+    ],
+    "fields": {},
+    "literal_response_keys": [
+      "outcome"
+    ],
+    "registered": true
+  },
   "nova/voice_confirm_test": {
     "admin": true,
     "error_codes": [

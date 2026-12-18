@@ -416,14 +416,22 @@ class UpdateWatch:
                           "message": f"Restart Home Assistant to finish {', '.join(names)}?"},
                          f"restart:{int(now)}", "Restart needed after updates")
 
+    async def _load_installed(self) -> None:
+        async with self._lock:
+            self._installed = (await self._io(self._read_state))["installed"]
+
+    async def panel(self) -> dict:
+        """What Needs you shows: waiting updates and a waiting restart."""
+        await self._load_installed()
+        return {"updates": list(self.rows), "restart": self.pending_restart()}
+
     async def restart(self, user_id: Optional[str], announce=None) -> str:
         """Restart Home Assistant as this administrator, only while an
         install Nova ran waits for it. Home Assistant checks the
         configuration first and refuses when it is broken."""
         if not await self._admin(user_id):
             return "refused"
-        async with self._lock:
-            self._installed = (await self._io(self._read_state))["installed"]
+        await self._load_installed()
         if not self.pending_restart():
             return "stale"
         try:
@@ -502,3 +510,22 @@ class UpdateWatch:
             elif outcome.startswith("failed: "):
                 await say(f"Home Assistant did not restart: {outcome[len('failed: '):]}")
         return True
+
+
+# ── module functions, as repairs/watch.py ──────────────────────────────
+def _runtime(hass):
+    try:
+        from ..runtime import domain_runtime
+        return domain_runtime(hass)
+    except Exception:
+        return None
+
+
+def ensure_watch(hass, runtime) -> Optional[UpdateWatch]:
+    if runtime is None:
+        return None
+    if getattr(runtime, "update_watch", None) is None:
+        import time
+        runtime.update_watch = UpdateWatch(hass)
+        runtime.update_watch.started(time.time())
+    return runtime.update_watch

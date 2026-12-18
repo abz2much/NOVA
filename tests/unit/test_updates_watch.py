@@ -519,3 +519,9 @@ async def test_restart_after_a_nova_reload_still_finds_the_waiting_restart(setup
     await installed_needing_restart(setup, w)
     setup.watch._installed = {}                     # a fresh watcher after a reload
     assert await setup.watch.restart(ADMIN) == "restarting"
+
+
+async def test_the_panel_list_reads_the_waiting_restart_after_a_reload(setup, w):
+    await installed_needing_restart(setup, w)
+    setup.watch._installed = {}
+    assert await setup.watch.panel() == {"updates": [], "restart": ["Demo Lights"]}
