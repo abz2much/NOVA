@@ -25,6 +25,9 @@ MAX_AGE = 90 * 86400
 MAX_LEN = 400
 ROLE = "repair_research"
 _BLANK = re.compile(r"\{([A-Za-z0-9_]+)\}")
+# A link of any shape: www., a markdown link, or a common web domain.
+_LINK = re.compile(r"www\.|\]\(|\b[\w-]+\.(?:com|net|org|io|dev|co|uk|app|info|me|ly|gg|xyz|ai)\b",
+                   re.IGNORECASE)
 _ENTITY_ID = re.compile(r"^[a-z_]+\.[a-z0-9_]+$")
 
 _INSTRUCTIONS = (
@@ -94,7 +97,8 @@ def build_messages(title_tpl: str, desc_tpl: str, blanks: list[str],
 
 def validate_reply(text: Optional[str], blanks: list[str]) -> Optional[str]:
     text = (text or "").strip()
-    if not text or len(text) > MAX_LEN or "http" in text.lower() or "://" in text:
+    if (not text or len(text) > MAX_LEN or "http" in text.lower() or "://" in text
+            or _LINK.search(text)):
         return None
     if any(name not in blanks for name in _BLANK.findall(text)):
         return None

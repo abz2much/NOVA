@@ -109,10 +109,14 @@ class RepairsWatch:
 
     async def _send(self, payload: dict) -> list:
         if self._send_fn is not None:
-            return list(await self._send_fn(payload) or [])
+            sent = list(await self._send_fn(payload) or [])
+            self._no_phones = not sent
+            return sent
         from ..voice_confirm import admin_phone_services
+        services = await admin_phone_services(self.hass)
+        self._no_phones = not services
         sent = []
-        for service in await admin_phone_services(self.hass):
+        for service in services:
             try:
                 await self.hass.services.async_call("notify", service, dict(payload))
                 sent.append(service)
@@ -231,10 +235,11 @@ class RepairsWatch:
         new = [r for r in self.rows
                if f"{r['domain']}|{r['issue_id']}|{r['hash']}" not in state["reported"]]
         if new:
+            self._no_phones = False
             if await self._tell(new, state, now):
                 for r in new:
                     state["reported"][f"{r['domain']}|{r['issue_id']}|{r['hash']}"] = now
-            else:
+            elif not self._no_phones:   # no admin phone: wait for the next change
                 self._retry_after = now + RETRY_WAIT
             await self._io(self._write_state, state)
         return self.rows

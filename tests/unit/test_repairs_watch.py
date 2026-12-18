@@ -243,3 +243,43 @@ async def test_ignored_and_nova_repairs_are_skipped(setup):
     setup.registry.issues = Registry(hidden, issue(domain="nova", issue_id="y")).issues
     assert await setup.watch.run_once(ON, READY) == []
     assert setup.deliver.requests == []
+
+
+async def test_no_admin_phone_waits_for_the_next_change(setup):
+    async def no_phones(payload):
+        setup.sent.append(payload)
+        return []
+    setup.watch._send_fn = no_phones
+    setup.registry.issues = Registry(issue()).issues
+    await setup.watch.run_once(ON, READY)
+    await setup.watch.run_once(ON, READY + 7200)
+    assert len(setup.deliver.requests) == 1
+    setup.watch.note_change(READY + 7300)
+    await setup.watch.run_once(ON, READY + 7400)
+    assert len(setup.deliver.requests) == 2
+
+
+async def test_held_message_is_tried_again_after_an_hour(setup):
+    async def held(hass, req, push=None):
+        setup.deliver.requests.append(req)
+        return types.SimpleNamespace(pushed=[])
+    setup.watch._deliver = held
+    setup.registry.issues = Registry(issue()).issues
+    await setup.watch.run_once(ON, READY)
+    await setup.watch.run_once(ON, READY + 3601)
+    assert len(setup.deliver.requests) == 2
+
+
+async def test_phone_that_fails_is_tried_again_after_an_hour(setup, load, monkeypatch):
+    async def phones(hass):
+        return ["mobile_app_admin"]
+    monkeypatch.setattr(load("voice_confirm"), "admin_phone_services", phones)
+
+    async def broken(domain, service, data):
+        raise RuntimeError("offline")
+    setup.watch.hass = types.SimpleNamespace(services=types.SimpleNamespace(async_call=broken))
+    setup.watch._send_fn = None
+    setup.registry.issues = Registry(issue()).issues
+    await setup.watch.run_once(ON, READY)
+    await setup.watch.run_once(ON, READY + 3601)
+    assert len(setup.deliver.requests) == 2

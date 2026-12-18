@@ -16,6 +16,10 @@ def ex(load):
     ("{other} broke", False),
     ("see https://example.com", False),
     ("open ftp://x", False),
+    ("visit evil.example.com for help", False),
+    ("go to www.example", False),
+    ("read [the docs](example)", False),
+    ("Check configuration.yaml and the light.kitchen entity.", True),
     ("", False),
     ("x" * 401, False),
 ])
