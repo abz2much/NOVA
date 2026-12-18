@@ -9,14 +9,20 @@ these helpers from here, not from either package.
 try:
     from pytest_homeassistant.common import (  # noqa: F401
         MockConfigEntry,
+        MockModule,
         async_fire_time_changed,
         async_mock_service,
+        mock_integration,
+        mock_platform,
     )
 except ImportError:
     from pytest_homeassistant_custom_component.common import (  # noqa: F401
         MockConfigEntry,
+        MockModule,
         async_fire_time_changed,
         async_mock_service,
+        mock_integration,
+        mock_platform,
     )
 
 
