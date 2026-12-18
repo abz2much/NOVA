@@ -69,6 +69,8 @@ class NovaRuntime:
     alert_buffer: AlertBuffer | None = None
     # The security watch (9.2.0); None until setup builds it.
     security_watch: Any = None
+    # The repairs watcher (9.13.0); built on first use by repairs/watch.py.
+    repairs_watch: Any = None
     # True while a proactive-audio infrastructure audit is in progress, so a
     # slow announcement never overlaps the next tick.
     audit_running: bool = False

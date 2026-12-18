@@ -283,3 +283,15 @@ async def test_phone_that_fails_is_tried_again_after_an_hour(setup, load, monkey
     await setup.watch.run_once(ON, READY)
     await setup.watch.run_once(ON, READY + 3601)
     assert len(setup.deliver.requests) == 2
+
+
+def test_watch_fits_on_the_real_runtime(load):
+    """9.13.0 on a live install: NovaRuntime uses slots, so the watch must be a
+    declared field or ensure_watch raises AttributeError on every tick."""
+    rt = load("runtime")
+    runtime = rt.NovaRuntime(client=object(), llm_provider_name="ollama", sentinel=object(),
+                             reminder_watcher=object(), scheduler=object(),
+                             resources=object(), automation_contexts=object())
+    w = load("repairs.watch")
+    watch = w.ensure_watch(None, runtime)
+    assert watch is not None and w.ensure_watch(None, runtime) is watch
