@@ -1,3 +1,11 @@
+## [9.15.0] - 2026-12-18
+
+### Added
+- **Integration updates, explained and installed on your yes.** Turn on Update approvals in Setup and new Marketplace and HACS integration updates reach administrators' phones in one message, each summarised in a line or two from its release notes, with any warning. Install now installs them as the administrator who tapped; Later leaves them in Needs you and Nova does not ask again. When an install needs a restart, Nova asks once more, and Home Assistant restarts only on that second tap. Needs you lists the waiting updates and restart for administrators. Off by default.
+
+### Changed
+- **The repairs watcher leaves out restart repairs from Nova's own installs**, so you are not told twice. Restarts needed after an update you installed yourself are still sent as before.
+
 ## [9.14.0] - 2026-12-18
 
 ### Added

@@ -399,8 +399,9 @@ an empty area, an empty floor, an unused label, a dashboard resource listed
 twice, and references to deleted entities in a person, a group, a min/max
 helper, an area's temperature or humidity sensor, and the energy settings.
 Each of them looks again before it removes anything. Fixes that delete a
-helper, a blueprint, integration code or statistics are not on it. Nova
-never restarts Home Assistant and never opens a fix that is not on the list.
+helper, a blueprint, integration code or statistics are not on it. The
+repairs watcher never restarts Home Assistant and never opens a fix that is
+not on the list.
 
 A tap counts only from an administrator, within 24 hours, and only while
 the repair is unchanged. Otherwise Nova replies "That repair was already
@@ -411,6 +412,54 @@ Repairs page.
 Nova also remembers entity renames for 90 days. When a repair or Setup
 Doctor names an entity that no longer exists, Nova adds "renamed to … on …"
 if it saw the rename.
+
+## Integration updates
+
+Off by default. Turn on **Update approvals** in **Setup → Anticipation &
+Memory**.
+
+When an integration from the Marketplace (Home Assistant 2026.11 and newer)
+or HACS has a new version, Nova tells the administrators' own phones. Only
+integrations: not Home Assistant itself, the operating system, apps,
+device firmware, dashboard cards or themes. Like repairs, it waits 5
+minutes after a restart and until nothing has changed for a minute, so
+several updates become one message. The first time you turn it on, every
+update already waiting comes in one message.
+
+Each update is summarised in a line or two from its release notes: what
+changes, and any warning such as a breaking change, a manual step or a
+minimum Home Assistant version. The Suggestion Review model writes it.
+Release notes are written by whoever publishes the integration, so the AI
+reads them as quoted text, never as instructions, and a summary with a link
+in it is thrown away. With no AI, or no release notes, the message just
+says "Update to" and the version.
+
+The message has two buttons:
+
+- **Install now** installs every update in that message, one at a time, as
+  the administrator who tapped. Before each one Nova checks it is still the
+  version you were shown; a newer one is skipped and left in **Needs you**.
+  Nova's own update goes last. A reply lists what was installed, what
+  failed and what changed.
+- **Later** leaves them in **Needs you**. Nova does not ask about them
+  again. A newer version of the same integration gets a new message.
+
+When an install needs a restart, Nova asks once more: **Restart now** or
+**Later**. Nothing restarts without that second tap. Home Assistant checks
+its configuration first and refuses to restart when it is broken; Nova then
+replies with the first line of the reason. Later leaves the restart in
+**Needs you** and on Home Assistant's own Repairs page. A restart needed
+after an update you installed yourself stays with the repairs watcher, as
+an ordinary repair with no restart button.
+
+Nova does not back up before an install (the Marketplace offers no backup)
+and does not roll back. If an update breaks something, install the previous
+version from the Marketplace or HACS.
+
+A tap counts only from an administrator, within 24 hours. Otherwise Nova
+replies "Those updates were already handled." Administrators also see the
+waiting updates on **Needs you**, with an Install button for each and a
+Restart button, which asks first. Other users don't see them.
 
 ## Checking what Nova did
 
@@ -490,6 +539,8 @@ always alerts. One "real" label stops it learning to ignore that pattern.
   lock, close, and change lights or heating. Every action that can change a
   lock, cover, alarm, scene or script passes one authority check.
 - Engage lockdown unless you turned on **Automatic lockdown**.
+- Install an update or restart Home Assistant. Update approvals install
+  only on an administrator's tap, and restart only on a second tap.
 - Silence a critical alert. Mutes, the blanket shush and quiet hours never
   apply to one.
 - Stop mentioning a lock, a cover (garage door, gate, door or blind), the
@@ -566,6 +617,9 @@ Panel, **Setup → Security Watch**:
 Panel, **Setup → Anticipation & Memory**: **Repairs watcher** sends new
 Home Assistant repairs to administrators' phones (see
 [Home Assistant repairs](#home-assistant-repairs)). Off by default.
+**Update approvals** sends new integration updates to administrators'
+phones, with Install now (see [Integration updates](#integration-updates)).
+Off by default.
 
 Only in `/config/nova/config.json`:
 

@@ -358,7 +358,7 @@ class UpdateWatch:
                 return f"{issue.domain}|{issue.issue_id}"
         return None
 
-    async def _install_one(self, row: dict, user_id: str) -> bool:
+    async def _install_one(self, row: dict, user_id: Optional[str]) -> bool:
         try:
             from homeassistant.core import Context
         except ImportError:      # tests without Home Assistant
@@ -371,7 +371,7 @@ class UpdateWatch:
             return False
         return not self._still_offered(row)
 
-    async def _install(self, keys: list[str], user_id: str, state: dict, now: float) -> dict:
+    async def _install(self, keys: list[str], user_id: Optional[str], state: dict, now: float) -> dict:
         done: dict = {"installed": [], "failed": [], "changed": []}
         rows = []
         for key in keys:
