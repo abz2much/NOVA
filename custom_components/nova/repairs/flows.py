@@ -55,6 +55,15 @@ async def _open(hass, issue, entry: AllowEntry, manager) -> tuple[Any, Optional[
     return manager, started
 
 
+def _ignored_now(hass, issue) -> bool:
+    try:
+        from homeassistant.helpers import issue_registry as ir
+        now = ir.async_get(hass).async_get_issue(issue.domain, issue.issue_id)
+    except Exception:
+        return False
+    return now is not None and now.dismissed_version is not None
+
+
 def _close(manager, started: Optional[dict]) -> None:
     if started and started.get("flow_id"):
         with suppress(Exception):
@@ -79,7 +88,7 @@ async def options(hass, issue, entry: AllowEntry, *, manager=None) -> Optional[l
 
 
 async def run(hass, issue, entry: AllowEntry, option: str, *, manager=None) -> str:
-    """"fixed", "aborted", "refused", "not_offered" or "failed"."""
+    """"fixed", "ignored", "aborted", "refused", "not_offered" or "failed"."""
     manager, started = await _open(hass, issue, entry, manager)
     if started is None:
         return "refused"
@@ -94,6 +103,8 @@ async def run(hass, issue, entry: AllowEntry, option: str, *, manager=None) -> s
         kind = str(done.get("type"))
         if kind == "create_entry":
             return "fixed"
+        if kind == "abort" and option == "ignore" and _ignored_now(hass, issue):
+            return "ignored"   # a Keep it that ignores, then aborts so it sticks
         return "aborted" if kind == "abort" else "failed"
     finally:
         _close(manager, started)

@@ -24,6 +24,11 @@ class FakeMenuFlow(RepairsFlow):
         STEPS.append("remove")
         return self.async_create_entry(data={})
 
+    async def async_step_ignore(self, user_input=None):
+        # As Spook's: ignore the issue, then abort so the ignore sticks.
+        ir.async_ignore_issue(self.hass, "fake_cleanup", self.issue_id, True)
+        return self.async_abort(reason="issue_ignored")
+
 
 async def _setup(hass, flow_class):
     STEPS.clear()
@@ -58,3 +63,9 @@ async def test_changed_class_is_refused_before_first_step(hass):
     assert await flows.run(hass, issue, ENTRY, "remove") == "refused"
     assert STEPS == ["built"]      # the fake's fix was built, its first step never ran
     assert ir.async_get(hass).async_get_issue("fake_cleanup", "i1") is not None
+
+
+async def test_keep_it_that_ignores_reports_ignored(hass):
+    issue = await _setup(hass, FakeMenuFlow)
+    assert await flows.run(hass, issue, ENTRY, "ignore") == "ignored"
+    assert ir.async_get(hass).async_get_issue("fake_cleanup", "i1").dismissed_version is not None

@@ -223,7 +223,10 @@ class RepairsWatch:
         researched: dict = {}
         self.rows = [await self._row(i, now, researched) for i in self._active()]
         state = await self._io(self._read_state)
-        state["reported"] = {k: t for k, t in state["reported"].items() if now - t <= KEEP_REPORTED}
+        # A still-open repair stays told; a gone one is forgotten 90 days on.
+        active = {f"{r['domain']}|{r['issue_id']}|{r['hash']}" for r in self.rows}
+        state["reported"] = {k: (now if k in active else t) for k, t in state["reported"].items()
+                             if k in active or now - t <= KEEP_REPORTED}
         state["refs"] = {r: v for r, v in state["refs"].items() if now - v["sent"] <= BUTTON_TTL}
         new = [r for r in self.rows
                if f"{r['domain']}|{r['issue_id']}|{r['hash']}" not in state["reported"]]

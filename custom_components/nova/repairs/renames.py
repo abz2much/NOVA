@@ -65,9 +65,13 @@ def async_listen(hass, store: RenameStore,
                  write: Optional[Callable[..., object]] = None) -> Callable:
     """Record each entity id change. Returns the unsubscribe."""
     try:
+        from homeassistant.core import callback
         from homeassistant.helpers.entity_registry import EVENT_ENTITY_REGISTRY_UPDATED
     except ImportError:          # tests without Home Assistant
         EVENT_ENTITY_REGISTRY_UPDATED = "entity_registry_updated"
+
+        def callback(fn):
+            return fn
 
     def _write(old: str, new: str, now: float) -> None:
         if write is not None:
@@ -75,6 +79,7 @@ def async_listen(hass, store: RenameStore,
         else:
             hass.async_add_executor_job(store.record, old, new, now)
 
+    @callback   # on the event loop: async_add_executor_job is loop-only
     def _on_update(event) -> None:
         data = event.data
         old = data.get("old_entity_id")

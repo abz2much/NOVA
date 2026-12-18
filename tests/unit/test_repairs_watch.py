@@ -137,6 +137,15 @@ async def test_reported_repair_is_not_sent_again(setup):
     assert len(setup.deliver.requests) == 1
 
 
+async def test_repair_open_past_90_days_is_not_sent_again(setup):
+    setup.registry.issues = Registry(issue()).issues
+    await setup.watch.run_once(ON, READY)
+    later = READY + 100 * 86400
+    setup.watch.note_change(later - 100)
+    await setup.watch.run_once(ON, later)
+    assert len(setup.deliver.requests) == 1
+
+
 async def test_repair_is_sent_again_when_its_data_changes(setup):
     setup.registry.issues = Registry(issue()).issues
     await setup.watch.run_once(ON, READY)
