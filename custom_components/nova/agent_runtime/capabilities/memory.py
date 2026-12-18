@@ -106,8 +106,7 @@ async def _exec_remember(hass: HomeAssistant, args: dict,
             lambda: knowledge.remember(name, value, subject=k_subject,
                                        kind=k_kind, source="stated", status="pending"))
     except Exception as exc:
-        _LOGGER.warning("Nova remember (pending) failed: %s", exc)
-        return json.dumps({"error": f"failed to save: {exc}"})
+        return json.dumps({"error": "failed to save: " + tool_error_text(exc, "remember")})
 
     if not fact:
         return json.dumps({"error": "failed to stage fact for confirmation"})

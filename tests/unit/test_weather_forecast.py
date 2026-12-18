@@ -149,13 +149,13 @@ async def test_unsupported_hourly_falls_back_to_daily(agent):
     assert out["forecast"][0]["condition"] == "rainy"
 
 
-async def test_both_types_failing_is_a_clean_error(agent):
+async def test_both_types_failing_is_a_clean_error(agent, caplog):
     svc = _ForecastService(fail={"hourly", "daily"})
     hass, _svc = _home(svc)
     out = await _forecast(agent, hass, kind="hourly")
     assert set(out) == {"error"}
     assert out["error"].startswith("forecast unavailable:")
-    assert "hourly" in out["error"]                   # the first failure is reported
+    assert "hourly" in str(caplog.records[-1].exc_info[1])   # the first failure is reported
     assert any(c["data"]["type"] == "daily" for c in svc.calls)
 
 

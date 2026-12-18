@@ -206,12 +206,13 @@ async def test_the_knowledge_write_runs_in_the_executor(mem, know):
 
 async def test_a_failed_write_is_reported_with_its_reason(mem, know, caplog):
     know.error = ValueError("store locked")
-    with caplog.at_level(logging.WARNING, logger=mem._LOGGER.name):
+    with caplog.at_level(logging.WARNING):
         out = await mem._exec_remember(
             FakeHass(), {"key": "routine", "name": "n", "value": "v"})
-    assert json.loads(out) == {"error": "failed to save: store locked"}
-    assert [r.getMessage() for r in caplog.records] == [
-        "Nova remember (pending) failed: store locked"]
+    assert json.loads(out) == {
+        "error": "failed to save: ValueError (details are in the Home Assistant log)"}
+    assert [r.getMessage() for r in caplog.records] == ["Nova: remember failed"]
+    assert caplog.records[0].exc_info[1] is know.error
 
 
 @pytest.mark.parametrize("fact", [None, {}, 0])

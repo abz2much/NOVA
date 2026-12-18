@@ -81,12 +81,12 @@ def test_ha_tools_format_stays_serializable_when_convert_embeds_a_sentinel(monke
     _, fn = _load_fns()
 
     sentinel = _Unsupported()
-    fake = types.ModuleType("voluptuous_openapi")
-    fake.convert = lambda raw, custom_serializer=None: {
+    fake = types.ModuleType("probatio")
+    fake.to_openapi = lambda raw, custom_serializer=None, openapi_version="3.0": {
         "type": "object",
         "properties": {"x": {"type": "string"}, "y": sentinel},
     }
-    monkeypatch.setitem(sys.modules, "voluptuous_openapi", fake)
+    monkeypatch.setitem(sys.modules, "probatio", fake)
 
     out = fn([_FakeTool()])
     json.dumps(out)  # the whole point - must not raise

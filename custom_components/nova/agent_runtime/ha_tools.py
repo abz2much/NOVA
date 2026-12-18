@@ -30,7 +30,7 @@ def _ha_kwargs(cls, **kwargs):
 def _json_safe(obj):
     """Copy `obj`, replacing every value that is not plain JSON with None.
 
-    voluptuous_openapi.convert() can return without raising and still leave
+    The schema converter can return without raising and still leave
     its UNSUPPORTED marker (or another custom object) inside the result, for
     example as a field default or deep in an items or anyOf entry. A try
     around the call does not see that. It only shows up later, when the HTTP
@@ -49,25 +49,27 @@ def _json_safe(obj):
 def _ha_tools_to_openai_format(ha_tools: Sequence, custom_serializer=None) -> list[dict]:
     """Build OpenAI function-calling entries from HA LLM API tools.
 
-    A tool's parameters are a voluptuous Schema. That cannot go into a JSON
+    A tool's parameters are a probatio Schema. That cannot go into a JSON
     request ("Object of type Schema is not JSON serializable"), so each one is
-    converted with voluptuous_openapi, using the API's own serializer so HA
-    selectors (entity ids, areas and so on) come out right. A tool whose
+    converted with probatio.to_openapi as Home Assistant's own AI integrations
+    do (it no longer ships voluptuous_openapi), using the API's own serializer
+    so HA selectors (entity ids, areas and so on) come out right. A tool whose
     schema fails to convert, or converts to something that still is not JSON
     (see _json_safe), gets an empty object schema. One odd tool must not take
     the whole call down."""
     try:
-        from voluptuous_openapi import convert
+        from probatio import to_openapi
     except Exception:
-        convert = None
+        to_openapi = None
 
     entries = []
     for tool in ha_tools:
         schema = None
         source = getattr(tool, "parameters", None)
-        if convert is not None and source is not None:
+        if to_openapi is not None and source is not None:
             try:
-                schema = _json_safe(convert(source, custom_serializer=custom_serializer))
+                schema = _json_safe(to_openapi(
+                    source, custom_serializer=custom_serializer, openapi_version="3.1.0"))
                 json.dumps(schema)
             except Exception as exc:
                 schema = None

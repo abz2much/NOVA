@@ -413,3 +413,39 @@ async def test_a_nova_tool_wins_over_a_ha_tool_of_the_same_name(dp, md, ha, nova
 
 def test_the_agent_logger_keeps_the_name_it_always_had(dp):
     assert dp._LOGGER.name == "jc.agent"
+
+
+class _HaResult:
+    """Home Assistant's llm.ToolResult: the reply in ``data``, a failure in ``error``."""
+    def __init__(self, data, error=False):
+        self.data, self.error = data, error
+
+
+async def test_a_ha_tool_result_sends_its_data_not_its_repr(dp, md, ha):
+    api = _Api([_HaResult({"speech": "done"})])
+    out = await dp._execute_tool(FakeHass(), "T", {}, api, ctx=md.ToolExecutionContext())
+    assert json.loads(out) == {"speech": "done"}
+    assert ha.recorded == [(ha.decision, True)]
+
+
+async def test_a_ha_tool_result_marked_failed_is_an_error_and_recorded_failed(dp, md, ha):
+    api = _Api([_HaResult({"message": "no such light"}, error=True)])
+    out = await dp._execute_tool(FakeHass(), "T", {}, api, ctx=md.ToolExecutionContext())
+    assert md.ToolResult.from_executor(out, md.Trust.HOUSEHOLD_DATA).is_error
+    assert "no such light" in out
+    assert ha.recorded == [(ha.decision, False)]
+
+
+async def test_a_trace_result_has_secrets_and_addresses_hidden(dp, md, ha):
+    api = _Api([_HaResult({"trigger": "POST /api/webhook/abc123 from 192.168.1.20",
+                           "entity": "zone.home"})])
+    out = await dp._execute_tool(FakeHass(), "trace__get_trace", {}, api,
+                                 ctx=md.ToolExecutionContext())
+    assert "abc123" not in out and "192.168.1.20" not in out
+    assert "zone.home" in out
+
+
+def test_trace_results_are_fenced_as_quoted_data(load, md):
+    registry = load("agent_runtime.registry")
+    assert registry.trust_of("trace__get_trace") is md.Trust.UNTRUSTED_EXTERNAL
+    assert registry.trust_of("HassTurnOn") is md.Trust.HOUSEHOLD_DATA

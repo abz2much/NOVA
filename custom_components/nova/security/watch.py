@@ -398,6 +398,8 @@ class SecurityWatch:
             stored = json.loads(inv.get_meta("offline_since") or "{}")
         except ValueError:
             stored = {}
+        if not isinstance(stored, dict):
+            stored = {}
         kept = {eid: min(float(stored.get(eid, since)), float(since))
                 for eid, since in seen.items()}
         if kept != stored:
@@ -407,6 +409,7 @@ class SecurityWatch:
     async def run_once(self, settings: dict, now: float) -> Report:
         if not settings.get("security_watch_enabled", True):
             self.last_report = None
+            await self._io(self._offline_since, {})   # unwatched: nothing is known
             return Report(run_at=now, quiet=True)
         # A family runs only when it is switched on and this install can read it.
         families = {f for f in FAMILIES if settings.get(_FAMILY_SETTING[f], True)
@@ -422,9 +425,12 @@ class SecurityWatch:
             facts.update(self._context(self.hass) or {})
         except Exception as exc:
             _LOGGER.debug("security watch: context not read: %s", exc)
-        if "security_unavailable" in facts:
-            facts["security_unavailable"] = await self._io(
-                self._offline_since, facts["security_unavailable"])
+        # Not read this run (family off, reader failed): forget what was stored,
+        # so a device that came back meanwhile is not reported with an old time.
+        seen = facts.get("security_unavailable")
+        kept = await self._io(self._offline_since, seen if isinstance(seen, dict) else {})
+        if isinstance(seen, dict):
+            facts["security_unavailable"] = kept
 
         sources = _sources(facts)
         new_sources = []

@@ -8,10 +8,13 @@ days. File reads and writes run off the event loop.
 from __future__ import annotations
 
 import logging
+import threading
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Optional, Union
 
+from ..comms import _local
 from ..persistence.files import OK, read_json, write_json_atomic
 
 _LOGGER = logging.getLogger(__name__)
@@ -28,20 +31,24 @@ def _default_path() -> str:
 class RenameStore:
     def __init__(self, path: Union[str, Path, None] = None) -> None:
         self.path = path or _default_path()
+        # Renaming a device fires one event per entity, each its own executor
+        # job: without this, they read and write the file over each other.
+        self._lock = threading.Lock()
 
     def _read(self) -> dict:
         got = read_json(self.path)
         return got.value if got.status == OK and isinstance(got.value, dict) else {}
 
     def record(self, old: str, new: str, now: float) -> None:
-        data = {k: v for k, v in self._read().items()
-                if now - float(v.get("at", 0)) <= MAX_AGE}
-        data.pop(new, None)   # renamed back: the old entry no longer holds
-        data[old] = {"new": new, "at": now}
-        try:
-            write_json_atomic(self.path, data)
-        except Exception as exc:
-            _LOGGER.debug("renames: save failed: %s", exc)
+        with self._lock:
+            data = {k: v for k, v in self._read().items()
+                    if now - float(v.get("at", 0)) <= MAX_AGE}
+            data.pop(new, None)   # renamed back: the old entry no longer holds
+            data[old] = {"new": new, "at": now}
+            try:
+                write_json_atomic(self.path, data)
+            except Exception as exc:
+                _LOGGER.debug("renames: save failed: %s", exc)
 
     def lookup(self, entity_id: str, now: float) -> Optional[tuple[str, float]]:
         data, found = self._read(), None
@@ -59,7 +66,7 @@ def describe(entity_id: str, store: RenameStore, now: float) -> Optional[str]:
     if found is None:
         return None
     new, at = found
-    return f"renamed to {new} on {time.strftime('%-d %b', time.localtime(at))}"
+    return f"renamed to {new} on {_local(datetime.fromtimestamp(at, timezone.utc)):%-d %b}"
 
 
 def async_listen(hass, store: RenameStore,

@@ -61,3 +61,23 @@ def test_listener_records_only_renames(r, store):
 def test_describe_says_when(r, store):
     store.record("sensor.a", "sensor.b", T0)
     assert r.describe("sensor.a", store, T0).startswith("renamed to sensor.b on ")
+
+
+def test_describe_uses_home_assistant_s_time_zone(r, store, monkeypatch):
+    import datetime as _dt
+    import sys
+    plus12 = _dt.timezone(_dt.timedelta(hours=12))
+    monkeypatch.setattr(sys.modules["homeassistant.util.dt"], "as_local",
+                        lambda value: value.astimezone(plus12))
+    at = _dt.datetime(2026, 12, 18, 13, 0, tzinfo=_dt.timezone.utc).timestamp()
+    store.record("sensor.a", "sensor.b", at)
+    assert r.describe("sensor.a", store, at) == "renamed to sensor.b on 19 Dec"
+
+
+def test_renames_arriving_together_are_all_kept(store):
+    # Renaming a device renames its entities: one executor job each, at once.
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(8) as pool:
+        list(pool.map(lambda i: store.record(f"light.old_{i}", f"light.new_{i}", T0),
+                      range(12)))
+    assert all(store.lookup(f"light.old_{i}", T0) for i in range(12))

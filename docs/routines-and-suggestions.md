@@ -159,6 +159,17 @@ the panel.
 | "I couldn't work out the travel time" | A route lookup failed | Nova used the departure lead instead. Check the Google integration. |
 | No suggestions yet | Not enough history | Wait a few days, or opt in more signals in **Setup → Routine Learning**. |
 
+### Why didn't an automation run?
+
+With Home Assistant 2026.12 or newer, an administrator can ask Nova in chat,
+for example "why didn't the porch light automation run last night?". Nova
+reads the automation's stored runs with Home Assistant's own trace tools and
+explains what happened. It only reads them, never changes anything. Home
+Assistant keeps the last five runs of each automation and script, and only
+for one that has an id. Passwords, tokens and your home's addresses are hidden
+from the trace before the AI sees it. Other people, and voice requests that
+are not linked to an administrator, do not get these tools.
+
 ## Settings
 
 Panel, **Setup → Anticipation & Memory**:

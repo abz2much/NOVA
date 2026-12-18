@@ -32,9 +32,9 @@ REDACTED = "**REDACTED**"
 
 # Values are scrubbed too, whatever their key: credentials embedded in a URL
 # (scheme://user:pass@host) and credential-like query parameters.
-_URL_USERINFO = re.compile(r"(?i)\b([a-z][a-z0-9+.\-]*://)[^/\s?#@]+@")
+_URL_USERINFO = re.compile(r"(?i)\b([a-z][a-z0-9+.\-]*://)[^\s?#]+@")   # to the last @
 _SECRET_QUERY = re.compile(
-    r"(?i)([?&](?:access_token|api_key|apikey|auth|key|password|pass|pwd|secret|"
+    r"(?i)((?:[?&]|(?<![\w.-]))(?:access_token|api_key|apikey|auth|key|password|pass|pwd|secret|"
     r"sig|signature|token)=)[^&#\s]*")
 # A webhook address's path is itself the secret, so in free text (an error, a
 # log line) everything after the webhook segment goes: n8n /webhook/<id> and
@@ -44,18 +44,28 @@ _WEBHOOK_PATH = re.compile(
     r"(?i)(/webhooks?(?:-test)?/|hooks\.slack\.com/services/)[^\s?#\"'<>]+")
 
 
-_BEARER = re.compile(r"(?i)\b(bearer\s+)(?=[^\s\"']*\d)[^\s\"']+")   # a token has a digit
+# A token has a digit or is long; "bearer required" is not a token.
+_BEARER = re.compile(r"(?i)\b(bearer\s+)(?=[^\s\"']*\d|[^\s\"']{16})[^\s\"']+")
+_BASIC = re.compile(r"(?i)\b(basic\s+)[A-Za-z0-9+/]{8,}={0,2}")
 _JWT = re.compile(r"\beyJ[\w-]+\.[\w-]+\.[\w-]*")
 
 
 def scrub_secrets(value: str) -> str:
     """The text with credentials hidden: user:pass@ in URLs, credential-like
-    query values, webhook ids, bearer tokens and JWTs."""
+    query values, webhook ids, bearer and basic credentials and JWTs."""
     value = _URL_USERINFO.sub(r"\1" + REDACTED + "@", value)
     value = _SECRET_QUERY.sub(r"\1" + REDACTED, value)
     value = _WEBHOOK_PATH.sub(r"\1" + REDACTED, value)
     value = _BEARER.sub(r"\1" + REDACTED, value)
+    value = _BASIC.sub(r"\1" + REDACTED, value)
     return _JWT.sub(REDACTED, value)
+
+
+def scrub_for_ai(text: str) -> str:
+    """Home Assistant text bound for the model: credentials and home network
+    addresses hidden, entity ids kept."""
+    from .security.redact import redact
+    return redact(scrub_secrets(text))
 
 
 class NovaValidationError(ValueError):
@@ -90,8 +100,7 @@ def safe_error_message(exc: BaseException, *, where: str = "",
         if text and not isinstance(exc, ProviderError):
             # Home Assistant's text may hold credentials or home addresses: hide
             # them before the cut, so no secret is left half-cut.
-            from .security.redact import redact
-            text = redact(scrub_secrets(text))
+            text = scrub_for_ai(text)
         if text:
             return f"{name}: {text}"[:_MAX_LEN]
     return f"{name} (details are in the Home Assistant log)"

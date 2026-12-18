@@ -3,8 +3,9 @@ needs; a home that cannot supply one is told the check did not run."""
 from __future__ import annotations
 
 import logging
-import time
+from datetime import datetime, timezone
 
+from ..comms import _local
 from .models import SEVERITY_RANK, Check, Ctx, Finding
 
 _LOGGER = logging.getLogger(__name__)
@@ -212,7 +213,7 @@ def _offline(facts, ctx):
     return [Finding(
         "security_device_offline", eid, "high",
         f"{eid} is unavailable",
-        f"Offline since {time.strftime('%-d %b, %H:%M', time.localtime(since))}. "
+        f"Offline since {_local(datetime.fromtimestamp(float(since), timezone.utc)):%-d %b, %H:%M}. "
         "A lock, alarm panel or camera that is offline cannot protect the home.",
         "Check its power and connection.",
         standing=False)

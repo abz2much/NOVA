@@ -85,6 +85,7 @@ class RepairsWatch:
         self._last_change = 0.0
         self._dirty = True
         self._retry_after = 0.0
+        self._running = False
         self.rows: list[dict] = []
 
     # ── parts ──────────────────────────────────────────────────────────
@@ -221,8 +222,17 @@ class RepairsWatch:
         if not settings.get("repairs_watch_enabled", False):
             self.rows, self._dirty = [], True   # switched back on: look again at once
             return []
-        if not self._due(now):
+        # A run waiting on research must not be overlapped by the next tick,
+        # or both tell the same new repair.
+        if self._running or not self._due(now):
             return self.rows
+        self._running = True
+        try:
+            return await self._run(now)
+        finally:
+            self._running = False
+
+    async def _run(self, now: float) -> list[dict]:
         self._dirty, self._retry_after = False, 0.0
         researched: dict = {}
         self.rows = [await self._row(i, now, researched) for i in self._active()]

@@ -194,10 +194,28 @@ def test_dispatcher_returns_no_raw_exception_text():
     assert "str(exc)" not in src and "{exc}" not in src
 
 
+@pytest.mark.parametrize("name", ["control", "environment", "memory", "specialists"])
+def test_nova_tools_return_no_raw_exception_text(name):
+    src = (COMP / "agent_runtime" / "capabilities" / f"{name}.py").read_text(encoding="utf-8")
+    assert "{exc}" not in src
+
+
 def test_scrub_secrets_hides_bearer_tokens(se):
     assert (se.scrub_secrets("401 for Authorization: Bearer abc.DEF-123")
             == "401 for Authorization: Bearer **REDACTED**")
     assert se.scrub_secrets("bearer required") == "bearer required"
+
+
+@pytest.mark.parametrize("text,leak", [
+    ("https://user:p@ss@host/x", "ss@"),
+    ("https://user:pa/ss@host/x", "pa/ss"),
+    ("Authorization: Basic dXNlcjpodW50ZXIy", "dXNlcjpodW50ZXIy"),
+    ("Bearer abcdefghijklmnopqrstuvwxyz", "abcdefghijklmnopqrstuvwxyz"),
+    ("bad login password=hunter2 for nas", "hunter2"),
+])
+def test_scrub_secrets_hides_the_harder_cases(se, text, leak):
+    out = se.scrub_secrets(text)
+    assert leak not in out and "**REDACTED**" in out
 
 
 def test_scrub_secrets_hides_jwts(se):
@@ -228,6 +246,8 @@ def test_ha_error_text_without_secrets_is_unchanged(se, ha_error):
             == "ServiceValidationError: Entity light.x not found")
     exc = ha_error.ServiceValidationError("Needs 2026.12.2 at 12:30")
     assert se.safe_error_message(exc, keep_ha_text=True).endswith("Needs 2026.12.2 at 12:30")
+    exc = ha_error.ServiceValidationError("Entity zone.home not found")
+    assert se.safe_error_message(exc, keep_ha_text=True).endswith("Entity zone.home not found")
 
 
 def test_ha_error_secret_at_the_cut_never_shows(se, ha_error):

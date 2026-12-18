@@ -136,3 +136,16 @@ def test_ip_ban_fix_points_at_the_network_settings(m, ck, http):
     (finding,) = [f for f in found if f.check == "ip_ban_off"]
     assert "Settings > System > Network" in finding.fix
     assert "configuration.yaml" not in finding.fix + finding.detail
+
+
+def test_offline_since_is_in_home_assistant_s_time_zone(m, ck, monkeypatch):
+    import datetime as _dt
+    import sys
+    plus5 = _dt.timezone(_dt.timedelta(hours=5))
+    monkeypatch.setattr(sys.modules["homeassistant.util.dt"], "as_local",
+                        lambda value: value.astimezone(plus5))
+    since = _dt.datetime(2026, 12, 18, 10, 0, tzinfo=_dt.timezone.utc).timestamp()
+    facts = dict(SAFE, security_unavailable={"lock.front_door": since})
+    (f,) = [x for x in ck.run_checks(facts, _ctx(m, now=since + 3600), {"ha"})[0]
+            if x.check == "security_device_offline"]
+    assert f.detail.startswith("Offline since 18 Dec, 15:00.")

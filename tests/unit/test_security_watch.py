@@ -256,3 +256,29 @@ async def test_offline_since_is_forgotten_when_the_device_is_back(setup):
     facts["security_unavailable"] = {"lock.front_door": T0 + 600}
     report = await watch.run_once(SETTINGS, T0 + 600)
     assert not [x for x in report.findings if x.check == "security_device_offline"]
+
+
+async def test_a_failed_offline_reader_does_not_stop_the_run(setup):
+    watch, facts, deliver = setup
+    facts["security_unavailable"] = None                     # the reader raised
+    report = await watch.run_once(SETTINGS, T0)
+    assert not [x for x in report.findings if x.check == "security_device_offline"]
+
+
+@pytest.mark.parametrize("stored", ["null", "[]", '"x"'])
+async def test_a_damaged_offline_record_does_not_stop_the_run(setup, stored):
+    watch, facts, deliver = setup
+    watch.inventory.set_meta("offline_since", stored)
+    facts["security_unavailable"] = {"lock.front_door": T0 - 3 * DAY}
+    report = await watch.run_once(SETTINGS, T0)
+    assert [x for x in report.findings if x.check == "security_device_offline"]
+
+
+async def test_offline_since_is_forgotten_while_the_watch_is_off(setup):
+    watch, facts, deliver = setup
+    facts["security_unavailable"] = {"lock.front_door": T0 - 3 * DAY}
+    await watch.run_once(SETTINGS, T0)
+    await watch.run_once({**SETTINGS, "security_watch_enabled": False}, T0 + 300)
+    facts["security_unavailable"] = {"lock.front_door": T0 + 600}
+    report = await watch.run_once(SETTINGS, T0 + 600)
+    assert not [x for x in report.findings if x.check == "security_device_offline"]
