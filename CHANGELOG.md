@@ -1,3 +1,8 @@
+## [9.16.0] - 2026-12-19
+
+### Changed
+- **Update approvals cover every Marketplace and HACS update**, not only integrations: dashboard cards, themes and the rest now reach administrators' phones too, with Install now and Later. Cards and themes usually need no restart, so Nova only asks to restart when the store says one is needed.
+
 ## [9.15.0] - 2026-12-18
 
 ### Added

@@ -1535,5 +1535,5 @@
   "Update approvals": "更新审批",
   "Updates": "更新",
   "Updates {count}": "更新 {count}",
-  "administrators get integration updates explained, with Install now; a restart only after a second yes": "管理员会收到集成更新的说明，并可选择立即安装；重启需再次同意"
+  "administrators get Marketplace and HACS updates explained, with Install now; a restart only after a second yes": "管理员会收到 Marketplace 和 HACS 更新的说明，并可选择立即安装；重启需再次同意"
 }

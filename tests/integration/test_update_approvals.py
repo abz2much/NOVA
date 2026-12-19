@@ -1,7 +1,7 @@
 """Update approvals against Home Assistant's real update, entity, device and
 repairs registries, on both CI cores. A fake store integration (named as
 HACS, which both cores know as a custom integration) offers one integration
-update and one card update. Home Assistant's own restart is never called: a
+update, and a card update when a test asks. Home Assistant's own restart is never called: a
 fake restart service stands in for it."""
 import time
 import types
@@ -45,15 +45,15 @@ class DemoUpdate(UpdateEntity):
         self._attr_installed_version = self._attr_latest_version
 
 
-async def _setup(hass):
+async def _setup(hass, card=False):
     async def setup_store(hass_, entry):
         await hass_.config_entries.async_forward_entry_setups(entry, ["update"])
         return True
     mock_integration(hass, MockModule("hacs", async_setup_entry=setup_store), built_in=False)
 
     async def async_setup_entry(hass_, entry, async_add_entities):
-        async_add_entities([DemoUpdate("4242", "Demo Lights", "integration"),
-                            DemoUpdate("5151", "Demo Card", "plugin")])
+        async_add_entities([DemoUpdate("4242", "Demo Lights", "integration")]
+                           + ([DemoUpdate("5151", "Demo Card", "plugin")] if card else []))
     mock_platform(hass, "hacs.update", types.SimpleNamespace(async_setup_entry=async_setup_entry),
                   built_in=False)
     assert await async_setup_component(hass, "update", {})
@@ -97,9 +97,9 @@ async def test_a_real_update_entity_is_found_and_its_notes_read(hass, tmp_path):
     assert sent[-1]["message"] == "Demo Lights 1.0.0 → 1.1.0: 30 characters of notes"
 
 
-async def test_a_card_update_is_never_a_candidate(hass):
-    await _setup(hass)
-    assert [c.name for c in uw.find_candidates(hass)] == ["Demo Lights"]
+async def test_a_card_update_is_a_candidate_too(hass):
+    await _setup(hass, card=True)
+    assert [c.name for c in uw.find_candidates(hass)] == ["Demo Card", "Demo Lights"]
 
 
 async def test_install_runs_through_ha_as_the_admin_and_asks_to_restart(hass, hass_admin_user, tmp_path):

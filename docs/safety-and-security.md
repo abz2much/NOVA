@@ -413,15 +413,16 @@ Nova also remembers entity renames for 90 days. When a repair or Setup
 Doctor names an entity that no longer exists, Nova adds "renamed to … on …"
 if it saw the rename.
 
-## Integration updates
+## Marketplace and HACS updates
 
 Off by default. Turn on **Update approvals** in **Setup → Anticipation &
 Memory**.
 
-When an integration from the Marketplace (Home Assistant 2026.11 and newer)
-or HACS has a new version, Nova tells the administrators' own phones. Only
-integrations: not Home Assistant itself, the operating system, apps,
-device firmware, dashboard cards or themes. Like repairs, it waits 5
+When anything from the Marketplace (Home Assistant 2026.11 and newer) or
+HACS has a new version, Nova tells the administrators' own phones:
+integrations, dashboard cards, themes and every other kind the store
+offers. Not Home Assistant itself, the operating system, apps or device
+firmware. Like repairs, it waits 5
 minutes after a restart and until nothing has changed for a minute, so
 several updates become one message. The first time you turn it on, every
 update already waiting comes in one message.
@@ -429,7 +430,7 @@ update already waiting comes in one message.
 Each update is summarised in a line or two from its release notes: what
 changes, and any warning such as a breaking change, a manual step or a
 minimum Home Assistant version. The Suggestion Review model writes it.
-Release notes are written by whoever publishes the integration, so the AI
+Release notes are written by whoever publishes the update, so the AI
 reads them as quoted text, never as instructions, and a summary with a link
 in it is thrown away. With no AI, or no release notes, the message just
 says "Update to" and the version.
@@ -442,9 +443,10 @@ The message has two buttons:
   Nova's own update goes last. A reply lists what was installed, what
   failed and what changed.
 - **Later** leaves them in **Needs you**. Nova does not ask about them
-  again. A newer version of the same integration gets a new message.
+  again. A newer version of the same thing gets a new message.
 
-When an install needs a restart, Nova asks once more: **Restart now** or
+When an install needs a restart, Nova asks once more (dashboard cards and
+themes usually need none; refresh the browser to see a new card): **Restart now** or
 **Later**. Nothing restarts without that second tap. Home Assistant checks
 its configuration first and refuses to restart when it is broken; Nova then
 replies with the first line of the reason. Later leaves the restart in
@@ -617,8 +619,8 @@ Panel, **Setup → Security Watch**:
 Panel, **Setup → Anticipation & Memory**: **Repairs watcher** sends new
 Home Assistant repairs to administrators' phones (see
 [Home Assistant repairs](#home-assistant-repairs)). Off by default.
-**Update approvals** sends new integration updates to administrators'
-phones, with Install now (see [Integration updates](#integration-updates)).
+**Update approvals** sends new Marketplace and HACS updates to administrators'
+phones, with Install now (see [Marketplace and HACS updates](#marketplace-and-hacs-updates)).
 Off by default.
 
 Only in `/config/nova/config.json`:

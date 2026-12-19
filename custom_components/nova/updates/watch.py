@@ -1,6 +1,7 @@
 """Update approvals (9.15.0).
 
-Watches Marketplace and HACS integration updates and tells administrators
+Watches Marketplace and HACS updates (integrations, dashboard cards,
+themes and the rest) and tells administrators
 about new ones in one phone message per batch, each summarised from its
 release notes. Install now installs them as the administrator who tapped;
 when an install Nova ran needs a restart, a second message asks before any
@@ -51,23 +52,19 @@ class Candidate:
         return f"{self.entity_id}|{self.latest}"
 
 
-def find_candidates(hass, *, states=None, entities=None, devices=None) -> list[Candidate]:
-    """Integration updates waiting in the Marketplace or HACS."""
+def find_candidates(hass, *, states=None, entities=None) -> list[Candidate]:
+    """Updates of any kind waiting in the Marketplace or HACS."""
     if states is None:
         states = hass.states.async_all("update")
-    if entities is None or devices is None:
-        from homeassistant.helpers import device_registry as dr, entity_registry as er
-        entities = entities if entities is not None else er.async_get(hass)
-        devices = devices if devices is not None else dr.async_get(hass)
+    if entities is None:
+        from homeassistant.helpers import entity_registry as er
+        entities = er.async_get(hass)
     found = []
     for st in states:
         if st.state != "on":
             continue
         entry = entities.async_get(st.entity_id)
-        if entry is None or entry.platform not in PLATFORMS or not entry.device_id:
-            continue
-        device = devices.async_get(entry.device_id)
-        if device is None or device.model != "integration":
+        if entry is None or entry.platform not in PLATFORMS:
             continue
         attrs = st.attributes
         found.append(Candidate(
@@ -307,7 +304,7 @@ class UpdateWatch:
         else:
             names = ", ".join(f"{r['name']} {r['latest']}" for r in new[:SUMMARY_NAMES])
             more = f" and {len(new) - SUMMARY_NAMES} more" if len(new) > SUMMARY_NAMES else ""
-            message = f"{len(new)} integration updates: {names}{more}."
+            message = f"{len(new)} updates: {names}{more}."
         acts = self._buttons(state, "install", [r["key"] for r in new], now,
                              ("INSTALL", "Install now"), ("LATER", "Later"))
         return {"title": TITLE, "message": message, "data": {"actions": acts}}
@@ -334,7 +331,7 @@ class UpdateWatch:
     async def _tell(self, new: list[dict], state: dict, now: float) -> bool:
         payload = self._payload(new, state, now)
         digest = hashlib.sha256("|".join(sorted(r["key"] for r in new)).encode("utf-8")).hexdigest()[:12]
-        return await self._push(payload, digest, f"{len(new)} integration update(s)")
+        return await self._push(payload, digest, f"{len(new)} update(s)")
 
     # ── acting ─────────────────────────────────────────────────────────
     @staticmethod

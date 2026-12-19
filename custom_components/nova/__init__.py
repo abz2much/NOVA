@@ -755,7 +755,7 @@ async def _repairs_tick(hass: HomeAssistant, entry: NovaConfigEntry,
 
 async def _updates_tick(hass: HomeAssistant, entry: NovaConfigEntry,
                         _now: Any) -> None:
-    """Update approvals (9.15.0): integration updates explained to
+    """Update approvals (9.15.0): Marketplace and HACS updates explained to
     administrators, installed and restarted only on their taps. Off until
     switched on in Setup."""
     try:

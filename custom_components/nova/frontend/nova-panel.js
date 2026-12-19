@@ -2,7 +2,7 @@
  * frontend/src/. Edit the sources there, then run the build. */
 /*
  * Nova Command Center Panel.
- * v9.15.0
+ * v9.16.0
  *
  * Started life as "Command Center" — a genuinely separate implementation
  * from the original Classic UI, built with full creative freedom over
@@ -69,7 +69,7 @@ class NovaPanel extends HTMLElement {
       this._startIntervals();
       this._loadUiStrings();
       this._fetchRepairs();   // the Needs you badge counts repairs from the start (9.13.4)
-      this._fetchUpdates();   // and integration updates (9.15.0)
+      this._fetchUpdates();   // and store updates (9.15.0)
     }
   }
   get hass() { return this._hass; }
@@ -85,7 +85,7 @@ class NovaPanel extends HTMLElement {
   connectedCallback() {
     if (!window.__novaBannerLogged) {
       window.__novaBannerLogged = true;
-      console.log("%c Nova Panel %c v9.15.0 ",
+      console.log("%c Nova Panel %c v9.16.0 ",
         "color: #f4b860; background: #1e0d06; padding: 2px 6px;",   // colour-ok: the browser console banner, not the panel
         "color: #e2542f; background: #050403; padding: 2px 6px;");   // colour-ok: the browser console banner, not the panel
     }
@@ -4490,7 +4490,7 @@ class NovaPanel extends HTMLElement {
         b.getAttribute("data-repair-approve") === "remove"));   // Keep it only ignores
     panel.querySelectorAll("[data-repair-ignore]").forEach(b => act(b, "nova/repairs_ignore", {}, false));
   }
-  // ── Needs you: integration updates waiting for an administrator (9.15.0) ──
+  // ── Needs you: store updates waiting for an administrator (9.15.0) ──
   // Administrators only: for anyone else the box is not drawn and the list
   // is never asked for. Install and Restart run as the signed-in
   // administrator; Restart asks first.
@@ -6958,7 +6958,7 @@ class NovaPanel extends HTMLElement {
       ${onOff("routine_alerts_enabled", false, { label: "Routine alerts" })}
       ${onOff("suggestion_review_enabled", false, { label: "Review suggestions with AI", sub: "checks each new learned suggestion with the Suggestion Review model (AI Models card) before showing it; sends device and room names to that provider, or keeps them at home with Ollama" })}
       ${onOff("repairs_watch_enabled", false, { label: "Repairs watcher", sub: "administrators get new Home Assistant repairs explained, with Approve only for fixes on Nova's safe list" })}
-      ${onOff("update_approvals_enabled", false, { label: "Update approvals", sub: "administrators get integration updates explained, with Install now; a restart only after a second yes" })}
+      ${onOff("update_approvals_enabled", false, { label: "Update approvals", sub: "administrators get Marketplace and HACS updates explained, with Install now; a restart only after a second yes" })}
       ${onOff("suggestions_to_phone", true, { label: "Suggestion notifications", sub: "administrators get new suggestions with Approve, Always and Reject buttons, and Undo after an install" })}
       ${onOff("memory_threading_enabled", false, { label: "Memory threading" })}
       ${onOff("pattern_learn_motion", false, { label: "Learn motion/presence triggers" })}

@@ -1540,5 +1540,5 @@
   "Update approvals": "Güncelleme onayları",
   "Updates": "Güncellemeler",
   "Updates {count}": "Güncellemeler {count}",
-  "administrators get integration updates explained, with Install now; a restart only after a second yes": "yöneticiler entegrasyon güncellemelerini açıklamalı ve Şimdi yükle düğmesiyle alır; yeniden başlatma yalnızca ikinci bir onaydan sonra"
+  "administrators get Marketplace and HACS updates explained, with Install now; a restart only after a second yes": "yöneticiler Marketplace ve HACS güncellemelerini açıklamalı ve Şimdi yükle düğmesiyle alır; yeniden başlatma yalnızca ikinci bir onaydan sonra"
 }

@@ -1540,5 +1540,5 @@
   "Update approvals": "Schvaľovanie aktualizácií",
   "Updates": "Aktualizácie",
   "Updates {count}": "Aktualizácie {count}",
-  "administrators get integration updates explained, with Install now; a restart only after a second yes": "správcovia dostanú vysvetlené aktualizácie integrácií s tlačidlom Inštalovať; reštart až po druhom súhlase"
+  "administrators get Marketplace and HACS updates explained, with Install now; a restart only after a second yes": "správcovia dostanú vysvetlené aktualizácie z Marketplace a HACS s tlačidlom Inštalovať; reštart až po druhom súhlase"
 }
