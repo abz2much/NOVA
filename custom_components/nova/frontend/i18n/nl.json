@@ -1537,6 +1537,7 @@
   "Restart Home Assistant to finish {names}": "Herstart Home Assistant om {names} af te ronden",
   "Restarting Home Assistant.": "Home Assistant wordt herstart.",
   "That update changed; the list is refreshed.": "Die update is gewijzigd; de lijst is vernieuwd.",
+  "Still installing.": "Nog bezig met installeren.",
   "Update approvals": "Goedkeuring van updates",
   "Updates": "Updates",
   "Updates {count}": "Updates {count}",

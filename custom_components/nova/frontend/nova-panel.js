@@ -2,7 +2,7 @@
  * frontend/src/. Edit the sources there, then run the build. */
 /*
  * Nova Command Center Panel.
- * v9.16.0
+ * v9.16.1
  *
  * Started life as "Command Center" — a genuinely separate implementation
  * from the original Classic UI, built with full creative freedom over
@@ -85,7 +85,7 @@ class NovaPanel extends HTMLElement {
   connectedCallback() {
     if (!window.__novaBannerLogged) {
       window.__novaBannerLogged = true;
-      console.log("%c Nova Panel %c v9.16.0 ",
+      console.log("%c Nova Panel %c v9.16.1 ",
         "color: #f4b860; background: #1e0d06; padding: 2px 6px;",   // colour-ok: the browser console banner, not the panel
         "color: #e2542f; background: #050403; padding: 2px 6px;");   // colour-ok: the browser console banner, not the panel
     }
@@ -4547,6 +4547,7 @@ class NovaPanel extends HTMLElement {
         const outcome = res?.outcome;
         if (outcome === "installed") this._notice(this._tx("Installed."));
         else if (outcome === "changed") this._notice(this._tx("That update changed; the list is refreshed."));
+        else if (outcome === "running") this._notice(this._tx("Still installing."));
         else this._fail({ message: outcome }, "nova/updates_install");
         await this._fetchUpdates();
       } catch (err) {

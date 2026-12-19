@@ -98,7 +98,9 @@ async def test_install_outcome_failed_and_changed(ws):
         return {"installed": [], "failed": ["Demo Lights"], "changed": []}
     async def changed(keys, user_id, now):
         return {"installed": [], "failed": [], "changed": ["Demo Lights"]}
-    for fn, outcome in ((failed, "failed"), (changed, "changed")):
+    async def running(keys, user_id, now):
+        return {"installed": [], "failed": [], "running": ["Demo Lights"], "changed": []}
+    for fn, outcome in ((failed, "failed"), (changed, "changed"), (running, "running")):
         ws._fake.install = fn
         conn = _Conn()
         await ws.ws_updates_install(None, conn, {"id": 4, "entity_id": "update.demo_lights", "latest": "1.1.0"})

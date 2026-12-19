@@ -55,6 +55,7 @@
         const outcome = res?.outcome;
         if (outcome === "installed") this._notice(this._tx("Installed."));
         else if (outcome === "changed") this._notice(this._tx("That update changed; the list is refreshed."));
+        else if (outcome === "running") this._notice(this._tx("Still installing."));
         else this._fail({ message: outcome }, "nova/updates_install");
         await this._fetchUpdates();
       } catch (err) {

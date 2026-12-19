@@ -90,3 +90,14 @@ async def test_release_notes_never_raise(r):
             raise RuntimeError("down")
     assert await r.release_notes(fake_hass(r, Broken(16)), "update.demo_lights") is None
     assert await r.release_notes(types.SimpleNamespace(data={}), "update.demo_lights") is None
+
+
+async def test_release_notes_that_take_too_long_are_none(r, monkeypatch):
+    import asyncio
+    monkeypatch.setattr(r, "NOTES_WAIT", 0.01)
+
+    class Slow(Entity):
+        async def async_release_notes(self):
+            await asyncio.sleep(5)
+            return "late"
+    assert await r.release_notes(fake_hass(r, Slow(16)), "update.demo_lights") is None

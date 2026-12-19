@@ -55,7 +55,7 @@ async def ws_updates_install(hass: HomeAssistant, connection: websocket_api.Acti
         watch = _watch(hass)
         done = await watch.install([f"{msg['entity_id']}|{msg['latest']}"], connection.user.id,
                                    time.time())
-        outcome = next((k for k in ("installed", "failed", "changed") if done.get(k)), "refused")
+        outcome = next((k for k in ("installed", "failed", "running", "changed") if done.get(k)), "refused")
         connection.send_result(msg["id"], {"outcome": outcome, "restart": watch.pending_restart()})
     except Exception as exc:
         _LOGGER.exception("updates_install failed: %s", exc)

@@ -1532,6 +1532,7 @@
   "Restart Home Assistant to finish {names}": "重新啟動 Home Assistant 以完成 {names}",
   "Restarting Home Assistant.": "正在重新啟動 Home Assistant。",
   "That update changed; the list is refreshed.": "該更新已變更；清單已重新整理。",
+  "Still installing.": "仍在安裝中。",
   "Update approvals": "更新核准",
   "Updates": "更新",
   "Updates {count}": "更新 {count}",

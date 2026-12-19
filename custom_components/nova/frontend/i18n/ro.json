@@ -1537,6 +1537,7 @@
   "Restart Home Assistant to finish {names}": "Repornește Home Assistant pentru a finaliza {names}",
   "Restarting Home Assistant.": "Home Assistant repornește.",
   "That update changed; the list is refreshed.": "Actualizarea s-a schimbat; lista a fost reîmprospătată.",
+  "Still installing.": "Se instalează încă.",
   "Update approvals": "Aprobarea actualizărilor",
   "Updates": "Actualizări",
   "Updates {count}": "Actualizări {count}",

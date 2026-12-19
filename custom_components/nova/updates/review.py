@@ -8,6 +8,7 @@ summary only describes; it never decides what Nova does.
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 from contextlib import AsyncExitStack
 from typing import Callable, Optional
@@ -20,6 +21,7 @@ NOTES_MAX = 4000
 SUMMARY_MAX = 200
 ROLE = "update_review"
 _RELEASE_NOTES = 16   # UpdateEntityFeature.RELEASE_NOTES on every supported core
+NOTES_WAIT = 30.0     # seconds; slow notes count as none
 
 _INSTRUCTIONS = (
     "You summarise the release notes of a Home Assistant update (an integration, dashboard card, theme or similar) for "
@@ -44,7 +46,7 @@ async def release_notes(hass, entity_id: str) -> Optional[str]:
         entity = hass.data[_component_key()].get_entity(entity_id)
         if entity is None or not (int(entity.supported_features or 0) & _RELEASE_NOTES):
             return None
-        notes = await entity.async_release_notes()
+        notes = await asyncio.wait_for(entity.async_release_notes(), NOTES_WAIT)
     except Exception as exc:
         _LOGGER.debug("updates: release notes not read (%s)", type(exc).__name__)
         return None

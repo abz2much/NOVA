@@ -1537,6 +1537,7 @@
   "Restart Home Assistant to finish {names}": "Starta om Home Assistant för att slutföra {names}",
   "Restarting Home Assistant.": "Home Assistant startar om.",
   "That update changed; the list is refreshed.": "Uppdateringen har ändrats; listan är uppdaterad.",
+  "Still installing.": "Installerar fortfarande.",
   "Update approvals": "Godkännande av uppdateringar",
   "Updates": "Uppdateringar",
   "Updates {count}": "Uppdateringar {count}",

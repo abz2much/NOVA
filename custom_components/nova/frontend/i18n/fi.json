@@ -1537,6 +1537,7 @@
   "Restart Home Assistant to finish {names}": "Käynnistä Home Assistant uudelleen viimeistelläksesi {names}",
   "Restarting Home Assistant.": "Home Assistant käynnistyy uudelleen.",
   "That update changed; the list is refreshed.": "Päivitys muuttui; lista on päivitetty.",
+  "Still installing.": "Asennus on yhä käynnissä.",
   "Update approvals": "Päivitysten hyväksyntä",
   "Updates": "Päivitykset",
   "Updates {count}": "Päivitykset {count}",

@@ -1537,6 +1537,7 @@
   "Restart Home Assistant to finish {names}": "Перезапустіть Home Assistant, щоб завершити {names}",
   "Restarting Home Assistant.": "Home Assistant перезапускається.",
   "That update changed; the list is refreshed.": "Це оновлення змінилося; список оновлено.",
+  "Still installing.": "Встановлення ще триває.",
   "Update approvals": "Схвалення оновлень",
   "Updates": "Оновлення",
   "Updates {count}": "Оновлення {count}",
