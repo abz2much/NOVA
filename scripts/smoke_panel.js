@@ -7753,6 +7753,12 @@ if (require.main === module) setTimeout(async () => {
       checks.push(["updates: each row has Install; only the row with notes links them",
         box?.querySelectorAll("[data-update-install]").length === 2
         && box.querySelectorAll('a[href="https://example.invalid/r"][rel="noopener"]').length === 1]);
+      A._updates = { updates: [{ ...rows[0], release_url: "javascript:alert(1)" }], restart: [] };
+      A._renderUpdates();
+      checks.push(["updates: a non-http release_url is not rendered as a link",
+        box.querySelectorAll("a").length === 0]);
+      A._updates = { updates: rows, restart };
+      A._renderUpdates();
       checks.push(["updates: no Restart button while nothing waits for a restart",
         !box?.querySelector("[data-update-restart]")]);
       checks.push(["updates: the summary has an Updates 2 chip",

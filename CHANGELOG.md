@@ -1,3 +1,8 @@
+## [9.16.2] - 2026-12-19
+
+### Fixed
+- **Release notes links accept only web addresses.** Update approvals now drop any `release_url` that does not start with `https://` or `http://`, both when reading updates and when drawing Needs you.
+
 ## [9.16.1] - 2026-12-19
 
 ### Fixed

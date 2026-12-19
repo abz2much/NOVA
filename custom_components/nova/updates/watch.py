@@ -53,6 +53,12 @@ class Candidate:
         return f"{self.entity_id}|{self.latest}"
 
 
+def _safe_url(value: Any) -> Optional[str]:
+    """Keep only http(s) links: third-party attributes must not inject a scheme."""
+    url = str(value or "").strip()
+    return url if url.lower().startswith(("https://", "http://")) else None
+
+
 def find_candidates(hass, *, states=None, entities=None) -> list[Candidate]:
     """Updates of any kind waiting in the Marketplace or HACS."""
     if states is None:
@@ -74,7 +80,7 @@ def find_candidates(hass, *, states=None, entities=None) -> list[Candidate]:
             installed=str(attrs.get("installed_version") or ""),
             latest=str(attrs.get("latest_version") or ""),
             unique_id=str(entry.unique_id), platform=entry.platform,
-            release_url=attrs.get("release_url")))
+            release_url=_safe_url(attrs.get("release_url"))))
     return sorted(found, key=lambda c: c.entity_id)
 
 

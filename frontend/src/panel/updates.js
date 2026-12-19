@@ -31,8 +31,9 @@
     panel.hidden = !list.length && !restart.length;
     if (panel.hidden) return;
     const rows = list.map(u => {
-      const notes = u.release_url
-        ? `<a class="mode-chip" href="${this._esc(u.release_url)}" target="_blank" rel="noopener">${this._esc(this._tx("Release notes"))}</a>` : "";
+      const url = typeof u.release_url === "string" && /^https?:\/\//i.test(u.release_url.trim()) ? u.release_url.trim() : "";
+      const notes = url
+        ? `<a class="mode-chip" href="${this._esc(url)}" target="_blank" rel="noopener">${this._esc(this._tx("Release notes"))}</a>` : "";
       return `
           <div class="update-row">
             <div class="stub-body"><b>${this._esc(u.name || "")}</b> ${this._esc(u.installed || "")} → ${this._esc(u.latest || "")}: ${this._esc(u.summary || "")}</div>
