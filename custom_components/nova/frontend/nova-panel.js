@@ -2,7 +2,7 @@
  * frontend/src/. Edit the sources there, then run the build. */
 /*
  * Nova Command Center Panel.
- * v9.16.1
+ * v9.16.2
  *
  * Started life as "Command Center" — a genuinely separate implementation
  * from the original Classic UI, built with full creative freedom over
@@ -85,7 +85,7 @@ class NovaPanel extends HTMLElement {
   connectedCallback() {
     if (!window.__novaBannerLogged) {
       window.__novaBannerLogged = true;
-      console.log("%c Nova Panel %c v9.16.1 ",
+      console.log("%c Nova Panel %c v9.16.2 ",
         "color: #f4b860; background: #1e0d06; padding: 2px 6px;",   // colour-ok: the browser console banner, not the panel
         "color: #e2542f; background: #050403; padding: 2px 6px;");   // colour-ok: the browser console banner, not the panel
     }
@@ -4523,8 +4523,9 @@ class NovaPanel extends HTMLElement {
     panel.hidden = !list.length && !restart.length;
     if (panel.hidden) return;
     const rows = list.map(u => {
-      const notes = u.release_url
-        ? `<a class="mode-chip" href="${this._esc(u.release_url)}" target="_blank" rel="noopener">${this._esc(this._tx("Release notes"))}</a>` : "";
+      const url = typeof u.release_url === "string" && /^https?:\/\//i.test(u.release_url.trim()) ? u.release_url.trim() : "";
+      const notes = url
+        ? `<a class="mode-chip" href="${this._esc(url)}" target="_blank" rel="noopener">${this._esc(this._tx("Release notes"))}</a>` : "";
       return `
           <div class="update-row">
             <div class="stub-body"><b>${this._esc(u.name || "")}</b> ${this._esc(u.installed || "")} → ${this._esc(u.latest || "")}: ${this._esc(u.summary || "")}</div>

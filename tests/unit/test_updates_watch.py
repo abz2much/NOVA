@@ -67,6 +67,20 @@ def test_candidate_key_is_entity_and_latest_version(w):
     assert (c.name, c.release_url) == ("Demo Hacs", "https://example.invalid/r")
 
 
+@pytest.mark.parametrize("url,expected", [
+    ("https://example.invalid/r", "https://example.invalid/r"),
+    ("http://example.invalid/r", "http://example.invalid/r"),
+    ("javascript:alert(1)", None),
+    ("JAVASCRIPT:alert(1)", None),
+    ("data:text/html,<script>alert(1)</script>", None),
+    ("ftp://example.invalid/r", None),
+])
+def test_release_url_keeps_only_http_or_https(w, url, expected):
+    ents, _ = registries(("update.demo_hacs", "hacs", "integration", "4242"))
+    c = w.find_candidates(None, states=[state("update.demo_hacs", url=url)], entities=ents)[0]
+    assert c.release_url == expected
+
+
 def test_an_entity_with_no_registry_entry_is_skipped(w):
     ents, _ = registries(("update.demo_lights", "marketplace", "integration", "11"))
     orphan = state("update.demo_orphan")
