@@ -1537,6 +1537,7 @@
   "Restart Home Assistant to finish {names}": "{names} işlemini bitirmek için Home Assistant'ı yeniden başlatın",
   "Restarting Home Assistant.": "Home Assistant yeniden başlatılıyor.",
   "That update changed; the list is refreshed.": "Bu güncelleme değişti; liste yenilendi.",
+  "Still installing.": "Yükleme sürüyor.",
   "Update approvals": "Güncelleme onayları",
   "Updates": "Güncellemeler",
   "Updates {count}": "Güncellemeler {count}",

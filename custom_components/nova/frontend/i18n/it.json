@@ -1537,6 +1537,7 @@
   "Restart Home Assistant to finish {names}": "Riavvia Home Assistant per completare {names}",
   "Restarting Home Assistant.": "Riavvio di Home Assistant.",
   "That update changed; the list is refreshed.": "Quell'aggiornamento è cambiato; l'elenco è stato aggiornato.",
+  "Still installing.": "Installazione ancora in corso.",
   "Update approvals": "Approvazione aggiornamenti",
   "Updates": "Aggiornamenti",
   "Updates {count}": "Aggiornamenti {count}",

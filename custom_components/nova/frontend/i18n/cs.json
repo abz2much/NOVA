@@ -1537,6 +1537,7 @@
   "Restart Home Assistant to finish {names}": "Restartujte Home Assistant pro dokončení {names}",
   "Restarting Home Assistant.": "Home Assistant se restartuje.",
   "That update changed; the list is refreshed.": "Tato aktualizace se změnila; seznam je obnoven.",
+  "Still installing.": "Stále se instaluje.",
   "Update approvals": "Schvalování aktualizací",
   "Updates": "Aktualizace",
   "Updates {count}": "Aktualizace {count}",

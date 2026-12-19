@@ -1,3 +1,12 @@
+## [9.16.1] - 2026-12-19
+
+### Fixed
+- **A slow update install no longer holds up update approvals.** Nova waits at most 10 minutes for each install and 30 seconds for release notes. A slower install is not stopped: it carries on in Home Assistant, and the reply and the panel say it is still installing.
+- **A failed install says why**, with the first line of Home Assistant's reason, cleaned of secrets.
+- **Needs you lists waiting updates straight after a restart**, instead of staying empty for five minutes.
+- **An install button can never restart Home Assistant.** Each button now only does its own job.
+- **Nova's own update is installed last** also when it follows commits instead of releases.
+
 ## [9.16.0] - 2026-12-19
 
 ### Changed

@@ -379,7 +379,8 @@ async def test_one_failure_does_not_stop_the_rest(setup, w):
     setup.services.fail.add("update.demo_a")
     await setup.watch.handle_action(button(setup, "Install now"), ADMIN, READY + 10)
     assert len(setup.services.calls) == 2
-    assert setup.sent[-1]["message"] == "Installed: Demo B. Failed: Demo A."
+    assert setup.sent[-1]["message"] == (
+        "Installed: Demo B. Failed: Demo A (RuntimeError (details are in the Home Assistant log)).")
     assert [r["entity_id"] for r in setup.watch.rows] == ["update.demo_a"]
 
 
@@ -590,3 +591,73 @@ async def test_the_repair_its_own_install_made_is_recorded_not_an_older_one(setu
     await setup.watch.handle_action(button(setup, "Install now"), ADMIN, READY + 10)
     installed = json.loads(setup.watch._path().read_text())["installed"]
     assert list(installed) == ["marketplace|restart_required_4242_tags/v1.1.0"]
+
+
+# ── deferred minors, fixed in 9.16.1 ───────────────────────────────────────
+async def test_an_install_that_takes_too_long_keeps_running_and_says_so(setup, w, monkeypatch):
+    import asyncio
+    monkeypatch.setattr(w, "INSTALL_WAIT", 0.01)
+    gate = asyncio.Event()
+    real = setup.services.async_call
+
+    async def call(domain, service, data, blocking=False, context=None):
+        if data.get("entity_id") == "update.demo_a":
+            await gate.wait()
+        return await real(domain, service, data, blocking, context)
+    setup.services.async_call = call
+    await told(setup, w, cand(w, "a"), cand(w, "b"))
+    await setup.watch.handle_action(button(setup, "Install now"), ADMIN, READY + 10)
+    assert setup.sent[-1]["message"] == \
+        "Installed: Demo B. Still installing, see Needs you: Demo A."
+    assert [r["entity_id"] for r in setup.watch.rows] == ["update.demo_a"]
+    gate.set()                         # Home Assistant finishes on its own, not cancelled
+    for _ in range(3):
+        await asyncio.sleep(0)
+    assert setup.current["update.demo_a"].state == "off"
+
+
+async def test_needs_you_lists_saved_updates_before_the_first_run_after_a_restart(setup, w):
+    await told(setup, w, cand(w, "a"), cand(w, "b"))
+    setup.current["update.demo_b"] = state("update.demo_b", on=False)   # installed by hand
+    fresh = w.UpdateWatch(None, get_state=lambda eid: setup.current.get(eid),
+                          registry=setup.issues, state_path=setup.watch._state_path,
+                          run_in_executor=None)
+    fresh.started(READY + 500)
+    await fresh.run_once(ON, READY + 510)        # inside the 5 minutes: no run yet
+    got = await fresh.panel()
+    assert [r["entity_id"] for r in got["updates"]] == ["update.demo_a"]
+
+
+async def test_switched_off_needs_you_shows_no_saved_updates(setup, w):
+    await told(setup, w, cand(w, "a"))
+    fresh = w.UpdateWatch(None, get_state=lambda eid: setup.current.get(eid),
+                          registry=setup.issues, state_path=setup.watch._state_path,
+                          run_in_executor=None)
+    await fresh.run_once({"update_approvals_enabled": False}, READY + 510)
+    assert (await fresh.panel())["updates"] == []
+
+
+async def test_a_restart_button_relabelled_as_install_does_nothing(setup, w):
+    await installed_needing_restart(setup, w)
+    as_install = button(setup, "Restart now").replace("_RESTART_", "_INSTALL_")
+    await setup.watch.handle_action(as_install, ADMIN, READY + 20)
+    assert setup.sent[-1]["message"] == "Those updates were already handled."
+
+
+async def test_an_install_button_relabelled_as_restart_never_restarts(setup, w):
+    await installed_needing_restart(setup, w)          # a restart is waiting
+    offer(setup, cand(w, "b"))
+    setup.watch.note_change(READY + 30)
+    await setup.watch.run_once(ON, READY + 100)
+    as_restart = button(setup, "Install now").replace("_INSTALL_", "_RESTART_")
+    await setup.watch.handle_action(as_restart, ADMIN, READY + 110)
+    assert not any(c.domain == "homeassistant" for c in setup.services.calls)
+    assert setup.sent[-1]["message"] == "Those updates were already handled."
+
+
+async def test_novas_own_update_goes_last_when_it_tracks_commits(setup, w):
+    nova = cand(w, "a_nova", url=REPO)        # the store links the repository itself
+    await told(setup, w, nova, cand(w, "b"))
+    await setup.watch.handle_action(button(setup, "Install now"), ADMIN, READY + 10)
+    assert [c.data["entity_id"] for c in setup.services.calls] == [
+        "update.demo_b", "update.demo_a_nova"]

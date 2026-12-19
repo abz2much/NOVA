@@ -28,6 +28,7 @@ START_WAIT = 300.0
 QUIET_WAIT = 60.0
 BUTTON_TTL = 24 * 3600.0
 RETRY_WAIT = 3600.0
+INSTALL_WAIT = 600.0   # Nova stops waiting; Home Assistant carries on
 KEEP = 90 * 86400.0
 SUMMARY_NAMES = 5
 PLATFORMS = ("marketplace", "hacs")
@@ -128,6 +129,7 @@ class UpdateWatch:
         self._retry_after = 0.0
         self._running = False
         self._no_phones = False
+        self._enabled = False         # the setting, as the last tick read it
         # Runs and taps read and write one state file: one at a time.
         self._lock = asyncio.Lock()
         self.rows: list[dict] = []
@@ -243,7 +245,8 @@ class UpdateWatch:
 
     # ── one run ────────────────────────────────────────────────────────
     async def run_once(self, settings: dict, now: float) -> list[dict]:
-        if not settings.get("update_approvals_enabled", False):
+        self._enabled = bool(settings.get("update_approvals_enabled", False))
+        if not self._enabled:
             self.rows, self._dirty = [], True   # switched back on: look again at once
             return []
         # A run waiting on a summary must not be overlapped by the next tick,
@@ -284,7 +287,7 @@ class UpdateWatch:
             if await self._tell(new, state, now):
                 for r in new:
                     state["told"][r["key"]] = now
-            elif not self._no_phones:   # no admin phone: wait for the next change
+            elif not self._no_phones:   # delivery failed: try again in an hour
                 self._retry_after = now + RETRY_WAIT
         await self._io(self._write_state, state)
         return self.rows
@@ -337,7 +340,9 @@ class UpdateWatch:
     @staticmethod
     def _is_nova(row: dict, repo: str) -> bool:
         repo = repo.lower().rstrip("/")
-        return bool(repo) and str(row.get("release_url") or "").lower().startswith(repo + "/")
+        url = str(row.get("release_url") or "").lower().rstrip("/")
+        # A commit-tracked repository links the repository itself.
+        return bool(repo) and (url == repo or url.startswith(repo + "/"))
 
     def _still_offered(self, row: dict) -> bool:
         st = self._state_of(row["entity_id"])
@@ -364,7 +369,9 @@ class UpdateWatch:
         pick = new or named
         return pick[0] if pick else None
 
-    async def _install_one(self, row: dict, user_id: Optional[str]) -> bool:
+    async def _install_one(self, row: dict, user_id: Optional[str]) -> str:
+        """"installed", "running" (still going after INSTALL_WAIT: not
+        cancelled, a half install is worse) or the failure's first line."""
         try:
             from homeassistant.core import Context
         except ImportError:      # tests without Home Assistant
@@ -373,16 +380,24 @@ class UpdateWatch:
         st = self._state_of(row["entity_id"])
         if st is not None and int(st.attributes.get("supported_features") or 0) & _SPECIFIC_VERSION:
             data["version"] = row["latest"]      # the version shown, never a newer one
+        task = asyncio.ensure_future(self._svc().async_call(
+            "update", "install", data, blocking=True, context=Context(user_id=user_id)))
+        # A slow install that fails after Nova stopped waiting: its error is
+        # in Home Assistant's own log, not left unread here.
+        task.add_done_callback(lambda t: t.cancelled() or t.exception())
         try:
-            await self._svc().async_call("update", "install", data,
-                                         blocking=True, context=Context(user_id=user_id))
+            await asyncio.wait_for(asyncio.shield(task), INSTALL_WAIT)
+        except asyncio.TimeoutError:
+            return "running"
         except Exception as exc:
-            _LOGGER.warning("updates: an install failed: %s", type(exc).__name__)
-            return False
-        return not self._still_offered(row)
+            from ..safe_errors import safe_error_message
+            line = safe_error_message(exc, where="update approvals install", log=True,
+                                      keep_ha_text=True)
+            return (line.splitlines() or [""])[0][:150]
+        return "installed" if not self._still_offered(row) else "not installed"
 
     async def _install(self, keys: list[str], user_id: Optional[str], state: dict, now: float) -> dict:
-        done: dict = {"installed": [], "failed": [], "changed": []}
+        done: dict = {"installed": [], "failed": [], "running": [], "changed": []}
         rows = []
         for key in keys:
             row = state["waiting"].get(key)
@@ -401,7 +416,10 @@ class UpdateWatch:
                 state["waiting"].pop(row["key"], None)
                 continue
             before = self._restart_issues(row)
-            if await self._install_one(row, user_id):
+            result = await self._install_one(row, user_id)
+            if result == "running":
+                done["running"].append(row["name"])
+            elif result == "installed":
                 done["installed"].append(row["name"])
                 state["waiting"].pop(row["key"], None)
                 issue = self._restart_issue(row, before)
@@ -410,7 +428,7 @@ class UpdateWatch:
                     # Saved at once: the repairs watcher may look before the batch ends.
                     await self._io(self._write_state, state)
             else:
-                done["failed"].append(row["name"])
+                done["failed"].append(f"{row['name']} ({result})")
         self.rows = list(state["waiting"].values())
         self._installed = state["installed"]
         self._note(f"{len(done['installed'])} update(s) installed, {len(done['failed'])} failed")
@@ -436,7 +454,10 @@ class UpdateWatch:
 
     async def _load_installed(self) -> None:
         async with self._lock:
-            self._installed = (await self._io(self._read_state))["installed"]
+            state = await self._io(self._read_state)
+            self._installed = state["installed"]
+            if not self.rows and self._enabled:   # before the first run: the saved list
+                self.rows = [r for r in state["waiting"].values() if self._still_offered(r)]
 
     async def panel(self) -> dict:
         """What Needs you shows: waiting updates and a waiting restart."""
@@ -472,6 +493,7 @@ class UpdateWatch:
     def _install_text(done: dict) -> str:
         parts = []
         for key, label in (("installed", "Installed"), ("failed", "Failed"),
+                           ("running", "Still installing, see Needs you"),
                            ("changed", "Changed, see Needs you")):
             if done[key]:
                 parts.append(f"{label}: {', '.join(done[key])}.")
@@ -504,7 +526,9 @@ class UpdateWatch:
             self._installed = state["installed"]
             sent = state["refs"].pop(ref, None)
             done = None
-            if not sent or now - float(sent.get("sent", 0)) > BUTTON_TTL:
+            wanted = "restart" if kind in ("RESTART", "WAIT") else "install"
+            if (not sent or now - float(sent.get("sent", 0)) > BUTTON_TTL
+                    or sent.get("kind") != wanted):
                 text = STALE
             elif kind == "LATER":
                 text = "Left in Needs you."

@@ -441,7 +441,9 @@ The message has two buttons:
   the administrator who tapped. Before each one Nova checks it is still the
   version you were shown; a newer one is skipped and left in **Needs you**.
   Nova's own update goes last. A reply lists what was installed, what
-  failed and what changed.
+  failed and why, and what changed. Nova waits at most 10 minutes for each
+  install; a slower one is not stopped, it carries on in Home Assistant and
+  the reply says it is still installing.
 - **Later** leaves them in **Needs you**. Nova does not ask about them
   again. A newer version of the same thing gets a new message.
 

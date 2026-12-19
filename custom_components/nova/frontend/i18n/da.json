@@ -1537,6 +1537,7 @@
   "Restart Home Assistant to finish {names}": "Genstart Home Assistant for at gøre {names} færdig",
   "Restarting Home Assistant.": "Home Assistant genstarter.",
   "That update changed; the list is refreshed.": "Opdateringen er ændret; listen er opdateret.",
+  "Still installing.": "Installerer stadig.",
   "Update approvals": "Godkendelse af opdateringer",
   "Updates": "Opdateringer",
   "Updates {count}": "Opdateringer {count}",
