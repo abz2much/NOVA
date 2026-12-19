@@ -1540,5 +1540,5 @@
   "Update approvals": "Approbation des mises à jour",
   "Updates": "Mises à jour",
   "Updates {count}": "Mises à jour {count}",
-  "administrators get integration updates explained, with Install now; a restart only after a second yes": "les administrateurs reçoivent les mises à jour d'intégrations expliquées, avec Installer maintenant ; un redémarrage seulement après un second oui"
+  "administrators get Marketplace and HACS updates explained, with Install now; a restart only after a second yes": "les administrateurs reçoivent les mises à jour de Marketplace et HACS expliquées, avec Installer maintenant ; un redémarrage seulement après un second oui"
 }

@@ -1540,5 +1540,5 @@
   "Update approvals": "Godkendelse af opdateringer",
   "Updates": "Opdateringer",
   "Updates {count}": "Opdateringer {count}",
-  "administrators get integration updates explained, with Install now; a restart only after a second yes": "administratorer får integrationsopdateringer forklaret med Installer nu; genstart først efter et andet ja"
+  "administrators get Marketplace and HACS updates explained, with Install now; a restart only after a second yes": "administratorer får opdateringer fra Marketplace og HACS forklaret med Installer nu; genstart først efter et andet ja"
 }

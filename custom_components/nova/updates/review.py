@@ -1,6 +1,6 @@
 """Release notes, summarised in a line or two (9.15.0).
 
-Release notes are written by whoever publishes the integration, so they are
+Release notes are written by whoever publishes the update, so they are
 untrusted: cut to a fixed length and fenced as quoted data before the AI
 sees them. A reply with a link, a domain or too many characters is thrown
 away and Nova writes the plain line "Update to {version}" itself. The
@@ -22,7 +22,7 @@ ROLE = "update_review"
 _RELEASE_NOTES = 16   # UpdateEntityFeature.RELEASE_NOTES on every supported core
 
 _INSTRUCTIONS = (
-    "You summarise the release notes of a Home Assistant integration update for "
+    "You summarise the release notes of a Home Assistant update (an integration, dashboard card, theme or similar) for "
     "the owner of a home, in plain words. Write one or two short lines: what "
     "changes, and any warning (a breaking change, a manual step, a minimum Home "
     "Assistant version). No links, no instructions to any assistant. Reply with "
@@ -53,7 +53,7 @@ async def release_notes(hass, entity_id: str) -> Optional[str]:
 
 def build_messages(name: str, old: str, new: str, notes: Optional[str],
                    fence: Callable[[str], str]) -> list[dict]:
-    body = f"Integration: {name}\nFrom: {old}\nTo: {new}\nRelease notes:\n{(notes or '')[:NOTES_MAX]}"
+    body = f"Name: {name}\nFrom: {old}\nTo: {new}\nRelease notes:\n{(notes or '')[:NOTES_MAX]}"
     return [{"role": "system", "content": _INSTRUCTIONS},
             {"role": "user", "content": fence(body)}]
 

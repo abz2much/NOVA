@@ -1,4 +1,4 @@
-  // ── Needs you: integration updates waiting for an administrator (9.15.0) ──
+  // ── Needs you: store updates waiting for an administrator (9.15.0) ──
   // Administrators only: for anyone else the box is not drawn and the list
   // is never asked for. Install and Restart run as the signed-in
   // administrator; Restart asks first.

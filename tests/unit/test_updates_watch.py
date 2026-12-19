@@ -1,6 +1,6 @@
 """Update approvals: which updates count, when Nova tells, the one message
 per batch, what an administrator's tap may do, and the restart question.
-Off until switched on; integration updates from the Marketplace and HACS
+Off until switched on; every update from the Marketplace and HACS
 only; installs and restarts only as the administrator who tapped."""
 import types
 
@@ -41,7 +41,7 @@ def w(load):
     return load("updates.watch")
 
 
-def test_only_integration_updates_from_the_two_stores_count(w):
+def test_every_update_from_the_two_stores_counts(w):
     ents, devs = registries(
         ("update.demo_lights", "marketplace", "integration", "11"),
         ("update.demo_hacs", "hacs", "integration", "4242"),
@@ -52,26 +52,26 @@ def test_only_integration_updates_from_the_two_stores_count(w):
     states = [state("update.demo_lights"), state("update.demo_hacs", installed="2.0.0", latest="2.1.0"),
               state("update.demo_card"), state("update.demo_theme"), state("update.demo_other"),
               state("update.demo_off", on=False)]
-    got = w.find_candidates(None, states=states, entities=ents, devices=devs)
-    assert [c.entity_id for c in got] == ["update.demo_hacs", "update.demo_lights"]
+    got = w.find_candidates(None, states=states, entities=ents)
+    assert [c.entity_id for c in got] == ["update.demo_card", "update.demo_hacs",
+                                          "update.demo_lights", "update.demo_theme"]
 
 
 def test_candidate_key_is_entity_and_latest_version(w):
     ents, devs = registries(("update.demo_hacs", "hacs", "integration", "4242"))
     c = w.find_candidates(None, states=[state("update.demo_hacs", installed="2.0.0", latest="2.1.0",
                                               url="https://example.invalid/r")],
-                          entities=ents, devices=devs)[0]
+                          entities=ents)[0]
     assert c.key == "update.demo_hacs|2.1.0"
     assert (c.installed, c.latest, c.unique_id, c.platform) == ("2.0.0", "2.1.0", "4242", "hacs")
     assert (c.name, c.release_url) == ("Demo Hacs", "https://example.invalid/r")
 
 
-def test_an_entity_with_no_registry_entry_or_no_device_is_skipped(w):
-    ents, devs = registries(("update.demo_lights", "marketplace", "integration", "11"))
-    devs.rows.clear()
+def test_an_entity_with_no_registry_entry_is_skipped(w):
+    ents, _ = registries(("update.demo_lights", "marketplace", "integration", "11"))
     orphan = state("update.demo_orphan")
-    assert w.find_candidates(None, states=[orphan, state("update.demo_lights")],
-                             entities=ents, devices=devs) == []
+    assert [c.entity_id for c in w.find_candidates(None, states=[orphan, state("update.demo_lights")],
+                                                   entities=ents)] == ["update.demo_lights"]
 
 
 def test_setting_is_off_by_default(load):
@@ -228,14 +228,14 @@ async def test_three_updates_are_one_message(setup, w):
     offer(setup, cand(w, "a"), cand(w, "b"), cand(w, "c"))
     await setup.watch.run_once(ON, READY)
     assert len(setup.deliver.requests) == 1
-    assert setup.sent[-1]["message"] == "3 integration updates: Demo A 1.1.0, Demo B 1.1.0, Demo C 1.1.0."
+    assert setup.sent[-1]["message"] == "3 updates: Demo A 1.1.0, Demo B 1.1.0, Demo C 1.1.0."
 
 
 async def test_seven_updates_name_five_and_say_two_more(setup, w):
     offer(setup, *[cand(w, n) for n in "abcdefg"])
     await setup.watch.run_once(ON, READY)
     msg = setup.sent[-1]["message"]
-    assert msg.startswith("7 integration updates: Demo A 1.1.0,") and msg.endswith("Demo E 1.1.0 and 2 more.")
+    assert msg.startswith("7 updates: Demo A 1.1.0,") and msg.endswith("Demo E 1.1.0 and 2 more.")
 
 
 async def test_a_told_update_is_not_told_again(setup, w):

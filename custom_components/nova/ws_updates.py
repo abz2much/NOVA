@@ -1,6 +1,6 @@
 """Update approvals' panel commands (9.15.0). Administrators only.
 
-nova/updates_list      waiting integration updates and a waiting restart
+nova/updates_list      waiting store updates and a waiting restart
 nova/updates_install   install one waiting update, as this administrator
 nova/updates_restart   restart Home Assistant after Nova's installs, as this administrator
 """
