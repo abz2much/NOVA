@@ -110,6 +110,11 @@ NOVA_TOOLS: list[dict[str, Any]] = [
         "domain": _p("string", "The device domain.", enum=["light", "switch", "fan", "lock", "cover"]),
         "action": _p("string", "What to do.", enum=["turn_on", "turn_off", "lock", "unlock", "open", "close"]),
         "area_name": _p("string", "Optional: only this area, e.g. 'kitchen'."),
+        "whole_home": _p("boolean", (
+                "True only when the user asked for the whole home ('all the lights',"
+                " 'everywhere'). A spoken request that names no room otherwise acts in the"
+                " room it was spoken in."
+            )),
     }, ["domain", "action"]),
     _tool("execute_plan", (
               "Carry out a goal that needs several device actions in order ('get the house "

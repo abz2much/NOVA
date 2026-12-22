@@ -71,6 +71,15 @@ _MAIL_WORDS = ("mail", "letter", "letters", "envelope", "envelopes", "mailman",
                r"mail\s*carrier", "postal", "postman", "postie", "post")
 _MAIL_KEYWORDS = re.compile(r"\b(" + _either(*_MAIL_WORDS) + r")\b", re.I)
 
+# Things at the door named after a post or a box. They are cut out first, so
+# "leaning on the gate post" is not a delivery.
+_FIXTURE = re.compile(
+    r"\b(?:" + _either("gate", "lamp", "fence", "sign") + r")[\s-]*posts?\b"
+    r"|\b(?:" + _either("letter", "post", "mail", "toy", "meter", "fuse", "electric(?:al)?",
+                       "window", "planter", "flower") + r")[\s-]*box(?:es)?\b",
+    re.I,
+)
+
 # Negated mentions ("no package visible", "not carrying a delivery", "no sign
 # of packages or mail") are cut out before matching. A camera description
 # often rules a delivery out in exactly these words, and plain keyword
@@ -116,6 +125,13 @@ def _detection(package: bool, mail: bool, count: int, description: str = "") -> 
             "count": max(count, 1) if package else 0, "description": description}
 
 
+def _flag(value) -> bool:
+    """A flag from the model's JSON: a bool, or one sent as text."""
+    if isinstance(value, str):
+        return value.strip().lower() in ("true", "yes", "1")
+    return bool(value)
+
+
 def _parse_detection(text: str) -> Optional[dict]:
     """The model's JSON answer, tolerating code fences and stray prose."""
     found = re.search(r"\{.*\}", text or "", re.S)
@@ -125,12 +141,12 @@ def _parse_detection(text: str) -> Optional[dict]:
         data = json.loads(found.group(0))
     except Exception:
         return None
-    package = bool(data.get("package"))
+    package = _flag(data.get("package"))
     try:
         count = int(data.get("count") or (1 if package else 0))
     except Exception:
         count = 1 if package else 0
-    return _detection(package, bool(data.get("mail")), count,
+    return _detection(package, _flag(data.get("mail")), count,
                       str(data.get("description") or "")[:120])
 
 
@@ -150,9 +166,10 @@ def _flags_from_reply(text: str) -> Optional[dict]:
 
 def detection_from_text(text: str) -> dict:
     """Package and mail from free text such as the doorbell description, by
-    keywords, with no vision call. Negated mentions are removed first, so
-    text that rules a delivery out never reports one."""
-    kept = _NEGATION.sub(" ", text or "")
+    keywords, with no vision call. Fixtures (a gate post, a letter box) and
+    negated mentions are removed first, so text that rules a delivery out
+    never reports one."""
+    kept = _NEGATION.sub(" ", _FIXTURE.sub(" ", text or ""))
     package = _PKG_KEYWORDS.search(kept) is not None
     return {"package": package, "mail": _MAIL_KEYWORDS.search(kept) is not None,
             "count": 1 if package else 0, "description": ""}

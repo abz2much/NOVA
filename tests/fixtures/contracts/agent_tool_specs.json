@@ -196,6 +196,10 @@
                 "cover"
               ],
               "type": "string"
+            },
+            "whole_home": {
+              "description": "True only when the user asked for the whole home ('all the lights', 'everywhere'). A spoken request that names no room otherwise acts in the room it was spoken in.",
+              "type": "boolean"
             }
           },
           "required": [

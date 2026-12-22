@@ -960,13 +960,19 @@ async def _evening_briefing(hass: HomeAssistant, entry: NovaConfigEntry,
 
 def _schedule_briefings(hass: HomeAssistant, entry: NovaConfigEntry,
                         llm_client: Any, unsubs: list) -> None:
-    morning = _parse_hhmm(_briefing_setting("briefing_morning_time", "07:30"), 7, 30)
-    evening = _parse_hhmm(_briefing_setting("briefing_evening_time", "19:30"), 19, 30)
-    for (hour, minute), job in ((morning, _morning_briefing),
-                                (evening, _evening_briefing)):
-        unsubs.append(async_track_time_change(
-            hass, partial(job, hass, entry, llm_client),
-            hour=hour, minute=minute, second=0))
+    """Check the clock each minute against the times set now, so a time saved
+    in the panel applies without a restart."""
+    def _times() -> tuple[tuple[int, int], tuple[int, int]]:
+        return (_parse_hhmm(_briefing_setting("briefing_morning_time", "07:30"), 7, 30),
+                _parse_hhmm(_briefing_setting("briefing_evening_time", "19:30"), 19, 30))
+
+    async def _on_the_minute(now: Any) -> None:
+        for due, job in zip(_times(), (_morning_briefing, _evening_briefing)):
+            if due == (now.hour, now.minute):
+                await job(hass, entry, llm_client, now)
+
+    unsubs.append(async_track_time_change(hass, _on_the_minute, second=0))
+    morning, evening = _times()
     _LOGGER.info("Nova: briefings scheduled (morning %02d:%02d, evening %02d:%02d)",
                  *morning, *evening)
 

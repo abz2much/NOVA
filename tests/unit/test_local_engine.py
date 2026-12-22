@@ -832,6 +832,38 @@ async def test_bulk_by_domain_and_by_area(le, env, registries):
     assert ("row-light.h", "failed", "service_call_failed") in env.results
 
 
+@pytest.mark.parametrize("text, room, lights", [
+    ("turn off the lights", "kitchen", ["light.k1", "light.k2"]),
+    ("turn on lights", "hall", ["light.h"]),
+    # The whole house when asked for, when the room is unknown, and when the
+    # room has none.
+    ("turn off all the lights", "kitchen", ["light.k1", "light.k2", "light.h"]),
+    ("turn off the lights", None, ["light.k1", "light.k2", "light.h"]),
+    ("turn off the lights", "attic", ["light.k1", "light.k2", "light.h"]),
+])
+async def test_a_bare_command_means_the_room_it_was_spoken_in(
+        le, load, env, registries, monkeypatch, text, room, lights):
+    registries.areas.append(types.SimpleNamespace(id="attic", name="Attic"))
+    monkeypatch.setattr(load("voice_learn"), "_satellite_area",
+                        lambda hass, device_id: room if device_id == "sat" else None)
+    hass = FakeHass()
+    _home_lights(hass)
+    out = await le.try_local(hass, text, device_id="sat")
+    assert [c[2]["entity_id"] for c in hass.service_calls] == lights
+    assert (f" in {room}" in out.text) is (len(lights) < 3)
+
+
+async def test_bulk_locking_from_a_room_still_covers_the_house(le, load, env, registries,
+                                                               monkeypatch):
+    registries.entries["lock.k"] = _Entry("lock.k", "kitchen")
+    monkeypatch.setattr(load("voice_learn"), "_satellite_area", lambda hass, device_id: "kitchen")
+    hass = FakeHass()
+    hass.states.set("lock.k", "unlocked")
+    hass.states.set("lock.front", "unlocked")
+    await le.try_local(hass, "lock the doors", device_id="sat")
+    assert [c[2]["entity_id"] for c in hass.service_calls] == ["lock.k", "lock.front"]
+
+
 async def test_bulk_with_nothing_to_act_on_moves_on(le, env):
     hass = FakeHass()
     hass.states.set("light.lamp", "on", friendly_name="Lamp")

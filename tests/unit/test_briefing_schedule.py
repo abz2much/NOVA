@@ -12,6 +12,7 @@ import logging
 import re
 import sys
 import types
+from datetime import datetime
 
 import pytest
 from ws_sources import COMP, panel_config_keys, panel_writable_keys
@@ -203,29 +204,42 @@ async def test_a_failed_briefing_is_logged_as_a_warning(sched, settings, fake_ha
 
 # ── when they are scheduled ─────────────────────────────────────────────────
 
-def test_default_clock_times(sched, fake_hass):
+def _start(sched, hass) -> tuple:
+    """Schedule the briefings; (the per minute job, its unsub list)."""
     unsubs = []
-    sched["_schedule_briefings"](fake_hass, object(), "client", unsubs)
-    when = [w for w, _job in sched["registered"]]
-    assert when == [{"hour": 7, "minute": 30, "second": 0},
-                    {"hour": 19, "minute": 30, "second": 0}]
-    assert unsubs == ["unsub-1", "unsub-2"]
+    sched["_schedule_briefings"](hass, object(), "client", unsubs)
+    ((when, job),) = sched["registered"]
+    assert when == {"second": 0}
+    return job, unsubs
 
 
-def test_configured_times_and_a_bad_one(sched, settings, fake_hass):
-    settings.update(briefing_morning_time="06:45", briefing_evening_time="25:00")
-    sched["_schedule_briefings"](fake_hass, object(), "client", [])
-    when = [(w["hour"], w["minute"]) for w, _job in sched["registered"]]
-    assert when == [(6, 45), (19, 30)]
+async def _spans(sched, job, *clock) -> list:
+    """The hours each briefing covered when the clock read these times."""
+    sched["delivered"].clear()
+    for hour, minute in clock:
+        await job(datetime(2026, 12, 22, hour, minute))
+    return [d["hours"] for d in sched["delivered"]]
 
 
-async def test_the_registered_jobs_run_their_own_briefing(sched, settings, fake_hass):
+async def test_default_clock_times(sched, settings, fake_hass):
     settings.update(briefing_morning_enabled=True, briefing_evening_enabled=True)
-    sched["_schedule_briefings"](fake_hass, object(), "client", [])
-    morning_job, evening_job = (job for _w, job in sched["registered"])
-    await evening_job("fired-at")
-    await morning_job("fired-at")
-    assert [d["hours"] for d in sched["delivered"]] == [14, 12]
+    job, unsubs = _start(sched, fake_hass)
+    assert await _spans(sched, job, (7, 29), (7, 30), (7, 31), (19, 30)) == [12, 14]
+    assert unsubs == ["unsub-1"]
+
+
+async def test_configured_times_and_a_bad_one(sched, settings, fake_hass):
+    settings.update(briefing_morning_enabled=True, briefing_evening_enabled=True,
+                    briefing_morning_time="06:45", briefing_evening_time="25:00")
+    job, _unsubs = _start(sched, fake_hass)
+    assert await _spans(sched, job, (6, 45), (7, 30), (19, 30)) == [12, 14]
+
+
+async def test_a_new_time_applies_without_a_restart(sched, settings, fake_hass):
+    settings["briefing_morning_enabled"] = True
+    job, _unsubs = _start(sched, fake_hass)
+    settings["briefing_morning_time"] = "08:15"
+    assert await _spans(sched, job, (7, 30), (8, 15)) == [12]
 
 
 # ── the same rules, as written in the source ────────────────────────────────

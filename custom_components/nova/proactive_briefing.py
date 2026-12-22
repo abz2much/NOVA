@@ -543,7 +543,7 @@ async def _trigger_briefing(reason: str, person_name: str = "",
         local_now = datetime.now()
         facts = [f"It is {format_date(local_now, hass)}, "
                  f"{local_now.strftime('%-I:%M %p')}."]
-        weather = _gather_weather(hass)
+        weather = await _gather_weather(hass)
         if weather:
             facts.append(f"Weather: {weather}.")
         open_things = _gather_open_things(hass)

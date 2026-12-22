@@ -40,6 +40,17 @@ Nova uses where, the language it speaks, and how it addresses people.
   alert goes to your phone instead, and an everyday alert is dropped. See
   [Presence and alerts](presence-and-alerts.md).
 
+## Commands for the room you are in
+
+Say "turn off the lights" to a voice satellite and Nova changes only the
+lights in that satellite's room. The same goes for switches and fans. For
+the whole house, say "all the lights".
+
+- The satellite's device needs an area in Home Assistant. Without one, or in
+  a room with none of those devices, the command covers the whole house.
+- Locks, blinds and garage doors, and anything typed in chat, are not
+  narrowed to a room.
+
 ## The voice
 
 Nova speaks with Home Assistant's default voice and never forces one of its

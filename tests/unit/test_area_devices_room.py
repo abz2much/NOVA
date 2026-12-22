@@ -107,3 +107,41 @@ async def test_turning_off_a_busy_rooms_lights_reaches_every_light(house, load, 
         pending.close()
     switched = [c for c in house.hass.service_calls if c[:2] == ("light", "turn_off")]
     assert [c[2]["entity_id"] for c in switched] == ["light.under_cupboard"]
+
+
+@pytest.fixture
+def spoken_in_the_office(house, load, monkeypatch):
+    """Two rooms with a light and a lock each; the request comes from the
+    office's voice satellite."""
+    for room in ("office", "hall"):
+        house.area(room, room.title())
+        house.entity(f"light.{room}", room=room)
+        house.entity(f"lock.{room}", room=room, state="unlocked")
+    monkeypatch.setattr(load("voice_learn"), "_satellite_area",
+                        lambda hass, device_id: "office" if device_id == "sat" else None)
+    control = load("agent_runtime.capabilities.control")
+
+    async def bulk(device_id="sat", **args):
+        house.hass.service_calls.clear()
+        reply = json.loads(await control._exec_bulk_control(house.hass, args, device_id=device_id))
+        house.hass.close_pending()
+        return reply, [c[2]["entity_id"] for c in house.hass.service_calls]
+    return bulk
+
+
+async def test_a_spoken_bulk_command_with_no_room_means_the_room_it_came_from(
+        spoken_in_the_office):
+    reply, touched = await spoken_in_the_office(domain="light", action="turn_off")
+    assert touched == ["light.office"]
+    assert reply["area"] == "Office"      # so the spoken reply can name it
+
+
+@pytest.mark.parametrize("asked, touched", [
+    ({"domain": "light", "action": "turn_off", "whole_home": True}, ["light.office", "light.hall"]),
+    ({"domain": "light", "action": "turn_off", "whole_home": "true"}, ["light.office", "light.hall"]),
+    ({"domain": "light", "action": "turn_off", "device_id": None}, ["light.office", "light.hall"]),
+    ({"domain": "light", "action": "turn_off", "area_name": "hall"}, ["light.hall"]),
+    ({"domain": "lock", "action": "lock"}, ["lock.office", "lock.hall"]),
+])
+async def test_bulk_commands_that_keep_their_own_reach(spoken_in_the_office, asked, touched):
+    assert (await spoken_in_the_office(**asked))[1] == touched

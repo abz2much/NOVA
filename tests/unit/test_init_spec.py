@@ -861,7 +861,7 @@ async def test_unload_closes_every_listener(env):
     unsubs = [n for n in env.world.names() if n.startswith("unsub.")]
     assert sorted(unsubs) == sorted([
         "unsub.camera", "unsub.nest_event", "unsub.frigate_event", "unsub.state",
-        "unsub.state", "unsub.time", "unsub.time", "unsub.recognition",
+        "unsub.state", "unsub.time", "unsub.recognition",
         "unsub.automation_triggered", "unsub.adaptive", "unsub.energy"])
     assert "energy.stop" in env.world.names()
 
@@ -1695,14 +1695,16 @@ async def test_db_purge_tick_removes_everything_past_90_days(env, caplog):
 
 # ── Briefings ───────────────────────────────────────────────────────────────
 
-def _briefing_cb(world, hour):
-    return next(cb for cb, h, _m, _s in world.time_changes if h == hour)
+def _briefing_cb(world, hour, minute=30):
+    """The per minute job, run as if the clock read hour:minute."""
+    (cb, *_when), = world.time_changes
+    return lambda _now: cb(datetime(2026, 12, 22, hour, minute))
 
 
 async def test_briefings_scheduled_at_default_clock_times(env, caplog):
     with caplog.at_level(logging.INFO):
         await _setup(env)
-    assert [(h, m, s) for _cb, h, m, s in env.world.time_changes] == [(7, 30, 0), (19, 30, 0)]
+    assert [(h, m, s) for _cb, h, m, s in env.world.time_changes] == [(None, None, 0)]
     assert "Nova: briefings scheduled (morning 07:30, evening 19:30)" in caplog.text
 
 
@@ -1710,10 +1712,12 @@ async def test_briefings_scheduled_at_default_clock_times(env, caplog):
     ("6:05", (6, 5)), ("23:59:10", (23, 59)), ("24:00", (7, 30)), ("noon", (7, 30)),
     ("7:60", (7, 30)), (None, (7, 30))])
 async def test_briefing_time_parsing(env, morning, expected):
-    env.world.cfg["briefing_morning_time"] = morning
+    env.world.cfg.update({"briefing_morning_enabled": True, "briefing_morning_time": morning})
     await _setup(env)
-    _cb, h, m, _s = env.world.time_changes[0]
-    assert (h, m) == expected
+    await _briefing_cb(env.world, 5, 0)(None)
+    assert not env.world.calls("async_briefing")
+    await _briefing_cb(env.world, *expected)(None)
+    assert env.world.calls("async_briefing")
 
 
 async def test_briefing_off_by_default(env):

@@ -185,11 +185,15 @@ class _FakeProvider:
         return {"text": self._text}
 
 
+async def _weather(hass):
+    return "Twelve degrees and cloudy"
+
+
 @pytest.fixture
 def briefing_mod(load, monkeypatch):
     _stub_module(
         monkeypatch, "briefing",
-        _gather_weather=lambda hass: "Twelve degrees and cloudy",
+        _gather_weather=_weather,
         _gather_open_things=lambda hass: [],
         _gather_overnight_events=lambda hass, hrs: [],
         _gather_calendar=lambda hass: "",

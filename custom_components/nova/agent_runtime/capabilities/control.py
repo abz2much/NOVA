@@ -464,6 +464,15 @@ def _reads(hass: HomeAssistant, entity_id: str) -> str:
     return st.state if st is not None else ""
 
 
+def _spoken_room(hass: HomeAssistant, device_id: Optional[str]) -> Optional[str]:
+    """The name of the room of the voice satellite that was spoken to."""
+    from homeassistant.helpers import area_registry as ar
+    from ...voice_learn import _satellite_area
+    area_id = _satellite_area(hass, device_id) if device_id else None
+    return next((a.name for a in ar.async_get(hass).async_list_areas()
+                 if a.id == area_id), None) if area_id else None
+
+
 async def _exec_bulk_control(hass: HomeAssistant, args: dict,
                              device_id: Optional[str] = None,
                              user_id: Optional[str] = None) -> str:
@@ -474,6 +483,12 @@ async def _exec_bulk_control(hass: HomeAssistant, args: dict,
     if action in exposure.SECURING_ACTIONS:
         # Locking and closing cover every device, exposed or not (9.10.0).
         hass = exposure.full(hass)
+    if (not area_name and str(args.get("whole_home")).lower() != "true"
+            and domain in ("light", "switch", "fan")):
+        # Spoken with no room named: the satellite's own room, when it has any.
+        room = _spoken_room(hass, device_id)
+        if room and area_entity_ids(hass, room, domain):
+            area_name = room
     if area_name:
         # Every entity of the domain in that room, not just the first page.
         entities = area_entity_ids(hass, area_name, domain)
