@@ -64,7 +64,7 @@ EXPECTED_DENIED = {
     "create_goal", "update_goal", "manage_goals", "schedule_followup",
     "manage_followups",
     # suggestions and autonomy
-    "approve_suggestion", "dismiss_suggestion", "review_suggestions",
+    "dismiss_suggestion", "review_suggestions",
     "manage_autonomy",
     # stores
     "remember", "ingest_documents", "reject_pending_fact",
@@ -81,7 +81,7 @@ EXPECTED_DENIED = {
 
 def test_the_sub_agent_deny_list_is_exactly_this(g):
     assert g._SUBAGENT_DENY == EXPECTED_DENIED
-    assert len(g._SUBAGENT_DENY) == 33
+    assert len(g._SUBAGENT_DENY) == 32
 
 
 def test_the_mutating_tools_are_all_denied_to_sub_agents(g):

@@ -106,7 +106,7 @@ def test_all_service_registrations_are_in_services_py():
 
 def test_every_service_is_registered_exactly_once():
     names = [name for name, _ in ce.service_registrations()]
-    assert len(names) == 30 and len(set(names)) == 30
+    assert len(names) == 29 and len(set(names)) == 29
 
 
 # ── 2. async_setup ──────────────────────────────────────────────────────────
@@ -182,7 +182,6 @@ PINNED_SCHEMAS = {
     'sentinel_stop': None,
     'shush': "vol.Schema({vol.Optional('entity_id'): cv.string, vol.Optional('category'): cv.string, vol.Optional('all'): cv.boolean, vol.Optional('minutes'): vol.All(vol.Coerce(int), vol.Range(min=1, max=1440))})",
     'security_trust_device': "vol.Schema({vol.Required('key'): vol.All(cv.string, vol.Length(min=1, max=64))})",
-    'suggestion_accept': "vol.Schema({vol.Required('suggestion_id'): vol.Coerce(int)})",
     'suggestion_dismiss': "vol.Schema({vol.Required('suggestion_id'): vol.Coerce(int)})",
     'test_notify': None,
     'test_routing': None,

@@ -175,9 +175,9 @@ def test_panel_data_carries_the_explanation():
 
 
 @pytest.mark.parametrize("needle", [
-    "why_headline", "What Nova observed", "s.evidence", "<li>", "Create automation",
+    "why_headline", "What Nova observed", "s.evidence", "<li>", "Copy and open editor",
     # The action handler binds to these classes on the richer card.
-    "sug-approve", "sug-dismiss", "sug-yaml-btn",
+    "sug-open", "sug-dismiss", "sug-yaml-btn",
 ])
 def test_panel_renders_evidence_and_keeps_actions(needle):
     assert needle in _source("frontend", "nova-panel.js")

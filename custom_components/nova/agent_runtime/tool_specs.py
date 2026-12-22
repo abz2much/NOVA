@@ -231,13 +231,6 @@ NOVA_TOOLS: list[dict[str, Any]] = [
               "The pending automation suggestions Nova learned from how the household "
               "behaves."
           )),
-    _tool("approve_suggestion", (
-              "Approve a learned suggestion by id. A concrete one is installed in Home "
-              "Assistant at once (installed:true with its alias); an advisory one is not "
-              "(installed:false with a reason). Say which happened."
-          ), {
-        "suggestion_id": _p("integer", "The suggestion's id."),
-    }, ["suggestion_id"]),
     _tool("dismiss_suggestion", "Dismiss a learned automation suggestion.", {
         "suggestion_id": _p("integer", "The suggestion's id."),
     }, ["suggestion_id"]),

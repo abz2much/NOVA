@@ -364,15 +364,6 @@ security_trust_device:
       selector:
         text:
 
-suggestion_accept:
-  fields:
-    suggestion_id:
-      required: true
-      selector:
-        number:
-          min: 1
-          mode: box
-
 suggestion_dismiss:
   fields:
     suggestion_id:

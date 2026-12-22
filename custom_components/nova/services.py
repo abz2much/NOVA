@@ -736,29 +736,14 @@ def async_setup_services(hass: HomeAssistant) -> None:
 
     # ── Automation suggestions (admin only) ─────────────────────────────────
 
-    async def _suggestion(call: ServiceCall, action: str) -> None:
-        from . import nova_state
-        from .ws_automation import async_suggestion_action
-        await nova_state.async_check_admin(hass, call)
-        user_id = _caller_id(call)
-        user = await hass.auth.async_get_user(user_id) if user_id else None
-        await async_suggestion_action(
-            hass, int(call.data["suggestion_id"]), action,
-            requested_by_user_id=user_id,
-            requested_by_name=getattr(user, "name", None))
-
-    async def _suggestion_accept(call: ServiceCall) -> None:
-        """Accept a suggestion: installs its automation, as the panel does."""
-        entry, runtime = async_resolve_loaded(hass)
-        await _suggestion(call, "approve")
-
     async def _suggestion_dismiss(call: ServiceCall) -> None:
         """Dismiss a suggestion, as the panel does."""
         entry, runtime = async_resolve_loaded(hass)
-        await _suggestion(call, "dismiss")
+        from . import nova_state
+        from .ws_automation import async_suggestion_action
+        await nova_state.async_check_admin(hass, call)
+        await async_suggestion_action(hass, call.data["suggestion_id"], "dismiss")
 
-    _register("suggestion_accept", _suggestion_accept,
-              vol.Schema({vol.Required("suggestion_id"): vol.Coerce(int)}))
     _register("suggestion_dismiss", _suggestion_dismiss,
               vol.Schema({vol.Required("suggestion_id"): vol.Coerce(int)}))
 

@@ -119,7 +119,7 @@ def _tool_messages(client):
 
 def test_registry_classifies_every_offered_tool(agent, registry):
     offered = [t["function"]["name"] for t in agent.NOVA_TOOLS]
-    assert len(offered) == 56
+    assert len(offered) == 55
     assert set(offered) == set(registry.TOOL_REGISTRY)
     for name, row in registry.TOOL_REGISTRY.items():
         assert row.executor is agent._TOOL_MAP.get(name)
@@ -159,7 +159,7 @@ def test_every_unsafe_tool_is_subagent_denied(registry, grants):
 _HEADLESS_FORBIDDEN = [
     "control_device", "bulk_control", "run_scene_or_script", "execute_plan",
     "run_voice_phrase",
-    "approve_suggestion", "dismiss_suggestion", "set_mode", "acknowledge_alert",
+    "dismiss_suggestion", "set_mode", "acknowledge_alert",
     "dismiss_intrusion", "remember", "reject_pending_fact",
     "ignore_entity", "unignore_entity", "ingest_documents", "manage_autonomy",
     "ask_executive_assistant", "ask_marketing_agent", "ask_security_privacy_agent",
@@ -230,7 +230,6 @@ async def test_non_dict_arguments_never_raise_out_of_run_agent(agent, monkeypatc
     ("run_voice_phrase", {"phrase_id": "vp_3f9c1a2b"}),
     ("execute_plan", {"goal": "g", "steps": [{"domain": "light", "service": "turn_on",
                                               "entity_id": "light.hall"}]}),
-    ("approve_suggestion", {"suggestion_id": 1}),
     ("set_mode", {"mode": "away"}),
     ("dismiss_intrusion", {}),
     ("remember", {"key": "alias", "name": "x", "value": "light.hall"}),

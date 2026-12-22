@@ -324,15 +324,6 @@
         }
       }
     },
-    "suggestion_accept": {
-      "fields": {
-        "suggestion_id": {
-          "min": 1,
-          "required": true,
-          "selector": "number"
-        }
-      }
-    },
     "suggestion_dismiss": {
       "fields": {
         "suggestion_id": {
@@ -454,9 +445,6 @@
       "category": "optional",
       "entity_id": "optional",
       "minutes": "optional"
-    },
-    "suggestion_accept": {
-      "suggestion_id": "required"
     },
     "suggestion_dismiss": {
       "suggestion_id": "required"

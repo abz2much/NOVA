@@ -1247,10 +1247,8 @@
     "fields": {
       "action": {
         "options": [
-          "approve",
           "dismiss",
-          "restore",
-          "stop_always"
+          "restore"
         ],
         "required": true
       },
@@ -1259,10 +1257,7 @@
       }
     },
     "literal_response_keys": [
-      "alias",
-      "installed",
-      "ok",
-      "reason"
+      "ok"
     ],
     "registered": true
   },

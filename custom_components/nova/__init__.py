@@ -1017,8 +1017,8 @@ def _listen_adaptive(hass: HomeAssistant, resources: Any) -> None:
 
 
 def _listen_phone_approvals(hass: HomeAssistant, resources: Any) -> None:
-    # Approve, Always, Reject and Undo on a suggestion's phone notification
-    # (9.3.0). Listened for from setup on, so a tap after a restart counts.
+    # Reject on a suggestion's phone notification. Listened for from setup on,
+    # so a tap after a restart counts.
     from .automation import phone_approvals
     resources.add_unsub(phone_approvals.async_listen(hass))
     # The security watch's Trust and Snooze buttons, likewise from setup on.

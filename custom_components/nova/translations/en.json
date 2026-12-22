@@ -590,16 +590,6 @@
         }
       }
     },
-    "suggestion_accept": {
-      "name": "Accept a suggestion",
-      "description": "Accepts one of Nova's automation suggestions and installs the automation, as the panel does. Admin users only.",
-      "fields": {
-        "suggestion_id": {
-          "name": "Suggestion",
-          "description": "The suggestion's id, from the Nova Suggestions sensor."
-        }
-      }
-    },
     "suggestion_dismiss": {
       "name": "Dismiss a suggestion",
       "description": "Dismisses one of Nova's automation suggestions, as the panel does. Admin users only.",

@@ -294,10 +294,9 @@ async def test_root_cause(hass, hass_ws_client, nova, monkeypatch):
 
 @pytest.fixture
 def analyzer_fake(monkeypatch):
-    from custom_components.nova.automation import installation, patterns
-    calls = types.SimpleNamespace(restore=[], dismiss=[], install=[], routines=[])
+    from custom_components.nova.automation import patterns
+    calls = types.SimpleNamespace(restore=[], dismiss=[], routines=[])
     state = types.SimpleNamespace(
-        install_result={"ok": True, "installed": True, "alias": "Porch light"},
         restore_result=True, dismiss_result=True, rows=[], boom=False)
 
     analyzer = types.SimpleNamespace(
@@ -305,14 +304,12 @@ def analyzer_fake(monkeypatch):
         dismiss_suggestion=lambda sid: (calls.dismiss.append(sid), state.dismiss_result)[1],
         get_person_patterns=lambda: state.rows)
 
-    async def install(hass, sid, requested_by_user_id=None, requested_by_name=None):
+    def get():
         if state.boom:
             raise RuntimeError(SECRET)
-        calls.install.append((sid, requested_by_user_id, requested_by_name))
-        return state.install_result
+        return analyzer
 
-    monkeypatch.setattr(patterns, "get_analyzer", lambda: analyzer)
-    monkeypatch.setattr(installation, "install_approved_suggestion", install)
+    monkeypatch.setattr(patterns, "get_analyzer", get)
     return types.SimpleNamespace(calls=calls, state=state)
 
 
@@ -332,31 +329,6 @@ async def test_suggestion_yaml_is_the_built_automation(hass, hass_ws_client, nov
     _assert_error(await _ws(hass, hass_ws_client, ask), "suggestion_yaml_failed")
 
 
-async def test_suggestion_approve_installed(hass, hass_ws_client, nova, analyzer_fake):
-    resp = await _ws(hass, hass_ws_client,
-                     {"type": "nova/suggestion_action", "suggestion_id": 5, "action": "approve"})
-    assert resp["result"] == {"ok": True, "installed": True, "reason": None,
-                              "alias": "Porch light"}
-    (sid, user_id, user_name), = analyzer_fake.calls.install
-    assert sid == 5 and user_id                                 # the admin who asked
-    assert "Suggestion #5 approved & installed as 'Porch light'" in _log_messages()
-
-
-async def test_suggestion_approve_advisory_and_failed(hass, hass_ws_client, nova, analyzer_fake):
-    analyzer_fake.state.install_result = {"ok": True, "installed": False,
-                                          "reason": "needs a manual step"}
-    resp = await _ws(hass, hass_ws_client,
-                     {"type": "nova/suggestion_action", "suggestion_id": 6, "action": "approve"})
-    assert resp["result"] == {"ok": True, "installed": False,
-                              "reason": "needs a manual step", "alias": None}
-    assert "Suggestion #6 approved (advisory — needs a manual step)" in _log_messages()
-    analyzer_fake.state.install_result = {"ok": False, "reason": "gone"}
-    resp = await _ws(hass, hass_ws_client,
-                     {"type": "nova/suggestion_action", "suggestion_id": 7, "action": "approve"})
-    assert resp["result"] == {"ok": False, "installed": False, "reason": "gone", "alias": None}
-    assert not any("Suggestion #7" in m for m in _log_messages())
-
-
 async def test_suggestion_restore_and_dismiss(hass, hass_ws_client, nova, analyzer_fake):
     resp = await _ws(hass, hass_ws_client,
                      {"type": "nova/suggestion_action", "suggestion_id": 8, "action": "restore"})
@@ -366,7 +338,6 @@ async def test_suggestion_restore_and_dismiss(hass, hass_ws_client, nova, analyz
                      {"type": "nova/suggestion_action", "suggestion_id": 9, "action": "dismiss"})
     assert resp["result"] == {"ok": False}
     assert analyzer_fake.calls.restore == [8] and analyzer_fake.calls.dismiss == [9]
-    assert analyzer_fake.calls.install == []
     msgs = _log_messages()
     assert "Suggestion #8 restored after AI review (ok=True)" in msgs
     assert "Suggestion #9 dismissed (ok=False)" in msgs
@@ -375,11 +346,12 @@ async def test_suggestion_restore_and_dismiss(hass, hass_ws_client, nova, analyz
 async def test_suggestion_action_error_and_bad_action(hass, hass_ws_client, nova, analyzer_fake):
     analyzer_fake.state.boom = True
     _assert_error(await _ws(hass, hass_ws_client, {
-        "type": "nova/suggestion_action", "suggestion_id": 1, "action": "approve"}),
+        "type": "nova/suggestion_action", "suggestion_id": 1, "action": "dismiss"}),
         "suggestion_action_failed")
-    resp = await _ws(hass, hass_ws_client, {
-        "type": "nova/suggestion_action", "suggestion_id": 1, "action": "delete"})
-    assert resp["success"] is False and resp["error"]["code"] == "invalid_format"
+    for action in ("approve", "stop_always", "delete"):
+        resp = await _ws(hass, hass_ws_client, {
+            "type": "nova/suggestion_action", "suggestion_id": 1, "action": action})
+        assert resp["success"] is False and resp["error"]["code"] == "invalid_format"
 
 
 async def test_list_automation_inventory(hass, hass_ws_client, nova, monkeypatch):

@@ -106,7 +106,9 @@ def analyzer(load, monkeypatch):
 async def test_pending_suggestions_are_returned_as_they_are(auto, analyzer):
     analyzer.pending = [{"id": 1, "description": "porch on at 18:00"}]
     out = await auto._exec_review_suggestions(FakeHass(), {})
-    assert json.loads(out) == analyzer.pending
+    assert json.loads(out) == {
+        "suggestions": analyzer.pending,
+        "note": "The user adds one from Needs you in the Nova panel. You cannot add it."}
 
 
 async def test_no_pending_suggestions_gives_a_message(auto, analyzer):
@@ -157,100 +159,10 @@ async def test_a_failing_dismissal_is_a_safe_error(auto, analyzer):
         FakeHass(), {"suggestion_id": 1})) == {"error": SAFE}
 
 
-# ── approve ──────────────────────────────────────────────────────────────────
-
-@pytest.fixture
-def installer(load, monkeypatch):
-    box = types.SimpleNamespace(calls=[], result={"ok": True, "installed": True}, error=None)
-
-    async def install(hass, sid, **kw):
-        box.calls.append((sid, kw))
-        if box.error:
-            raise box.error
-        return box.result
-
-    monkeypatch.setattr(load("automation.installation"), "install_approved_suggestion",
-                        install)
-    return box
-
-
-async def test_an_approval_installs_with_the_real_user_and_device(auto, installer):
-    out = await auto._exec_approve_suggestion(
-        FakeHass(), {"suggestion_id": 5}, user_id="user-1", device_id="dev-1")
-    assert json.loads(out) == {"ok": True, "installed": True}
-    assert installer.calls == [(5, {"requested_by_user_id": "user-1",
-                                    "request_device_id": "dev-1"})]
-
-
-@pytest.mark.parametrize("user, device", [(None, None), ("", ""), (None, "dev")])
-async def test_an_approval_never_invents_a_user_or_device(auto, installer, user, device):
-    await auto._exec_approve_suggestion(
-        FakeHass(), {"suggestion_id": 5}, user_id=user, device_id=device)
-    assert installer.calls == [(5, {"requested_by_user_id": None,
-                                    "request_device_id": device or None})]
-
-
-async def test_an_approval_with_no_id_asks_for_suggestion_zero(auto, installer):
-    await auto._exec_approve_suggestion(FakeHass(), {})
-    assert installer.calls[0][0] == 0
-
-
-async def test_a_bad_id_on_approve_is_a_safe_error(auto, installer):
-    out = await auto._exec_approve_suggestion(FakeHass(), {"suggestion_id": "x"})
-    assert json.loads(out) == {"error": "ValueError (details are in the Home Assistant log)"}
-    assert installer.calls == []
-
-
-async def test_a_failing_install_is_a_safe_error(auto, installer):
-    installer.error = RuntimeError("secret")
-    out = await auto._exec_approve_suggestion(FakeHass(), {"suggestion_id": 1})
-    assert json.loads(out) == {"error": SAFE}
-
-
 def test_the_agent_logger_keeps_the_name_it_always_had(auto):
     assert auto._LOGGER.name == "jc.agent"
 
 
-# ── approving through the agent records the real user and device ──────────────
-
-@pytest.fixture
-def installation(load):
-    return load("automation.installation")
-
-
-async def test_agent_approval_passes_the_real_user_and_device(load, monkeypatch):
-    agent = load("agent")
-    installation = load("automation.installation")
-    seen = {}
-
-    async def fake_install(hass, sid, **kw):
-        seen.update(kw, sid=sid)
-        return {"ok": True, "installed": False, "reason": "advisory"}
-
-    monkeypatch.setattr(installation, "install_approved_suggestion", fake_install)
-    user_input = types.SimpleNamespace(
-        device_id="device-kitchen", context=types.SimpleNamespace(user_id="user-abi"))
-    await agent._execute_tool(FakeHass(), "approve_suggestion",
-                              {"suggestion_id": 5}, None, user_input)
-    assert seen == {"sid": 5, "requested_by_user_id": "user-abi",
-                    "request_device_id": "device-kitchen"}
-
-
-async def test_agent_approval_never_invents_a_user(load, monkeypatch):
-    agent = load("agent")
-    installation = load("automation.installation")
-    seen = {}
-
-    async def fake_install(hass, sid, **kw):
-        seen.update(kw)
-        return {"ok": True}
-
-    monkeypatch.setattr(installation, "install_approved_suggestion", fake_install)
-    user_input = types.SimpleNamespace(device_id=None,
-                                       context=types.SimpleNamespace(user_id=None))
-    await agent._execute_tool(FakeHass(), "approve_suggestion",
-                              {"suggestion_id": 5}, None, user_input)
-    assert seen == {"requested_by_user_id": None, "request_device_id": None}
-    await agent._execute_tool(FakeHass(), "approve_suggestion",
-                              {"suggestion_id": 5}, None, None)
-    assert seen == {"requested_by_user_id": None, "request_device_id": None}
+def test_no_tool_approves_a_suggestion(load):
+    tools = {t["function"]["name"] for t in load("agent_runtime.tool_specs").NOVA_TOOLS}
+    assert "dismiss_suggestion" in tools and "approve_suggestion" not in tools

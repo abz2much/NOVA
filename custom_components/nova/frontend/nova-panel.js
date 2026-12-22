@@ -4084,8 +4084,8 @@ class NovaPanel extends HTMLElement {
   // ─── Suggestions ──────────────────────────────────────────────────────
   // Ported from Classic's own Suggestions tab. Data rides on the same
   // nova/get_panel_data payload the dashboard already polls (d.suggestions)
-  // — no separate fetch. Approve/dismiss dim the card in place rather than
-  // removing it or re-fetching, matching Classic's own lightweight pattern.
+  // — no separate fetch. Dismiss dims the card in place rather than removing
+  // it or re-fetching, matching Classic's own lightweight pattern.
   static SUGGESTION_TYPE_LABEL = {
     time_routine: "Daily routine", sequence: "Action sequence",
     repeated_command: "Repeated command", temp_pref: "Temperature",
@@ -4133,11 +4133,11 @@ class NovaPanel extends HTMLElement {
           ${entities}
           <div class="cfg-row"><span class="toggle-desc">${this._tHtml("seen {count}× in 30 days", { count: s.count || "?" })}</span></div>
           <div class="mode-grid">
-            <button class="mode-chip new-sug-approve">✓ Create automation</button>
+            <button class="mode-chip new-sug-open">Copy and open editor</button>
             <button class="mode-chip new-sug-dismiss">✕ Dismiss</button>
             <button class="mode-chip new-sug-yaml-btn">⌄ See the automation</button>
           </div>
-          <pre class="new-sug-yaml" hidden style="white-space:pre-wrap;font-family:var(--font-mono);font-size:var(--t-cap);color:var(--ink-dim);background:var(--surface-2);border:1px solid var(--line-soft);border-radius:var(--r-ctl);padding:10px;margin-top:8px">${this._esc(s.yaml || "")}</pre>
+          <textarea class="new-sug-yaml" hidden readonly spellcheck="false" aria-label="Automation" style="width:100%;box-sizing:border-box;resize:vertical;font-family:var(--font-mono);font-size:var(--t-cap);color:var(--ink-dim);background:var(--surface-2);border:1px solid var(--line-soft);border-radius:var(--r-ctl);padding:10px;margin-top:8px"></textarea>
         </div>`;
     }).join("");
     return `
@@ -4146,7 +4146,7 @@ class NovaPanel extends HTMLElement {
           <div class="panel-title">Learned Opportunities</div>
           <div class="panel-meta">${this._tHtml(sugs.length === 1 ? "{count} suggestion to review" : "{count} suggestions to review", { count: sugs.length })}</div>
         </div>
-        <div class="stub-body">Automations Nova has learned from watching your routines. Review each — approve to create it in Home Assistant, or dismiss it. Nothing runs until you approve, and you can see the exact automation before deciding.</div>
+        <div class="stub-body">Automations Nova has learned from watching your routines. Nova never adds them itself: copy one into Home Assistant's automation editor and save it there, or dismiss it.</div>
       </div>
       ${rows}`;
   }
@@ -4252,7 +4252,7 @@ class NovaPanel extends HTMLElement {
   }
 
   // ─── Automation probation (Phase 3) ──────────────────────────────────────
-  // Installing a suggestion only means it was ACCEPTED — this section shows
+  // Adding a suggestion only means it was ACCEPTED — this section shows
   // what's actually been observed running since, entirely separate from that
   // acceptance. Run counts come from Home Assistant's own automation_triggered
   // event; "Working"/"Needs adjustment" is manual feedback only, never inferred.
@@ -4284,18 +4284,13 @@ class NovaPanel extends HTMLElement {
         : "";
       return `
         <div class="cfg-row">
-          <label>${this._esc(t.automation_id)}</label>
+          <label>${this._esc(t.name)}</label>
           <span class="toggle-desc">${this._tHtml("ran {count}× · last {when}", { count: t.run_count || 0, when: this._esc(when) })}</span>
         </div>
         <div class="mode-grid" data-trial-id="${t.id}">
           <button class="mode-chip new-trial-fb" data-verdict="working">Working</button>
           <button class="mode-chip new-trial-fb" data-verdict="needs_adjustment">Needs adjustment</button>
         </div>
-        ${t.always ? `
-        <div class="cfg-row">
-          <span class="toggle-desc">Always: newer versions install without asking</span>
-          <button class="mode-chip new-trial-always" data-sug-id="${Number(t.suggestion_id)}">Stop Always</button>
-        </div>` : ""}
         <div class="cfg-row">${outcome}</div>`;
     }).join("");
     return `
@@ -4304,7 +4299,7 @@ class NovaPanel extends HTMLElement {
           <div class="panel-title">Created by Nova</div>
           <div class="panel-meta">${this._tHtml("{count} tracked", { count: trials.length })}</div>
         </div>
-        <div class="stub-body">Installing an automation means you accepted the suggestion — it isn't proof the automation works. This shows what's actually been observed running; "Working" and "Needs adjustment" are your own call, not Nova's.</div>
+        <div class="stub-body">These are the suggestions you added in the automation editor. Adding one isn't proof it works. This shows what's actually been observed running; "Working" and "Needs adjustment" are your own call, not Nova's.</div>
         ${rows}
       </div>`;
   }
@@ -4338,44 +4333,86 @@ class NovaPanel extends HTMLElement {
     }
   }
 
+  // Copy text that is still on its way. True once it is on the clipboard,
+  // false when the browser has no clipboard here (plain http) or refuses.
+  async _copyLater(text) {
+    try {
+      const blob = text.then(t => new Blob([t], { type: "text/plain" }));
+      blob.catch(() => {});   // quiet: the caller reads the same failure itself
+      await navigator.clipboard.write([new ClipboardItem({ "text/plain": blob })]);
+      return true;
+    } catch (_) { return false; }
+  }
+
+  // Home Assistant's own message, because this page closes with the editor open.
+  _openAutomationEditor() {
+    this.dispatchEvent(new CustomEvent("hass-notification", { bubbles: true, composed: true, detail: {
+      message: this._tx("Copied. Paste it into the editor, then save. On a phone, choose Edit in YAML, select everything, then paste."),
+      duration: 10000,
+    } }));
+    window.history.pushState(null, "", "/config/automation/edit/new");
+    window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
+  }
+
   _wireSuggestions(scope) {
     const root = scope || this.shadowRoot;
     root.querySelectorAll(".new-sug").forEach(card => {
       const sid = parseInt(card.getAttribute("data-sug-id"), 10);
-      const act = async (action) => {
-        if (!this._hass || isNaN(sid)) return;
-        const buttons = card.querySelectorAll("button");
-        buttons.forEach(b => b.disabled = true);
-        let res = null;
-        try {
-          res = await this._hass.callWS({ type: "nova/suggestion_action", suggestion_id: sid, action });
-        } catch (err) {
-          this._fail(err, `suggestion ${action}`);
-        }
-        // Only a settled suggestion (installed, acknowledged, covered or
-        // dismissed) greys out. A failed install stays pending on the
-        // backend, so its buttons come back with the reason shown.
-        if (res && res.ok) {
-          card.style.opacity = "0.35";
-          return;
-        }
-        buttons.forEach(b => b.disabled = false);
+      const box = card.querySelector(".new-sug-yaml");
+      const show = (yaml) => {
+        box.value = yaml;
+        box.rows = yaml.split("\n").length;
+        box.hidden = false;
+      };
+      const say = (text) => {
         let note = card.querySelector(".new-sug-status");
         if (!note) {
           note = document.createElement("div");
           note.className = "stub-body new-sug-status";
           note.style.color = "var(--warn)";
-          card.querySelector(".new-sug-approve")?.parentElement?.before(note);
+          card.querySelector(".new-sug-open")?.parentElement?.before(note);
         }
-        this._setText(note, `⚠ ${(res && res.reason) || this._t(action === "approve"
-          ? "Could not approve this suggestion. Try again." : "Could not dismiss this suggestion. Try again.")}`);
+        this._setText(note, text);
       };
-      card.querySelector(".new-sug-approve")?.addEventListener("click", () => act("approve"));
-      card.querySelector(".new-sug-dismiss")?.addEventListener("click", () => act("dismiss"));
-      card.querySelector(".new-sug-yaml-btn")?.addEventListener("click", () => {
-        const pre = card.querySelector(".new-sug-yaml");
-        if (pre) pre.hidden = !pre.hidden;
-      });
+      // One action at a time: the card's buttons rest while it runs, and
+      // stay off when it returns true (the suggestion is settled).
+      const run = (where, fn) => async () => {
+        if (!this._hass || isNaN(sid)) return;
+        const buttons = card.querySelectorAll("button");
+        buttons.forEach(b => b.disabled = true);
+        let settled = false;
+        try { settled = await fn(); } catch (err) { this._fail(err, where); }
+        if (!settled) buttons.forEach(b => b.disabled = false);
+      };
+      const askYaml = () => this._hass.callWS({ type: "nova/suggestion_yaml", suggestion_id: sid });
+      const refused = (res) => say(`⚠ ${res.reason}`);
+      card.querySelector(".new-sug-open")?.addEventListener("click", run("suggestion copy", async () => {
+        const asked = askYaml();
+        // Started in the click itself, before any wait: Safari may refuse a
+        // copy made later.
+        const copying = this._copyLater(asked.then(res => {
+          if (!res.ok) throw new Error("nothing to copy");
+          return res.yaml;
+        }));
+        const res = await asked;
+        if (!res.ok) { refused(res); return; }
+        if (await copying) { this._openAutomationEditor(); return; }
+        show(res.yaml);
+        box.focus();
+        box.select();
+        say(this._tx("Copy this, then add it in the automation editor"));
+      }));
+      card.querySelector(".new-sug-dismiss")?.addEventListener("click", run("suggestion dismiss", async () => {
+        const res = await this._hass.callWS({ type: "nova/suggestion_action", suggestion_id: sid, action: "dismiss" });
+        if (res && res.ok) { card.style.opacity = "0.35"; return true; }
+        say(`⚠ ${this._tx("Could not dismiss this suggestion. Try again.")}`);
+      }));
+      card.querySelector(".new-sug-yaml-btn")?.addEventListener("click", run("suggestion automation", async () => {
+        if (!box.hidden) { box.hidden = true; return; }
+        const res = await askYaml();
+        if (!res.ok) { refused(res); return; }
+        show(res.yaml);
+      }));
     });
     root.querySelectorAll(".new-sug-filtered").forEach(row => {
       const sid = parseInt(row.getAttribute("data-sug-id"), 10);
@@ -4395,21 +4432,6 @@ class NovaPanel extends HTMLElement {
           return;
         }
         btn.disabled = false;
-      });
-    });
-    root.querySelectorAll(".new-trial-always").forEach(btn => {
-      btn.addEventListener("click", async () => {
-        const sid = parseInt(btn.getAttribute("data-sug-id"), 10);
-        if (!this._hass || isNaN(sid)) return;
-        btn.disabled = true;
-        try {
-          await this._hass.callWS({ type: "nova/suggestion_action", suggestion_id: sid, action: "stop_always" });
-          this._notice(this._tx("Done."));
-          this._fetchAutomationTrials();
-        } catch (err) {
-          btn.disabled = false;
-          this._fail(err, "stop always");
-        }
       });
     });
     root.querySelectorAll(".new-trial-fb").forEach(btn => {
@@ -6961,7 +6983,7 @@ class NovaPanel extends HTMLElement {
       ${onOff("suggestion_review_enabled", false, { label: "Review suggestions with AI", sub: "checks each new learned suggestion with the Suggestion Review model (AI Models card) before showing it; sends device and room names to that provider, or keeps them at home with Ollama" })}
       ${onOff("repairs_watch_enabled", false, { label: "Repairs watcher", sub: "administrators get new Home Assistant repairs explained, with Approve only for fixes on Nova's safe list" })}
       ${onOff("update_approvals_enabled", false, { label: "Update approvals", sub: "administrators get Marketplace and HACS updates explained, with Install now; a restart only after a second yes" })}
-      ${onOff("suggestions_to_phone", true, { label: "Suggestion notifications", sub: "administrators get new suggestions with Approve, Always and Reject buttons, and Undo after an install" })}
+      ${onOff("suggestions_to_phone", true, { label: "Suggestion notifications", sub: "administrators get new suggestions with Open and Reject buttons" })}
       ${onOff("memory_threading_enabled", false, { label: "Memory threading" })}
       ${onOff("pattern_learn_motion", false, { label: "Learn motion/presence triggers" })}
       ${onOff("adaptive_interruption_budget", false, { label: "Adaptive interruptions", sub: "speak less after alerts are repeatedly marked unhelpful" })}

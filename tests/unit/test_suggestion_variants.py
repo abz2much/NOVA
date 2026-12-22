@@ -229,27 +229,7 @@ def test_sequence_identity_ignores_measured_delay_and_conditions(load):
     assert other != one
 
 
-# ── Phone approvals (9.3.0): Always, finding an install, Undo ──
-
-def test_phone_store_remembers_always_and_undoes_an_install(load, store_db):
-    store, models = _store(load, store_db)
-    trials = load("automation.trials")
-    phone = load("automation.phone_approvals").DbStore(store_db)
-    store.store(_routine(models, 20))
-    phone.set_always(1)
-    assert json.loads(store.get(1)["details"])["always"] is True
-    assert phone.installed(1) is None                    # still pending
-    conn = sqlite3.connect(store_db)
-    conn.execute("UPDATE suggestions SET status = 'installed' WHERE id = 1")
-    conn.commit()
-    conn.close()
-    trials.create(1, "nova_auto_porch", installed_at=500.0, db_path=store_db)
-    assert phone.installed(1) == ("nova_auto_porch", 500.0)
-    phone.undo(1)
-    row = store.get(1)
-    assert row["status"] == "dismissed" and "always" not in json.loads(row["details"])
-    assert phone.installed(1) is None and trials.for_suggestion(1, db_path=store_db) is None
-
+# ── what a refresh keeps ──
 
 def _at(models, minute, days=20):
     pattern = _routine(models, days)
@@ -264,20 +244,17 @@ def _set_status(db, sid, status):
     conn.close()
 
 
-@pytest.mark.parametrize("always, expected", [(True, "18:30"), (False, None)])
-def test_an_installed_always_suggestion_keeps_its_newer_version(
-        load, store_db, always, expected):
+def test_an_installed_suggestion_only_gets_new_counts(load, store_db):
     store, models = _store(load, store_db)
     store.store(_at(models, 0))
+    # An Always choice made before 10.0.0 simply stops updating.
+    store.edit_details(1, lambda d: dict(d, always=True))
     _set_status(store_db, 1, "installed")
-    store.set_always(1, always)
+    before = store.get(1)
     store.store(_at(models, 30, days=22))
     row = store.get(1)
-    details = json.loads(row["details"])
-    assert row["status"] == "installed" and row["pattern_count"] == 22
-    assert "18:00" in row["automation_yaml"]          # the live one, unchanged
-    newer = details.get("always_update")
-    assert (expected in newer) if expected else newer is None
+    assert row["pattern_count"] == 22 and row["automation_yaml"] == before["automation_yaml"]
+    assert (row["status"], row["details"]) == ("installed", before["details"])
 
 
 def test_a_refreshed_pending_suggestion_remembers_it_was_phoned(load, store_db):
@@ -289,48 +266,15 @@ def test_a_refreshed_pending_suggestion_remembers_it_was_phoned(load, store_db):
     assert [r["id"] for r in store.unphoned()] == []
 
 
-def test_phone_store_swaps_a_version_in_and_back(load, store_db):
+def test_an_install_records_its_trial_in_the_stores_database(load, store_db):
+    """Live 9.4.0: two installed suggestions and no trial for either. The
+    trial was written on a second connection while the first still held its
+    write (locked), to the default database rather than the store's."""
     store, models = _store(load, store_db)
     trials = load("automation.trials")
-    phone = load("automation.phone_approvals").DbStore(store_db)
-    store.store(_at(models, 0))
-    _set_status(store_db, 1, "installed")
-    trials.create(1, "nova_auto_v1", installed_at=100.0, db_path=store_db)
-    phone.set_always(1)
-    store.store(_at(models, 30, days=22))
-    [row] = phone.always_updates()
-    old_yaml = row["automation_yaml"]
-    phone.swapped(1, "nova_auto_v2", row["always_update"], "nova_auto_v1", old_yaml, 200.0)
-    assert "18:30" in store.get(1)["automation_yaml"] and phone.always_updates() == []
-    assert phone.installed(1) == ("nova_auto_v2", 200.0)
-    assert phone.previous_version(1) == old_yaml
-    phone.unswapped(1, "nova_auto_v3", 300.0)
-    assert store.get(1)["automation_yaml"] == old_yaml
-    assert phone.previous_version(1) is None and phone.installed(1) == ("nova_auto_v3", 300.0)
-    assert "always" not in json.loads(store.get(1)["details"])
-
-
-def test_stopping_always_drops_a_waiting_update(load, store_db):
-    store, models = _store(load, store_db)
-    store.store(_at(models, 0))
-    _set_status(store_db, 1, "installed")
-    store.set_always(1, True)
-    store.store(_at(models, 30, days=22))
-    assert store.always_updates() and store.always_ids() == {1}
-    store.set_always(1, False)
-    assert store.always_updates() == [] and store.always_ids() == set()
-
-
-def test_an_install_records_its_trial_so_undo_finds_it(load, store_db):
-    """Live 9.4.0: two installed suggestions and no trial for either, so the
-    phone's Undo answered "nothing to undo". The trial was written on a
-    second connection while the first still held its write (locked), to the
-    default database rather than the store's."""
-    store, models = _store(load, store_db)
-    trials = load("automation.trials")
-    phone = load("automation.phone_approvals").DbStore(store_db)
     store.store(_routine(models, 20))
-    store.mark_installed(1, "nova_auto_porch")
+    store.mark_installed(1, "1766400000000", "automation.porch")
     assert store.get(1)["status"] == "installed"
-    assert trials.for_suggestion(1, db_path=store_db)["automation_id"] == "nova_auto_porch"
-    assert phone.installed(1)[0] == "nova_auto_porch"
+    [trial] = trials.list_trials(store_db)
+    assert (trial["suggestion_id"], trial["automation_id"], trial["automation_entity_id"]) == (
+        1, "1766400000000", "automation.porch")
