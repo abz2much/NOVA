@@ -230,7 +230,7 @@ async def test_begin_records_the_breach_the_adjacent_rooms_and_the_starting_dept
         safety, fake_hass, clock, monkeypatch, load):
     _plan(safety, monkeypatch, load, mapping={"binary_sensor.hall_motion": "hall"},
           breach="living", adjacent={"hall", "kitchen"}, hops={"living": 0, "hall": 1, "kitchen": 1})
-    safety._begin_investigation(
+    await safety._begin_investigation(
         now=clock["now"], trigger="away", presence="away", breach="binary_sensor.front",
         breach_name="Front Door", armed=False, eid="binary_sensor.hall_motion",
         where="Hall", honorific="sir", reason="test")
@@ -245,7 +245,7 @@ async def test_begin_records_the_breach_the_adjacent_rooms_and_the_starting_dept
 async def test_begin_without_a_breach_area_connects_nothing(
         safety, fake_hass, clock, monkeypatch, load):
     _plan(safety, monkeypatch, load, breach=None)
-    safety._begin_investigation(
+    await safety._begin_investigation(
         now=clock["now"], trigger="away", presence="away", breach=None, breach_name=None,
         armed=True, eid="binary_sensor.hall_motion", where="Hall", honorific="sir", reason="t")
     assert safety._investigation["connected"] == set()
@@ -261,7 +261,7 @@ async def test_begin_survives_a_broken_residence_graph(
     def boom(*a):
         raise RuntimeError("floor plan unreadable")
     monkeypatch.setattr(rg, "adjacent_areas", boom)
-    action = safety._begin_investigation(
+    action = await safety._begin_investigation(
         now=clock["now"], trigger="away", presence="away", breach="x", breach_name="X",
         armed=False, eid="binary_sensor.hall_motion", where="Hall", honorific="sir", reason="t")
     assert action["type"] == "intrusion_investigating"             # the alert still goes out
@@ -277,7 +277,7 @@ async def test_begin_survives_a_broken_decision_record_and_event_log(
         raise RuntimeError("store offline")
     monkeypatch.setattr(dr, "record", boom)
     monkeypatch.setattr(intr, "record_event", boom)
-    action = safety._begin_investigation(
+    action = await safety._begin_investigation(
         now=clock["now"], trigger="away", presence="away", breach=None, breach_name=None,
         armed=False, eid="binary_sensor.hall_motion", where="Hall", honorific="sir", reason="t")
     assert action["type"] == "intrusion_investigating"
@@ -288,7 +288,7 @@ async def test_begin_logs_investigating_and_a_damped_ping_returns_no_alert(
         safety, fake_hass, clock, monkeypatch, load, intr, records):
     _plan(safety, monkeypatch, load)
     monkeypatch.setattr(intr, "should_damp_weak_alert", lambda area, cam: True)
-    out = safety._begin_investigation(
+    out = await safety._begin_investigation(
         now=clock["now"], trigger="away", presence="away", breach=None, breach_name="Front",
         armed=False, eid="binary_sensor.hall_motion", where="Hall", honorific="sir",
         reason="the reason")
@@ -303,7 +303,7 @@ async def test_begin_links_the_decision_record_for_a_later_call_off(
     monkeypatch.setattr(load("decision_record"), "record", lambda *a, **k: 42)
     seen = []
     monkeypatch.setattr(intr, "set_last_decision_id", lambda rid: seen.append(rid))
-    safety._begin_investigation(
+    await safety._begin_investigation(
         now=clock["now"], trigger="away", presence="away", breach=None, breach_name=None,
         armed=False, eid="binary_sensor.hall_motion", where="Hall", honorific="sir", reason="t")
     assert seen == [42]

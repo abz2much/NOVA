@@ -78,8 +78,7 @@ _SUBAGENT_DENY: set = set().union(
     {"create_goal", "update_goal", "manage_goals", "schedule_followup",
      "manage_followups"},
     # suggestions and autonomy
-    {"approve_suggestion", "dismiss_suggestion", "review_suggestions",
-     "manage_autonomy"},
+    {"dismiss_suggestion", "review_suggestions", "manage_autonomy"},
     # writers to persistent stores, pending facts included
     {"remember", "ingest_documents", "reject_pending_fact",
      "propose_relation", "reject_pending_relation"},

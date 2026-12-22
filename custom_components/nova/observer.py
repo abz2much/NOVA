@@ -767,7 +767,7 @@ async def _process_event(event: Event) -> None:
             title="⚠ Nova URGENT" if urgency == "critical" else "Nova",
             tts_context="sentinel", reading=sit))
         if not out.spoken:
-            _LOGGER.info("Observer not spoken '%s' — %s", message, out.decision.reason)
+            _LOGGER.info("Observer not spoken [%s] — %s", entity_id, out.decision.reason)
         await _audit(event, result="alerted" if (out.spoken or out.pushed) else "suppressed",
                      category=category, classifier_urgency=hint, sit=sit, trace=trace,
                      reason=reason, urgency=urgency, message=message, out=out)

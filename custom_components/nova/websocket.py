@@ -25,7 +25,7 @@ from homeassistant.core import HomeAssistant, callback
 
 from . import audio_routing, optional_features, settings_schema, sleep_detection
 from .const import (
-    CONF_BEDROOM_AREAS, CONF_BROADCAST_GROUP, CONF_GEMINI_API_KEY, CONF_GROUND_FLOOR_AREAS,
+    CONF_BEDROOM_AREAS, CONF_BROADCAST_GROUP, CONF_GROUND_FLOOR_AREAS,
     CONF_NOTIFY_SERVICE, CONF_NOTIFY_SERVICES, CONF_OBSERVER_ENABLED, CONF_OBSERVER_QUIET_END,
     CONF_OBSERVER_QUIET_START, DEFAULT_OBSERVER_QUIET_END, DEFAULT_OBSERVER_QUIET_START, DOMAIN,
 )
@@ -69,6 +69,7 @@ from .ws_ai import (  # noqa: F401
 from .ws_automation import (
     ws_automation_trial_feedback, ws_forget_person_routine, ws_get_person_routines, ws_goal_action,
     ws_list_automation_inventory, ws_list_automation_trials, ws_suggestion_action,
+    ws_suggestion_yaml,
 )
 from .ws_cameras import (
     ws_camera_diagnostics, ws_camera_location, ws_camera_snapshot, ws_compute_camera_coverage,
@@ -171,6 +172,7 @@ def async_register(hass: HomeAssistant) -> None:
         ws_list_automation_inventory,
         ws_list_automation_trials,
         ws_suggestion_action,
+        ws_suggestion_yaml,
         # Cameras.
         ws_camera_diagnostics,
         ws_camera_location,
@@ -687,14 +689,8 @@ async def ws_get_panel_data(
             quiet_start=_entry_opt(entry, CONF_OBSERVER_QUIET_START, DEFAULT_OBSERVER_QUIET_START),
             quiet_end=_entry_opt(entry, CONF_OBSERVER_QUIET_END, DEFAULT_OBSERVER_QUIET_END),
         )
-        # The key is read from secrets.yaml, where Nova keeps it.
-        has_gemini = bool(_entry_opt(entry, CONF_GEMINI_API_KEY, ""))
-        if not has_gemini:
-            from . import ha_secrets
-            try:
-                has_gemini = await ha_secrets.async_has_provider_credential(hass, "gemini")
-            except Exception:
-                has_gemini = False
+        from . import credentials
+        has_gemini = credentials.has_provider_credential(hass, "gemini")
         has_broadcast = bool(_entry_opt(entry, CONF_BROADCAST_GROUP, "") or "")
         has_notify = bool(_chosen_notify_services(hass, entry, as_text=False))
         observer_wanted = bool(_runtime_opt(hass, entry, CONF_OBSERVER_ENABLED, False))
@@ -727,8 +723,10 @@ async def ws_get_panel_data(
         # The doorbell log is read whole on every poll: keep it off the loop.
         doorbell = await hass.async_add_executor_job(_get_doorbell_training, hass)
         # The SQLite reads behind the tiles, together in one executor job.
-        announced, knowledge_stats, activity_24h = await hass.async_add_executor_job(
-            lambda: (_get_announcements_today(), _get_knowledge_stats(), _get_activity_counts()))
+        (announced, knowledge_stats, activity_24h, active_goals,
+         memory_stats) = await hass.async_add_executor_job(
+            lambda: (_get_announcements_today(), _get_knowledge_stats(), _get_activity_counts(),
+                     _get_goals(), _get_memory_stats()))
         home = _get_home_doors(hass, entry)
         review_provider = (_runtime_opt(hass, entry, "suggestion_review_provider", "")
                            or _runtime_opt(hass, entry, "llm_provider", "") or "")
@@ -759,7 +757,7 @@ async def ws_get_panel_data(
                 _get_suggestions, _entity_names(hass)),
             "suggestions_filtered": await hass.async_add_executor_job(
                 _get_filtered_suggestions, _entity_names(hass)),
-            "goals": _get_goals(),
+            "goals": active_goals,
             "config": {
                 # Every "plain" setting, from its kind and default
                 # (settings_schema); the entries below come after and win.
@@ -792,7 +790,7 @@ async def ws_get_panel_data(
                 "output_mutes": _get_output_mutes(),
                 "lockdown": _get_lockdown_status(),
                 "appliances": _get_appliance_status(),
-                "memory_stats": _get_memory_stats(),
+                "memory_stats": memory_stats,
                 "satellites": _get_satellites(hass),
                 "cast_devices": _get_cast_devices(hass),
                 "cameras": _get_cameras(hass),
@@ -940,8 +938,8 @@ def _vet_panel_write(key: str, value) -> tuple[Optional[str], str, Any]:
     # Credentials only ever go through nova/set_credential and
     # nova/delete_credential. None is in PANEL_WRITABLE_KEYS, but this check
     # runs first so an allowlist slip can never store, log or show one.
-    from . import ha_secrets
-    if key in ha_secrets.CREDENTIAL_KEYS:
+    from . import credentials
+    if key in credentials.CREDENTIAL_KEYS:
         return ("invalid_key",
                 "Credentials are set via nova/set_credential, not nova/update_config", value)
     if key not in PANEL_WRITABLE_KEYS:
@@ -1130,7 +1128,8 @@ async def ws_update_config(hass: HomeAssistant, connection: websocket_api.Active
                 set_observer_running(entry, False)
 
         rc[key] = value
-        _LOGGER.info("Nova panel: set %s = %s", key, str(value)[:80])
+        # The name only: an address can carry a password.
+        _LOGGER.info("Nova panel: set %s", key)
 
         if key == "cognition_enabled" and not value:
             # The observation gap starts now, so "none yet today" never
@@ -1148,9 +1147,8 @@ async def ws_update_config(hass: HomeAssistant, connection: websocket_api.Active
             _LOGGER.debug("Config persist note: %s", exc)
             persisted = False
         if not persisted:
-            _LOGGER.warning("Nova panel: %s = %s applied for this session but "
-                            "FAILED to persist to disk — it will revert on restart",
-                            key, str(value)[:80])
+            _LOGGER.warning("Nova panel: %s applied for this session but "
+                            "FAILED to persist to disk — it will revert on restart", key)
 
         if key == "sleep_override":
             await _apply_sleep_override(hass, value)

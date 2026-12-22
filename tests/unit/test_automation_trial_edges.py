@@ -90,11 +90,11 @@ def test_a_run_for_another_automation_changes_nothing(tr, db):
     assert row["run_count"] == 0 and row["automation_entity_id"] is None
 
 
-def test_a_resolved_trial_is_not_claimed_by_a_matching_id_alone(tr, db):
+def test_another_automation_that_takes_the_entity_id_is_not_counted(tr, db):
     tr.create(1, "nova_auto_a", db_path=db)
     tr.record_run("automation.first", "nova_auto_a", ts=1, db_path=db)
-    assert tr.record_run("automation.second", "nova_auto_a", ts=2, db_path=db) is False
-    assert _raw(db)[0]["automation_entity_id"] == "automation.first"
+    assert tr.record_run("automation.first", "nova_auto_b", ts=2, db_path=db) is False
+    assert _raw(db)[0]["run_count"] == 1
 
 
 def test_a_run_without_a_time_uses_now(tr, db, monkeypatch):

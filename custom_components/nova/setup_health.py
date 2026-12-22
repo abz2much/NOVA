@@ -321,11 +321,11 @@ _AI_ROLES = (
 
 def _check_ai_roles(hass, entry) -> dict:
     """Each AI role's provider must have a key (cloud) or an address
-    (Ollama, custom). Reads the same merged config Nova runs with (entry,
-    config.json, keys from secrets.yaml), and works the provider out as
+    (Ollama, custom). Reads the same merged config Nova runs with (entry
+    and config.json, keys from the entry), and works the provider out as
     Nova does: an unset role means Groq, and suggestion review, when on,
     uses the conversation provider until it has its own. Blocking: it reads
-    config.json and secrets.yaml, so it runs in the executor."""
+    config.json, so it runs in the executor."""
     out = {"name": "AI roles", "key": "ai_roles", "status": _OK, "detail": ""}
     from . import nova_config, suggestion_review
     from .providers.routing import resolve_provider_credential, resolve_provider_endpoint

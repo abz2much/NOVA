@@ -41,7 +41,7 @@ fault history and `nova.log`. Chats and the activity log go after 30 days.
 
 What you chose stays until you remove it: facts you stated or confirmed,
 links you confirmed, your documents, your face roster, mutes, approvals,
-repeating reminders, open goals, suggestions you installed or dismissed (so
+repeating reminders, open goals, suggestions you added or dismissed (so
 a dismissed one is never offered again) and routine alert patterns you
 stopped.
 
@@ -165,8 +165,8 @@ engine of its own and keeps no face images.
 
 With the Nova Voice ID app, voice samples and the voice profiles made from
 them live only in the app, on your own machine. Nova keeps none: no audio,
-no voice prints. It holds the app's address in its settings, the token in
-`secrets.yaml`, and, for a single request, the app's result (who it thinks
+no voice prints. It holds the app's address and token in
+its settings, and, for a single request, the app's result (who it thinks
 spoke, and how sure it is), which is logged as numbers and ids, never words.
 
 To delete voice data, use **Setup → Voice & Speakers → Voice ID**:
@@ -194,13 +194,22 @@ your own device or a medical professional.
 
 ### Keys and files
 
-- AI provider keys live in Home Assistant's `secrets.yaml`, one per
-  provider, never in plain panel settings. Any older plain text key is moved
-  there safely when you upgrade, and only removed from the old place once
-  the move is confirmed. That includes a copy in the integration's own
-  saved settings, which Home Assistant keeps in plain text.
-- Nova's config file, the copy of `secrets.yaml` it backs up, and its state
-  backups are readable only by Home Assistant's own user.
+- AI provider keys and the Voice ID token live in Nova's own settings in Home
+  Assistant (its config entry). Home Assistant does not encrypt these: they
+  are plain text in its `.storage` folder, and in its backups unless you
+  encrypt those. Home Assistant's own integrations keep their keys the same
+  way.
+- Nova never shows a saved key again, only whether one is set. Removing Nova
+  removes the keys in its settings.
+- Nova never writes `secrets.yaml`. It reads it for keys that earlier versions
+  put there, and for two you add yourself if you use those features: the email
+  password and the n8n key.
+- After the update to 10.0.0, a notice in **Settings → Repairs** names the old
+  lines you can delete from `secrets.yaml`. If you once had a
+  `secrets.yaml.nova.bak`, an older Nova made it and it holds keys too: delete
+  it as well.
+- Nova's config file and its state backups are readable only by Home
+  Assistant's own user.
 - Only an administrator, or an automation, can restore a state backup. The
   archive must be in `/config/nova_backups`, and it may hold only Nova's own
   files. An archive with anything else in it is refused whole, and nothing

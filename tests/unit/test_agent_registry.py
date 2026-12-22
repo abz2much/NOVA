@@ -18,7 +18,6 @@ EXECUTORS = {
     "automation": {
         "manage_autonomy": "_exec_manage_autonomy",
         "review_suggestions": "_exec_review_suggestions",
-        "approve_suggestion": "_exec_approve_suggestion",
         "dismiss_suggestion": "_exec_dismiss_suggestion",
     },
     "cameras": {
@@ -126,7 +125,6 @@ RULES = {
     "automation": {
         "manage_autonomy": (True, True, False, False),
         "review_suggestions": (False, False, False, False),
-        "approve_suggestion": (True, True, False, False),
         "dismiss_suggestion": (False, True, False, False),
     },
     "planning": {
@@ -194,7 +192,7 @@ def test_each_tool_runs_the_function_from_its_capability_module(reg):
 
 def test_the_dispatch_table_holds_exactly_these_tools(reg):
     assert set(reg._TOOL_MAP) == set(_flat(EXECUTORS))
-    assert len(reg._TOOL_MAP) == 55
+    assert len(reg._TOOL_MAP) == 54
     assert "delegate_task" not in reg._TOOL_MAP
 
 

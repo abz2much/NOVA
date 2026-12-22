@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import json
 import logging
-from typing import Optional
 
 from homeassistant.core import HomeAssistant
 
@@ -28,7 +27,8 @@ async def _exec_manage_autonomy(hass: HomeAssistant, args: dict) -> str:
             if not key:
                 return json.dumps({"error": "pattern_key required for revoke"})
             return json.dumps(cognitive_core.revoke_autonomy(key))
-        counts = cognitive_core.status().get("autonomy_grants", [])
+        counts = (await hass.async_add_executor_job(cognitive_core.status)).get(
+            "autonomy_grants", [])
         return json.dumps({
             "acts_on_its_own": False,
             "note": "Every offer waits for a yes; these are acceptance counts only.",
@@ -44,29 +44,15 @@ async def _exec_review_suggestions(hass: HomeAssistant, args: dict) -> str:
         waiting = await hass.async_add_executor_job(
             get_analyzer().get_pending_suggestions)
         if waiting:
-            return json.dumps(waiting)
+            return json.dumps({
+                "suggestions": [{k: row.get(k) for k in (
+                    "id", "description", "confidence", "pattern_count")} for row in waiting],
+                "note": "The user adds one from Needs you in the Nova panel. "
+                        "You cannot add it."})
         return json.dumps({
             "message": "No pending suggestions. I need more data to identify patterns."})
     except Exception as exc:
         return _error_reply(exc, "review_suggestions")
-
-
-async def _exec_approve_suggestion(
-    hass: HomeAssistant, args: dict, *,
-    user_id: Optional[str] = None, device_id: Optional[str] = None,
-) -> str:
-    """Approve a suggestion and install its automation in Home Assistant
-    (v6.52.0). The audit log gets the real user and device of the request, and
-    a request that has none is never given an invented one."""
-    try:
-        from ...automation.installation import install_approved_suggestion
-        outcome = await install_approved_suggestion(
-            hass, int(args.get("suggestion_id", 0)),
-            requested_by_user_id=user_id or None,
-            request_device_id=device_id or None)
-        return json.dumps(outcome)
-    except Exception as exc:
-        return _error_reply(exc, "approve_suggestion")
 
 
 async def _exec_dismiss_suggestion(hass: HomeAssistant, args: dict) -> str:

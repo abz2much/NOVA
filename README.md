@@ -24,7 +24,7 @@ You don't need cameras or voice hardware to start. All you need is Home Assistan
 
 Nova can control your home when you ask. What it won't do on its own is take big steps without you.
 
-- It never installs a suggested automation until you approve it, in the panel or on your phone. With **Always**, only newer versions of that same automation install on their own, and each one can be undone.
+- It never adds an automation itself. It gives you a suggested one ready to paste, and you save it in Home Assistant's own editor.
 - It can't unlock a door, open a garage or disarm the alarm by voice or a typed message alone, directly or through a script or scene that does it. Those need a tap on your phone.
 - It tells you what it knows. "The lock is locked" means Nova checked. "I sent the command" means it hasn't confirmed yet.
 - Before it locks, closes or arms anything, it reads the device again. If it can't read the device, it says so and sends nothing. Arming the alarm with a door or window open asks you first.
@@ -49,7 +49,7 @@ Everything else is optional. Cameras are covered in [Camera setup](docs/camera-s
    [![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=abz2much&repository=NOVA&category=Integration)
 
 2. Install "Nova AI Assistant" and restart Home Assistant.
-3. Go to Settings, Devices & Services, Add Integration, and choose Nova. Enter a key for each cloud provider you use, your Ollama address, or both. Then pick a provider and model for each job. Nova suggests sensible choices and tests each one. Keys are saved in `secrets.yaml`, not in plain settings.
+3. Go to Settings, Devices & Services, Add Integration, and choose Nova. Enter a key for each cloud provider you use, your Ollama address, or both. Then pick a provider and model for each job. Nova suggests sensible choices and tests each one. Keys are kept in Nova's own settings in Home Assistant ([how they are stored](docs/privacy.md#keys-and-files)).
 4. Nova appears in your sidebar. A one time "Nova is ready" notification lists anything that still needs attention.
 
 If you had an older Nova `config.json`, Nova imports it and skips the setup screens.
@@ -85,7 +85,7 @@ Nova's settings live in two places. Day to day settings (AI models, cameras, saf
 | Stop being nagged at the wrong time | Knows who is home, who is asleep and when quiet hours are, and speaks to the right person in the right room | [Presence and alerts](docs/presence-and-alerts.md) |
 | Hear about Home Assistant repairs in plain words | New repairs reach administrators' phones, explained, with Open Repairs. Remove and Keep it only for 12 of Spook's tidy-up fixes Nova checked; never a restart. Off by default | [Safety and security](docs/safety-and-security.md#home-assistant-repairs) |
 | Install store updates on your yes | New Marketplace and HACS updates (integrations, dashboard cards, themes and the rest) reach administrators' phones, each summarised from its release notes, with Install now and Later. A restart, when one is needed, only after a second tap. Off by default | [Safety and security](docs/safety-and-security.md#marketplace-and-hacs-updates) |
-| Approve suggestions from your phone | New suggestions reach administrators' phones in one message, with Approve, Always and Reject buttons. After an install, Undo removes it for 24 hours. Always keeps that automation in step with your habit | [Routines and suggestions](docs/routines-and-suggestions.md#approve-from-your-phone) |
+| Add a suggested automation in one paste | Copy and open editor copies the finished automation, already checked by Home Assistant, and opens the automation editor. You paste it and save. Nova notices it was added and shows whether it runs. New suggestions also reach administrators' phones, with Open and Reject | [Routines and suggestions](docs/routines-and-suggestions.md#add-a-suggestion) |
 | Save effort | Suggests automations from your habits (never one that unlocks, disarms or opens a way in). It leaves out what devices, Home Assistant and your automations already do, and suggests turning off lights left on when everyone is out. It gives morning and evening briefings once you pick a time. Departure alerts, which tell you when to leave for appointments, are off until you turn them on | [Routines and suggestions](docs/routines-and-suggestions.md) |
 | Understand your energy | Shows solar, battery and grid in one place, today's totals and a 36 hour outlook with advice. You pick the sensor for your home's total power use, so a wrong guess never shows 0 W all night | [Energy](docs/energy.md) |
 | Ease the grid peak | When the house goes over your peak, Nova can turn down the car charger, pause hot water and lower the heat pump, then put them back. Each device starts Off; you choose whether Nova tells you, asks first or just does it. It never touches household appliances or anything sharing a device with a camera, alarm, lock or siren | [Energy](docs/energy.md#easing-the-peak) |
@@ -135,7 +135,7 @@ Nova adds entities to its Nova device, so any dashboard can show what it is doin
 | Energy note | one sentence on today's energy use against the same time yesterday |
 | Suggestions | how many automation suggestions are waiting, and the first ten |
 
-Services for dashboard buttons: `nova.shush` takes `minutes` to lift itself later, and `nova.suggestion_accept` and `nova.suggestion_dismiss` act on a suggestion by its id (admin users only).
+Services for dashboard buttons: `nova.shush` takes `minutes` to lift itself later, and `nova.suggestion_dismiss` dismisses a suggestion by its id (admin users only).
 
 ## Choosing an AI
 

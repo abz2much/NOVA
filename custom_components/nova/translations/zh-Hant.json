@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "設定 Nova",
-        "description": "為您想使用的每個 AI 供應商輸入金鑰，或輸入您的 Ollama 網址，或兩者都填。每個欄位都是可選的，但至少需要填寫一個。Nova 會逐一檢查。\n\n找到的已儲存金鑰：{saved}。欄位留空即保留已儲存的金鑰。",
+        "description": "為您想使用的每個 AI 供應商輸入金鑰，或輸入您的 Ollama 網址，或兩者都填。每個欄位都是可選的，但至少需要填寫一個。Nova 會逐一檢查。",
         "data": {
           "groq_api_key": "Groq API 金鑰",
           "anthropic_api_key": "Anthropic API 金鑰",
@@ -17,7 +17,7 @@
       },
       "roles": {
         "title": "為每個角色選擇供應商",
-        "description": "選擇由哪個供應商負責每項工作。這裡只列出通過檢查的供應商。\n\n無法使用並已略過的已儲存金鑰：{failed}。",
+        "description": "選擇由哪個供應商負責每項工作。這裡只列出通過檢查的供應商。",
         "data": {
           "conversation": "對話",
           "classifier": "分類器",
@@ -50,7 +50,6 @@
     },
     "error": {
       "need_llm": "請至少輸入一個金鑰或一個 Ollama 網址。",
-      "no_working_provider": "暫無可用的供應商：請輸入金鑰或 Ollama 網址。",
       "invalid_auth": "供應商拒絕了此金鑰。",
       "cannot_connect": "檢查未能完成。請稍後重試；如果是 Ollama，請檢查網址。",
       "unknown": "檢查失敗。請重試。",
@@ -60,7 +59,6 @@
       "model_access_denied": "您的金鑰無法使用此模型。",
       "test_incomplete": "測試未能完成。請重試。",
       "test_failed": "測試失敗。供應商給出的原因見 Home Assistant 日誌。",
-      "secrets_write_failed": "Nova 無法將金鑰儲存到 secrets.yaml。請檢查該檔案是否可寫，然後重試。",
       "config_write_failed": "Nova 無法將您的選擇儲存到它的設定檔。請檢查 nova 資料夾是否可寫，然後重試。"
     },
     "abort": {
@@ -138,7 +136,7 @@
       },
       "credentials": {
         "title": "Nova — 憑證",
-        "description": "每個供應商一個專用 API 金鑰——Groq、OpenAI、Anthropic、Gemini、一個相容 OpenAI 的自訂端點，以及受保護 Ollama 端點的可選 Bearer 金鑰。僅儲存在 Home Assistant 的 secrets.yaml 中，絕不儲存在面板設定中，也絕不會在此再次顯示。狀態：{status}。欄位留空不會更改該供應商已儲存的金鑰。主代理當前使用的供應商：{active}。",
+        "description": "每個供應商一個專用 API 金鑰——Groq、OpenAI、Anthropic、Gemini、一個相容 OpenAI 的自訂端點，以及受保護 Ollama 端點的可選 Bearer 金鑰。儲存在 Nova 位於 Home Assistant 中的自身設定裡，絕不會在此再次顯示。狀態：{status}。欄位留空不會更改該供應商已儲存的金鑰。主代理當前使用的供應商：{active}。",
         "data": {
           "groq_credential": "Groq API 金鑰",
           "clear_groq": "清除已儲存的 Groq 金鑰",
@@ -198,6 +196,10 @@
     "credential_migration_ambiguous": {
       "title": "Nova：一個已儲存的憑證需要指定供應商",
       "description": "Nova 找到了一個在區分供應商憑證之前的共用憑證，但無法判斷它屬於哪個供應商（沒有已儲存的供應商，金鑰格式也不匹配任何已知供應商）。沒有更改或刪除任何內容——舊憑證仍可使用。要完成遷移，請開啟 設定 → 裝置與服務 → Nova → 設定 → 憑證，並在正確的供應商下輸入它。完成後，此通知會自動清除。"
+    },
+    "secrets_yaml_leftovers": {
+      "title": "Nova：可以從 secrets.yaml 中刪除舊金鑰",
+      "description": "Nova 現在將金鑰保存在 Home Assistant 中自己的設定裡，不再使用 secrets.yaml 中的這些行：{names}。\n\n您可以刪除它們，如果存在 secrets.yaml.nova.bak 檔案，也可以一併刪除。Nova 不會修改 secrets.yaml。刪除這些行後，此通知會在 Nova 下次啟動時消失。"
     },
     "voice_setup_step_addons": {
       "title": "Nova 正在設定語音",

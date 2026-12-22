@@ -7,7 +7,6 @@ import logging
 
 
 from .capabilities.automation import (
-    _exec_approve_suggestion,
     _exec_dismiss_suggestion,
     _exec_manage_autonomy,
     _exec_review_suggestions,
@@ -115,7 +114,6 @@ _TOOL_MAP = dict((
     ("connectivity_status", _exec_connectivity_status),
     ("manage_autonomy", _exec_manage_autonomy),
     ("review_suggestions", _exec_review_suggestions),
-    ("approve_suggestion", _exec_approve_suggestion),
     ("dismiss_suggestion", _exec_dismiss_suggestion),
     ("root_cause", _exec_root_cause),
     ("schedule_followup", _exec_schedule_followup),
@@ -184,7 +182,6 @@ _CLASSIFICATION = {
     "ingest_documents":           ("memory", False, True, False, _H),
     "manage_autonomy":            ("automation", True, True, False, _H),
     "review_suggestions":         ("automation", False, False, False, _H),
-    "approve_suggestion":         ("automation", True, True, False, _H),
     "dismiss_suggestion":         ("automation", False, True, False, _H),
     "schedule_followup":          ("planning", False, True, False, _H),
     "manage_followups":           ("planning", False, True, False, _H),

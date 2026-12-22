@@ -69,7 +69,7 @@ _EXPECTED_DENIED = [
     "ignore_entity", "unignore_entity",
     "create_goal", "update_goal", "manage_goals",
     "schedule_followup", "manage_followups",
-    "approve_suggestion", "dismiss_suggestion", "review_suggestions",
+    "dismiss_suggestion", "review_suggestions",
     "manage_autonomy", "remember", "ingest_documents", "delegate_task",
 ]
 

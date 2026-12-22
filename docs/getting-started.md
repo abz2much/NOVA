@@ -42,8 +42,9 @@ optional.
 5. **Choose a model for each role.** Nova fills in a sensible choice and tests
    each one, including a small test picture for Vision.
 
-Keys are saved in Home Assistant's `secrets.yaml`, one per provider. If Nova
-finds an old Nova `config.json`, it imports it and skips these screens.
+Keys are kept in Nova's own settings in Home Assistant, one per provider (see
+[Keys and files](privacy.md#keys-and-files)). If Nova finds an old Nova
+`config.json`, it imports it and skips these screens.
 
 When setup finishes, a "Nova is ready" notification lists anything that needs
 attention. Nova also appears in the sidebar.

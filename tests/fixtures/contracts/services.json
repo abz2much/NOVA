@@ -148,22 +148,6 @@
         }
       }
     },
-    "create_automation": {
-      "fields": {
-        "action": {
-          "required": true,
-          "selector": "object"
-        },
-        "alias": {
-          "required": true,
-          "selector": "text"
-        },
-        "trigger": {
-          "required": true,
-          "selector": "object"
-        }
-      }
-    },
     "database_purge": {
       "fields": {
         "days": {
@@ -324,15 +308,6 @@
         }
       }
     },
-    "suggestion_accept": {
-      "fields": {
-        "suggestion_id": {
-          "min": 1,
-          "required": true,
-          "selector": "number"
-        }
-      }
-    },
     "suggestion_dismiss": {
       "fields": {
         "suggestion_id": {
@@ -413,7 +388,6 @@
       "hours": "optional",
       "store": "optional"
     },
-    "create_automation": null,
     "database_purge": {
       "days": "optional"
     },
@@ -454,9 +428,6 @@
       "category": "optional",
       "entity_id": "optional",
       "minutes": "optional"
-    },
-    "suggestion_accept": {
-      "suggestion_id": "required"
     },
     "suggestion_dismiss": {
       "suggestion_id": "required"

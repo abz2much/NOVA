@@ -34,7 +34,6 @@
   "dispatch_names": [
     "acknowledge_alert",
     "activity_history",
-    "approve_suggestion",
     "ask_executive_assistant",
     "ask_homelab_infra_agent",
     "ask_house_manager_agent",
@@ -115,7 +114,6 @@
   },
   "subagent_denied_tools": [
     "acknowledge_alert",
-    "approve_suggestion",
     "ask_executive_assistant",
     "ask_homelab_infra_agent",
     "ask_house_manager_agent",
@@ -192,23 +190,6 @@
       },
       "required": [
         "kind"
-      ]
-    },
-    "approve_suggestion": {
-      "parameters": {
-        "properties": {
-          "suggestion_id": {
-            "description": "The suggestion's id.",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "suggestion_id"
-        ],
-        "type": "object"
-      },
-      "required": [
-        "suggestion_id"
       ]
     },
     "ask_executive_assistant": {

@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Nova instellen",
-        "description": "Voer een sleutel in voor elke AI-aanbieder die je wilt gebruiken, je Ollama-adres, of beide. Elk veld is optioneel, maar er is er minstens één nodig. Nova controleert ze stuk voor stuk.\n\nOpgeslagen sleutels gevonden: {saved}. Laat een veld leeg om de opgeslagen sleutel te houden.",
+        "description": "Voer een sleutel in voor elke AI-aanbieder die je wilt gebruiken, je Ollama-adres, of beide. Elk veld is optioneel, maar er is er minstens één nodig. Nova controleert ze stuk voor stuk.",
         "data": {
           "groq_api_key": "Groq-API-sleutel",
           "anthropic_api_key": "Anthropic-API-sleutel",
@@ -17,7 +17,7 @@
       },
       "roles": {
         "title": "Kies een aanbieder voor elke rol",
-        "description": "Kies welke aanbieder elke taak doet. Alleen aanbieders die de controle hebben doorstaan staan in de lijst.\n\nOpgeslagen sleutels die niet werkten en zijn weggelaten: {failed}.",
+        "description": "Kies welke aanbieder elke taak doet. Alleen aanbieders die de controle hebben doorstaan staan in de lijst.",
         "data": {
           "conversation": "Gesprek",
           "classifier": "Classificator",
@@ -50,7 +50,6 @@
     },
     "error": {
       "need_llm": "Voer minstens één sleutel of een Ollama-adres in.",
-      "no_working_provider": "Nog geen werkende aanbieder: voer een sleutel of een Ollama-adres in.",
       "invalid_auth": "De aanbieder weigerde deze sleutel.",
       "cannot_connect": "De controle kon niet worden voltooid. Probeer het zo opnieuw en controleer het adres als het Ollama is.",
       "unknown": "De controle is mislukt. Probeer het opnieuw.",
@@ -60,7 +59,6 @@
       "model_access_denied": "Je sleutel kan dit model niet gebruiken.",
       "test_incomplete": "De test kon niet worden voltooid. Probeer het opnieuw.",
       "test_failed": "De test is mislukt. De reden van de aanbieder staat in het logboek van Home Assistant.",
-      "secrets_write_failed": "Nova kon de sleutels niet opslaan in secrets.yaml. Controleer of het bestand beschrijfbaar is en probeer het opnieuw.",
       "config_write_failed": "Nova kon je keuzes niet opslaan in het configuratiebestand. Controleer of de map nova beschrijfbaar is en probeer het opnieuw."
     },
     "abort": {
@@ -167,7 +165,7 @@
       },
       "credentials": {
         "title": "Nova — Inloggegevens",
-        "description": "Eén eigen API-sleutel per provider — Groq, OpenAI, Anthropic, Gemini, een aangepast OpenAI-compatibel endpoint en een optionele Bearer-sleutel voor een beveiligd Ollama-endpoint. Alleen opgeslagen in de secrets.yaml van Home Assistant, nooit in de paneelconfiguratie, en hier nooit opnieuw getoond. Status: {status}. Een leeg veld laten wijzigt de opgeslagen sleutel van die provider niet. Huidige provider van de hoofdagent: {active}.",
+        "description": "Eén eigen API-sleutel per provider — Groq, OpenAI, Anthropic, Gemini, een aangepast OpenAI-compatibel endpoint en een optionele Bearer-sleutel voor een beveiligd Ollama-endpoint. Opgeslagen in de eigen instellingen van Nova in Home Assistant, en hier nooit opnieuw getoond. Status: {status}. Een leeg veld laten wijzigt de opgeslagen sleutel van die provider niet. Huidige provider van de hoofdagent: {active}.",
         "data": {
           "groq_credential": "Groq API-sleutel",
           "clear_groq": "Opgeslagen Groq-sleutel wissen",
@@ -198,6 +196,10 @@
     "credential_migration_ambiguous": {
       "title": "Nova: een opgeslagen inloggegeven moet aan een provider worden toegewezen",
       "description": "Nova heeft een gedeeld inloggegeven gevonden van vóór aparte providersleutels, maar kon niet vaststellen bij welke provider het hoort. Er is niets gewijzigd of verwijderd. Open Instellingen → Apparaten en diensten → Nova → Configureren → Inloggegevens en voer het in bij de juiste provider."
+    },
+    "secrets_yaml_leftovers": {
+      "title": "Nova: oude sleutels kunnen uit secrets.yaml worden verwijderd",
+      "description": "Nova bewaart zijn sleutels nu in de eigen instellingen in Home Assistant en gebruikt deze regels in secrets.yaml niet meer: {names}.\n\nJe kunt ze verwijderen, net als het bestand secrets.yaml.nova.bak als dat er is. Nova bewerkt secrets.yaml niet. Deze melding verdwijnt de volgende keer dat Nova start nadat de regels weg zijn."
     },
     "voice_setup_step_addons": {
       "title": "Nova stelt spraak in",

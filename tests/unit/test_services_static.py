@@ -1,6 +1,6 @@
 """Phase 4 process-lifetime service registration — the static half.
 
-services.py registers Nova's 30 services once, from async_setup at
+services.py registers Nova's 28 services once, from async_setup at
 integration scope. Registration survives reload, unload and setup failure,
 so every handler must resolve the loaded entry and its NovaRuntime per call.
 The PHACC half (tests/integration/test_services_lifecycle.py) drives the
@@ -8,8 +8,7 @@ real lifecycle; this file proves from source that:
 
 * every registration lives in services.py, and nothing removes a service,
 * __init__.py defines async_setup, which calls async_setup_services,
-* the 30 names and schemas are the pinned contract, and lockdown, remember,
-  forget and create_automation stay schema-less,
+* the 28 names and schemas are the pinned contract,
 * registration captures no entry, client, sentinel or runtime config, and
   every ordinary handler calls the loaded-entry resolver first,
 * no Nova state or registration flag goes into hass.data,
@@ -35,8 +34,6 @@ INIT = COMP / "__init__.py"
 
 SERVICE_ERROR_KEYS = {"no_entry", "not_loaded", "reloading", "setup_failed",
                       "multiple_entries"}
-# 8.49.35: lockdown, remember and forget now validate their fields.
-SCHEMA_LESS_WITH_FIELDS = {"create_automation"}
 RESOLVER = "async_resolve_loaded"
 
 _SERVICES_TREE = ast.parse(SERVICES.read_text(encoding="utf-8"))
@@ -106,7 +103,7 @@ def test_all_service_registrations_are_in_services_py():
 
 def test_every_service_is_registered_exactly_once():
     names = [name for name, _ in ce.service_registrations()]
-    assert len(names) == 30 and len(set(names)) == 30
+    assert len(names) == 28 and len(set(names)) == 28
 
 
 # ── 2. async_setup ──────────────────────────────────────────────────────────
@@ -166,7 +163,6 @@ PINNED_SCHEMAS = {
     'briefing': "vol.Schema({vol.Optional('announce', default=True): cv.boolean, vol.Optional('include_weather', default=True): cv.boolean, vol.Optional('include_calendar', default=True): cv.boolean, vol.Optional('include_presence', default=True): cv.boolean, vol.Optional('include_events', default=True): cv.boolean, vol.Optional('include_energy', default=True): cv.boolean, vol.Optional('hours', default=12): vol.All(int, vol.Range(min=1, max=48))})",
     'check_packages': "vol.Schema({vol.Optional('entity_id'): cv.entity_id})",
     'conversation_summary': "vol.Schema({vol.Optional('hours', default=24): vol.All(int, vol.Range(min=1, max=168)), vol.Optional('device_id'): cv.string, vol.Optional('announce', default=True): cv.boolean, vol.Optional('store', default=True): cv.boolean})",
-    'create_automation': None,
     'database_purge': "vol.Schema({vol.Optional('days', default=30): vol.All(int, vol.Range(min=1, max=365))})",
     'database_stats': None,
     'diagnose_doorbell': None,
@@ -182,7 +178,6 @@ PINNED_SCHEMAS = {
     'sentinel_stop': None,
     'shush': "vol.Schema({vol.Optional('entity_id'): cv.string, vol.Optional('category'): cv.string, vol.Optional('all'): cv.boolean, vol.Optional('minutes'): vol.All(vol.Coerce(int), vol.Range(min=1, max=1440))})",
     'security_trust_device': "vol.Schema({vol.Required('key'): vol.All(cv.string, vol.Length(min=1, max=64))})",
-    'suggestion_accept': "vol.Schema({vol.Required('suggestion_id'): vol.Coerce(int)})",
     'suggestion_dismiss': "vol.Schema({vol.Required('suggestion_id'): vol.Coerce(int)})",
     'test_notify': None,
     'test_routing': None,
@@ -202,16 +197,6 @@ def test_names_and_schemas_match_the_pinned_contract():
     fixture = ce.load_fixture("services")
     assert set(ce.registered_services()) == set(fixture["documented"])
     assert ce.canonical(ce.service_schema_keys()) == ce.canonical(fixture["registered_schemas"])
-
-
-def test_create_automation_stays_schema_less():
-    regs = dict(ce.service_registrations())
-    documented = ce.services_contract()
-    for name in SCHEMA_LESS_WITH_FIELDS:
-        assert regs[name] is None, name
-        assert documented[name]["fields"], name     # services.yaml documents fields
-    pinned = ce.load_fixture("services")["registered_schemas"]
-    assert {n for n in SCHEMA_LESS_WITH_FIELDS if pinned[n] is None} == SCHEMA_LESS_WITH_FIELDS
 
 
 def _own_nodes(fn) -> list[ast.AST]:
@@ -348,13 +333,6 @@ def test_lockdown_resolves_lifecycle_before_cognitive_core():
                     if ast.unparse(s) == f"entry, runtime = {RESOLVER}(hass)")
     assert resolver < first_core
     assert "cognitive_core.request_lockdown(" in ast.unparse(_handlers()["lockdown"])
-
-
-def test_create_automation_keeps_its_safety_entry_point():
-    src = ast.unparse(_handlers()["create_automation"])
-    assert "from .automation_creator import create_automation" in src
-    assert "source='ha_service'" in src
-    assert "requested_by_user_id=" in src
 
 
 def test_diagnose_doorbell_readiness_needs_a_loaded_entry():

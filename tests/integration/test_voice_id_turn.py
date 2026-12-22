@@ -114,8 +114,10 @@ async def _voice_turn(hass, conv_entity, text, device_id):
 async def _set_app(hass, uri, token=TOKEN):
     from custom_components.nova import voice_id_store
     entry = hass.config_entries.async_entries(DOMAIN)[0]
-    entry.runtime_data.runtime_config["voice_id_uri"] = uri
+    # Saved the way the panel saves it: a changed token reloads Nova.
+    await voice_id_store.async_set_uri(hass, entry, uri)
     await voice_id_store.async_set_token(hass, token)
+    await hass.async_block_till_done()
 
 
 def _log(monkeypatch):

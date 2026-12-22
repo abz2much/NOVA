@@ -585,10 +585,10 @@ class SafetyManager:
 
     # ── intrusion: starting an investigation ────────────────────────────────
 
-    def _begin_investigation(self, *, now: float, trigger: str, presence: str,
-                             breach: Optional[str], breach_name: Optional[str],
-                             armed: bool, eid: str, where: str, honorific: str,
-                             reason: str) -> Optional[dict]:
+    async def _begin_investigation(self, *, now: float, trigger: str, presence: str,
+                                   breach: Optional[str], breach_name: Optional[str],
+                                   armed: bool, eid: str, where: str, honorific: str,
+                                   reason: str) -> Optional[dict]:
         """Open an investigation (for the away, confined and sleeping cases
         alike), record the decision and the event, and return the first
         "investigating" alert, or None when this place and time has been
@@ -618,8 +618,8 @@ class SafetyManager:
             "hops": hops, "max_depth": depth, "trigger": trigger,
         }
         message = self._first_alert_text(trigger, breach_name, armed, honorific, where)
-        record_id = self._record_first_decision(trigger, eid, message, where, breach_name,
-                                                armed, presence, reason)
+        record_id = await self._record_first_decision(trigger, eid, message, where,
+                                                      breach_name, armed, presence, reason)
         # A place and time repeatedly called a false alarm stays quiet on this
         # first, weak alert. Learning can only silence the weak alert: a real
         # route inward still confirms and raises the alarm.
@@ -660,8 +660,8 @@ class SafetyManager:
         return i18n.message(key, lang, honorific=_persona().capitalise(honorific),
                             where=where, ctx=context)
 
-    def _record_first_decision(self, trigger, eid, message, where, breach_name, armed,
-                               presence, reason):
+    async def _record_first_decision(self, trigger, eid, message, where, breach_name,
+                                     armed, presence, reason):
         """Write the decision record for a new investigation, in the shared
         safety format, and return its id (None on failure). Written here
         rather than at delivery, so a damped alert is recorded too and a call
@@ -671,8 +671,8 @@ class SafetyManager:
             situation = alert_path.situation(self.hass, self.config,
                                              sleeping=trigger == "sleeping",
                                              house=self._household())
-            record_id = alert_path.record_decision(
-                "intrusion", source="intrusion", entity_id=eid, message=message,
+            record_id = await alert_path.async_record_decision(
+                self.hass, "intrusion", source="intrusion", entity_id=eid, message=message,
                 sit=situation,
                 facts={"location": where, "breach": breach_name, "alarm_armed": armed,
                        "presence": presence, "trigger": trigger},
@@ -790,7 +790,7 @@ class SafetyManager:
         if await self._face_stand_down(trigger, where):
             return None
         self._last_intrusion_alert = now
-        return self._begin_investigation(
+        return await self._begin_investigation(
             now=now, trigger=trigger, presence=presence, breach=entry,
             breach_name=breach_name, armed=armed, eid=eid, where=where,
             honorific=honorific, reason=reason)

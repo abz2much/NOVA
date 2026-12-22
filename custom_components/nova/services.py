@@ -686,25 +686,6 @@ def async_setup_services(hass: HomeAssistant) -> None:
             lambda: knowledge.forget(fact_id=fact_id, subject=subject, key=key))
         _LOGGER.info("nova.forget: removed %d fact(s)", removed)
 
-    async def _create_automation(call: ServiceCall) -> None:
-        """Create a Home Assistant automation from the call data. Admins only,
-        like the suggestion services: it can write lock and cover actions."""
-        entry, runtime = async_resolve_loaded(hass)
-        from . import nova_state
-        await nova_state.async_check_admin(hass, call)
-        from .automation_creator import create_automation
-        data = call.data
-        result = await create_automation(
-            hass, alias=data.get("alias", "Unnamed"),
-            description=data.get("description", ""),
-            trigger=data.get("trigger"), condition=data.get("condition"),
-            action=data.get("action"), mode=data.get("mode", "single"),
-            source="ha_service", requested_by_user_id=_caller_id(call))
-        if result.get("success"):
-            hass.bus.async_fire("nova_automation_created", result)
-        else:
-            _LOGGER.warning("Automation creation failed: %s", result.get("error"))
-
     # Lockdown: "on" or "off" as documented, plus the older words. Anything
     # else is refused by the schema instead of lifting the lockdown.
     _register(
@@ -732,33 +713,17 @@ def async_setup_services(hass: HomeAssistant) -> None:
             vol.Optional("subject"): cv.string,
         }),
     )
-    _register("create_automation", _create_automation)
 
     # ── Automation suggestions (admin only) ─────────────────────────────────
-
-    async def _suggestion(call: ServiceCall, action: str) -> None:
-        from . import nova_state
-        from .ws_automation import async_suggestion_action
-        await nova_state.async_check_admin(hass, call)
-        user_id = _caller_id(call)
-        user = await hass.auth.async_get_user(user_id) if user_id else None
-        await async_suggestion_action(
-            hass, int(call.data["suggestion_id"]), action,
-            requested_by_user_id=user_id,
-            requested_by_name=getattr(user, "name", None))
-
-    async def _suggestion_accept(call: ServiceCall) -> None:
-        """Accept a suggestion: installs its automation, as the panel does."""
-        entry, runtime = async_resolve_loaded(hass)
-        await _suggestion(call, "approve")
 
     async def _suggestion_dismiss(call: ServiceCall) -> None:
         """Dismiss a suggestion, as the panel does."""
         entry, runtime = async_resolve_loaded(hass)
-        await _suggestion(call, "dismiss")
+        from . import nova_state
+        from .ws_automation import async_suggestion_action
+        await nova_state.async_check_admin(hass, call)
+        await async_suggestion_action(hass, call.data["suggestion_id"], "dismiss")
 
-    _register("suggestion_accept", _suggestion_accept,
-              vol.Schema({vol.Required("suggestion_id"): vol.Coerce(int)}))
     _register("suggestion_dismiss", _suggestion_dismiss,
               vol.Schema({vol.Required("suggestion_id"): vol.Coerce(int)}))
 

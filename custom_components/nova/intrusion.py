@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import Optional
 
 from . import paths
+from .offload import LatestSave, run_off_loop
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -101,19 +102,27 @@ def set_last_decision_id(record_id) -> None:
         pass
 
 
-def _judge_false_alarm() -> None:
-    """Mark the intrusion's Decision Record wrong: the exact record when one is
-    known and still open, else the newest intrusion of the last two hours."""
+def _judge_false_alarm(exact: Optional[int]) -> None:
+    """Mark the intrusion's Decision Record wrong: the ``exact`` record when
+    one is known and still open, else the newest intrusion of the last two
+    hours. Blocking; never raises."""
     global _last_decision_id
+    try:
+        _write_false_alarm(exact)
+    except Exception:
+        return
+    # Forgotten only once the verdict is in, and never a newer intrusion.
+    if _last_decision_id == exact:
+        _last_decision_id = None
+
+
+def _write_false_alarm(exact: Optional[int]) -> None:
     from . import decision_record
-    exact = _last_decision_id
     judged = exact is not None and decision_record.set_outcome(exact, "wrong",
                                                                "dismiss_intrusion")
     if not judged:
         decision_record.set_outcome_recent("intrusion", "wrong", "dismiss_intrusion",
                                            max_age=_CALL_OFF_REACH)
-    # Forgotten only once the verdict is in.
-    _last_decision_id = None
 
 
 def dismiss_intrusion(reason: str = "") -> dict:
@@ -138,10 +147,7 @@ def dismiss_intrusion(reason: str = "") -> dict:
         _mark_handled(time.time())
     except Exception:
         pass
-    try:
-        _judge_false_alarm()
-    except Exception:
-        pass
+    run_off_loop(_judge_false_alarm, _last_decision_id)
     return {"ok": True, "suppressed_seconds": int(_CALLOFF_COOLDOWN), "recorded": entry}
 
 
@@ -308,8 +314,8 @@ async def get_notification_image_url(hass, snapshot_path: str) -> Optional[str]:
         try:
             from homeassistant.helpers.event import async_call_later
 
-            def _expire(_now):
-                return hass.async_add_executor_job(_delete_notify_copy, copy)
+            async def _expire(_now):
+                await hass.async_add_executor_job(_delete_notify_copy, copy)
             async_call_later(hass, minutes * 60, _expire)
         except Exception as exc:
             _LOGGER.debug("intrusion: no cleanup timer for the notification image, "
@@ -320,6 +326,39 @@ async def get_notification_image_url(hass, snapshot_path: str) -> Optional[str]:
     except Exception as exc:
         _LOGGER.debug("intrusion: notification image url failed: %s", exc)
         return None
+
+
+def _clear_old_copies(folder: str, max_age: float) -> bool:
+    """Delete notification copies older than ``max_age`` seconds. True when
+    newer ones are left. Runs in the executor."""
+    left = False
+    oldest = time.time() - max_age
+    for path in Path(folder).glob("*.jpg"):
+        try:
+            if path.stat().st_mtime > oldest:
+                left = True
+            else:
+                path.unlink()
+        except OSError as exc:
+            _LOGGER.debug("intrusion: clearing a notification image failed: %s", exc)
+    return left
+
+
+async def async_clear_notify_copies(hass) -> None:
+    """At start-up, delete the notification copies whose timer was lost in a
+    restart. One that may still be on a phone goes once its time is up."""
+    source = _media_source(hass)
+    if not source:
+        return
+    folder = os.path.join(hass.config.media_dirs[source], "nova_intrusion")
+    max_age = _notify_ttl_minutes(hass) * 60
+
+    async def _clear(_now=None) -> bool:
+        return await hass.async_add_executor_job(_clear_old_copies, folder, max_age)
+
+    if await _clear():
+        from homeassistant.helpers.event import async_call_later
+        async_call_later(hass, max_age, _clear)
 
 
 def _prune_old() -> None:
@@ -447,14 +486,21 @@ def _load_log() -> list:
     return _log
 
 
-def _save_log() -> None:
+def _write_log(target: Path, events: list) -> None:
     try:
-        target = _log_path()
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(json.dumps(_log[-_MAX_LOG:], indent=2, default=str),
-                          encoding="utf-8")
+        target.write_text(json.dumps(events, indent=2, default=str), encoding="utf-8")
     except Exception as exc:
         _LOGGER.debug("intrusion log: save failed: %s", exc)
+
+
+_log_file = LatestSave(_write_log)
+
+
+def _save_log() -> None:
+    """Save a copy of the log, in the background when called on the loop."""
+    _log_file.save(_log_path(), [dict(ev) if isinstance(ev, dict) else ev
+                                 for ev in _log[-_MAX_LOG:]])
 
 
 def _pattern_key(area: Optional[str], camera: Optional[str],
@@ -536,12 +582,12 @@ def _label_source(ev: dict) -> str:
     return ev.get("label_source") or LABEL_SOURCE_PANEL
 
 
-def _judge_labelled(event: dict, label: str) -> None:
-    """A panel label also judges the event's Decision Record entry."""
+def _judge_labelled(decision_id, label: str) -> None:
+    """A panel label also judges the event's Decision Record entry. Blocking."""
     try:
         from . import decision_record as dr
         verdict = dr.OUTCOME_WRONG if label == "false" else dr.OUTCOME_GOOD
-        dr.set_outcome(int(event["decision_id"]), verdict, dr.SOURCE_PANEL_LABEL)
+        dr.set_outcome(int(decision_id), verdict, dr.SOURCE_PANEL_LABEL)
     except Exception:
         pass
 
@@ -559,7 +605,7 @@ def label_event(event_id: str, label: Optional[str], source: str = LABEL_SOURCE_
     event.update(label=label, label_source=source if label else None, labeled_ts=time.time())
     _save_log()
     if label and source == LABEL_SOURCE_PANEL and event.get("decision_id") is not None:
-        _judge_labelled(event, label)
+        run_off_loop(_judge_labelled, event["decision_id"], label)
     return {"ok": True, "id": event_id, "label": label}
 
 

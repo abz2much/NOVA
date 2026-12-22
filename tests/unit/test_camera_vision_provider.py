@@ -89,28 +89,25 @@ def test_client_spec_ignores_stale_legacy_endpoint_after_migration(cam):
 
 
 @pytest.mark.asyncio
-async def test_camera_config_carries_secrets_and_migration_flag(cam, monkeypatch, fake_hass):
+async def test_camera_config_carries_keys_and_migration_flag(cam, monkeypatch, fake_hass):
     """Phase 6 defects 2 and 3: the camera roles resolve from the full
-    effective configuration, including the secrets.yaml credential overlay
+    effective configuration, including the provider keys kept in the entry
     and the endpoint migration flag, not from single-key reads."""
     import importlib
     pkg = cam.__name__.rsplit(".", 1)[0]
     nova_config = importlib.import_module(pkg + ".nova_config")
-    ha_secrets = importlib.import_module(pkg + ".ha_secrets")
     monkeypatch.setattr(nova_config, "get_all", lambda: {
         "self_hosted_endpoints_migrated": True, "ollama_base_url": ""})
-    monkeypatch.setattr(ha_secrets, "overlay_credentials",
-                        lambda merged: {**merged, "openai_api_key": "sk-from-secrets"})
 
     class _E:
         entry_id = "e1"
-        data = {"llm_base_url": "http://stale.lan:11434"}
+        data = {"llm_base_url": "http://stale.lan:11434", "openai_api_key": "sk-from-entry"}
         options = {}
 
     fake_hass.config_entries = types.SimpleNamespace(async_entries=lambda domain=None: [_E()])
     config = await cam._camera_config(fake_hass)
 
-    assert cam._client_spec(config, "openai", "gpt-4o").api_key == "sk-from-secrets"
+    assert cam._client_spec(config, "openai", "gpt-4o").api_key == "sk-from-entry"
     assert cam._client_spec(config, "ollama", "llava").base_url is None
 
 

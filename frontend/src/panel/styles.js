@@ -415,6 +415,7 @@ ${this._phoneBarCss(".wrap.narrow ")}
       .new-cam-caret{display:inline-block;width:1em}
       .stub-tag{font-family:var(--font-body);font-size:var(--t-cap);color:var(--ink-faint);
         background:var(--surface-2);border:1px solid var(--line-soft);border-radius:var(--r-card);padding:2px 8px;margin-left:8px;vertical-align:middle}
+      .new-sug-status:empty{margin:0;padding:0}
       .stub-body{font-size:var(--t-sm);color:var(--ink-dim);line-height:1.5}
       .stub-where{display:block;margin-top:6px;font-family:var(--font-body);font-size:var(--t-cap);color:var(--ink-faint)}
       .cfg-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}

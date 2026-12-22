@@ -84,7 +84,7 @@ def test_every_handler_is_registered_once(ws, monkeypatch):
                         lambda hass, handler: seen.append(handler))
     ws.async_register(FakeHass())
     names = _registered_names()
-    assert len(seen) == len(names) == 91 and len(set(names)) == 91
+    assert len(seen) == len(names) == 92 and len(set(names)) == 92
     assert seen == [getattr(ws, n) for n in names]
     for local in ("ws_get_panel_data", "ws_get_activity_log", "ws_update_config",
                   "ws_reload_appliances", "ws_get_debug_log", "ws_get_area_sparklines",
@@ -104,7 +104,7 @@ def test_one_command_failing_to_register_does_not_stop_the_rest(ws, monkeypatch,
     monkeypatch.setattr(ws.websocket_api, "async_register_command", _register)
     with caplog.at_level(logging.WARNING, logger=ws.__name__):
         ws.async_register(FakeHass())
-    assert len(seen) == 90
+    assert len(seen) == 91
     assert any(r.levelno == logging.WARNING and "ws_documents" in r.getMessage()
                for r in caplog.records)
 
@@ -394,8 +394,9 @@ async def test_panel_status_tiles_follow_the_settings(ws, load, monkeypatch):
     monkeypatch.setattr(sd, "is_sleeping", lambda hass, **kw: (True, "quiet hours"))
     monkeypatch.setattr(ws, "sleep_detection", sd)
     monkeypatch.setattr(load("nova_config"), "runtime_get", lambda h, e, k, d: {
-        "gemini_api_key": "k", "broadcast_group": "media_player.all"}.get(k, d))
+        "broadcast_group": "media_player.all"}.get(k, d))
     entry = _entry(load, runtime_config={"notify_service": "notify.phone"})
+    entry.data = {"gemini_api_key": "k"}
     res = (await _call(ws.ws_get_panel_data, _hass(entry))).results[0][1]
     st = res["status"]
     assert st["sleep"] == {"state": "ASLEEP", "level": "warn"}
@@ -537,21 +538,23 @@ async def test_exempt_locks_are_applied_live(ws, load, store, monkeypatch):
     assert applied == [("lockdown_exempt_locks", '["lock.shed"]')]
 
 
-async def test_a_write_logs_the_key_and_a_short_value(ws, load, store, caplog):
+async def test_a_write_logs_the_key_and_never_the_value(ws, load, store, caplog):
     with caplog.at_level(logging.INFO, logger=ws.__name__):
         value = '{"1f": "' + "x" * 200 + '"}'
         conn = await _update(ws, _hass(_entry(load)), "floor_plan_bg", value)
     assert conn.errors == []
     line = next(r.getMessage() for r in caplog.records if "Nova panel: set" in r.getMessage())
-    assert line == "Nova panel: set floor_plan_bg = " + value[:80]
+    assert line == "Nova panel: set floor_plan_bg"
+    assert "xxx" not in caplog.text
 
 
 async def test_an_unsaved_write_is_a_warning(ws, load, store, caplog):
     store.ok = False
     with caplog.at_level(logging.WARNING, logger=ws.__name__):
-        await _update(ws, _hass(_entry(load)), "banter_level", 1)
+        await _update(ws, _hass(_entry(load)), "floor_plan_bg", '{"1f": "xxx"}')
     assert any(r.levelno == logging.WARNING and "FAILED to persist" in r.getMessage()
                for r in caplog.records)
+    assert "xxx" not in caplog.text
 
 
 async def test_a_sleep_override_that_will_not_apply_still_saves(ws, load, store, monkeypatch,

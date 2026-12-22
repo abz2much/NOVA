@@ -160,8 +160,7 @@ def remember(key: str, value: str, *, subject: str = DEFAULT_SUBJECT,
                     (value, kind, source, confidence, salience, kept, now, expires_at,
                      fact_id))
             fact = _fact_by_id(conn, fact_id)
-        _LOGGER.info("knowledge: stored %s %s/%s = %r (%s)",
-                     kind, subject, key, value, fact["status"])
+        _LOGGER.info("knowledge: stored a %s fact (%s)", kind, fact["status"])
         return fact
 
     return _with_db("remember", None, work)

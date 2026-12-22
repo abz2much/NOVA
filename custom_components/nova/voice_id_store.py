@@ -1,15 +1,14 @@
 """Where Nova keeps the Nova Voice ID app's address and token (8.36.0).
 
 The address is the panel setting ``voice_id_uri`` (config.json). The token is a
-credential, so it lives in Home Assistant's secrets.yaml as
-``nova_voice_id_token``, like the AI keys, and is never written to config.json,
-a log, the Nova Log or a diagnostics export.
+credential, so it lives in the config entry like the AI keys (credentials.py),
+and is never written to config.json, a log, the Nova Log or a diagnostics export.
 
 Supervisor discovery sends both. It may fill a field that is empty or still
 holds what the last discovery sent; a value the user typed always wins. To
 tell the two apart Nova keeps the last discovered address
-(``voice_id_uri_discovered``) and a SHA-256 of the last discovered token
-(``voice_id_token_discovered_sha256``), never the token itself.
+(``voice_id_uri_discovered``) in config.json, and a SHA-256 of the last
+discovered token (``voice_id_token_discovered_sha256``) in the entry.
 """
 from __future__ import annotations
 
@@ -19,10 +18,8 @@ from typing import Any
 
 _LOGGER = logging.getLogger(__name__)
 
-TOKEN_SECRET = "nova_voice_id_token"
 URI_KEY = "voice_id_uri"
 URI_DISCOVERED_KEY = "voice_id_uri_discovered"
-TOKEN_DISCOVERED_KEY = "voice_id_token_discovered_sha256"
 MAX_TOKEN_LEN = 256
 
 
@@ -31,7 +28,7 @@ def _sha(value: str) -> str:
 
 
 def valid_token(value: Any) -> bool:
-    """Printable, no spaces or line breaks (it is written to secrets.yaml)."""
+    """Printable, no spaces or line breaks."""
     return (isinstance(value, str) and 0 < len(value) <= MAX_TOKEN_LEN
             and value.isprintable() and not any(c.isspace() for c in value))
 
@@ -45,19 +42,29 @@ def get_uri(hass, entry) -> str:
 
 
 async def async_get_token(hass) -> str:
-    from . import ha_secrets
-    value = await ha_secrets.async_get_secret(hass, TOKEN_SECRET, "")
-    return str(value or "")
+    from . import credentials
+    return credentials.get_voice_token(hass)
 
 
 async def async_set_token(hass, token: str) -> bool:
-    """Save (or, with "", delete) the token. Returns whether it was saved."""
-    from . import ha_secrets
-    if token == "":
-        return await hass.async_add_executor_job(ha_secrets.delete_secret_sync, TOKEN_SECRET)
-    if not valid_token(token):
+    """Save (or, with "", clear) the token. Returns whether it was saved."""
+    from . import credentials
+    if token and not valid_token(token):
         return False
-    return await hass.async_add_executor_job(ha_secrets.set_secret_sync, TOKEN_SECRET, token)
+    return credentials.set_voice_token(hass, token)
+
+
+async def _old_token_waits(hass, entry) -> bool:
+    """Whether secrets.yaml may still hold a token that the next start brings
+    into the entry. Discovery must not take its place."""
+    from . import credentials, ha_secrets
+    if credentials.VOICE_TOKEN in entry.data:
+        return False
+    try:
+        secrets = await hass.async_add_executor_job(ha_secrets.read_strict)
+    except Exception:  # noqa: BLE001 - unreadable, so unknown
+        return True
+    return bool(secrets.get(f"nova_{credentials.VOICE_TOKEN}"))
 
 
 async def async_set_uri(hass, entry, uri: str) -> bool:
@@ -87,12 +94,13 @@ async def async_apply_discovery(hass, entry, uri: str, token: str | None) -> dic
     if uri:
         await hass.async_add_executor_job(nova_config.set, URI_DISCOVERED_KEY, uri)
 
-    if token and valid_token(token):
-        current = await async_get_token(hass)
-        last_sha = str(nova_config.get(TOKEN_DISCOVERED_KEY, "") or "")
+    if token and valid_token(token) and not await _old_token_waits(hass, entry):
+        from . import credentials
+        current = credentials.get_voice_token(hass)
+        # 9.x kept the hash in config.json.
+        last_sha = str(entry.data.get(credentials.VOICE_TOKEN_SHA)
+                       or nova_config.get(credentials.VOICE_TOKEN_SHA, "") or "")
         if not current or _sha(current) == last_sha or current == token:
-            if current != token:
-                await async_set_token(hass, token)
-            out["token"] = True
-        await hass.async_add_executor_job(nova_config.set, TOKEN_DISCOVERED_KEY, _sha(token))
+            out["token"] = credentials.set_voice_token(
+                hass, token, discovered_sha=_sha(token))
     return out

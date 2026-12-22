@@ -8,34 +8,10 @@ shapes can be tested without Home Assistant.
 """
 from __future__ import annotations
 
-import json
 from typing import Iterable, Mapping, Optional
 
 from .models import loads_json
 from .suggestions import explain_suggestion
-
-
-def _display_yaml(stored: str, names: Optional[Mapping]) -> str:
-    """The stored automation payload with its alias and note named for a
-    person. Triggers, conditions and actions keep their entity_ids, and a
-    payload that isn't a JSON object is shown exactly as stored."""
-    if not names or not stored:
-        return stored
-    from ..cognitive.naming import humanize_text
-    try:
-        data = json.loads(stored)
-    except Exception:
-        return stored
-    if not isinstance(data, dict):
-        return stored
-    changed = False
-    for key in ("alias", "note"):
-        if isinstance(data.get(key), str):
-            new = humanize_text(data[key], names)
-            if new != data[key]:
-                data[key] = new
-                changed = True
-    return json.dumps(data, indent=2) if changed else stored
 
 
 def panel_suggestion_items(rows: Iterable[dict],
@@ -59,7 +35,6 @@ def panel_suggestion_items(rows: Iterable[dict],
             "id": s.get("id"),
             "created": s.get("created", ""),
             "description": humanize_text(s.get("description", ""), shown),
-            "yaml": _display_yaml(s.get("automation_yaml", ""), shown),
             "confidence": round(float(s.get("confidence", 0) or 0), 2),
             "count": count,
             "pattern_type": ptype,

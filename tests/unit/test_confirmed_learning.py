@@ -10,6 +10,8 @@
 
 All state is fake; the decision log and the intrusion log are temporary.
 """
+import asyncio
+
 import pytest
 
 from cognitive_safety_kit import _isolated_core, cc, clock  # noqa: F401
@@ -119,6 +121,7 @@ async def test_a_call_off_labels_the_first_alert_false(cc, intr, dr, fake_hass, 
     assert ev["decision_id"] is not None
     intr.dismiss_intrusion("it was me")
     assert ev["label"] == "false" and ev["label_source"] == "dismiss_intrusion"
+    await asyncio.get_running_loop().shutdown_default_executor()    # the verdict has landed
     rec = dr.get(ev["decision_id"])
     assert rec["outcome"] == "wrong" and rec["outcome_source"] == "dismiss_intrusion"
 

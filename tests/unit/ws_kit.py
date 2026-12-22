@@ -3,6 +3,7 @@ a websocket_api stand in whose decorators pass through, a fake config entry
 and hass, and config.json as a dict."""
 from __future__ import annotations
 
+import asyncio
 import sys
 import types
 
@@ -63,7 +64,8 @@ def _entry(load, runtime_config=None, with_runtime=True):
             automation_contexts=None,
             runtime_config=dict(runtime_config or {}))
     return types.SimpleNamespace(entry_id="e1", options={}, data={},
-                                 runtime_data=runtime, state=None)
+                                 runtime_data=runtime, state=None,
+                                 setup_lock=asyncio.Lock())
 
 
 def _hass(entry):

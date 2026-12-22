@@ -37,19 +37,16 @@ def test_the_english_source_is_translations_en_json():
 
 def test_screens_have_their_placeholders():
     cfg = json.loads(EN.read_text())["config"]["step"]
-    assert "{saved}" in cfg["user"]["description"]
     assert cfg["user"]["data_description"]["ollama_base_url"] == "For example {example}"
-    assert "{failed}" in cfg["roles"]["description"]
     for role in ("conversation", "classifier", "reasoning", "camera_reasoning", "vision"):
         assert f"{{{role}_provider}}" in cfg["models"]["data"][f"{role}_model"]
 
 
 def test_every_error_key_has_text():
     errors = json.loads(EN.read_text())["config"]["error"]
-    for key in ("need_llm", "no_working_provider", "invalid_auth", "cannot_connect", "unknown",
+    for key in ("need_llm", "invalid_auth", "cannot_connect", "unknown",
                 "model_required", "model_no_pictures", "model_not_found", "model_access_denied",
-                "test_incomplete", "test_failed", "secrets_write_failed",
-                "config_write_failed"):
+                "test_incomplete", "test_failed", "config_write_failed"):
         assert errors.get(key), key
 
 

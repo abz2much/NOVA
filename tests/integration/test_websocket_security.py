@@ -276,7 +276,7 @@ async def test_list_models_paginates_gemini_across_pages(hass, hass_ws_client, a
     from custom_components.nova import ha_secrets
 
     monkeypatch.setattr(ha_secrets, "SECRETS_PATH", tmp_path / "secrets.yaml")
-    await ha_secrets.async_set_provider_credential(hass, "gemini", "AIzaTestGeminiKey")
+    (tmp_path / "secrets.yaml").write_text("nova_gemini_api_key: AIzaTestGeminiKey\n")
 
     base = "https://generativelanguage.googleapis.com/v1beta/models"
     # More specific (has pageToken) registered first — aioclient_mock does a
@@ -307,7 +307,7 @@ async def test_list_models_second_call_is_served_from_cache(hass, hass_ws_client
     from custom_components.nova import ha_secrets
 
     monkeypatch.setattr(ha_secrets, "SECRETS_PATH", tmp_path / "secrets.yaml")
-    await ha_secrets.async_set_provider_credential(hass, "groq", "gsk_test_key")
+    (tmp_path / "secrets.yaml").write_text("nova_groq_api_key: gsk_test_key\n")
 
     aioclient_mock.get(
         "https://api.groq.com/openai/v1/models",
@@ -334,7 +334,7 @@ async def test_list_models_refresh_bypasses_cache_with_no_url_param(hass, hass_w
     from custom_components.nova import ha_secrets
 
     monkeypatch.setattr(ha_secrets, "SECRETS_PATH", tmp_path / "secrets.yaml")
-    await ha_secrets.async_set_provider_credential(hass, "groq", "gsk_test_key")
+    (tmp_path / "secrets.yaml").write_text("nova_groq_api_key: gsk_test_key\n")
 
     aioclient_mock.get(
         "https://api.groq.com/openai/v1/models",
@@ -358,7 +358,7 @@ async def test_list_models_auth_failure_is_not_cached_as_success(hass, hass_ws_c
     from custom_components.nova import ha_secrets
 
     monkeypatch.setattr(ha_secrets, "SECRETS_PATH", tmp_path / "secrets.yaml")
-    await ha_secrets.async_set_provider_credential(hass, "groq", "gsk_bad_key")
+    (tmp_path / "secrets.yaml").write_text("nova_groq_api_key: gsk_bad_key\n")
 
     aioclient_mock.get("https://api.groq.com/openai/v1/models", status=401)
 
@@ -563,12 +563,12 @@ async def test_update_config_rejects_every_credential_key(hass, hass_ws_client):
     (Phase 2, v7.107.0). Defense in depth: none of these are in
     PANEL_WRITABLE_KEYS today either, but this closes the path even if that
     allowlist is ever edited by mistake."""
-    from custom_components.nova import ha_secrets
+    from custom_components.nova import credentials
 
     await _setup_nova(hass)
     client = await hass_ws_client(hass)
 
-    for key in ha_secrets.CREDENTIAL_KEYS:
+    for key in credentials.CREDENTIAL_KEYS:
         await client.send_json_auto_id({
             "type": "nova/update_config", "key": key, "value": "should-never-be-stored",
         })

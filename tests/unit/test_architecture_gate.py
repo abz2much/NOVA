@@ -92,9 +92,9 @@ def test_leaf_package_importing_core_fails(tmp_path):
 def test_facade_growth_fails(tmp_path):
     audit, files = _tree(tmp_path, _facades_present({
         "__init__.py": "",
-        "automation_creator.py": "def new_logic():\n    return 1\n",
+        "automation_trials.py": "def new_logic():\n    return 1\n",
         "pattern_analyzer.py": "x = 1\n" * 200,
     }))
     problems = audit.architecture_gate(tmp_path, files)
-    assert any("automation_creator.py gained definitions: ['new_logic']" in p for p in problems)
+    assert any("automation_trials.py gained definitions: ['new_logic']" in p for p in problems)
     assert any("pattern_analyzer.py grew to 200 lines" in p for p in problems)

@@ -1247,10 +1247,8 @@
     "fields": {
       "action": {
         "options": [
-          "approve",
           "dismiss",
-          "restore",
-          "stop_always"
+          "restore"
         ],
         "required": true
       },
@@ -1259,11 +1257,21 @@
       }
     },
     "literal_response_keys": [
-      "alias",
-      "installed",
-      "ok",
-      "reason"
+      "ok"
     ],
+    "registered": true
+  },
+  "nova/suggestion_yaml": {
+    "admin": true,
+    "error_codes": [
+      "suggestion_yaml_failed"
+    ],
+    "fields": {
+      "suggestion_id": {
+        "required": true
+      }
+    },
+    "literal_response_keys": [],
     "registered": true
   },
   "nova/test_provider_endpoint": {

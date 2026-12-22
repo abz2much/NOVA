@@ -11,12 +11,6 @@
     ],
     "tables": []
   },
-  "automation.installation": {
-    "paths": [
-      "automations.yaml"
-    ],
-    "tables": []
-  },
   "automation.predictor": {
     "paths": [
       "nova/habit_matrix.json"

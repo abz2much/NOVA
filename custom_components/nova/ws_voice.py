@@ -54,7 +54,7 @@ async def ws_list_actions(hass: HomeAssistant, connection: websocket_api.ActiveC
                           msg: dict) -> None:
     """Action Audit Log: what Nova really attempted or did on the user's
     behalf. That is device controls, bulk controls, running scenes, scripts
-    and automations, safety routines, installing suggested automations and
+    and automations, safety routines and
     notifications. The log is paged by request with a keyset, so a page
     holds whole requests and never half of one, newest first. Admin only,
     since it shows what Nova actually did in the house, at the same level as

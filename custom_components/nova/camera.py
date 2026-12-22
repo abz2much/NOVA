@@ -1101,8 +1101,7 @@ async def async_analyze_camera(hass: HomeAssistant, call: ServiceCall, groq_clie
                              tts_entity, speakers, context="camera")
         spoke = True
 
-    _LOGGER.info("Nova: %s notable=%s category=%s | %s",
-                 camera_name, notable, category, summary[:80])
+    _LOGGER.info("Nova: %s notable=%s category=%s", camera_name, notable, category)
     return {
         "success": True,
         "analysis": analysis,

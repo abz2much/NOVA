@@ -1,6 +1,6 @@
 """Panel commands for suggestions, automation trials, goals and routines.
 
-nova/suggestion_action, nova/list_automation_inventory,
+nova/suggestion_action, nova/suggestion_yaml, nova/list_automation_inventory,
 nova/list_automation_trials, nova/automation_trial_feedback, nova/goal_action
 and nova/get_person_routines. websocket.py imports each handler by name to
 register it, and the logger keeps websocket.py's name.
@@ -28,43 +28,15 @@ def _failure(handler: str, exc: Exception) -> str:
     return safe_error_message(exc)
 
 
-def _who(connection) -> dict:
-    user = connection.user
-    return {"requested_by_user_id": getattr(user, "id", None),
-            "requested_by_name": getattr(user, "name", None)}
-
-
 # ── suggestions ─────────────────────────────────────────────────────────────
 
-async def async_suggestion_action(hass: HomeAssistant, sid: int, action: str, *,
-                                  requested_by_user_id: Any = None,
-                                  requested_by_name: Any = None) -> dict:
-    """Approve (and install), dismiss or restore one suggestion; shared by
-    the panel command and the suggestion services. Returns the install
-    result for approve, else {"ok": bool}. Raises on failure."""
+async def async_suggestion_action(hass: HomeAssistant, sid: int, action: str) -> dict:
+    """Dismiss or restore one suggestion; shared by the panel command, the
+    phone's Reject button and the dismiss action. Raises on failure."""
     from . import nova_state
-    from .automation.installation import install_approved_suggestion
     from .automation.patterns import get_analyzer
     analyzer = get_analyzer()
-    if action == "approve":
-        # Approving installs the automation in Home Assistant.
-        done = await install_approved_suggestion(
-            hass, sid, requested_by_user_id=requested_by_user_id,
-            requested_by_name=requested_by_name)
-        if done.get("installed"):
-            nova_log("LEARN", f"Suggestion #{sid} approved & installed as "
-                              f"'{done.get('alias')}'")
-        elif done.get("ok"):
-            nova_log("LEARN", f"Suggestion #{sid} approved (advisory — "
-                              f"{done.get('reason')})")
-        nova_state.notify()
-        return done
-    if action == "stop_always":
-        # Later versions of this installed suggestion ask again (9.3.0).
-        from .automation.suggestions import SuggestionStore
-        ok = await hass.async_add_executor_job(SuggestionStore().set_always, sid, False)
-        nova_log("LEARN", f"Suggestion #{sid}: Always turned off (ok={ok})")
-    elif action == "restore":
+    if action == "restore":
         ok = await hass.async_add_executor_job(analyzer.restore_suggestion, sid)
         nova_log("LEARN", f"Suggestion #{sid} restored after AI review (ok={ok})")
     else:
@@ -78,27 +50,38 @@ async def async_suggestion_action(hass: HomeAssistant, sid: int, action: str, *,
 @websocket_api.websocket_command({
     vol.Required("type"): "nova/suggestion_action",
     vol.Required("suggestion_id"): int,
-    vol.Required("action"): vol.In(["approve", "dismiss", "restore", "stop_always"]),
+    vol.Required("action"): vol.In(["dismiss", "restore"]),
 })
 @websocket_api.async_response
 async def ws_suggestion_action(hass: HomeAssistant,
                                connection: websocket_api.ActiveConnection,
                                msg: dict) -> None:
-    """Approve (and install), dismiss, restore a suggestion the AI review
-    turned down, or turn Always off for an installed one."""
+    """Dismiss a suggestion, or restore one the AI review turned down."""
     try:
-        sid, action = int(msg["suggestion_id"]), msg["action"]
-        done = await async_suggestion_action(hass, sid, action, **_who(connection))
-        if action == "approve":
-            connection.send_result(msg["id"], {
-                "ok": bool(done.get("ok")), "installed": bool(done.get("installed")),
-                "reason": done.get("reason"), "alias": done.get("alias"),
-            })
-            return
-        connection.send_result(msg["id"], {"ok": bool(done.get("ok"))})
+        done = await async_suggestion_action(hass, msg["suggestion_id"], msg["action"])
+        connection.send_result(msg["id"], {"ok": done["ok"]})
     except Exception as exc:
         connection.send_error(msg["id"], "suggestion_action_failed",
                               _failure("ws_suggestion_action", exc))
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({
+    vol.Required("type"): "nova/suggestion_yaml",
+    vol.Required("suggestion_id"): int,
+})
+@websocket_api.async_response
+async def ws_suggestion_yaml(hass: HomeAssistant,
+                             connection: websocket_api.ActiveConnection,
+                             msg: dict) -> None:
+    """One suggestion as YAML to paste into the automation editor."""
+    try:
+        from .automation import handover
+        connection.send_result(
+            msg["id"], await handover.async_build(hass, msg["suggestion_id"]))
+    except Exception as exc:
+        connection.send_error(msg["id"], "suggestion_yaml_failed",
+                              _failure("ws_suggestion_yaml", exc))
 
 
 # ── automations already in Home Assistant ───────────────────────────────────
@@ -140,12 +123,16 @@ async def ws_list_automation_trials(hass: HomeAssistant,
     running, never that it works."""
     try:
         from .automation import trials
-        from .automation.suggestions import SuggestionStore
+        from .automation.inventory import get_inventory
+        inventory = get_inventory(hass)
+        records = inventory.records() if inventory else []
+        names = {r.unique_id: r.name for r in records if r.unique_id}
+        names.update({r.entity_id: r.name for r in records})
 
         def listed() -> list:
-            # Each row says whether its suggestion is set to Always (9.3.0).
-            always = SuggestionStore().always_ids()
-            return [dict(t, always=t.get("suggestion_id") in always)
+            return [dict(t, name=names.get(t["automation_entity_id"])
+                         or names.get(t["automation_id"]) or t["automation_id"]
+                         or t["automation_entity_id"])
                     for t in trials.list_trials()]
         connection.send_result(msg["id"], {
             "trials": await hass.async_add_executor_job(listed)})
@@ -211,7 +198,8 @@ async def ws_goal_action(hass: HomeAssistant, connection: websocket_api.ActiveCo
                 connection.send_error(msg["id"], "create_failed", made["error"])
                 return
             nova_log("LEARN", f"Goal created from panel: {title or outcome[:50]}")
-            connection.send_result(msg["id"], {"ok": True, "goal": made, "goals": _get_goals()})
+            connection.send_result(msg["id"], {
+                "ok": True, "goal": made, "goals": await hass.async_add_executor_job(_get_goals)})
             return
         if msg.get("goal_id") is None:
             connection.send_error(msg["id"], "missing_goal_id", f"{action} needs a goal_id")
@@ -223,7 +211,8 @@ async def ws_goal_action(hass: HomeAssistant, connection: websocket_api.ActiveCo
         else:
             ok = await hass.async_add_executor_job(goals.cancel, gid)
             nova_log("LEARN", f"Goal #{gid} cancelled from panel (ok={ok})")
-        connection.send_result(msg["id"], {"ok": bool(ok), "goals": _get_goals()})
+        connection.send_result(msg["id"], {
+            "ok": bool(ok), "goals": await hass.async_add_executor_job(_get_goals)})
     except Exception as exc:
         connection.send_error(msg["id"], "goal_action_failed", _failure("ws_goal_action", exc))
 

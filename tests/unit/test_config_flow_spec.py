@@ -137,19 +137,11 @@ class _Abort(Exception):
 
 @pytest.fixture
 def world(cf, load, monkeypatch, tmp_path):
-    hs, sp, nc, paths = load("ha_secrets"), load("setup_probe"), load("nova_config"), load("paths")
-    w = types.SimpleNamespace(order=[], saved={}, secret_reads=[], lists={}, discovered=[],
+    sp, nc, paths = load("setup_probe"), load("nova_config"), load("paths")
+    w = types.SimpleNamespace(order=[], lists={}, discovered=[],
                               conn={}, conn_calls=[], probes={}, probe_calls=[],
-                              written=[], write_ok=lambda p: True, deleted=[], set_many=[],
+                              deleted=[], set_many=[],
                               config_ok=True, config_dir=tmp_path)
-
-    def get_secret(key, default=None, path=None):
-        w.order.append("read")
-        w.secret_reads.append(key)
-        for provider, value in w.saved.items():
-            if key == hs.secret_key_for(f"{provider}_api_key"):
-                return value
-        return default
 
     async def probe_model(hass, job, key, base):
         w.conn_calls.append((job.provider, job.model, job.picture, key, base))
@@ -159,18 +151,11 @@ def world(cf, load, monkeypatch, tmp_path):
         w.probe_calls.append((dict(jobs), dict(creds)))
         return {role: w.probes.get(role) for role in jobs}
 
-    async def write(hass, provider, value):
-        w.order.append("write")
-        w.written.append((provider, value))
-        return w.write_ok(provider)
-
     def set_many(values):
         w.order.append("set_many")
         w.set_many.append(dict(values))
         return w.config_ok
 
-    monkeypatch.setattr(hs, "get_secret_sync", get_secret)
-    monkeypatch.setattr(hs, "async_set_provider_credential", write)
     monkeypatch.setattr(sp, "probe_model", probe_model)
     monkeypatch.setattr(sp, "probe_all", probe_all)
     monkeypatch.setattr(paths, "configure", lambda hass: w.order.append("paths"))
@@ -260,42 +245,14 @@ def test_find_config_refuses_a_file_without_a_usable_llm_or_unreadable(cf, tmp_p
     assert cf._find_config(str(path)) is None
 
 
-# ── _saved_keys ──────────────────────────────────────────────────────────────
-
-def test_saved_keys_reads_each_cloud_secret_in_order_and_strips(cf, world, load):
-    hs = load("ha_secrets")
-    world.saved = {"openai": "  sk-old \n", "groq": "gsk", "gemini": ""}
-    assert cf._saved_keys() == {"groq": "gsk", "openai": "sk-old"}
-    assert world.secret_reads == [hs.secret_key_for(f"{p}_api_key")
-                                  for p in ("groq", "anthropic", "openai", "gemini")]
-
-
-def test_saved_keys_skips_a_blank_secret(cf, world):
-    """Fixed (bugs.md #10): a key of only spaces is not a saved key, so it is
-    never tested or named as failed."""
-    world.saved = {"anthropic": "   "}
-    assert cf._saved_keys() == {}
-
-
-async def test_a_blank_saved_key_is_not_named_as_failed(world):
-    world.saved = {"anthropic": "   "}
-    world.lists = {"groq": GROQ}
-    flow = world.make()
-    form = await flow.async_step_user(_blank(groq_api_key="gsk"))
-    assert form["step_id"] == "roles" and flow._saved_failed == []
-    assert world.discovered == [("groq", "gsk")]
-
-
 # ── screen 1 ─────────────────────────────────────────────────────────────────
 
 async def test_user_step_sets_paths_then_checks_the_unique_id(world):
     await world.make().async_step_user(None)
     assert world.order[:3] == ["paths", ("unique_id", "nova"), ("check", None)]
-    assert "read" in world.order[3:]
 
 
 async def test_user_step_form_fields_and_placeholders(world):
-    world.saved = {"openai": "sk", "groq": "gsk"}
     form = await world.make().async_step_user(None)
     assert form["step_id"] == "user" and form["errors"] == {}
     password = ("TextSelector", {"type": "password"})
@@ -306,8 +263,7 @@ async def test_user_step_form_fields_and_placeholders(world):
         ("gemini_api_key", "Optional", "", None, password),
         ("ollama_base_url", "Optional", "", None, str),
     ]
-    assert form["description_placeholders"] == {"saved": "Groq, OpenAI",
-                                                "example": "http://192.168.1.50:11434"}
+    assert form["description_placeholders"] == {"example": "http://192.168.1.50:11434"}
 
 
 async def test_user_step_imports_a_leftover_config_json(world):
@@ -316,7 +272,7 @@ async def test_user_step_imports_a_leftover_config_json(world):
         {"api_key": "gsk_old", "llm_provider": "groq"}))
     res = await world.make().async_step_user(None)
     assert res["type"] == "create_entry" and res["data"]["schema_version"] == 7
-    assert world.discovered == [] and "read" not in world.order
+    assert world.discovered == []
 
 
 async def test_nothing_entered_and_nothing_saved_tests_nothing(world):
@@ -347,28 +303,15 @@ async def test_only_failing_key_fields_are_blanked(world):
     assert _field(res, "ollama_base_url")[2] == "http://x:1"
 
 
-async def test_saved_keys_failing_are_noted_in_order_and_do_not_block(world):
-    world.saved = {"openai": "sk", "groq": "gsk"}
-    world.lists = {"gemini": (["gemini-x"], [])}
-    world.conn = {"groq": "authentication_failed", "openai": "rate_limited"}
-    flow = world.make()
-    form = await flow.async_step_user(_blank(gemini_api_key="AIza"))
-    assert form["step_id"] == "roles"
-    assert flow._saved_failed == ["groq", "openai"]
-    assert form["description_placeholders"] == {"failed": "Groq, OpenAI"}
-    assert flow._entries == {"gemini": "AIza"} and flow._typed == {"gemini"}
-
-
-async def test_saved_key_is_tested_before_typed_and_ollama(world):
-    world.saved = {"anthropic": "sk-ant"}
+async def test_keys_are_tested_before_ollama(world):
     world.lists = {"anthropic": (["c"], []), "groq": GROQ, "ollama": OLLAMA}
     flow = world.make()
-    await flow.async_step_user(_blank(groq_api_key="gsk", ollama_base_url="10.0.0.2"))
-    assert world.discovered == [("anthropic", "sk-ant"), ("groq", "gsk"),
+    await flow.async_step_user(_blank(groq_api_key="gsk", anthropic_api_key="sk-ant",
+                                      ollama_base_url="10.0.0.2"))
+    assert world.discovered == [("groq", "gsk"), ("anthropic", "sk-ant"),
                                 ("ollama", "http://10.0.0.2:11434")]
     assert flow._entries == {"anthropic": "sk-ant", "groq": "gsk",
                              "ollama": "http://10.0.0.2:11434"}
-    assert flow._typed == {"groq"}
 
 
 async def test_readable_empty_ollama_list_passes_without_a_probe(world):
@@ -390,21 +333,13 @@ async def test_cloud_key_without_a_list_is_probed_with_the_default_model(world, 
     assert flow._lists == {"openai": ([], [])}
 
 
-async def test_access_denied_passes_a_typed_key_but_fails_a_saved_one(world):
-    world.lists = {"groq": None, "openai": None}
-    world.conn = {"groq": "access_denied", "openai": "access_denied"}
-    world.saved = {"openai": "sk"}
+async def test_access_denied_passes_a_key(world):
+    world.lists = {"groq": None}
+    world.conn = {"groq": "access_denied"}
     flow = world.make()
     res = await flow.async_step_user(_blank(groq_api_key="gsk"))
     assert res["step_id"] == "roles"
-    assert set(flow._lists) == {"groq"} and flow._saved_failed == ["openai"]
-
-
-async def test_screen_one_reads_saved_keys_on_every_submit(world):
-    flow = world.make()
-    await flow.async_step_user(_blank())
-    await flow.async_step_user(_blank())
-    assert world.order.count("read") == 8
+    assert set(flow._lists) == {"groq"}
 
 
 # ── _discover ────────────────────────────────────────────────────────────────
@@ -540,17 +475,7 @@ async def test_picture_message_only_on_the_vision_field(world):
     res = await flow.async_step_models({f"{r}_model": "m" for r in ROLES})
     assert res["errors"] == {"vision_model": "model_no_pictures",
                              "classifier_model": "test_failed"}
-    assert world.written == []
-
-
-async def test_keys_written_sorted_and_the_first_failure_stops_the_rest(world):
-    world.lists = {"groq": GROQ, "openai": (["gpt"], [])}
-    world.write_ok = lambda provider: provider != "groq"
-    flow, _f = await _at_models(world, dict.fromkeys(ROLES, "groq"),
-                                groq_api_key="g", openai_api_key="o")
-    res = await flow.async_step_models({f"{r}_model": "m" for r in ROLES})
-    assert res["errors"] == {"base": "secrets_write_failed"}
-    assert world.written == [("groq", "g")] and world.set_many == []
+    assert world.set_many == []
 
 
 async def test_unique_id_is_checked_again_just_before_saving(world):
@@ -576,8 +501,8 @@ async def test_success_entry_data_is_exact(world, load):
         "self_hosted_endpoints_migrated": True, "ollama_base_url": "http://10.0.0.2:11434",
         "llm_provider": "groq", "model": "a", "classifier_provider": "ollama",
         "classifier_model": "b", "reasoning_provider": "groq", "reasoning_model": "c",
-        "camera_reasoning_provider": "groq", "camera_reasoning_model": "d"}}
-    assert world.written == [("groq", "g")]
+        "camera_reasoning_provider": "groq", "camera_reasoning_model": "d",
+        "credentials_in_entry": True, "groq_api_key": "g"}}
 
 
 async def test_config_json_gets_the_choices_after_the_deletions(world):
@@ -597,7 +522,7 @@ async def test_config_json_gets_the_choices_after_the_deletions(world):
         "reasoning_provider": "groq", "reasoning_model": "m-reasoning",
         "camera_reasoning_provider": "groq", "camera_reasoning_model": "m-camera_reasoning"}]
     order = [o for o in world.order if isinstance(o, str)]
-    assert order[0] == "write" and order[1] == "nc_configure" and order[-1] == "set_many"
+    assert order[0] == "nc_configure" and order[-1] == "set_many"
 
 
 async def test_failed_config_write_keeps_the_form(world):
@@ -621,13 +546,15 @@ async def test_import_of_a_cloud_install(world, caplog):
         "schema_version": 7},
         "options": {"llm_provider": "groq", "model": "m", "honorific": "boss",
                     "observer_enabled": True}}
-    assert world.order == [("unique_id", "nova"), ("check", {"api_key": "gsk"})]
+    assert world.order == [("unique_id", "nova"), ("check", None)]
     assert "auto-configuring from existing runtime config (provider=groq)" in caplog.text
 
 
-async def test_import_falls_back_to_groq_key_and_defaults(world):
+async def test_import_of_a_groq_key_and_defaults(world):
+    """Setup brings the key in from its own field. As the shared key it could
+    end up with another provider."""
     res = await world.make().async_step_import({"groq_api_key": "gsk"})
-    assert res["data"]["api_key"] == "gsk" and res["data"]["llm_provider"] == "groq"
+    assert res["data"]["api_key"] == "" and res["data"]["llm_provider"] == "groq"
     assert res["data"]["model"] == "openai/gpt-oss-120b" and res["data"]["honorific"] == "sir"
 
 
@@ -935,23 +862,14 @@ _ALL = ("groq", "openai", "anthropic", "gemini", "custom", "ollama")
 
 @pytest.fixture
 def creds(opts, load, monkeypatch):
-    hs = load("ha_secrets")
-    c = types.SimpleNamespace(has={"gemini"}, ops=[], status_reads=[])
+    mod = load("credentials")
+    c = types.SimpleNamespace(has={"gemini"}, ops=[])
 
-    def has(provider, path=None):
-        c.status_reads.append(provider)
-        return provider in c.has
-
-    async def put(hass, provider, value):
-        c.ops.append(("set", provider, value))
-        return False
-
-    async def drop(hass, provider):
-        c.ops.append(("delete", provider))
-        return False
-    monkeypatch.setattr(hs, "has_provider_credential_sync", has)
-    monkeypatch.setattr(hs, "async_set_provider_credential", put)
-    monkeypatch.setattr(hs, "async_delete_provider_credential", drop)
+    def update(hass, writes, clears=()):
+        c.ops.append((dict(writes), list(clears)))
+        return True
+    monkeypatch.setattr(mod, "credential_status", lambda hass: {p: p in c.has for p in _ALL})
+    monkeypatch.setattr(mod, "async_update_credentials", update)
     return c
 
 
@@ -968,7 +886,6 @@ async def test_credentials_form(opts, creds):
     assert form["description_placeholders"] == {
         "status": "groq ✗, openai ✗, anthropic ✗, gemini ✓, custom ✗, ollama ✗",
         "active": "openai"}
-    assert creds.status_reads == list(_ALL)
 
 
 async def test_credentials_active_provider_defaults_to_groq(opts, creds):
@@ -977,13 +894,23 @@ async def test_credentials_active_provider_defaults_to_groq(opts, creds):
     assert form["description_placeholders"]["active"] == "groq"
 
 
-async def test_credentials_writes_then_deletes_and_keeps_the_options(opts, creds):
+async def test_credentials_are_one_change_and_keep_the_options(opts, creds):
     flow = opts.make(options={"a": 1})
     res = await flow.async_step_credentials({"ollama_credential": " tok ", "clear_groq": True,
                                              "clear_openai": True, "confirm_delete_active": True})
     assert res == {"type": "create_entry", "title": "", "data": {"a": 1}}
-    assert creds.ops == [("set", "ollama", "tok"), ("delete", "groq"), ("delete", "openai")]
+    assert creds.ops == [({"ollama": "tok"}, ["groq", "openai"])]
     assert opts.saved == []
+
+
+async def test_an_option_copy_dropped_with_the_change_is_not_written_back(opts, creds, load, monkeypatch):
+    flow = opts.make(options={"a": 1, "groq_api_key": "old"})
+
+    def update(hass, writes, clears=()):
+        flow._entry.options = {"a": 1}
+        return True
+    monkeypatch.setattr(load("credentials"), "async_update_credentials", update)
+    assert (await flow.async_step_credentials({"groq_credential": "new"}))["data"] == {"a": 1}
 
 
 async def test_credentials_set_and_clear_stops_at_that_provider(opts, creds):

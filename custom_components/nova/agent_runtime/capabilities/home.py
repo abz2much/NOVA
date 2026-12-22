@@ -141,7 +141,7 @@ async def _exec_search_entities(hass: HomeAssistant, args: dict) -> str:
     def allowed(eid: str) -> bool:
         return not domain or eid.split(".", 1)[0] == domain
 
-    aliases = _memory._load_learned().get("alias", {})
+    aliases = (await hass.async_add_executor_job(_memory._load_learned)).get("alias", {})
     # An exact learned alias names one entity, so it is unique by nature.
     target = aliases.get(query) if query in aliases else None
     if target and allowed(target):

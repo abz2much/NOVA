@@ -130,10 +130,3 @@ def test_pointing_at_another_file_is_not_served_from_the_old_cache(hs, tmp_path,
     moved.write_text("k: new\n", encoding="utf-8")
     monkeypatch.setattr(hs, "SECRETS_PATH", moved)
     assert hs._read_secrets() == {"k": "new"}
-
-
-def test_novas_own_write_clears_the_cache(hs):
-    hs.SECRETS_PATH.write_text("k: before\n", encoding="utf-8")
-    assert hs.get_secret_sync("k") == "before"
-    assert hs.set_secret_sync("k", "after") is True
-    assert hs.get_secret_sync("k") == "after"

@@ -28,23 +28,6 @@ def _params(fn) -> list:
 
 
 SIGNATURES = {
-    "automation_creator": {
-        "create_automation": [
-            ("hass", "POSITIONAL_OR_KEYWORD", None),
-            ("alias", "KEYWORD_ONLY", None),
-            ("description", "KEYWORD_ONLY", "''"),
-            ("trigger", "KEYWORD_ONLY", "None"),
-            ("condition", "KEYWORD_ONLY", "None"),
-            ("action", "KEYWORD_ONLY", "None"),
-            ("mode", "KEYWORD_ONLY", "'single'"),
-            ("request_id", "KEYWORD_ONLY", "None"),
-            ("source", "KEYWORD_ONLY", "'ha_service'"),
-            ("requested_by_user_id", "KEYWORD_ONLY", "None"),
-            ("requested_by_name", "KEYWORD_ONLY", "None"),
-            # Phase 5 (D9): additive, so every existing call is unchanged.
-            ("request_device_id", "KEYWORD_ONLY", "None"),
-        ],
-    },
     "automation_inventory": {
         "AutomationContextTracker": [
             ("inventory", "POSITIONAL_OR_KEYWORD", "None"),
@@ -65,7 +48,9 @@ SIGNATURES = {
         "create": [("suggestion_id", "POSITIONAL_OR_KEYWORD", None),
                    ("automation_id", "POSITIONAL_OR_KEYWORD", None),
                    ("installed_at", "POSITIONAL_OR_KEYWORD", "None"),
-                   ("db_path", "POSITIONAL_OR_KEYWORD", "None")],
+                   ("db_path", "POSITIONAL_OR_KEYWORD", "None"),
+                   # 10.0.0: additive, so every existing call is unchanged.
+                   ("automation_entity_id", "POSITIONAL_OR_KEYWORD", "None")],
         "record_run": [("automation_entity_id", "POSITIONAL_OR_KEYWORD", None),
                        ("automation_id", "POSITIONAL_OR_KEYWORD", "None"),
                        ("ts", "POSITIONAL_OR_KEYWORD", "None"),
@@ -97,9 +82,6 @@ SIGNATURES = {
 # Symbols callers, the evaluation harness or tests import from each root
 # module. Removing any of them breaks an existing import.
 ROOT_SYMBOLS = {
-    "automation_creator": {"create_automation", "AutomationWriteError",
-                           "_WRITE_LOCK", "_read_automations",
-                           "_atomic_write_yaml", "_restore_original"},
     "automation_inventory": {"AutomationRecord", "AutomationInventory",
                              "get_inventory", "SourceAttribution",
                              "AutomationContextTracker",
@@ -112,7 +94,7 @@ ROOT_SYMBOLS = {
     "pattern_analyzer": {"DetectedPattern", "PatternAnalyzer", "get_analyzer",
                          "set_thresholds", "normalize_suggestion_automation",
                          "service_for", "explain_suggestion",
-                         "install_approved_suggestion", "_effective_threshold",
+                         "_effective_threshold",
                          "_learned_threshold_delta", "CONFIDENCE_THRESHOLD",
                          "MIN_OCCURRENCES", "MIN_DAYS", "ANALYSIS_INTERVAL",
                          "DB_PATH", "KNOWLEDGE_FACT_CONFIDENCE"},
@@ -131,17 +113,6 @@ def test_root_call_signatures_are_unchanged(load, module):
     mod = load(module)
     for name, expected in SIGNATURES[module].items():
         assert _params(getattr(mod, name)) == expected, f"{module}.{name}"
-
-
-def test_install_approved_suggestion_keeps_its_keywords(load):
-    params = {p[0]: p for p in _params(
-        load("pattern_analyzer").install_approved_suggestion)}
-    assert params["hass"][1] == "POSITIONAL_OR_KEYWORD"
-    assert params["suggestion_id"][1] == "POSITIONAL_OR_KEYWORD"
-    assert params["requested_by_user_id"] == (
-        "requested_by_user_id", "KEYWORD_ONLY", "None")
-    assert params["requested_by_name"] == (
-        "requested_by_name", "KEYWORD_ONLY", "None")
 
 
 def test_inventory_public_dict_shape(load):
@@ -251,19 +222,17 @@ def test_store_and_status_vocabulary(load, tmp_path, side_effects, monkeypatch):
         "confidence", "pattern_count", "approved_at", "dismissed_at",
         "pattern_type", "entity_ids", "details"}
     assert json.loads(pending[0]["entity_ids"]) == ["light.porch"]
-    assert an.get_suggestion(1)["status"] == "pending"
 
-    assert an.approve_suggestion(1) is True
-    assert _statuses(db) == {1: "approved"}
-    an.mark_covered(1)
+    store = an._suggestions()
+    store.mark_covered(1)
     assert _statuses(db) == {1: "already_automated"}
-    an.mark_installed(1, "nova_auto_x")
-    assert _statuses(db) == {1: "installed"}
-    assert ("suggestion:1", "good", "installed") in side_effects["outcomes"]
-    assert trials == [(1, "nova_auto_x")]
     assert an.dismiss_suggestion(1) is True
     assert _statuses(db) == {1: "dismissed"}
     assert ("suggestion:1", "unnecessary", "dismiss_suggestion") in side_effects["outcomes"]
+    store.mark_installed(1, "nova_auto_x")
+    assert _statuses(db) == {1: "installed"}
+    assert ("suggestion:1", "good", "installed") in side_effects["outcomes"]
+    assert trials == [(1, "nova_auto_x")]
 
 
 def test_get_stats_shape(load, tmp_path, side_effects):

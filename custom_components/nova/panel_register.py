@@ -3,7 +3,8 @@
 The integration's ``frontend/`` folder is served from a static URL, the old
 "Command Center" sidebar entry is removed, and the Nova custom panel is
 registered with a content hash in its query string so browsers fetch a new
-build. Registering again on every entry reload is safe. No ordinary exception
+build. Registering again on every entry reload is safe: the panel that is
+there stays, so nobody looking at it is sent away. No ordinary exception
 leaves this module: a boolean result is the only sign of failure.
 """
 from __future__ import annotations
@@ -91,7 +92,6 @@ async def _register_one(
         return False
 
     token = await hass.async_add_executor_job(_hash_file, js_path)
-    _drop_panel(hass, url_path)
 
     try:
         await panel_custom.async_register_panel(
@@ -152,7 +152,7 @@ async def async_register_panel(hass: HomeAssistant) -> bool:
 def async_unregister_panel(hass: HomeAssistant) -> None:
     """Take Nova's sidebar entry away. The static path stays registered."""
     try:
-        frontend.async_remove_panel(hass, PANEL_URL_PATH)
+        frontend.async_remove_panel(hass, PANEL_URL_PATH, warn_if_unknown=False)
     except Exception as err:  # noqa: BLE001
         _LOGGER.debug("Could not remove Nova panel: %s", err)
         return

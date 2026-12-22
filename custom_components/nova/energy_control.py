@@ -739,7 +739,7 @@ async def set_device_mode(hass, kind: str, mode: str) -> bool:
     modes = dict(saved) if isinstance(saved, dict) else {}
     was = energy_devices.device_mode(kind)
     modes[kind] = mode
-    nova_config.set(energy_devices.MODES_KEY, modes)
+    await hass.async_add_executor_job(nova_config.set, energy_devices.MODES_KEY, modes)
     if mode == energy_devices.MODE_OFF and any(
             rec.get("kind") == kind for rec in energy_act.held().values()):
         await energy_act._put_back(hass, kind)

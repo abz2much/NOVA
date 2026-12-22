@@ -503,7 +503,7 @@
       ${onOff("suggestion_review_enabled", false, { label: "Review suggestions with AI", sub: "checks each new learned suggestion with the Suggestion Review model (AI Models card) before showing it; sends device and room names to that provider, or keeps them at home with Ollama" })}
       ${onOff("repairs_watch_enabled", false, { label: "Repairs watcher", sub: "administrators get new Home Assistant repairs explained, with Approve only for fixes on Nova's safe list" })}
       ${onOff("update_approvals_enabled", false, { label: "Update approvals", sub: "administrators get Marketplace and HACS updates explained, with Install now; a restart only after a second yes" })}
-      ${onOff("suggestions_to_phone", true, { label: "Suggestion notifications", sub: "administrators get new suggestions with Approve, Always and Reject buttons, and Undo after an install" })}
+      ${onOff("suggestions_to_phone", true, { label: "Suggestion notifications", sub: "administrators get new suggestions with Open and Reject buttons" })}
       ${onOff("memory_threading_enabled", false, { label: "Memory threading" })}
       ${onOff("pattern_learn_motion", false, { label: "Learn motion/presence triggers" })}
       ${onOff("adaptive_interruption_budget", false, { label: "Adaptive interruptions", sub: "speak less after alerts are repeatedly marked unhelpful" })}

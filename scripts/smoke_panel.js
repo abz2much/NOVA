@@ -568,10 +568,9 @@ const hass = {
     };
     if (m.type === "nova/suggestion_action") {
       _sugCalls.push({ id: m.suggestion_id, action: m.action });
-      return m.action === "approve"
-        ? { ok: true, installed: true, alias: "Nova · porch on at 18:00" }
-        : { ok: true };
+      return { ok: true };
     }
+    if (m.type === "nova/suggestion_yaml") return { ok: true, alias: "Porch on at 18:00", yaml: "alias: Porch on at 18:00\n" };
     if (m.type === "nova/list_automation_inventory") return {
       available: true,
       refreshed_at: 1789948800,
@@ -4883,12 +4882,15 @@ if (require.main === module) setTimeout(async () => {
     ["suggestions tab: YAML is hidden until toggled", sRoot.querySelector(".new-sug-yaml")?.hidden === true],
   );
   sRoot.querySelector(".new-sug-yaml-btn").click();
-  checks.push(["suggestions tab: 'See the automation' reveals the YAML", sRoot.querySelector(".new-sug-yaml")?.hidden === false]);
-  sRoot.querySelector(".new-sug-approve").click();
+  await new Promise(r => setTimeout(r, 20));
+  checks.push(["suggestions tab: 'See the automation' reveals the YAML Nova would hand over",
+    sRoot.querySelector(".new-sug-yaml")?.hidden === false
+    && sRoot.querySelector(".new-sug-yaml").value === "alias: Porch on at 18:00\n"]);
+  sRoot.querySelector(".new-sug-dismiss").click();
   await new Promise(r => setTimeout(r, 20));
   sRoot = elNew.shadowRoot;
-  checks.push(["suggestions tab: approve calls nova/suggestion_action and dims the card in place",
-    _sugCalls.some(c => c.id === 11 && c.action === "approve")
+  checks.push(["suggestions tab: dismiss calls nova/suggestion_action and dims the card in place",
+    _sugCalls.some(c => c.id === 11 && c.action === "dismiss")
     && sRoot.querySelector(".new-sug")?.style.opacity === "0.35"
     && Array.from(sRoot.querySelectorAll(".new-sug button")).every(b => b.disabled)]);
 
@@ -7148,7 +7150,7 @@ if (require.main === module) setTimeout(async () => {
       const card = R.querySelector('.new-sug[data-sug-id="900"]');
       checks.push([`needs: a new suggestion keeps a half-typed edit (${R.querySelector(".rel-row .rel-subject")?.value})`,
         !!card && R.querySelector(".rel-row .rel-subject")?.value === "garage door"]);
-      card?.querySelector(".new-sug-approve")?.click();
+      card?.querySelector(".new-sug-dismiss")?.click();
       await new Promise(r => setTimeout(r, 30));
       checks.push(["needs: the new suggestion's buttons work", asked.filter(t => t === "nova/suggestion_action").length === 1]);
 
@@ -7602,36 +7604,127 @@ if (require.main === module) setTimeout(async () => {
     window.scrollTo = realScrollTo;
   }
 
-  // 9.3.0: a Nova automation set to Always (from the phone) says so, and
-  // Stop Always turns it off through nova/suggestion_action.
+  // 10.0.0: a suggestion goes to Home Assistant's automation editor through
+  // the clipboard; Nova installs nothing.
   {
-    const calls = [];
-    const realWS = hass.callWS;
-    hass.callWS = async (m) => {
+    const YAML = "alias: Porch on at 18:00\ntriggers: []\n";
+    const realPath = window.location.pathname + window.location.search;
+    const realClip = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+    const realItem = global.ClipboardItem;
+    let reply = { ok: true, alias: "Porch on at 18:00", yaml: YAML };
+    let asked = [], items = [], moved = 0, toasts = [];
+    const onMove = () => { moved += 1; };
+    const onToast = (e) => { toasts.push(e.detail && e.detail.message); };
+    window.addEventListener("location-changed", onMove);
+    window.addEventListener("hass-notification", onToast);
+    global.ClipboardItem = class { constructor(data) { this.data = data; } };
+    const clipboard = (write) => Object.defineProperty(navigator, "clipboard",
+      { configurable: true, value: write && { write } });
+    const pd = JSON.parse(JSON.stringify(PANEL));
+    pd.suggestions = [{ id: 77, description: "Porch light on at 18:00", confidence: 0.9, yaml: "{stored: json}" }];
+    const ws = async (m) => {
+      if (m.type === "nova/get_panel_data") return JSON.parse(JSON.stringify(pd));
+      if (m.type === "nova/suggestion_yaml") { asked.push(m.suggestion_id); await new Promise(r => setTimeout(r, 5)); return reply; }
       if (m.type === "nova/list_automation_trials") {
-        return { trials: [{ id: 1, suggestion_id: 9, automation_id: "nova_auto_porch", run_count: 2, always: true }] };
+        return { trials: [{ id: 1, suggestion_id: 9, automation_id: "1766400000000", name: "Porch at dusk", run_count: 2 }] };
       }
-      if (m.type === "nova/suggestion_action") { calls.push(m); return { ok: true }; }
-      return realWS(m);
+      return hass.callWS(m);
     };
-    const A = document.createElement("nova-panel");
-    A._presentFirstMs = 60000;
-    document.body.appendChild(A);
-    A.hass = hass;
-    await new Promise(r => setTimeout(r, 200));
+    // A fresh card each time, on Needs you, with the counters at zero.
+    const card = async () => {
+      const el = document.createElement("nova-panel");
+      el._presentFirstMs = 60000;
+      el.hass = { ...hass, callWS: ws };
+      document.body.appendChild(el);
+      await new Promise(r => setTimeout(r, 200));
+      el._goPlace("needs");
+      await new Promise(r => setTimeout(r, 30));
+      window.history.replaceState(null, "", "/nova/needs-you");
+      asked = []; items = []; moved = 0; toasts = [];
+      return { el, c: el.shadowRoot.querySelector('.new-sug[data-sug-id="77"]') };
+    };
+    const settle = () => new Promise(r => setTimeout(r, 40));
+    const stayed = () => window.location.pathname === "/nova/needs-you" && moved === 0;
     try {
-      A._goPlace("knowledge", { force: true });
-      await A._fetchAutomationTrials();
-      const btn = A.shadowRoot.querySelector(".new-trial-always");
-      checks.push(["always: a Nova automation set to Always shows Stop Always",
-        !!btn && /newer versions install without asking/.test(A.shadowRoot.textContent)]);
-      btn?.click();
-      await new Promise(r => setTimeout(r, 20));
-      checks.push(["always: Stop Always calls nova/suggestion_action stop_always",
-        calls.some(c => c.suggestion_id === 9 && c.action === "stop_always")]);
-    } catch (err) { checks.push([`always: the checks ran to the end (${err.message})`, false]); }
-    A.remove();
-    hass.callWS = realWS;
+      clipboard(async (list) => {
+        items.push(...list);
+        for (const it of list) await it.data["text/plain"];
+      });
+      let { el, c } = await card();
+      c.querySelector(".new-sug-open").click();
+      checks.push(["handover: the copy starts in the click itself", items.length === 1]);
+      await settle();
+      const blob = items.length ? await items[0].data["text/plain"] : null;
+      const text = blob && await blob.text();
+      checks.push(["handover: exactly Nova's YAML is copied", asked.join() === "77" && text === YAML]);
+      checks.push([`handover: the automation editor opens (${window.location.pathname})`,
+        window.location.pathname === "/config/automation/edit/new" && moved === 1]);
+      checks.push(["handover: Home Assistant's own message says what to do next, as Nova's page is gone",
+        toasts.length === 1 && /^Copied\. Paste it into the editor, then save\./.test(toasts[0])]);
+      el.remove();
+
+      for (const [name, write] of [["no clipboard", undefined], ["a refused copy", async () => { throw new Error("NotAllowedError"); }]]) {
+        clipboard(write);
+        ({ el, c } = await card());
+        c.querySelector(".new-sug-open").click();
+        await settle();
+        const box = c.querySelector(".new-sug-yaml");
+        checks.push([`handover: ${name} shows the YAML, selected, and stays on the page`,
+          !box.hidden && box.value === YAML && box.selectionStart === 0 && box.selectionEnd === YAML.length
+          && el.shadowRoot.activeElement === box
+          && /Copy this, then add it in the automation editor/.test(c.querySelector(".new-sug-status")?.textContent || "")
+          && stayed() && !c.querySelector(".new-sug-open").disabled]);
+        el.remove();
+      }
+
+      reply = { ok: false, reason: "It would unlock a door." };
+      let copied = 0;
+      clipboard(async (list) => { for (const it of list) await it.data["text/plain"]; copied += 1; });
+      ({ el, c } = await card());
+      c.querySelector(".new-sug-open").click();
+      await settle();
+      checks.push(["handover: a refusal shows its reason, copies nothing and opens nothing",
+        /It would unlock a door\./.test(c.querySelector(".new-sug-status")?.textContent || "")
+        && copied === 0 && stayed() && c.querySelector(".new-sug-yaml").hidden]);
+
+      // Keyboard and screen reader use, and a poll that redraws the cards.
+      const note = c.querySelector(".new-sug-status");
+      checks.push(["handover: a message on the card is announced", note.getAttribute("role") === "status"]);
+      reply = { ok: true, alias: "Porch on at 18:00", yaml: YAML };
+      clipboard(undefined);
+      const see = c.querySelector(".new-sug-yaml-btn");
+      see.focus(); see.click();
+      see.disabled = false; see.blur(); see.disabled = true;   // what a browser does to a disabled button
+      await settle();
+      checks.push(["handover: focus returns to the button that was used", el.shadowRoot.activeElement === see]);
+      see.click();
+      await settle();
+      checks.push(["handover: an old message goes when the automation is shown or hidden", !note.textContent]);
+      c.querySelector(".new-sug-open").click();
+      await settle();
+      pd.suggestions = [{ id: 78, description: "Hall lamp off at 23:00", confidence: 0.95 }, ...pd.suggestions];
+      await el._fetchLiveData();
+      await settle();
+      const kept = el.shadowRoot.querySelector('.new-sug[data-sug-id="77"]');
+      const keptBox = kept.querySelector(".new-sug-yaml");
+      checks.push(["handover: a new suggestion arriving keeps the text being copied, still selected",
+        kept !== c && !keptBox.hidden && keptBox.value === YAML && el.shadowRoot.activeElement === keptBox
+        && keptBox.selectionEnd === YAML.length
+        && /Copy this/.test(kept.querySelector(".new-sug-status").textContent)
+        && el.shadowRoot.querySelector('.new-sug[data-sug-id="78"] .new-sug-yaml').hidden]);
+
+      el._goPlace("knowledge", { force: true });
+      await el._fetchAutomationTrials();
+      checks.push(["handover: Created by Nova names the automation, with no Always",
+        /Porch at dusk/.test(el.shadowRoot.textContent) && !/1766400000000/.test(el.shadowRoot.textContent)
+        && !el.shadowRoot.querySelector(".new-trial-always")]);
+      el.remove();
+    } catch (err) { checks.push([`handover: the checks ran to the end (${err.message})`, false]); }
+    window.removeEventListener("location-changed", onMove);
+    window.removeEventListener("hass-notification", onToast);
+    if (realClip) Object.defineProperty(navigator, "clipboard", realClip); else delete navigator.clipboard;
+    global.ClipboardItem = realItem;
+    window.history.replaceState(null, "", realPath);
   }
 
   // ── 9.13.0: the repairs watcher's box on Needs you, administrators only ──

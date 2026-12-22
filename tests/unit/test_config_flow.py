@@ -177,81 +177,56 @@ _PROVIDERS = ("groq", "openai", "anthropic", "gemini", "custom", "ollama")
 
 
 @pytest.fixture
-def ha_secrets(load):
-    return load("ha_secrets")
+def creds(load, monkeypatch):
+    """The key store: which providers have a key, and each change asked for
+    as (writes, clears)."""
+    mod = load("credentials")
+    c = types.SimpleNamespace(has=set(), calls=[])
+
+    def update(hass, writes, clears=()):
+        c.calls.append((dict(writes), list(clears)))
+        return True
+    monkeypatch.setattr(mod, "credential_status",
+                        lambda hass: {p: p in c.has for p in _PROVIDERS})
+    monkeypatch.setattr(mod, "async_update_credentials", update)
+    return c
 
 
 class _EntryWithActiveProvider(_Entry):
     data = {"llm_provider": "openai"}
 
 
-async def test_step_credentials_renders_all_provider_fields(config_flow, fake_hass, ha_secrets, monkeypatch):
-    monkeypatch.setattr(ha_secrets, "has_provider_credential_sync", lambda p, path=None: False)
+async def test_step_credentials_renders_all_provider_fields(config_flow, fake_hass, creds):
     res = await _flow(config_flow, fake_hass).async_step_credentials(None)
     assert res["type"] == "form" and res["step_id"] == "credentials"
     # 6 providers x (credential field + clear checkbox) + 1 confirm checkbox
     assert len(res["data_schema"].schema) == 6 * 2 + 1
 
 
-async def test_step_credentials_status_shown_without_values(config_flow, fake_hass, ha_secrets, monkeypatch):
-    monkeypatch.setattr(
-        ha_secrets, "has_provider_credential_sync",
-        lambda p, path=None: p == "anthropic",
-    )
+async def test_step_credentials_status_shown_without_values(config_flow, fake_hass, creds):
+    creds.has = {"anthropic"}
     res = await _flow(config_flow, fake_hass).async_step_credentials(None)
     status_note = res["description_placeholders"]["status"]
     assert "anthropic ✓" in status_note
     assert "groq ✗" in status_note
     assert not any(w in status_note for w in ("configured", "not set"))
-    # has_provider_credential_sync is boolean-only by construction (Phase 2's
-    # CRUD layer never returns a value) — the note built from it structurally
-    # cannot contain a credential.
 
 
 async def test_step_credentials_blank_submission_writes_and_deletes_nothing(
-    config_flow, fake_hass, ha_secrets, monkeypatch,
+    config_flow, fake_hass, creds,
 ):
-    writes = []
-    deletes = []
-    monkeypatch.setattr(ha_secrets, "has_provider_credential_sync", lambda p, path=None: False)
-
-    async def _fake_set(hass, provider, value):
-        writes.append((provider, value))
-        return True
-
-    async def _fake_delete(hass, provider):
-        deletes.append(provider)
-        return True
-
-    monkeypatch.setattr(ha_secrets, "async_set_provider_credential", _fake_set)
-    monkeypatch.setattr(ha_secrets, "async_delete_provider_credential", _fake_delete)
-
     flow = _flow(config_flow, fake_hass)
     submission = {f"{p}_credential": "" for p in _PROVIDERS}
     submission.update({f"clear_{p}": False for p in _PROVIDERS})
     res = await flow.async_step_credentials(submission)
 
     assert res["type"] == "create_entry"
-    assert writes == []
-    assert deletes == []
+    assert creds.calls == [({}, [])]
 
 
 async def test_step_credentials_writes_only_the_submitted_provider(
-    config_flow, fake_hass, ha_secrets, monkeypatch,
+    config_flow, fake_hass, creds,
 ):
-    writes = []
-    monkeypatch.setattr(ha_secrets, "has_provider_credential_sync", lambda p, path=None: False)
-
-    async def _fake_set(hass, provider, value):
-        writes.append((provider, value))
-        return True
-
-    monkeypatch.setattr(ha_secrets, "async_set_provider_credential", _fake_set)
-    monkeypatch.setattr(
-        ha_secrets, "async_delete_provider_credential",
-        lambda hass, provider: pytest.fail("should not be called"),
-    )
-
     flow = _flow(config_flow, fake_hass)
     submission = {f"{p}_credential": "" for p in _PROVIDERS}
     submission.update({f"clear_{p}": False for p in _PROVIDERS})
@@ -259,22 +234,12 @@ async def test_step_credentials_writes_only_the_submitted_provider(
     res = await flow.async_step_credentials(submission)
 
     assert res["type"] == "create_entry"
-    assert writes == [("groq", "NEW-GROQ-KEY")]
+    assert creds.calls == [({"groq": "NEW-GROQ-KEY"}, [])]
 
 
 async def test_step_credentials_set_and_clear_same_provider_is_rejected(
-    config_flow, fake_hass, ha_secrets, monkeypatch,
+    config_flow, fake_hass, creds,
 ):
-    monkeypatch.setattr(ha_secrets, "has_provider_credential_sync", lambda p, path=None: False)
-    monkeypatch.setattr(
-        ha_secrets, "async_set_provider_credential",
-        lambda hass, provider, value: pytest.fail("should not be called"),
-    )
-    monkeypatch.setattr(
-        ha_secrets, "async_delete_provider_credential",
-        lambda hass, provider: pytest.fail("should not be called"),
-    )
-
     flow = _flow(config_flow, fake_hass)
     submission = {f"{p}_credential": "" for p in _PROVIDERS}
     submission.update({f"clear_{p}": False for p in _PROVIDERS})
@@ -284,18 +249,12 @@ async def test_step_credentials_set_and_clear_same_provider_is_rejected(
 
     assert res["type"] == "form"
     assert res["errors"]["base"] == "credential_set_and_clear"
+    assert creds.calls == []
 
 
 async def test_step_credentials_clearing_active_provider_needs_confirmation(
-    config_flow, fake_hass, ha_secrets, monkeypatch,
+    config_flow, fake_hass, creds,
 ):
-    deletes = []
-    monkeypatch.setattr(ha_secrets, "has_provider_credential_sync", lambda p, path=None: False)
-    monkeypatch.setattr(
-        ha_secrets, "async_delete_provider_credential",
-        lambda hass, provider: deletes.append(provider),
-    )
-
     flow = config_flow.NovaOptionsFlow(_EntryWithActiveProvider())
     flow.hass = fake_hass
     submission = {f"{p}_credential": "" for p in _PROVIDERS}
@@ -306,21 +265,12 @@ async def test_step_credentials_clearing_active_provider_needs_confirmation(
 
     assert res["type"] == "form"
     assert res["errors"]["base"] == "confirm_required_for_active_provider"
-    assert deletes == []
+    assert creds.calls == []
 
 
 async def test_step_credentials_clearing_active_provider_with_confirmation_succeeds(
-    config_flow, fake_hass, ha_secrets, monkeypatch,
+    config_flow, fake_hass, creds,
 ):
-    deletes = []
-
-    async def _fake_delete(hass, provider):
-        deletes.append(provider)
-        return True
-
-    monkeypatch.setattr(ha_secrets, "has_provider_credential_sync", lambda p, path=None: False)
-    monkeypatch.setattr(ha_secrets, "async_delete_provider_credential", _fake_delete)
-
     flow = config_flow.NovaOptionsFlow(_EntryWithActiveProvider())
     flow.hass = fake_hass
     submission = {f"{p}_credential": "" for p in _PROVIDERS}
@@ -330,21 +280,12 @@ async def test_step_credentials_clearing_active_provider_with_confirmation_succe
     res = await flow.async_step_credentials(submission)
 
     assert res["type"] == "create_entry"
-    assert deletes == ["openai"]
+    assert creds.calls == [({}, ["openai"])]
 
 
 async def test_step_credentials_clearing_non_active_provider_needs_no_confirmation(
-    config_flow, fake_hass, ha_secrets, monkeypatch,
+    config_flow, fake_hass, creds,
 ):
-    deletes = []
-
-    async def _fake_delete(hass, provider):
-        deletes.append(provider)
-        return True
-
-    monkeypatch.setattr(ha_secrets, "has_provider_credential_sync", lambda p, path=None: False)
-    monkeypatch.setattr(ha_secrets, "async_delete_provider_credential", _fake_delete)
-
     # Active provider is openai (default entry -> "groq" via _cur default),
     # but here we clear gemini, which isn't driving the Main Agent.
     flow = _flow(config_flow, fake_hass)  # default _Entry -> active provider "groq"
@@ -354,24 +295,19 @@ async def test_step_credentials_clearing_non_active_provider_needs_no_confirmati
     res = await flow.async_step_credentials(submission)
 
     assert res["type"] == "create_entry"
-    assert deletes == ["gemini"]
+    assert creds.calls == [({}, ["gemini"])]
 
 
 async def test_step_credentials_values_never_land_in_nova_config(
-    config_flow, fake_hass, ha_secrets, load, monkeypatch,
+    config_flow, fake_hass, creds, load, monkeypatch,
 ):
-    """Credential values submitted here must go straight to ha_secrets, never
+    """Credential values submitted here must go straight to the entry, never
     through nova_config.set/set_many (which would plaintext them)."""
     jc = load("nova_config")
     calls = []
     monkeypatch.setattr(jc, "set", lambda k, v: calls.append(("set", k, v)))
     monkeypatch.setattr(jc, "set_many", lambda d: calls.append(("set_many", dict(d))))
-    monkeypatch.setattr(ha_secrets, "has_provider_credential_sync", lambda p, path=None: False)
 
-    async def _fake_set(hass, provider, value):
-        return True
-
-    monkeypatch.setattr(ha_secrets, "async_set_provider_credential", _fake_set)
 
     flow = _flow(config_flow, fake_hass)
     submission = {f"{p}_credential": "" for p in _PROVIDERS}
@@ -384,21 +320,19 @@ async def test_step_credentials_values_never_land_in_nova_config(
 
 # ── First run: three screens (keys and Ollama address, provider per role, model per role) ──
 
-def _first_run_flow(config_flow, monkeypatch, *, lists=None, conn=None, saved=None,
-                    probes=None, write_ok=True, config_ok=True):
+def _first_run_flow(config_flow, monkeypatch, *, lists=None, conn=None,
+                    probes=None, config_ok=True):
     """NovaConfigFlow with Home Assistant's flow helpers faked and every
     network call stubbed. lists: provider -> (models, details) or None for
     an unreadable list. conn: provider -> ProviderErrorKind value returned by
-    screen 1's fallback test (missing means it passed). saved: provider ->
-    saved key. probes: role -> screen 3 probe result. config_ok: whether the
+    screen 1's fallback test (missing means it passed). probes: role -> screen 3 probe result. config_ok: whether the
     config.json write succeeds."""
     import importlib
-    hs = importlib.import_module("jc.ha_secrets")
     sp = importlib.import_module("jc.setup_probe")
     nc = importlib.import_module("jc.nova_config")
     paths = importlib.import_module("jc.paths")
-    lists, conn, saved, probes = lists or {}, conn or {}, saved or {}, probes or {}
-    calls = {"conn": [], "probe": [], "written": [], "order": [],
+    lists, conn, probes = lists or {}, conn or {}, probes or {}
+    calls = {"conn": [], "probe": [], "order": [],
              "config_set": {}, "config_deleted": []}
 
     async def fake_probe_model(hass, job, key, base):
@@ -408,18 +342,6 @@ def _first_run_flow(config_flow, monkeypatch, *, lists=None, conn=None, saved=No
     async def fake_probe_all(hass, jobs, creds):
         calls["probe"].append((dict(jobs), dict(creds)))
         return {role: probes.get(role) for role in jobs}
-
-    async def fake_set(hass, provider, value):
-        calls["order"].append("write")
-        calls["written"].append((provider, value))
-        return write_ok
-
-    def fake_get(key, default=None, path=None):
-        calls["order"].append("read")
-        for provider, value in saved.items():
-            if key == hs.secret_key_for(f"{provider}_api_key"):
-                return value
-        return default
 
     real_configure = paths.configure
 
@@ -434,8 +356,6 @@ def _first_run_flow(config_flow, monkeypatch, *, lists=None, conn=None, saved=No
 
     monkeypatch.setattr(sp, "probe_model", fake_probe_model)
     monkeypatch.setattr(sp, "probe_all", fake_probe_all)
-    monkeypatch.setattr(hs, "async_set_provider_credential", fake_set)
-    monkeypatch.setattr(hs, "get_secret_sync", fake_get)
     monkeypatch.setattr(paths, "configure", fake_configure)
     monkeypatch.setattr(nc, "configure", lambda hass: None)
     monkeypatch.setattr(nc, "set_many", fake_set_many)
@@ -508,8 +428,7 @@ async def test_user_step_shows_one_field_per_provider(config_flow, monkeypatch):
     assert set(form["data_schema"].schema) == {
         "groq_api_key", "anthropic_api_key", "openai_api_key", "gemini_api_key",
         "ollama_base_url"}
-    assert form["description_placeholders"] == {"saved": "—",
-                                                 "example": "http://192.168.1.50:11434"}
+    assert form["description_placeholders"] == {"example": "http://192.168.1.50:11434"}
 
 
 async def test_already_set_up_stops_on_the_first_screen(config_flow, monkeypatch):
@@ -597,14 +516,6 @@ async def test_good_key_without_the_default_model_still_passes(config_flow, monk
     assert flow._lists["openai"] == ([], [])
 
 
-async def test_saved_key_denied_access_is_left_out_not_a_trap(config_flow, monkeypatch):
-    flow = _first_run_flow(config_flow, monkeypatch, lists={"groq": GROQ, "openai": None},
-                           conn={"openai": "access_denied"}, saved={"openai": "sk_blocked"})
-    res = await flow.async_step_user(_keys(groq_api_key="g"))
-    assert res["step_id"] == "roles"
-    assert "openai" not in flow._lists and flow._saved_failed == ["openai"]
-
-
 async def test_empty_cloud_list_still_tests_the_key(config_flow, monkeypatch):
     flow = _first_run_flow(config_flow, monkeypatch, lists={"groq": ([], [])},
                            conn={"groq": "authentication_failed"})
@@ -613,11 +524,10 @@ async def test_empty_cloud_list_still_tests_the_key(config_flow, monkeypatch):
     assert flow.calls["conn"] == [("groq", "bad", "openai/gpt-oss-120b", None)]
 
 
-async def test_paths_are_set_before_secrets_are_read(config_flow, monkeypatch):
+async def test_paths_are_set_first(config_flow, monkeypatch):
     flow = _first_run_flow(config_flow, monkeypatch, lists={"groq": GROQ})
     await flow.async_step_user(None)
-    order = flow.calls["order"]
-    assert order[0] == "paths" and "read" in order
+    assert flow.calls["order"][0] == "paths"
 
 
 async def test_ollama_needs_a_readable_list(config_flow, monkeypatch):
@@ -641,42 +551,6 @@ async def test_entries_are_tested_at_the_same_time(config_flow, monkeypatch):
     flow._discover = slow
     await flow.async_step_user(_keys(groq_api_key="a", openai_api_key="b", gemini_api_key="c"))
     assert running["most"] == 3
-
-
-async def test_saved_key_is_found_kept_and_tested(config_flow, monkeypatch):
-    flow = _first_run_flow(config_flow, monkeypatch, lists={"groq": GROQ},
-                           saved={"groq": "gsk_saved"})
-    form = await flow.async_step_user(None)
-    assert form["description_placeholders"]["saved"] == "Groq"
-    res = await flow.async_step_user(_keys())
-    assert res["step_id"] == "roles"
-    assert flow._entries == {"groq": "gsk_saved"}
-    assert flow._typed == set()
-
-
-async def test_typed_key_replaces_saved_key(config_flow, monkeypatch):
-    flow = _first_run_flow(config_flow, monkeypatch, lists={"groq": GROQ},
-                           saved={"groq": "gsk_old"})
-    await flow.async_step_user(_keys(groq_api_key="gsk_new"))
-    assert flow._entries == {"groq": "gsk_new"}
-    assert flow._typed == {"groq"}
-
-
-async def test_stale_saved_key_is_left_out_without_blocking(config_flow, monkeypatch):
-    flow = _first_run_flow(config_flow, monkeypatch, lists={"groq": GROQ, "openai": None},
-                           conn={"openai": "authentication_failed"}, saved={"openai": "sk_stale"})
-    res = await flow.async_step_user(_keys(groq_api_key="gsk"))
-    assert res["step_id"] == "roles"
-    assert flow._saved_failed == ["openai"]
-    assert "openai" not in flow._lists
-
-
-async def test_nothing_passing_stays_on_screen_one(config_flow, monkeypatch):
-    flow = _first_run_flow(config_flow, monkeypatch, lists={"openai": None},
-                           conn={"openai": "authentication_failed"}, saved={"openai": "sk_stale"})
-    res = await flow.async_step_user(_keys())
-    assert res["step_id"] == "user"
-    assert res["errors"] == {"base": "no_working_provider"}
 
 
 async def test_resubmitting_forgets_earlier_passes(config_flow, monkeypatch):
@@ -710,14 +584,6 @@ async def test_roles_screen_fills_in_defaults(config_flow, monkeypatch):
     assert _default_of(form, "conversation") == "anthropic"
     assert _default_of(form, "classifier") == "groq"
     assert _default_of(form, "vision") == "anthropic"
-    assert form["description_placeholders"] == {"failed": "—"}
-
-
-async def test_roles_screen_names_stale_saved_keys(config_flow, monkeypatch):
-    flow = _first_run_flow(config_flow, monkeypatch, lists={"groq": GROQ, "openai": None},
-                           conn={"openai": "authentication_failed"}, saved={"openai": "sk_stale"})
-    form = await flow.async_step_user(_keys(groq_api_key="g"))
-    assert form["description_placeholders"] == {"failed": "OpenAI"}
 
 
 async def test_roles_screen_not_now_for_ollama_without_pictures(config_flow, monkeypatch):
@@ -820,7 +686,7 @@ async def test_each_failure_shows_on_its_field_and_choices_are_kept(config_flow,
     assert res["errors"] == {"vision_model": "model_no_pictures",
                              "reasoning_model": "test_incomplete"}
     assert _suggested(res, "vision_model") == "openai/gpt-oss-120b"
-    assert flow.calls["written"] == []
+    assert "config" not in flow.calls["order"]
 
 
 async def test_vision_job_is_a_picture_test(config_flow, monkeypatch):
@@ -834,18 +700,19 @@ async def test_vision_job_is_a_picture_test(config_flow, monkeypatch):
 
 
 async def test_success_saves_typed_keys_and_creates_the_entry(config_flow, monkeypatch):
-    flow = _first_run_flow(config_flow, monkeypatch, lists={"groq": GROQ, "ollama": OLLAMA},
-                           saved={"anthropic": "sk-saved"})
+    flow = _first_run_flow(config_flow, monkeypatch, lists={"groq": GROQ, "ollama": OLLAMA})
     flow._discover = lambda p, v: _async({"groq": GROQ, "ollama": OLLAMA,
                                           "anthropic": (["claude-sonnet-5-5"], [])}.get(p))
-    await flow.async_step_user(_keys(groq_api_key="g", ollama_base_url="192.168.1.50"))
+    await flow.async_step_user(_keys(groq_api_key="g", anthropic_api_key="sk-ant",
+                                     ollama_base_url="192.168.1.50"))
     await _to_models(flow, {**ALL_GROQ, "conversation": "anthropic", "vision": "ollama"})
     done = await flow.async_step_models(_models(conversation_model="claude-sonnet-5-5",
                                                 vision_model="llava"))
     assert done["type"] == "create_entry"
-    assert flow.calls["written"] == [("groq", "g")]          # the saved key is not rewritten
     data = done["data"]
-    assert "api_key" not in data and "groq_api_key" not in data
+    # The typed keys are final: no older copy may replace them.
+    assert data["groq_api_key"] == "g" and data["anthropic_api_key"] == "sk-ant"
+    assert data["credentials_in_entry"] is True and "api_key" not in data
     assert data["llm_provider"] == "anthropic" and data["model"] == "claude-sonnet-5-5"
     assert data["classifier_provider"] == "groq"
     assert data["vision_provider"] == "ollama" and data["vision_model"] == "llava"
@@ -871,7 +738,8 @@ async def test_choices_are_written_to_config_json_too(config_flow, monkeypatch):
             "reasoning_base_url", "suggestion_review_enabled"} <= set(flow.calls["config_deleted"])
     assert "honorific" not in written                  # a reinstall keeps its old honorific
     order = flow.calls["order"]
-    assert order[0] == "paths" and order.index("write") < order.index("config")
+    assert order[0] == "paths"
+    assert not [key for key in written if key.endswith("_api_key")]
     # The save is last, so its result also covers the deletions.
     ops = [o for o in order if o in ("delete", "config")]
     assert ops[-1] == "config" and ops.count("config") == 1 and "delete" in ops
@@ -903,14 +771,6 @@ async def test_empty_vision_field_means_set_up_later(config_flow, monkeypatch):
     assert "vision" not in jobs
 
 
-async def test_failed_secrets_write_creates_no_entry(config_flow, monkeypatch):
-    flow = _first_run_flow(config_flow, monkeypatch, lists={"groq": GROQ}, write_ok=False)
-    await flow.async_step_user(_keys(groq_api_key="g"))
-    await _to_models(flow, ALL_GROQ)
-    res = await flow.async_step_models(_models())
-    assert res["type"] == "form" and res["errors"] == {"base": "secrets_write_failed"}
-
-
 async def test_already_set_up_checked_again_before_saving(config_flow, monkeypatch):
     flow = _first_run_flow(config_flow, monkeypatch, lists={"groq": GROQ})
     await flow.async_step_user(_keys(groq_api_key="g"))
@@ -918,4 +778,4 @@ async def test_already_set_up_checked_again_before_saving(config_flow, monkeypat
     flow.configured = True
     with pytest.raises(_Aborted):
         await flow.async_step_models(_models())
-    assert flow.calls["written"] == []
+    assert "config" not in flow.calls["order"]

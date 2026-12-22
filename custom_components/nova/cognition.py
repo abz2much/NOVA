@@ -15,6 +15,7 @@ arrivals, calendar leave times and learned per person routines.
 
 from __future__ import annotations
 
+import asyncio
 import datetime
 import json
 import logging
@@ -534,14 +535,33 @@ def _grace(spread: float) -> float:
 def _log_decision(kind, observation, interpretation, decision, reason, confidence=None,
                   ref=None):
     """Write a Decision Record entry and return its id (None if that fails, which
-    never stops the decision), so the alert can carry it to be rated."""
+    never stops the decision), so the alert can carry it to be rated. On the
+    event loop nothing is written yet: the write itself is returned, for
+    async_record_decisions to run in the executor."""
+    def write() -> Optional[int]:
+        try:
+            from . import decision_record
+            return decision_record.record(kind, observation=observation,
+                                          interpretation=interpretation, decision=decision,
+                                          reason=reason, confidence=confidence, ref=ref)
+        except Exception:
+            return None
     try:
-        from . import decision_record
-        return decision_record.record(kind, observation=observation,
-                                      interpretation=interpretation, decision=decision,
-                                      reason=reason, confidence=confidence, ref=ref)
-    except Exception:
-        return None
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return write()
+    return write
+
+
+async def async_record_decisions(hass, actions: list) -> None:
+    """Write the decisions the predictors left waiting, and give each action
+    its record id."""
+    waiting = [action for action in actions if callable(action.get("decision_id"))]
+    if waiting:
+        ids = await hass.async_add_executor_job(
+            lambda: [action["decision_id"]() for action in waiting])
+        for action, record_id in zip(waiting, ids):
+            action["decision_id"] = record_id
 
 
 def _local_midnight(now: float) -> float:

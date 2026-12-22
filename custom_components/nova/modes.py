@@ -19,6 +19,7 @@ import time
 from typing import Any, Optional
 
 from . import paths
+from .offload import LatestSave
 from .persistence.files import write_json_atomic
 
 _LOGGER = logging.getLogger(__name__)
@@ -131,15 +132,22 @@ def _load() -> None:
 _LOCK = threading.Lock()
 
 
-def _persist() -> None:
-    """Save the mode. Written to a uniquely named temporary file and renamed
-    into place, so a reader sees the old or the new file, never half of one,
-    and two writers never share a temporary file."""
-    path = _mode_state_path()
+def _write(path, state: dict) -> None:
     try:
-        write_json_atomic(path, dict(_state), encoding="utf-8")
+        write_json_atomic(path, state, encoding="utf-8")
     except Exception as exc:
         _LOGGER.debug("Could not persist operational mode: %s", exc)
+
+
+_mode_file = LatestSave(_write)
+
+
+def _persist() -> None:
+    """Save the mode, in the background when called on the event loop.
+    Written to a uniquely named temporary file and renamed into place, so a
+    reader sees the old or the new file, never half of one, and two writers
+    never share a temporary file."""
+    _mode_file.save(_mode_state_path(), dict(_state))
 
 
 def active_mode() -> str:

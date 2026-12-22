@@ -18,7 +18,7 @@ change how chatty it is.
   turn it off?" The heating or cooling is running while nobody is home:
   "Would you like me to set it back to save energy?"
 - **Suggested automations.** Patterns Nova sees become suggestions in
-  **Needs you**, for you to approve or dismiss.
+  **Needs you**, for you to add or dismiss.
 - **Briefings.** A morning and an evening summary, and a welcome briefing
   when someone gets home.
 - **Modes.** Party, movie, guest, away and focus change how much Nova speaks
@@ -97,43 +97,56 @@ change how chatty it is.
   person with no tracker never stops it. Only lights count: a switch can be a
   camera, siren or freezer plug meant to stay on. The panel labels it Saves
   energy.
-- When you approve one, Nova checks it with Home Assistant's own validator,
-  writes it safely, and confirms it loaded. Knowledge's Created by Nova
-  card then shows whether it actually runs.
+- A suggestion that would unlock a door, disarm the alarm or open a way in is
+  not shown at all.
 
-## Approve from your phone
+## Add a suggestion
 
-Since 9.3.0, new suggestions also reach your phone, so you don't have to open
-the panel.
+Nova never writes your automations. It hands you a finished one, and you save
+it in Home Assistant.
+
+1. Open **Needs you** and find the suggestion. **See the automation** shows
+   exactly what it would do.
+2. Press **Copy and open editor**. Home Assistant checks the automation, Nova
+   copies it, and the editor opens on a new automation.
+3. Paste it and save. On a phone, choose **Edit in YAML**, select everything,
+   then paste.
+
+What happens next:
+
+- Nova notices it was added. The suggestion leaves Needs you and appears in
+  Knowledge under **Created by Nova**, which shows whether it actually runs.
+  You can edit or rename the automation first.
+- Nova recognises it by a line in the description, such as "Suggested by Nova
+  #12-3fa9c1". Keep that line. "Suggest with AI" in Home Assistant's save
+  dialog replaces it; then Nova recognises the automation only if what it does
+  is unchanged.
+- To change or remove it later, use Home Assistant's automation editor.
+- **Dismiss** removes a suggestion, and Nova won't suggest it again. One you
+  have added can't be dismissed.
+
+## Suggestions on your phone
+
+New suggestions also reach your phone, so you don't have to look in the panel.
 
 - After each analysis pass, administrators get **one** message: the strongest
-  new suggestion, and how many more wait in the panel. Tapping the message
-  opens Needs you. Each suggestion is sent once; if no phone took it, it is
-  tried again after the next pass. Nothing is sent in quiet hours; it goes
-  after the next pass instead.
-- **Approve** installs it the same way the panel does, with the same checks.
-  Nothing that unlocks, disarms or opens a way in is ever installed.
+  new suggestion, and how many more wait in the panel. Each suggestion is sent
+  once; if no phone took it, it is tried again after the next pass. Nothing is
+  sent in quiet hours; it goes after the next pass instead.
+- **Open** takes you to Needs you, where you can add it.
 - **Reject** dismisses it, and Nova won't suggest it again.
-- **Always** approves it, and later versions of the same automation install
-  without asking. For example, if your 18:00 habit moves to 18:30, Nova swaps
-  the automation and tells you. A change to another hour counts as a new
-  habit and is asked about again.
-- After an install or a swap, the message turns into **Undo** for 24 hours.
-  Undo removes a new automation, or puts the previous version back and turns
-  Always off.
 - Only an administrator's tap counts. A suggestion you already handled in the
   panel is left alone.
-- To turn Always off later, use **Stop Always** in Knowledge, Created by Nova.
 - It needs the Home Assistant companion app on an administrator's phone, linked
   to that person.
 
 ## What it will never do on its own
 
-- Install an automation without your approval.
-- Install a learned automation that unlocks a door, disarms the alarm or
-  opens, toggles or moves a door, garage, gate or unclassified cover, even
-  when you approve it. It stays as advice; set it up yourself if you want
-  it.
+- Add, change or remove an automation. You do that in Home Assistant.
+- Suggest an automation that unlocks a door, disarms the alarm or opens,
+  toggles or moves a door, garage, gate or unclassified cover. The same goes
+  for a scene that holds a lock, an alarm or one of those covers, or that
+  doesn't say what it holds. Set it up yourself if you want it.
 - Say in a briefing that the house is secure or all clear while something is
   open or unlocked. That briefing is replaced by the plain facts.
 - Act on an offer before it has earned your trust, or offer what it cannot
@@ -147,6 +160,8 @@ the panel.
 - Leave alerts need the event's location. Nova does not look one up from the
   title.
 - Routines need days of history, so a new install is quiet at first.
+- Nova can't tell when an ordinary switch or button opens a gate or a garage.
+  Read a suggestion before you save it.
 - Google lookups are capped at 40 a day. After that, driving uses the
   fallbacks and walking and public transport are left out.
 
@@ -158,6 +173,8 @@ the panel.
 | A leave alert for a calendar you do not care about | That calendar is included | Add it under "Calendars that never trigger a leave alert". |
 | "I couldn't work out the travel time" | A route lookup failed | Nova used the departure lead instead. Check the Google integration. |
 | No suggestions yet | Not enough history | Wait a few days, or opt in more signals in **Setup → Routine Learning**. |
+| "Copy this, then add it in the automation editor" | The browser didn't let Nova copy, for example on a plain http address | Copy the selected text, then paste it into a new automation. |
+| A suggestion is still waiting after you added it | Its description was replaced, and the automation was changed too | Dismiss the suggestion. Your automation stays. |
 
 ### Why didn't an automation run?
 
@@ -187,7 +204,7 @@ Panel, **Setup → Anticipation & Memory**:
 | Leave reminder (min) | How long before a person's usual departure to remind them. 15 by default. |
 | Review suggestions with AI | Checks each new suggestion with the Suggestion Review model first. It can only reject. Off by default. |
 | Adaptive suggestions | Adjust the suggestion bar from past feedback. Off by default. |
-| Send suggestions to my phone | New suggestions go to administrators' phones with Approve, Always and Reject buttons. On by default (since 9.3.0). |
+| Send suggestions to my phone | New suggestions go to administrators' phones with Open and Reject buttons. On by default (since 9.3.0). |
 
 Panel, **Setup → Routine Learning**: "Learn doors & windows", "Learn
 presence & arrivals" and "Learn button & remote presses" opt those signals

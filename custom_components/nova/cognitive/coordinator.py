@@ -220,8 +220,7 @@ async def decide(hass, provider, *, hooks: Hooks, honorific: str, event_summary:
             entity_id=entity_id, friendly_name=friendly_name, device_class=device_class,
             **_traced(trace))
         if local is not None:
-            _LOGGER.info("Reasoning local: %s",
-                         local.get("message", local.get("reason", ""))[:80])
+            _LOGGER.info("Reasoning local: answered without the provider")
             return local
 
     from .. import connectivity, reasoning_cache

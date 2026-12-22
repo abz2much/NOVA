@@ -2,7 +2,7 @@
 
 Phase 5 moved Nova's automation code into custom_components/nova/automation/.
 These tests pin the package's structure (who may import whom, what it may
-touch) and prove the five root modules stay complete, identity-preserving,
+touch) and prove the four root modules stay complete, identity-preserving,
 write-through views of the package.
 """
 from __future__ import annotations
@@ -17,7 +17,7 @@ import contract_extract as ce
 
 PKG = ce.COMP / "automation"
 NEW_MODULES = ("models", "inventory", "attribution", "matching", "suggestions",
-               "patterns", "installation", "trials", "api", "area_presence",
+               "patterns", "handover", "trials", "api", "area_presence",
                "recorder_time", "_compat", "noise", "waste")
 
 # Package-internal import layering: a module may import only the modules
@@ -29,15 +29,14 @@ ALLOWED_INTERNAL = {
     "models": set(),
     "matching": {"models"},
     "trials": set(),
-    "inventory": {"models"},
+    "inventory": {"models", "handover"},
     "noise": {"matching"},
     "waste": set(),
     "attribution": {"models", "inventory", "noise"},
     "suggestions": {"models", "trials", "matching"},
-    "patterns": {"models", "suggestions", "inventory", "matching",
+    "patterns": {"models", "suggestions", "inventory", "matching", "handover",
                  "area_presence", "recorder_time", "noise", "waste"},
-    "installation": {"models", "inventory", "matching", "suggestions",
-                     "patterns", "trials"},
+    "handover": {"models", "suggestions", "inventory", "matching"},
     "api": {"models", "suggestions"},
 }
 # Nova modules outside the package that the package may reach, always
@@ -121,7 +120,6 @@ def test_no_llm_timers_or_nova_hass_data(name):
 # ── Root compatibility modules ──────────────────────────────────────────────
 
 FACADES = {
-    "automation_creator": "automation.installation",
     "automation_inventory": None,
     "automation_matcher": "automation.matching",
     "automation_trials": "automation.trials",
@@ -139,17 +137,17 @@ def test_root_names_are_the_package_objects(load, root):
 
 
 def test_facade_writes_reach_the_package(load, monkeypatch):
-    creator = load("automation_creator")
-    installation = load("automation.installation")
+    matcher = load("automation_matcher")
+    matching = load("automation.matching")
 
-    async def _fake(*a, **k):
-        return {"success": False, "error": "fake"}
+    def _fake(config):
+        return "fake"
 
-    monkeypatch.setattr(creator, "create_automation", _fake)
-    assert installation.create_automation is _fake
+    monkeypatch.setattr(matcher, "fingerprint", _fake)
+    assert matching.fingerprint is _fake
     monkeypatch.undo()
-    assert installation.create_automation is creator.create_automation
-    assert installation.create_automation is not _fake
+    assert matching.fingerprint is matcher.fingerprint
+    assert matching.fingerprint is not _fake
 
 
 def test_live_thresholds_read_and_write_through(load):
@@ -198,7 +196,6 @@ def test_storage_paths_and_tables_are_unchanged():
     automation = {k: v for k, v in current.items()
                   if k.startswith("automation") or k == "pattern_analyzer"}
     assert automation == {
-        "automation.installation": {"paths": ["automations.yaml"], "tables": []},
         "automation.predictor": {"paths": ["nova/habit_matrix.json"], "tables": []},
         "automation.suggestions": {"paths": ["nova/patterns.db"], "tables": []},
         "automation.trials": {"paths": ["nova/patterns.db"], "tables": []},
@@ -209,6 +206,9 @@ def test_storage_paths_and_tables_are_unchanged():
 
 
 def test_no_root_module_was_deleted():
+    # 10.0.0 removed automation_creator on purpose, with the installer.
+    assert set(FACADES) == {"automation_inventory", "automation_matcher",
+                            "automation_trials", "pattern_analyzer"}
     for root in FACADES:
         assert (ce.COMP / f"{root}.py").is_file(), root
     assert pathlib.Path(ce.COMP / "person_patterns.py").is_file()
@@ -226,7 +226,7 @@ def test_panel_suggestion_items_shape(load):
     (item,) = api.panel_suggestion_items([row])
     assert item == {
         "id": 4, "created": "2026-09-01T10:00:00", "description": "d",
-        "yaml": "{}", "confidence": 0.88, "count": 9,
+        "confidence": 0.88, "count": 9,
         "pattern_type": "time_routine", "entities": ["light.porch"],
         # v7.126.0: the chips show names ("porch" without a friendly name).
         "entity_labels": ["porch"],

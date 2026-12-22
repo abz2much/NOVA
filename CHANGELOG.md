@@ -1,3 +1,38 @@
+## [10.0.0] - 2026-12-22
+
+Nova no longer writes to your own Home Assistant files. Two things work differently, and some buttons and actions are gone.
+
+### Removed
+- **Nova no longer adds automations itself.** Approve, Always, Stop Always and Undo are gone from the panel and the phone. Use **Copy and open editor** in Needs you instead: paste the automation into Home Assistant's editor and save it.
+- **The actions `nova.create_automation` and `nova.suggestion_accept`.** Remove them from your own automations, scripts and dashboard buttons. `nova.suggestion_dismiss` still works.
+- **Adding a suggestion by chat.** Nova still lists suggestions and can dismiss one, and tells you to add it from Needs you.
+
+**Automations you already have stay.** Everything Nova added in earlier versions stays in your automations and keeps running. One set to Always stops updating itself; change it in the automation editor.
+
+### Changed
+- **Suggestions are handed to you ready to paste.** Each one is checked by Home Assistant first. After you save it, Nova notices and shows under Created by Nova whether it runs, even if you edited or renamed it. On the phone, a new suggestion has Open and Reject.
+- **Keys are kept in Nova's own settings in Home Assistant**, not in `secrets.yaml`. They move by themselves at the first start, so you don't type them again. Home Assistant keeps these settings unencrypted in its `.storage` folder and in its backups, as it does for its own integrations.
+- **Old lines in `secrets.yaml` can go.** Nova doesn't edit the file. A notice in Settings, Repairs names the lines you can delete, and `secrets.yaml.nova.bak` if you have it. A line may be named only after the next restart. Keep the email password and the n8n key if you use them: Nova still reads those two from `secrets.yaml`.
+- **Removing Nova removes the keys in its settings.** Old lines still in `secrets.yaml` are used again if you reinstall.
+- **Saving a key no longer sends you to your default dashboard.** The panel stays open while Nova reloads.
+- **Scenes are checked too.** Nova no longer suggests turning on a scene that holds a lock, an alarm, or a door, garage or gate cover, or one that doesn't say what it holds. Suggestions Nova would refuse are no longer shown.
+
+### Fixed
+- **Runs are still counted after you rename an automation.**
+- **A suggestion you have added can no longer be dismissed**, which could make it be added and counted twice.
+- **Home Assistant no longer pauses while Nova saves.** Nova now saves its history, intrusion log, mode and settings in the background. Before, a busy database could freeze Home Assistant for several seconds.
+- **Home Assistant's log no longer holds setting values.** A camera or server address with a password in it could end up there. Only the setting's name is logged now.
+- **What Nova says and remembers stays out of Home Assistant's log.** Parts of replies, briefings, alerts, remembered facts and camera descriptions were written there. Nova's own log in the panel still shows them.
+- **Intrusion photos sent to your phone are always cleaned up.** Deleting the temporary copy no longer logs an error, and copies left behind by a restart are removed.
+
+### If you go back to 9.x
+Version 9.x moves the keys back into `secrets.yaml`, and 10.0.0 picks them up again when you return. These cases need care:
+- If `secrets.yaml` still holds an older key, 9.x uses that one. Type a key you changed in 10.0.0 again.
+- A key you cleared in 10.0.0 works again on 9.x while its old line is in `secrets.yaml`.
+- A key you cleared in 10.0.0 and then saved on 9.x must be typed again in 10.0.0.
+- 9.x can't see a Voice ID token saved only in 10.0.0, and 10.0.0 ignores a token you changed or cleared on 9.x.
+- A key changed on 9.x can be ignored in 10.0.0 if `secrets.yaml` was damaged when 9.x started.
+
 ## [9.16.3] - 2026-12-22
 
 ### Changed

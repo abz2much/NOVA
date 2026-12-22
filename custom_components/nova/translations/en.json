@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Set up Nova",
-        "description": "Enter a key for each AI provider you want to use, your Ollama address, or both. Every field is optional, but at least one is needed. Nova checks each one.\n\nSaved keys found: {saved}. Leave a field blank to keep its saved key.",
+        "description": "Enter a key for each AI provider you want to use, your Ollama address, or both. Every field is optional, but at least one is needed. Nova checks each one.",
         "data": {
           "groq_api_key": "Groq API key",
           "anthropic_api_key": "Anthropic API key",
@@ -17,7 +17,7 @@
       },
       "roles": {
         "title": "Choose a provider for each role",
-        "description": "Pick which provider does each job. Only providers that passed the check are listed.\n\nSaved keys that did not work and were left out: {failed}.",
+        "description": "Pick which provider does each job. Only providers that passed the check are listed.",
         "data": {
           "conversation": "Conversation",
           "classifier": "Classifier",
@@ -50,7 +50,6 @@
     },
     "error": {
       "need_llm": "Enter at least one key or an Ollama address.",
-      "no_working_provider": "No working provider yet: enter a key or an Ollama address.",
       "invalid_auth": "The provider refused this key.",
       "cannot_connect": "The check could not complete. Try again in a moment, and check the address if this is Ollama.",
       "unknown": "The check failed. Try again.",
@@ -60,7 +59,6 @@
       "model_access_denied": "Your key cannot use this model.",
       "test_incomplete": "The test could not complete. Try again.",
       "test_failed": "The test failed. The provider's reason is in Home Assistant's log.",
-      "secrets_write_failed": "Nova could not save the keys to secrets.yaml. Check the file can be written, then try again.",
       "config_write_failed": "Nova could not save your choices to its config file. Check the nova folder can be written, then try again."
     },
     "abort": {
@@ -138,7 +136,7 @@
       },
       "credentials": {
         "title": "Nova — Credentials",
-        "description": "One dedicated API key per provider — Groq, OpenAI, Anthropic, Gemini, a custom OpenAI-compatible endpoint, and an optional Bearer key for a protected Ollama endpoint. Stored only in Home Assistant's secrets.yaml, never in the panel config, and never shown back here. Status: {status}. Leaving a field blank makes no change to that provider's stored key. Main Agent provider is currently: {active}.",
+        "description": "One dedicated API key per provider — Groq, OpenAI, Anthropic, Gemini, a custom OpenAI-compatible endpoint, and an optional Bearer key for a protected Ollama endpoint. Stored in Nova's own settings in Home Assistant and never shown back here. Status: {status}. Leaving a field blank makes no change to that provider's stored key. Main Agent provider is currently: {active}.",
         "data": {
           "groq_credential": "Groq API key",
           "clear_groq": "Clear the stored Groq key",
@@ -198,6 +196,10 @@
     "credential_migration_ambiguous": {
       "title": "Nova: a saved credential needs to be assigned to a provider",
       "description": "Nova found a shared credential from before separate provider credentials existed, but couldn't tell which provider it belongs to (no saved provider, and the key's shape didn't match a known provider). Nothing was changed or deleted — the old credential still works. To finish migrating it, open Settings → Devices & Services → Nova → Configure → Credentials and enter it under the correct provider. This notice clears automatically once that's done."
+    },
+    "secrets_yaml_leftovers": {
+      "title": "Nova: old keys can be removed from secrets.yaml",
+      "description": "Nova now keeps its keys in its own settings in Home Assistant and no longer uses these lines in secrets.yaml: {names}.\n\nYou can delete them, and the file secrets.yaml.nova.bak if it is there. Nova does not edit secrets.yaml. This notice clears the next time Nova starts after the lines are gone."
     },
     "voice_setup_step_addons": {
       "title": "Nova is setting up voice",
@@ -520,24 +522,6 @@
         }
       }
     },
-    "create_automation": {
-      "name": "Create an automation",
-      "description": "Creates a Home Assistant automation from the parts given.",
-      "fields": {
-        "alias": {
-          "name": "Name",
-          "description": "A readable name for the automation."
-        },
-        "trigger": {
-          "name": "Trigger",
-          "description": "The trigger, in Home Assistant's format."
-        },
-        "action": {
-          "name": "Action",
-          "description": "The action, in Home Assistant's format."
-        }
-      }
-    },
     "test_notify": {
       "name": "Test notification",
       "description": "Sends a test push notification to the phone set up for alerts."
@@ -585,16 +569,6 @@
         "key": {
           "name": "Device key",
           "description": "The device's key, from the security watch's report on the Security page."
-        }
-      }
-    },
-    "suggestion_accept": {
-      "name": "Accept a suggestion",
-      "description": "Accepts one of Nova's automation suggestions and installs the automation, as the panel does. Admin users only.",
-      "fields": {
-        "suggestion_id": {
-          "name": "Suggestion",
-          "description": "The suggestion's id, from the Nova Suggestions sensor."
         }
       }
     },

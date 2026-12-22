@@ -40,7 +40,6 @@
     "_error_text",
     "_exec_acknowledge_alert",
     "_exec_activity_history",
-    "_exec_approve_suggestion",
     "_exec_ask_executive_assistant",
     "_exec_ask_homelab_infra_agent",
     "_exec_ask_house_manager_agent",

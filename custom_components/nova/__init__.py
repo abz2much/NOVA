@@ -14,7 +14,7 @@ import time
 from collections.abc import Callable
 from contextlib import suppress
 from datetime import datetime, timedelta, timezone
-from functools import partial
+from functools import partial, wraps
 from inspect import isawaitable
 from types import SimpleNamespace
 from typing import Any
@@ -1017,8 +1017,8 @@ def _listen_adaptive(hass: HomeAssistant, resources: Any) -> None:
 
 
 def _listen_phone_approvals(hass: HomeAssistant, resources: Any) -> None:
-    # Approve, Always, Reject and Undo on a suggestion's phone notification
-    # (9.3.0). Listened for from setup on, so a tap after a restart counts.
+    # Reject on a suggestion's phone notification. Listened for from setup on,
+    # so a tap after a restart counts.
     from .automation import phone_approvals
     resources.add_unsub(phone_approvals.async_listen(hass))
     # The security watch's Trust and Snooze buttons, likewise from setup on.
@@ -1038,7 +1038,10 @@ def _start_inventory(hass: HomeAssistant, runtime: NovaRuntime,
                      contexts: Any, resources: Any) -> None:
     """Read-only inventory of every automation Home Assistant has loaded,
     rebuilt only on automation_reloaded, never on state events."""
-    from .automation.inventory import AutomationInventory
+    from homeassistant.helpers.start import async_at_started
+
+    from .automation.inventory import EVENT_AUTOMATION_RELOADED, AutomationInventory
+    from .ws_log import nova_log
     inventory = AutomationInventory(hass)
     inventory.start()
     contexts.inventory = inventory
@@ -1053,6 +1056,18 @@ def _start_inventory(hass: HomeAssistant, runtime: NovaRuntime,
     contexts.device_of = _device_of
     runtime.automation_inventory = inventory
     resources.add_closeable(inventory)
+
+    async def _match_added(_event_or_hass: Any) -> None:
+        # The user pasted a suggestion into the automation editor and saved.
+        from . import nova_state
+        from .automation.handover import async_match_added
+        added = await async_match_added(hass, inventory)
+        if added:
+            nova_log("LEARN", f"Suggestions now in Home Assistant: {added}")
+            nova_state.notify()
+    resources.add_unsub(hass.bus.async_listen(EVENT_AUTOMATION_RELOADED, _match_added))
+    # At startup Home Assistant may load its automations after Nova.
+    resources.add_unsub(async_at_started(hass, _match_added))
 
 
 # Restored from config.json besides the panel-writable keys.
@@ -1094,28 +1109,12 @@ async def _restore_panel_settings(hass: HomeAssistant, entry: NovaConfigEntry,
                  "(%d total keys in file)", len(restored), len(saved))
 
 
-async def _relocate_credentials(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    # Plaintext model credentials move to secrets.yaml. Verify before strip:
-    # on any failure config.json is left as it was. The config entry's own
-    # copies go too; this runs before the options listener is added, so
-    # clearing them does not reload the entry.
-    from . import ha_secrets
-    await ha_secrets.relocate_plaintext_credentials(hass)
-    await ha_secrets.relocate_entry_credentials(hass, entry)
-
-
-async def _split_credentials(hass: HomeAssistant) -> None:
-    # The legacy shared credential gets a provider-specific slot. Idempotent,
-    # and it never guesses or deletes when ownership is unclear.
-    from . import ha_secrets
-    await ha_secrets.split_shared_credential(hass)
-
-
 async def _move_legacy_snapshots(hass: HomeAssistant) -> None:
     # Intrusion snapshots under the old public www folder move to the private
     # one. Moved, never deleted; a no-op once none are left.
     from . import intrusion
     await hass.async_add_executor_job(intrusion.migrate_legacy_snapshots)
+    await intrusion.async_clear_notify_copies(hass)
 
 
 async def _resume_situations(hass: HomeAssistant) -> None:
@@ -1140,6 +1139,22 @@ def _register_voice_recognition(hass: HomeAssistant) -> None:
     voice_recognition.register(hass)
 
 
+def _no_panel_after_a_failure(setup):
+    """A reload keeps the panel, so a setup that then fails, wherever it
+    stops, must take it away: Home Assistant does not unload that entry."""
+    @wraps(setup)
+    async def run(hass: HomeAssistant, entry: NovaConfigEntry) -> bool:
+        ready = False
+        try:
+            ready = await setup(hass, entry)
+        finally:
+            if not ready:
+                async_unregister_panel(hass)
+        return ready
+    return run
+
+
+@_no_panel_after_a_failure
 async def async_setup_entry(hass: HomeAssistant, entry: NovaConfigEntry) -> bool:
     """Set up one Nova config entry and its NovaRuntime."""
     # async_setup has normally done this; an entry set up on its own must
@@ -1154,6 +1169,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: NovaConfigEntry) -> bool
     # entry data), so the boot client, the agent and the tools always agree.
     from . import nova_config
     nova_config.configure(hass)
+    from . import credentials
+    await _attempt("Nova: provider keys could not be filled in: %s",
+                   partial(credentials.async_fill, hass, entry))
+    # After the fill, which must not reload Nova, and before the config is
+    # read, so a key saved during the rest of setup is not missed.
+    entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     effective = await hass.async_add_executor_job(nova_config.effective_config, entry)
     await hass.async_add_executor_job(_prewarm_persisted_state)
 
@@ -1312,17 +1333,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: NovaConfigEntry) -> bool
     await _attempt("Config restore: %s",
                    partial(_restore_panel_settings, hass, entry, runtime),
                    level=logging.DEBUG)
-    await _attempt("Credential relocation failed — credential(s) remain in "
-                   "config.json, not moved to secrets.yaml: %s",
-                   partial(_relocate_credentials, hass, entry))
-    await _attempt("Credential provider-split migration failed — the shared "
-                   "credential remains in place, unmigrated: %s",
-                   partial(_split_credentials, hass))
     await _attempt("Intrusion snapshot migration: %s",
                    partial(_move_legacy_snapshots, hass), level=logging.DEBUG)
 
     try:
-        entry.async_on_unload(entry.add_update_listener(_async_update_listener))
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
         await sentinel.async_start()
         await reminder_watcher.async_start()
@@ -1457,6 +1471,14 @@ def _unregister_voice_recognition() -> None:
     voice_recognition.unregister()
 
 
+async def async_remove_entry(hass: HomeAssistant, entry: NovaConfigEntry) -> None:
+    """Nova was removed: its panel goes too, and the notice about old
+    secrets.yaml lines, which may now be the only copy of the keys."""
+    from . import repair_notices
+    async_unregister_panel(hass)
+    repair_notices.clear_secrets_leftovers(hass)
+
+
 async def async_unload_entry(hass: HomeAssistant, entry: NovaConfigEntry) -> bool:
     """Unload Nova: stop what the entry started, then release its runtime.
 
@@ -1468,8 +1490,10 @@ async def async_unload_entry(hass: HomeAssistant, entry: NovaConfigEntry) -> boo
     runtime = lifecycle_runtime(entry)
     observer_was_running = runtime is not None and runtime.observer_running
 
-    await _attempt("Panel unregister note: %s", lambda: async_unregister_panel(hass),
-                   level=logging.DEBUG)
+    # A reload keeps the panel: removing it would send whoever is looking at it
+    # to their default dashboard.
+    if entry.disabled_by:
+        async_unregister_panel(hass)
     if runtime is not None:
         if runtime.sentinel:
             await runtime.sentinel.async_stop()

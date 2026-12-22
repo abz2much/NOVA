@@ -38,21 +38,9 @@ def isolated_db(al, monkeypatch):
 class _Services:
     def __init__(self):
         self.calls = []
-        self.inventory = None  # set when a test models HA's loaded automations
 
     async def async_call(self, domain, service, data=None, blocking=False, target=None, **kw):
         self.calls.append((domain, service, dict(data or {})))
-        if self.inventory is not None and (domain, service) == ("automation", "reload"):
-            self.inventory.reload()
-
-
-def _loaded_automations(load, monkeypatch, hass, path):
-    """Give hass a loaded-automation list that follows reloads; automation
-    installation fails closed without one (Phase 5)."""
-    from fakes import FakeAutomationInventory
-    hass.services.inventory = FakeAutomationInventory(path)
-    monkeypatch.setattr(load("automation.inventory"), "get_inventory",
-                        lambda _hass: hass.services.inventory)
 
 
 class _States:
@@ -78,90 +66,6 @@ class _FakeHass:
 
     def async_create_task(self, coro, name=None):
         coro.close()
-
-
-# ── Suggestion installation calling automation creation ─────────────────────
-
-async def test_suggestion_install_and_automation_create_share_one_request(
-        load, isolated_db, al, monkeypatch, tmp_path):
-    pattern_analyzer = load("pattern_analyzer")
-    automation_creator = load("automation_creator")
-
-    class _Analyzer:
-        async def get_suggestion_async(self, *a, **k): ...
-    def get_suggestion(sid):
-        return {"automation_yaml": "irrelevant", "description": "desc"}
-    def approve_suggestion(sid):
-        return True
-    def mark_installed(sid, aid):
-        return True
-
-    fake_analyzer = type("A", (), {
-        "get_suggestion": staticmethod(get_suggestion),
-        "approve_suggestion": staticmethod(approve_suggestion),
-        "mark_installed": staticmethod(mark_installed),
-    })()
-    monkeypatch.setattr(pattern_analyzer, "get_analyzer", lambda: fake_analyzer)
-    monkeypatch.setattr(pattern_analyzer, "normalize_suggestion_automation", lambda yaml: {
-        "installable": True, "alias": "Test Automation",
-        "trigger": {"platform": "state"}, "action": {"service": "light.turn_on"},
-    })
-
-    automations_file = tmp_path / "automations.yaml"
-
-    class _Hass(_FakeHass):
-        def __init__(self):
-            super().__init__()
-            self.config = type("Cfg", (), {
-                "path": lambda self, *p: str(automations_file) if p == ("automations.yaml",)
-                else os.path.join(str(tmp_path), *p),
-            })()
-
-    hass = _Hass()
-    _loaded_automations(load, monkeypatch, hass, automations_file)
-    result = await pattern_analyzer.install_approved_suggestion(hass, 42)
-    assert result["ok"] is True
-    assert result["installed"] is True
-
-    # automation.reload must have fired (supporting work)...
-    assert ("automation", "reload") in [(d, s) for d, s, _ in hass.services.calls]
-
-    # ...but exactly ONE action_log row exists for this whole flow — the
-    # reload does not get its own row, and install_approved_suggestion does
-    # not create a second row alongside create_automation's.
-    page = al.page_requests(limit=10, db_path=isolated_db)
-    assert len(page["requests"]) == 1
-    row = page["requests"][0]
-    assert len(row["targets"]) == 1
-    assert row["action"] == "create_automation"
-    assert row["source"] == "suggestion"
-    assert row["targets"][0]["execution_result"] == "accepted"
-
-
-async def test_create_automation_as_direct_top_level_call_gets_its_own_request(
-        load, isolated_db, al, tmp_path, monkeypatch):
-    """The SAME function, called directly (not via a suggestion), is a
-    genuine top-level action and mints its own request_id — this is not a
-    duplicate-prevention violation, it's the correct behavior for an
-    independently-invoked call."""
-    automation_creator = load("automation_creator")
-    automations_file = tmp_path / "automations.yaml"
-
-    class _Hass(_FakeHass):
-        def __init__(self):
-            super().__init__()
-            self.config = type("Cfg", (), {"path": lambda self, *p: str(automations_file)})()
-
-    hass = _Hass()
-    _loaded_automations(load, monkeypatch, hass, automations_file)
-    result = await automation_creator.create_automation(
-        hass, alias="Direct Test", trigger={"platform": "state"},
-        action={"service": "light.turn_on"}, source="ha_service",
-    )
-    assert result["success"] is True
-    page = al.page_requests(limit=10, db_path=isolated_db)
-    assert len(page["requests"]) == 1
-    assert page["requests"][0]["source"] == "ha_service"
 
 
 # ── Mode changes calling individual light services ───────────────────────

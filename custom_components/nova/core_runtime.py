@@ -422,6 +422,7 @@ async def _gather_anticipation(hass, config) -> list:
                           cognition.predict_proximity, cognition.predict_routine_start):
             found += predictor(hass, now)
     found += await cognition.predict_departure(hass, now)
+    await cognition.async_record_decisions(hass, found)
     for prediction in found:
         _nova_log("LEARN", f"anticipation: {prediction.get('message', '')[:80]}")
     if full_cycle or found:
@@ -694,7 +695,8 @@ async def apply_runtime_config(key: str, value) -> None:
 
 
 def status() -> dict:
-    """The cognitive core at a glance, for diagnostics."""
+    """The cognitive core at a glance, for diagnostics. Blocking: it counts
+    the learning rows, so call it in the executor."""
     core = _core()
     now = time.time()
     learning = core.state_logger.get_pattern_stats() if core.state_logger else {}

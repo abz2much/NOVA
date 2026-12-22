@@ -361,8 +361,8 @@ confirmations.
 
 ### Where voice data lives
 
-Only in the Nova Voice ID app, never in Nova. Nova keeps the app's address in
-its settings and the token in Home Assistant's `secrets.yaml`. The voice
+Only in the Nova Voice ID app, never in Nova. Nova keeps the app's address and
+token in its own settings in Home Assistant. The voice
 result for a request lives only for that request, and the log lines hold
 numbers and ids, not audio or words.
 
@@ -451,7 +451,7 @@ Panel, **Setup → Voice & Speakers → Voice ID**:
 | Setting | What it does |
 |---|---|
 | App address (`voice_id_uri`) | The Nova Voice ID app's address. Filled in by the app; a value you type wins. |
-| App token | The app's token, kept in `secrets.yaml`. Filled in by the app; a value you type wins. |
+| App token | The app's token, kept in Nova's own settings. Filled in by the app; a value you type wins. |
 | Fallback speech to text (`voice_id_fallback_stt`) | Used when the app can't be reached. |
 | Speaker recognition (`voice_id_identity`) | A known voice helps decide who is talking. A hint, never a key. Off by default. |
 | Improve voices from everyday use (`voice_id_learning`) | Adds a sample from everyday use when Nova is very sure who spoke. Needs the switch above and app 0.3.0. Off by default. |

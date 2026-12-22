@@ -114,6 +114,8 @@ def _install(monkeypatch, load, world: World):
         "homeassistant.helpers.event": _mod(
             "ev", async_track_time_change=_track_time,
             async_track_state_change_event=_track_state),
+        "homeassistant.helpers.start": _mod(
+            "start", async_at_started=lambda hass, job: "started-unsub"),
         "homeassistant.helpers.typing": _mod("typing", ConfigType=dict),
     }
     for key, mod in ha.items():
@@ -225,11 +227,8 @@ def _install(monkeypatch, load, world: World):
             get=_get, init_from_entry=sync("init_from_entry"),
             get_all=sync("get_all", lambda: dict(world.panel)),
             _config_path=lambda: "cfgdir/nova/config.json"),
-        "ha_secrets": _mod(
-            "ha_secrets", _read_secrets=sync("ha_secrets._read_secrets"),
-            relocate_plaintext_credentials=asyn("relocate_plaintext_credentials"),
-            relocate_entry_credentials=asyn("relocate_entry_credentials"),
-            split_shared_credential=asyn("split_shared_credential")),
+        "ha_secrets": _mod("ha_secrets", _read_secrets=sync("ha_secrets._read_secrets")),
+        "credentials": _mod("credentials", async_fill=asyn("credentials.fill")),
         "modes": _mod("modes", _load=sync("modes._load")),
         "intrusion": _mod("intrusion", _load_log=sync("intrusion._load_log"),
                           migrate_legacy_snapshots=sync("migrate_legacy_snapshots")),
@@ -247,7 +246,8 @@ def _install(monkeypatch, load, world: World):
         "automation": _mod("automation"),
         "automation.attribution": _mod("attribution", AutomationContextTracker=Tracker),
         "automation.trials": _mod("trials", async_handle_triggered=asyn("trials.handle")),
-        "automation.inventory": _mod("inventory", AutomationInventory=Inventory),
+        "automation.inventory": _mod("inventory", AutomationInventory=Inventory,
+                                     EVENT_AUTOMATION_RELOADED="automation_reloaded"),
         "providers": _mod("providers"),
         "providers.manager": _mod("manager", ProviderManager=Providers),
         "providers.routing": _mod("routing", ProviderSpec=types.SimpleNamespace),
@@ -415,6 +415,8 @@ class Entry:
         self.options = options or {}
         self.on_unload: list = []
         self.update_listener = None
+        self.disabled_by = None
+        self.log: list = []
         self.state = sys.modules["homeassistant.config_entries"].ConfigEntryState.SETUP_IN_PROGRESS
 
     def async_on_unload(self, fn):
@@ -422,6 +424,7 @@ class Entry:
 
     def add_update_listener(self, fn):
         self.update_listener = fn
+        self.log.append(("add_update_listener", (), {}))
         return "update-unsub"
 
 
@@ -441,6 +444,7 @@ def env(load, monkeypatch, world):
     spec.loader.exec_module(mod)
     hass = Hass(world)
     entry = Entry()
+    entry.log = world.log
     yield types.SimpleNamespace(nova=mod, rt=rt, hass=hass, entry=entry, world=world)
     hass.close_pending()
 
@@ -563,7 +567,7 @@ async def test_provider_failure_returns_false_and_builds_nothing(env, caplog):
     env.world.fail["create_provider"] = RuntimeError("no key")
     assert await _setup(env) is False
     names = env.world.names()
-    assert "providers.close" in names
+    assert "providers.close" in names and names[-1] == "unregister_panel"
     assert "NovaSentinel" not in names and "NovaScheduler" not in names
     assert not hasattr(env.entry, "runtime_data")
     assert any(r.levelno == logging.ERROR and
@@ -590,7 +594,8 @@ async def test_setup_builds_the_runtime_and_wires_everything(env, caplog):
     # 8.85.x: HA itself also stops these on unload, even with no runtime.
     assert env.entry.on_unload == ["update-unsub", rt.reminder_watcher.async_stop,
                                    rt.sentinel.async_stop, rt.resources.async_close_all]
-    assert set(env.hass.listeners) == {"nest_event", "frigate_event", "automation_triggered"}
+    assert set(env.hass.listeners) == {"nest_event", "frigate_event", "automation_triggered",
+                                       "automation_reloaded"}
     # Energy control: the Yes listener, and the restart restore in the background.
     assert w.calls("energy.listen") and [n for n, _t in env.hass.background] == ["nova_energy_restore"]
     assert "Nova online. Good day, sir." in caplog.text
@@ -600,16 +605,15 @@ async def test_setup_builds_the_runtime_and_wires_everything(env, caplog):
 
 async def test_setup_order(env):
     await _setup(env)
-    order = ["paths.configure", "nova_config.configure", "effective_config",
+    order = ["paths.configure", "nova_config.configure", "credentials.fill",
+             "add_update_listener", "effective_config",
              "ha_secrets._read_secrets", "upgrade_existing",
              "spoken_history.configure", "spoken_history.hydrate",
              "action_log.configure", "ProviderManager", "providers.acquire",
              "NovaSentinel", "register_event_listeners", "NovaScheduler",
              "AutomationContextTracker", "register_recognition_listener",
              "adaptive.listen", "ReminderWatcher", "inventory.start",
-             "init_from_entry", "get_all", "relocate_plaintext_credentials",
-             "relocate_entry_credentials",
-             "split_shared_credential", "migrate_legacy_snapshots", "forward",
+             "init_from_entry", "get_all", "migrate_legacy_snapshots", "forward",
              "NovaSentinel.start", "ReminderWatcher.start", "situations.start",
              "restore_from_situations", "effective_config_with_runtime",
              "ensure_lockdown", "core.start", "register_panel", "register_ws",
@@ -660,8 +664,7 @@ async def test_refused_ticks_log_nothing(env, caplog):
 async def test_non_fatal_steps_warn_and_setup_carries_on(env, caplog):
     w = env.world
     for name in ("upgrade_existing", "spoken_history.hydrate", "action_log.configure",
-                 "AutomationInventory", "relocate_plaintext_credentials",
-                 "split_shared_credential", "situations.start", "register_panel",
+                 "AutomationInventory", "credentials.fill", "situations.start", "register_panel",
                  "register_ws", "setup_proactive_audio", "schedule_bootstrap",
                  "voice_recognition.register"):
         w.fail[name] = RuntimeError("x")
@@ -673,10 +676,7 @@ async def test_non_fatal_steps_warn_and_setup_carries_on(env, caplog):
         "Nova: spoken history hydrate failed (non-fatal): x",
         "Nova: action log configure failed (non-fatal): x",
         "Nova automation inventory unavailable (non-fatal): x",
-        "Credential relocation failed — credential(s) remain in config.json, "
-        "not moved to secrets.yaml: x",
-        "Credential provider-split migration failed — the shared credential "
-        "remains in place, unmigrated: x",
+        "Nova: provider keys could not be filled in: x",
         "Nova situations restore failed (non-fatal): x",
         "Nova panel registration failed (non-fatal): x",
         "Nova WS command registration failed (non-fatal): x",
@@ -742,6 +742,7 @@ async def test_late_failure_unloads_clears_and_reraises(env, step):
     names = env.world.names()
     assert "unload_platforms" in names and "resources.close_all" in names
     assert not hasattr(env.entry, "runtime_data")
+    assert names[-1] == "unregister_panel"
     assert "situations.start" not in names and "core.start" not in names
 
 
@@ -761,6 +762,7 @@ async def test_observer_start_failure_stops_it_and_reraises(env):
     with pytest.raises(RuntimeError, match="obs"):
         await _setup(env)
     assert "observer.stop" in env.world.names()
+    assert env.world.names()[-1] == "unregister_panel"
     assert not hasattr(env.entry, "runtime_data")
     assert "core.start" not in env.world.names()
 
@@ -843,7 +845,7 @@ async def test_unload_order_and_release(env):
     env.world.log.clear()
     assert await env.nova.async_unload_entry(env.hass, env.entry) is True
     names = [n for n in env.world.names() if not n.startswith("unsub.")]
-    assert names == ["unregister_panel", "NovaSentinel.stop", "ReminderWatcher.stop",
+    assert names == ["NovaSentinel.stop", "ReminderWatcher.stop",
                      "observer.stop", "core.stop", "core.release", "situations.stop",
                      "voice_recognition.unregister", "resources.close_all", "energy.stop",
                      "unload_proactive_audio", "unload_platforms",
@@ -862,7 +864,7 @@ async def test_unload_closes_every_listener(env):
     assert sorted(unsubs) == sorted([
         "unsub.camera", "unsub.nest_event", "unsub.frigate_event", "unsub.state",
         "unsub.state", "unsub.time", "unsub.recognition",
-        "unsub.automation_triggered", "unsub.adaptive", "unsub.energy"])
+        "unsub.automation_triggered", "unsub.automation_reloaded", "unsub.adaptive", "unsub.energy"])
     assert "energy.stop" in env.world.names()
 
 
@@ -890,14 +892,14 @@ async def test_failed_observer_stop_is_not_shown_as_running(env):
 async def test_unload_without_runtime_still_tears_down_the_domain(env):
     assert await env.nova.async_unload_entry(env.hass, env.entry) is True
     assert env.world.names() == [
-        "unregister_panel", "core.stop", "core.release", "situations.stop",
+        "core.stop", "core.release", "situations.stop",
         "voice_recognition.unregister", "unload_proactive_audio", "unload_platforms",
         "voice_enrol.clear", "voice_learn.clear", "identity.clear_voice_carry"]
 
 
 async def test_unload_survives_every_teardown_error(env):
     await _setup(env)
-    for name in ("unregister_panel", "core.stop", "core.release", "situations.stop",
+    for name in ("core.stop", "core.release", "situations.stop",
                  "voice_recognition.unregister", "resources.close_all",
                  "unload_proactive_audio", "voice_enrol.clear", "voice_learn.clear",
                  "identity.clear_voice_carry"):

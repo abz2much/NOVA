@@ -10,8 +10,7 @@ import pytest
 
 
 @pytest.fixture
-def nc(load, monkeypatch):
-    monkeypatch.setattr(load("ha_secrets"), "overlay_credentials", lambda d: d)
+def nc(load):
     return load("nova_config")
 
 

@@ -366,9 +366,8 @@ async def record_event(
             except Exception as exc:
                 _LOGGER.debug("camera_semantic: live state set failed for %s: %s", entity_id, exc)
             _LOGGER.debug(
-                "camera_semantic: recorded %s @ %s (source=%s conf=%s pkg=%s detail=%s)",
+                "camera_semantic: recorded %s @ %s (source=%s conf=%s pkg=%s)",
                 norm_label, entity_id, source, norm_confidence, norm_package_state,
-                bounded(detail, 80),
             )
         return ok
     except Exception as exc:

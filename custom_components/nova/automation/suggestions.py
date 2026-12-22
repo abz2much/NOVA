@@ -23,7 +23,6 @@ from typing import Any, Optional, cast
 
 from .models import (
     REVIVABLE_STATUSES,
-    SUGGESTION_INSTALLED,
     SUGGESTION_PENDING,
     SUGGESTION_REJECTED,
     SUGGESTION_RETIRED,
@@ -744,7 +743,7 @@ class SuggestionStore:
     @staticmethod
     def _refresh(conn, existing: tuple, pattern: DetectedPattern, build) -> None:
         sid, status = existing
-        row = conn.execute("SELECT details, automation_yaml FROM suggestions WHERE id = ?",
+        row = conn.execute("SELECT details FROM suggestions WHERE id = ?",
                            (sid,)).fetchone()
         before = loads_json(row[0], {}) if row else {}
         before = before if isinstance(before, dict) else {}
@@ -753,17 +752,6 @@ class SuggestionStore:
             # stands and only the counts move.
             conn.execute("UPDATE suggestions SET confidence = ?, pattern_count = ? WHERE id = ?",
                          (pattern.confidence, pattern.occurrences, sid))
-            # Installed with Always (the phone button): a newer version of
-            # the same behaviour is kept, for the phone approvals pass to
-            # swap in. The live automation is not touched here.
-            if status == SUGGESTION_INSTALLED and before.get("always"):
-                newer = build(pattern)
-                if newer != (row[1] if row else None):
-                    before["always_update"] = newer
-                else:
-                    before.pop("always_update", None)
-                conn.execute("UPDATE suggestions SET details = ? WHERE id = ?",
-                             (json.dumps(before), sid))
             return
         # Still open, or retired only because another variant came later:
         # bring in the latest evidence and payload, keep any AI review it
@@ -881,10 +869,10 @@ class SuggestionStore:
         finally:
             conn.close()
 
-    def pending(self) -> list[dict]:
-        """The open suggestions, most confident first (at most 20)."""
+    def pending(self, limit: int = 20) -> list[dict]:
+        """The open suggestions, most confident first; -1 gives them all."""
         return self._rows("SELECT * FROM suggestions WHERE status = 'pending' "
-                          "ORDER BY confidence DESC LIMIT 20")
+                          "ORDER BY confidence DESC LIMIT ?", (limit,))
 
     def get(self, suggestion_id: int) -> Optional[dict]:
         """One suggestion row by id, or None."""
@@ -892,11 +880,13 @@ class SuggestionStore:
         return found[0] if found else None
 
     def _update(self, sql: str, args: tuple, after=None) -> bool:
+        """Run one UPDATE, then ``after``. False when no row was changed."""
         conn = self._connect()
         if not conn:
             return False
         try:
-            conn.execute(sql, args)
+            if not conn.execute(sql, args).rowcount:
+                return False
             if after is not None:
                 after()
             conn.commit()
@@ -906,8 +896,9 @@ class SuggestionStore:
             conn.close()
         return True
 
-    def mark_installed(self, suggestion_id: int, automation_id: str) -> None:
-        """Record that an approved suggestion became a live automation."""
+    def mark_installed(self, suggestion_id: int, automation_id: str,
+                       entity_id: Optional[str] = None) -> None:
+        """Record that a suggestion became a live automation."""
         if not self._update(
                 "UPDATE suggestions SET status = 'installed', approved_at = ? WHERE id = ?",
                 (datetime.now().isoformat(), suggestion_id)):
@@ -918,31 +909,29 @@ class SuggestionStore:
             decision_record.set_outcome_by_ref("suggestion:%d" % suggestion_id,
                                                "good", "installed")
         # Whether it then actually runs is a separate question, tracked by an
-        # automation trial; the phone's Undo finds the install through it. It
-        # is written once the update is committed, in this store's database:
-        # written inside the open update it met that write's lock and was lost.
+        # automation trial. It is written once the update is committed, in
+        # this store's database: written inside the open update it met that
+        # write's lock and was lost.
         with _quietly():
             from . import trials
-            trials.create(suggestion_id, automation_id, db_path=self._db)
+            trials.create(suggestion_id, automation_id, db_path=self._db,
+                          automation_entity_id=entity_id)
 
     def mark_covered(self, suggestion_id: int) -> None:
         """Retire a suggestion Home Assistant now has an equal automation for."""
         self._update("UPDATE suggestions SET status = 'already_automated' WHERE id = ?",
                      (suggestion_id,))
 
-    def approve(self, suggestion_id: int) -> bool:
-        """Mark a suggestion approved."""
-        return self._update("UPDATE suggestions SET status = 'approved', approved_at = ? WHERE id = ?",
-                            (datetime.now().isoformat(), suggestion_id))
-
     def dismiss(self, suggestion_id: int) -> bool:
-        """Mark a suggestion dismissed, and record it as unnecessary."""
+        """Mark a suggestion dismissed, and record it as unnecessary. False
+        for one the user has added: that automation is theirs to remove."""
         def follow_up():
             with _quietly():
                 from .. import decision_record
                 decision_record.set_outcome_by_ref("suggestion:%d" % suggestion_id,
                                                    "unnecessary", "dismiss_suggestion")
-        return self._update("UPDATE suggestions SET status = 'dismissed', dismissed_at = ? WHERE id = ?",
+        return self._update("UPDATE suggestions SET status = 'dismissed', dismissed_at = ? "
+                            "WHERE id = ? AND status != 'installed'",
                             (datetime.now().isoformat(), suggestion_id), follow_up)
 
     def edit_details(self, suggestion_id: int, change) -> bool:
@@ -966,29 +955,6 @@ class SuggestionStore:
         finally:
             conn.close()
 
-    def set_always(self, suggestion_id: int, on: bool = True) -> bool:
-        """Remember (or forget) that later versions of this suggestion may
-        install without asking (the phone's Always button)."""
-        def change(details: dict) -> dict:
-            details.pop("always", None)
-            if on:
-                details["always"] = True
-            else:
-                details.pop("always_update", None)   # a waiting update goes too
-            return details
-        return self.edit_details(suggestion_id, change)
-
-    def always_ids(self) -> set:
-        """Ids of installed suggestions set to Always."""
-        return {int(r["id"]) for r in self._rows(
-                    "SELECT id, details FROM suggestions WHERE status = 'installed'")
-                if loads_json(r.get("details"), {}).get("always")}
-
-    def set_yaml(self, suggestion_id: int, automation_yaml: str) -> bool:
-        """Replace the automation a suggestion holds (an Always update)."""
-        return self._update("UPDATE suggestions SET automation_yaml = ? WHERE id = ?",
-                            (automation_yaml, suggestion_id))
-
     def unphoned(self) -> list[dict]:
         """Pending suggestions not yet sent to a phone, most confident first."""
         return [r for r in self.pending()
@@ -999,11 +965,6 @@ class SuggestionStore:
         stamp = datetime.now().isoformat()
         for sid in suggestion_ids:
             self.edit_details(int(sid), lambda d: dict(d, phoned=stamp))
-
-    def always_updates(self) -> list[dict]:
-        """Installed Always suggestions holding a newer version to swap in."""
-        return [r for r in self._rows("SELECT * FROM suggestions WHERE status = 'installed'")
-                if loads_json(r.get("details"), {}).get("always_update")]
 
     def stats(self) -> dict:
         """Counts for the panel, and whether there is enough history yet."""

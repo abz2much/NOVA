@@ -667,10 +667,11 @@ async def _run_agent_turn(
         user_input=user_input, hass_api=hass_api, depth=depth, headless=headless,
         identification=identification if depth == 0 else None)
 
+    cog_status = await hass.async_add_executor_job(_cognitive_status)
     system_prompt = _context.build_system_prompt(
         hass, persona=persona, grant=grant, profile_directive=profile_directive,
         home_context=home_context, situation_block=situation_block,
-        awareness_block=awareness_block, cog_status=_cognitive_status(),
+        awareness_block=awareness_block, cog_status=cog_status,
     )
     full_messages = await _maybe_summarize(
         hass, [{"role": "system", "content": system_prompt}, *messages],

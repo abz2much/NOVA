@@ -237,46 +237,6 @@ class FakeProvider:
         return {"text": reply, "tool_calls": [], "raw": None}
 
 
-class FakeAutomationInventory:
-    """Home Assistant's loaded automations, read from an automations.yaml
-    at the last reload. ``load_new=False`` stands for a reload that quietly
-    leaves out the automations Nova just wrote."""
-
-    def __init__(self, path, *, load_new: bool = True):
-        self.path = path
-        self.load_new = load_new
-        self.refreshes = 0
-        self._records: list = []
-        self.reload()
-
-    @staticmethod
-    def _read_items(path) -> list:
-        import yaml
-        try:
-            with open(path, encoding="utf-8") as handle:
-                parsed = yaml.safe_load(handle)
-        except (FileNotFoundError, yaml.YAMLError):
-            return []
-        return parsed if isinstance(parsed, list) else []
-
-    def reload(self) -> None:
-        kept = [item for item in self._read_items(self.path)
-                if self.load_new or not str(item.get("id", "")).startswith("nova_auto_")]
-        self._records = [
-            types.SimpleNamespace(
-                entity_id=f"automation.{item.get('id')}", unique_id=str(item.get("id")),
-                name=str(item.get("alias", "")), raw_config=item, referenced_entities=())
-            for item in kept
-        ]
-
-    def refresh(self) -> list:
-        self.refreshes += 1
-        return self.records()
-
-    def records(self) -> list:
-        return list(self._records)
-
-
 class FakeUserInput:
     """A live conversation turn: text, language, device_id and the user's
     context. A run without one is treated as scheduled work."""

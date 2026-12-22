@@ -493,25 +493,6 @@
     },
     {
       "function": {
-        "description": "Approve a learned suggestion by id. A concrete one is installed in Home Assistant at once (installed:true with its alias); an advisory one is not (installed:false with a reason). Say which happened.",
-        "name": "approve_suggestion",
-        "parameters": {
-          "properties": {
-            "suggestion_id": {
-              "description": "The suggestion's id.",
-              "type": "integer"
-            }
-          },
-          "required": [
-            "suggestion_id"
-          ],
-          "type": "object"
-        }
-      },
-      "type": "function"
-    },
-    {
-      "function": {
         "description": "Dismiss a learned automation suggestion.",
         "name": "dismiss_suggestion",
         "parameters": {

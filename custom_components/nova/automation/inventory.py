@@ -17,6 +17,7 @@ import logging
 import time
 from typing import Any, Mapping, Optional
 
+from .handover import parse_marker
 from .models import AutomationRecord
 
 _LOGGER = logging.getLogger(__name__)
@@ -55,6 +56,7 @@ def _origin(unique_id: str, name: str, raw_config: Any) -> str:
         alias = str(raw_config.get("alias") or "")
     if (str(unique_id or "").startswith(_NOVA_ID_PREFIX)
             or alias.startswith(_NOVA_ALIAS_PREFIX)
+            or (isinstance(raw_config, Mapping) and parse_marker(raw_config.get("description")))
             or str(name or "").startswith(_NOVA_ALIAS_PREFIX)):
         return "nova"
     return "existing"

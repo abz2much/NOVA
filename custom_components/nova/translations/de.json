@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Nova einrichten",
-        "description": "Gib für jeden KI-Anbieter, den du nutzen möchtest, einen Schlüssel ein, oder deine Ollama-Adresse, oder beides. Jedes Feld ist optional, aber mindestens eines wird gebraucht. Nova prüft jeden Eintrag.\n\nGefundene gespeicherte Schlüssel: {saved}. Lass ein Feld leer, um den gespeicherten Schlüssel zu behalten.",
+        "description": "Gib für jeden KI-Anbieter, den du nutzen möchtest, einen Schlüssel ein, oder deine Ollama-Adresse, oder beides. Jedes Feld ist optional, aber mindestens eines wird gebraucht. Nova prüft jeden Eintrag.",
         "data": {
           "groq_api_key": "Groq-API-Schlüssel",
           "anthropic_api_key": "Anthropic-API-Schlüssel",
@@ -17,7 +17,7 @@
       },
       "roles": {
         "title": "Anbieter für jede Rolle wählen",
-        "description": "Wähle, welcher Anbieter welche Aufgabe übernimmt. Es werden nur Anbieter angezeigt, die die Prüfung bestanden haben.\n\nGespeicherte Schlüssel, die nicht funktioniert haben und weggelassen wurden: {failed}.",
+        "description": "Wähle, welcher Anbieter welche Aufgabe übernimmt. Es werden nur Anbieter angezeigt, die die Prüfung bestanden haben.",
         "data": {
           "conversation": "Gespräch",
           "classifier": "Klassifizierer",
@@ -50,7 +50,6 @@
     },
     "error": {
       "need_llm": "Gib mindestens einen Schlüssel oder eine Ollama-Adresse ein.",
-      "no_working_provider": "Noch kein funktionierender Anbieter: Gib einen Schlüssel oder eine Ollama-Adresse ein.",
       "invalid_auth": "Der Anbieter hat diesen Schlüssel abgelehnt.",
       "cannot_connect": "Die Prüfung konnte nicht abgeschlossen werden. Versuche es gleich noch einmal und prüfe die Adresse, falls es Ollama ist.",
       "unknown": "Die Prüfung ist fehlgeschlagen. Versuche es erneut.",
@@ -60,7 +59,6 @@
       "model_access_denied": "Dein Schlüssel kann dieses Modell nicht nutzen.",
       "test_incomplete": "Der Test konnte nicht abgeschlossen werden. Versuche es erneut.",
       "test_failed": "Der Test ist fehlgeschlagen. Den Grund des Anbieters findest du im Protokoll von Home Assistant.",
-      "secrets_write_failed": "Nova konnte die Schlüssel nicht in secrets.yaml speichern. Prüfe, ob die Datei beschreibbar ist, und versuche es erneut.",
       "config_write_failed": "Nova konnte deine Auswahl nicht in der Konfigurationsdatei speichern. Prüfe, ob der Ordner nova beschreibbar ist, und versuche es erneut."
     },
     "abort": {
@@ -167,7 +165,7 @@
       },
       "credentials": {
         "title": "Nova — Anmeldedaten",
-        "description": "Ein eigener API-Schlüssel pro Anbieter — Groq, OpenAI, Anthropic, Gemini, ein benutzerdefinierter OpenAI-kompatibler Endpunkt und ein optionaler Bearer-Schlüssel für einen geschützten Ollama-Endpunkt. Nur in der secrets.yaml von Home Assistant gespeichert, niemals in der Panel-Konfiguration und hier nie wieder angezeigt. Status: {status}. Ein leeres Feld ändert den gespeicherten Schlüssel dieses Anbieters nicht. Aktueller Anbieter des Hauptagenten: {active}.",
+        "description": "Ein eigener API-Schlüssel pro Anbieter — Groq, OpenAI, Anthropic, Gemini, ein benutzerdefinierter OpenAI-kompatibler Endpunkt und ein optionaler Bearer-Schlüssel für einen geschützten Ollama-Endpunkt. In den eigenen Einstellungen von Nova in Home Assistant gespeichert und hier nie wieder angezeigt. Status: {status}. Ein leeres Feld ändert den gespeicherten Schlüssel dieses Anbieters nicht. Aktueller Anbieter des Hauptagenten: {active}.",
         "data": {
           "groq_credential": "Groq-API-Schlüssel",
           "clear_groq": "Gespeicherten Groq-Schlüssel löschen",
@@ -198,6 +196,10 @@
     "credential_migration_ambiguous": {
       "title": "Nova: Ein gespeicherter Anmeldedatensatz muss einem Anbieter zugeordnet werden",
       "description": "Nova hat einen gemeinsamen Anmeldedatensatz aus der Zeit vor separaten Anbieter-Anmeldedaten gefunden, konnte aber nicht feststellen, zu welchem Anbieter er gehört. Es wurde nichts geändert oder gelöscht. Öffnen Sie Einstellungen → Geräte & Dienste → Nova → Konfigurieren → Anmeldedaten und geben Sie ihn beim richtigen Anbieter ein."
+    },
+    "secrets_yaml_leftovers": {
+      "title": "Nova: Alte Schlüssel können aus secrets.yaml entfernt werden",
+      "description": "Nova speichert seine Schlüssel jetzt in den eigenen Einstellungen in Home Assistant und verwendet diese Zeilen in secrets.yaml nicht mehr: {names}.\n\nDu kannst sie löschen, ebenso die Datei secrets.yaml.nova.bak, falls vorhanden. Nova bearbeitet secrets.yaml nicht. Dieser Hinweis verschwindet beim nächsten Start von Nova, nachdem die Zeilen entfernt wurden."
     },
     "voice_setup_step_addons": {
       "title": "Nova richtet die Sprachsteuerung ein",

@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Configura Nova",
-        "description": "Inserisci una chiave per ogni provider di IA che vuoi usare, il tuo indirizzo Ollama, o entrambi. Ogni campo è facoltativo, ma ne serve almeno uno. Nova controlla ciascuno.\n\nChiavi salvate trovate: {saved}. Lascia un campo vuoto per mantenere la sua chiave salvata.",
+        "description": "Inserisci una chiave per ogni provider di IA che vuoi usare, il tuo indirizzo Ollama, o entrambi. Ogni campo è facoltativo, ma ne serve almeno uno. Nova controlla ciascuno.",
         "data": {
           "groq_api_key": "Chiave API Groq",
           "anthropic_api_key": "Chiave API Anthropic",
@@ -17,7 +17,7 @@
       },
       "roles": {
         "title": "Scegli un provider per ogni ruolo",
-        "description": "Scegli quale provider svolge ogni compito. Sono elencati solo i provider che hanno superato il controllo.\n\nChiavi salvate che non hanno funzionato e sono state escluse: {failed}.",
+        "description": "Scegli quale provider svolge ogni compito. Sono elencati solo i provider che hanno superato il controllo.",
         "data": {
           "conversation": "Conversazione",
           "classifier": "Classificatore",
@@ -50,7 +50,6 @@
     },
     "error": {
       "need_llm": "Inserisci almeno una chiave o un indirizzo Ollama.",
-      "no_working_provider": "Nessun provider funzionante per ora: inserisci una chiave o un indirizzo Ollama.",
       "invalid_auth": "Il provider ha rifiutato questa chiave.",
       "cannot_connect": "Il controllo non è stato completato. Riprova tra un momento e controlla l'indirizzo se si tratta di Ollama.",
       "unknown": "Il controllo non è riuscito. Riprova.",
@@ -60,7 +59,6 @@
       "model_access_denied": "La tua chiave non può usare questo modello.",
       "test_incomplete": "Il test non è stato completato. Riprova.",
       "test_failed": "Il test non è riuscito. Il motivo del provider è nel registro di Home Assistant.",
-      "secrets_write_failed": "Nova non è riuscita a salvare le chiavi in secrets.yaml. Controlla che il file sia scrivibile, poi riprova.",
       "config_write_failed": "Nova non è riuscita a salvare le tue scelte nel suo file di configurazione. Controlla che la cartella nova sia scrivibile, poi riprova."
     },
     "abort": {
@@ -167,7 +165,7 @@
       },
       "credentials": {
         "title": "Nova — Credenziali",
-        "description": "Una chiave API dedicata per ciascun provider — Groq, OpenAI, Anthropic, Gemini, un endpoint personalizzato compatibile con OpenAI e una chiave Bearer opzionale per un endpoint Ollama protetto. Archiviata solo nel secrets.yaml di Home Assistant, mai nella configurazione del pannello, e mai mostrata di nuovo qui. Stato: {status}. Lasciare un campo vuoto non modifica la chiave salvata di quel provider. Provider attuale dell'agente principale: {active}.",
+        "description": "Una chiave API dedicata per ciascun provider — Groq, OpenAI, Anthropic, Gemini, un endpoint personalizzato compatibile con OpenAI e una chiave Bearer opzionale per un endpoint Ollama protetto. Archiviata nelle impostazioni di Nova in Home Assistant, e mai mostrata di nuovo qui. Stato: {status}. Lasciare un campo vuoto non modifica la chiave salvata di quel provider. Provider attuale dell'agente principale: {active}.",
         "data": {
           "groq_credential": "Chiave API Groq",
           "clear_groq": "Cancella la chiave Groq salvata",
@@ -198,6 +196,10 @@
     "credential_migration_ambiguous": {
       "title": "Nova: una credenziale salvata deve essere assegnata a un provider",
       "description": "Nova ha trovato una credenziale condivisa risalente a prima dell'esistenza di credenziali separate per provider, ma non è riuscita a determinare a quale provider appartenga. Non è stato modificato né eliminato nulla. Apri Impostazioni → Dispositivi e servizi → Nova → Configura → Credenziali e inseriscila sotto il provider corretto."
+    },
+    "secrets_yaml_leftovers": {
+      "title": "Nova: le vecchie chiavi possono essere rimosse da secrets.yaml",
+      "description": "Nova ora conserva le sue chiavi nelle proprie impostazioni in Home Assistant e non usa più queste righe di secrets.yaml: {names}.\n\nPuoi eliminarle, insieme al file secrets.yaml.nova.bak se è presente. Nova non modifica secrets.yaml. Questo avviso scompare al prossimo avvio di Nova dopo che le righe sono state eliminate."
     },
     "voice_setup_step_addons": {
       "title": "Nova sta configurando la voce",

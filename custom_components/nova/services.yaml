@@ -307,23 +307,6 @@ lockdown:
       selector:
         text:
 
-# ── Automations ─────────────────────────────────────────────────────────────
-
-create_automation:
-  fields:
-    alias:
-      required: true
-      selector:
-        text:
-    trigger:
-      required: true
-      selector:
-        object:
-    action:
-      required: true
-      selector:
-        object:
-
 # ── Tests for notifications, voice and speakers ─────────────────────────────
 
 test_notify:
@@ -363,15 +346,6 @@ security_trust_device:
       required: true
       selector:
         text:
-
-suggestion_accept:
-  fields:
-    suggestion_id:
-      required: true
-      selector:
-        number:
-          min: 1
-          mode: box
 
 suggestion_dismiss:
   fields:

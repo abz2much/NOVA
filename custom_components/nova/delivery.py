@@ -351,6 +351,11 @@ async def async_deliver(hass, req: DeliveryRequest, *, speak=None, push=None) ->
     source with its own phone notification (the core's snapshots and rating
     buttons) passes `push`, an async function of the request id that
     returns what took it."""
+    try:
+        from . import output_gate
+        await output_gate.async_refresh_budget(hass)
+    except Exception as exc:
+        _LOGGER.debug("delivery: adaptive budget not read: %s", exc)
     cond = conditions(hass, req)
     # Held in the same step as the check, so a second sender that checks while
     # this one is still speaking sees it (output_gate.reserve).

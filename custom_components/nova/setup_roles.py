@@ -88,21 +88,14 @@ def default_model(role: str, provider: str, cloud_defaults: dict[str, str],
     return cloud_defaults.get(provider, "")
 
 
-def key_error(kind: str, typed: bool) -> str | None:
+def key_error(kind: str) -> str | None:
     """Screen 1's result for a key tested with the default model: the key was
     refused, the check could not complete, or None when the key works but
-    the default model is not available to it (screen 3 then picks a model).
-
-    Access denied passes only for a key typed on screen 1. A saved key that
-    is denied fails, so it is left out and noted on screen 2: a blank field
-    keeps the saved key, so a key blocked everywhere would otherwise fail
-    every model on screen 3, where there is no back button."""
+    the default model is not available to it (screen 3 then picks a model)."""
     if kind in ("authentication_failed", "missing_credential"):
         return "invalid_auth"
-    if kind == "model_not_found" or (kind == "access_denied" and typed):
+    if kind in ("model_not_found", "access_denied"):
         return None
-    if kind == "access_denied":
-        return "invalid_auth"
     return "cannot_connect"
 
 

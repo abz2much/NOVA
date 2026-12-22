@@ -98,6 +98,10 @@ def test_normalize_mac(fr, value, expected):
     ({"triggers": [{"trigger": "webhook", "local_only": True}]}, False),
     ({"triggers": [{"trigger": "webhook", "local_only": 0}]}, False),
     ({"triggers": [{"trigger": "state", "local_only": False}]}, False),
+    # Home Assistant flattens nested lists of triggers when it sets one up.
+    ({"triggers": [{"triggers": [{"trigger": "webhook", "local_only": False}]}]}, True),
+    ({"triggers": [{"triggers": {"trigger": "webhook", "local_only": False}}]}, True),
+    ({"triggers": [{"triggers": [{"trigger": "webhook"}]}]}, False),
     ({}, False),
     ({"triggers": "webhook"}, False),
 ])

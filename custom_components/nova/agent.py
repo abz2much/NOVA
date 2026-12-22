@@ -37,7 +37,6 @@ from .agent_runtime import loop as _m_loop
 from .agent_runtime import registry as _m_registry
 from .agent_runtime import tool_specs as _m_tool_specs
 from .agent_runtime.capabilities.automation import (
-    _exec_approve_suggestion,
     _exec_dismiss_suggestion,
     _exec_manage_autonomy,
     _exec_review_suggestions,
@@ -223,7 +222,6 @@ __all__ = [
     '_error_text',
     '_exec_acknowledge_alert',
     '_exec_activity_history',
-    '_exec_approve_suggestion',
     '_exec_ask_executive_assistant',
     '_exec_ask_homelab_infra_agent',
     '_exec_ask_house_manager_agent',
@@ -334,7 +332,6 @@ _OWNERS = {
     '_error_text': _m_loop,
     '_exec_acknowledge_alert': _m_capabilities_safety_modes,
     '_exec_activity_history': _m_capabilities_home,
-    '_exec_approve_suggestion': _m_capabilities_automation,
     '_exec_ask_executive_assistant': _m_capabilities_specialists,
     '_exec_ask_homelab_infra_agent': _m_capabilities_specialists,
     '_exec_ask_house_manager_agent': _m_capabilities_specialists,
