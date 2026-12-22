@@ -64,7 +64,6 @@ _ADDRESS_FIELD = "ollama_base_url"
 # Passed as a placeholder because hassfest refuses a URL typed straight
 # into translation text.
 _ADDRESS_EXAMPLE = "http://192.168.1.50:11434"
-_NONE_LISTED = "—"
 
 # Settings an earlier install may have left in config.json that would undo
 # a fresh setup: the welcome flag, per role addresses (they would beat the
@@ -121,27 +120,9 @@ def _import_plan(import_data: dict[str, Any]) -> tuple[str, str, str] | None:
     return key, provider, address
 
 
-def _saved_keys() -> dict[str, str]:
-    """Cloud keys already in secrets.yaml (an earlier install), by provider.
-    Reads a file, so call it through the executor."""
-    from . import ha_secrets, setup_roles
-
-    keys: dict[str, str] = {}
-    for provider in setup_roles.CLOUD:
-        name = ha_secrets.secret_key_for(PROVIDER_API_KEY_FIELDS[provider])
-        stored = str(ha_secrets.get_secret_sync(name, None) or "").strip()
-        if stored:
-            keys[provider] = stored
-    return keys
-
-
 def _suggest(value: Any) -> dict[str, Any]:
     """A field description that pre-fills the field without forcing it."""
     return {"suggested_value": value}
-
-
-def _listed(names: list[str]) -> str:
-    return ", ".join(names) or _NONE_LISTED
 
 
 def _secret_box() -> Any:
@@ -175,12 +156,9 @@ class NovaConfigFlow(ConfigFlow, domain=DOMAIN):  # type: ignore[call-arg]
     def __init__(self) -> None:
         super().__init__()
         # Screen 1's results: the working value per provider (a key, or the
-        # normalised Ollama address), which of them were typed rather than
-        # saved, each one's model list, and saved keys that failed.
+        # normalised Ollama address) and each one's model list.
         self._entries: dict[str, str] = {}
-        self._typed: set[str] = set()
         self._lists: dict[str, tuple[list[str], list[dict]]] = {}
-        self._saved_failed: list[str] = []
         # Screen 2's provider per role.
         self._roles: dict[str, str] = {}
 
@@ -188,9 +166,8 @@ class NovaConfigFlow(ConfigFlow, domain=DOMAIN):  # type: ignore[call-arg]
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> dict:
         """Keys per cloud provider and an Ollama address. A reinstall with a
-        usable config.json is imported instead, and keys already saved in
-        secrets.yaml are found and offered without retyping."""
-        from . import paths, setup_roles
+        usable config.json is imported instead."""
+        from . import paths
 
         # Nova is not loaded while these screens run, so point it at this
         # instance's folders before anything is read.
@@ -203,11 +180,10 @@ class NovaConfigFlow(ConfigFlow, domain=DOMAIN):  # type: ignore[call-arg]
         if leftover and _import_plan(leftover) is not None:
             return await self.async_step_import(leftover)
 
-        saved = await self.hass.async_add_executor_job(_saved_keys)
         errors: dict[str, str] = {}
         shown: dict[str, Any] = {}
         if user_input is not None:
-            errors = await self._test_entries(user_input, saved)
+            errors = await self._test_entries(user_input)
             if not errors:
                 return await self.async_step_roles()
             # A key that failed is never sent back to the browser. Keys that
@@ -217,12 +193,11 @@ class NovaConfigFlow(ConfigFlow, domain=DOMAIN):  # type: ignore[call-arg]
                 for field, value in user_input.items()
             }
 
-        found = [setup_roles.PROVIDER_LABELS[p] for p in setup_roles.CLOUD if p in saved]
         return self.async_show_form(
             step_id="user",
             data_schema=self._key_fields(shown),
             errors=errors,
-            description_placeholders={"saved": _listed(found), "example": _ADDRESS_EXAMPLE},
+            description_placeholders={"example": _ADDRESS_EXAMPLE},
         )
 
     def _key_fields(self, shown: dict[str, Any]) -> vol.Schema:
@@ -236,24 +211,19 @@ class NovaConfigFlow(ConfigFlow, domain=DOMAIN):  # type: ignore[call-arg]
         fields[address] = str
         return vol.Schema(fields)
 
-    async def _test_entries(self, user_input: dict[str, Any],
-                            saved: dict[str, str]) -> dict[str, str]:
-        """Test every typed key, every saved key that was not retyped, and the
-        Ollama address, all at once. Returns screen 1's errors; when there are
-        none, the passing entries are kept for the later screens."""
+    async def _test_entries(self, user_input: dict[str, Any]) -> dict[str, str]:
+        """Test every typed key and the Ollama address, all at once. Returns
+        screen 1's errors; when there are none, the entries are kept for the
+        later screens."""
         from . import setup_roles
         from .llm_provider import normalize_provider_endpoint
 
         self._lists = {}
-        self._saved_failed = []
-        typed: dict[str, str] = {}
+        candidates: dict[str, str] = {}
         for provider in setup_roles.CLOUD:
             key = str(user_input.get(PROVIDER_API_KEY_FIELDS[provider]) or "").strip()
             if key:
-                typed[provider] = key
-        # Saved keys first, then typed ones, then Ollama.
-        candidates = {p: key for p, key in saved.items() if p not in typed}
-        candidates.update(typed)
+                candidates[provider] = key
 
         errors: dict[str, str] = {}
         address = str(user_input.get(_ADDRESS_FIELD) or "").strip()
@@ -267,28 +237,21 @@ class NovaConfigFlow(ConfigFlow, domain=DOMAIN):  # type: ignore[call-arg]
 
         names = list(candidates)
         outcomes = await asyncio.gather(
-            *(self._test_one(name, candidates[name], name in typed) for name in names))
+            *(self._test_one(name, candidates[name]) for name in names))
         for provider, (problem, models, details) in zip(names, outcomes):
             if problem is None:
                 self._lists[provider] = (models, details)
-            elif provider in typed:
-                errors[PROVIDER_API_KEY_FIELDS[provider]] = problem
             elif provider == "ollama":
                 errors[_ADDRESS_FIELD] = problem
             else:
-                # A stale saved key is left out and named on screen 2; it
-                # never holds the user up.
-                self._saved_failed.append(provider)
+                errors[PROVIDER_API_KEY_FIELDS[provider]] = problem
         if errors:
             return errors
-        if not self._lists:
-            return {"base": "no_working_provider"}
-        self._entries = {p: value for p, value in candidates.items() if p in self._lists}
-        self._typed = {p for p in typed if p in self._lists}
+        self._entries = candidates
         return {}
 
-    async def _test_one(self, provider: str, value: str,
-                        typed: bool) -> tuple[str | None, list[str], list[dict]]:
+    async def _test_one(self, provider: str,
+                        value: str) -> tuple[str | None, list[str], list[dict]]:
         """(error key or None, model ids, model details) for one entry.
 
         A readable, non-empty list is proof enough. Ollama has no default
@@ -312,7 +275,7 @@ class NovaConfigFlow(ConfigFlow, domain=DOMAIN):  # type: ignore[call-arg]
             return None, [], []
         # key_error may still pass a key that only lacks the default model;
         # screen 3 then shows a text box for the model.
-        return setup_roles.key_error(kind, typed), [], []
+        return setup_roles.key_error(kind), [], []
 
     async def _discover(self, provider: str,
                         value: str) -> tuple[list[str], list[dict]] | None:
@@ -356,19 +319,14 @@ class NovaConfigFlow(ConfigFlow, domain=DOMAIN):  # type: ignore[call-arg]
                     translation_key="setup_provider",
                     mode=selector.SelectSelectorMode.DROPDOWN,
                 ))
-        stale = [setup_roles.PROVIDER_LABELS[p] for p in self._saved_failed]
-        return self.async_show_form(
-            step_id="roles",
-            data_schema=vol.Schema(fields),
-            description_placeholders={"failed": _listed(stale)},
-        )
+        return self.async_show_form(step_id="roles", data_schema=vol.Schema(fields))
 
     # ── screen 3: a model per role, then save ──
 
     async def async_step_models(self, user_input: dict[str, Any] | None = None) -> dict:
-        """The model for each role. Every model is tested on submit; keys and
-        settings are written only once all pass and the "already set up"
-        check has run again."""
+        """The model for each role. Every model is tested on submit; the
+        settings are written and the entry made only once all pass and the
+        "already set up" check has run again."""
         from . import setup_roles
 
         roles = [role for role in setup_roles.ROLES
@@ -387,10 +345,9 @@ class NovaConfigFlow(ConfigFlow, domain=DOMAIN):  # type: ignore[call-arg]
             if not errors:
                 await self.async_set_unique_id(DOMAIN)
                 self._abort_if_unique_id_configured()
-                problem = await self._store(chosen)
-                if problem is None:
+                if await self.hass.async_add_executor_job(self._apply_to_config, chosen):
                     return self.async_create_entry(title="Nova", data=self._entry_data(chosen))
-                errors = {"base": problem}
+                errors = {"base": "config_write_failed"}
 
         names: dict[str, str] = {}
         for role in setup_roles.ROLES:
@@ -444,26 +401,6 @@ class NovaConfigFlow(ConfigFlow, domain=DOMAIN):  # type: ignore[call-arg]
             return "", self._entries["ollama"]
         return self._entries[provider], None
 
-    async def _store(self, chosen: dict[str, str]) -> str | None:
-        """Write the typed keys, then config.json. The error key of the
-        first write that failed, or None when both landed."""
-        if not await self._save_keys():
-            return "secrets_write_failed"
-        wrote = await self.hass.async_add_executor_job(self._apply_to_config, chosen)
-        return None if wrote else "config_write_failed"
-
-    async def _save_keys(self) -> bool:
-        """Put the keys typed on screen 1 into secrets.yaml, stopping at the
-        first failure. Saved keys are already there and are left as they are."""
-        from . import ha_secrets
-
-        for provider in sorted(self._typed):
-            stored = await ha_secrets.async_set_provider_credential(
-                self.hass, provider, self._entries[provider])
-            if not stored:
-                return False
-        return True
-
     def _role_settings(self, chosen: dict[str, str]) -> dict[str, str]:
         """The provider and model setting of each chosen role."""
         from . import setup_roles
@@ -501,6 +438,8 @@ class NovaConfigFlow(ConfigFlow, domain=DOMAIN):  # type: ignore[call-arg]
         return nova_config.set_many(fresh)
 
     def _entry_data(self, chosen: dict[str, str]) -> dict[str, Any]:
+        from . import credentials
+
         data: dict[str, Any] = {
             CONF_HONORIFIC: DEFAULT_HONORIFIC,
             # A fresh install is already at the current schema, so no
@@ -510,9 +449,12 @@ class NovaConfigFlow(ConfigFlow, domain=DOMAIN):  # type: ignore[call-arg]
             "welcome_pending": True,
             # Ollama's own address field is the one read from now on.
             "self_hosted_endpoints_migrated": True,
+            # The keys below were just typed: no older copy may replace them.
+            credentials.MOVED: True,
         }
-        if "ollama" in self._entries:
-            data["ollama_base_url"] = self._entries["ollama"]
+        for provider, value in self._entries.items():
+            data[_ADDRESS_FIELD if provider == "ollama"
+                 else PROVIDER_API_KEY_FIELDS[provider]] = value
         data.update(self._role_settings(chosen))
         return data
 
@@ -527,12 +469,14 @@ class NovaConfigFlow(ConfigFlow, domain=DOMAIN):  # type: ignore[call-arg]
         key, provider, address = plan
 
         await self.async_set_unique_id(DOMAIN)
-        self._abort_if_unique_id_configured(updates={CONF_API_KEY: key})
+        self._abort_if_unique_id_configured()
         _LOGGER.info("Nova: auto-configuring from existing runtime config (provider=%s%s)",
                      provider, "" if key else ", local")
 
+        # Only the old shared key goes in the entry, still unplaced. Setup then
+        # brings in every provider's own key from its own field.
         data: dict[str, Any] = {
-            CONF_API_KEY: key,
+            CONF_API_KEY: str(import_data.get(CONF_API_KEY) or "").strip(),
             CONF_MODEL: import_data.get(CONF_MODEL, DEFAULT_MODEL),
             CONF_HONORIFIC: import_data.get(CONF_HONORIFIC, DEFAULT_HONORIFIC),
             "llm_provider": provider,
@@ -687,7 +631,7 @@ class NovaOptionsFlow(OptionsFlow):
     A menu leads straight to one section; submitting it saves just that
     section's values to nova_config (what the panel and Nova read) and to
     the entry's options, whose change reloads Nova so they apply at once.
-    Credentials are the exception: they go only to secrets.yaml."""
+    Credentials are the exception: they go only to the entry's data."""
 
     def __init__(self, config_entry: ConfigEntry) -> None:
         self._entry = config_entry
@@ -756,13 +700,13 @@ class NovaOptionsFlow(OptionsFlow):
         return self.async_create_entry(title="", data=merged)
 
     async def async_step_credentials(self, user_input: dict[str, Any] | None = None) -> dict:
-        """One key per provider, written straight to secrets.yaml.
+        """One key per provider, kept in the entry's data.
 
         Stored keys are never shown: every field starts blank and a blank
         field changes nothing. Removing a key takes its clear box, and
         removing the key of the provider that runs the conversation agent
         also takes the confirmation box."""
-        from . import ha_secrets
+        from . import credentials
 
         active = str(self._current("llm_provider", "groq") or "groq").strip().lower()
         errors: dict[str, str] = {}
@@ -772,18 +716,14 @@ class NovaOptionsFlow(OptionsFlow):
             if problem is None and active in clears and active not in writes and not confirmed:
                 problem = "confirm_required_for_active_provider"
             if problem is None:
-                for provider, value in writes.items():
-                    await ha_secrets.async_set_provider_credential(self.hass, provider, value)
-                for provider in clears:
-                    await ha_secrets.async_delete_provider_credential(self.hass, provider)
+                credentials.async_update_credentials(self.hass, writes, clears)
+                # Read after the update, which may have dropped an option copy.
                 return self.async_create_entry(title="", data=dict(self._entry.options))
             errors["base"] = problem
 
-        present: dict[str, bool] = {}
+        present = credentials.credential_status(self.hass)
         fields: dict[Any, Any] = {}
         for provider in PROVIDER_API_KEY_FIELDS:
-            present[provider] = await self.hass.async_add_executor_job(
-                ha_secrets.has_provider_credential_sync, provider)
             fields[vol.Optional(f"{provider}_credential", default="")] = _secret_box()
             fields[vol.Optional(f"clear_{provider}", default=False)] = selector.BooleanSelector()
         fields[vol.Optional("confirm_delete_active", default=False)] = selector.BooleanSelector()

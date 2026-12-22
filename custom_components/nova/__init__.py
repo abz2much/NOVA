@@ -1094,23 +1094,6 @@ async def _restore_panel_settings(hass: HomeAssistant, entry: NovaConfigEntry,
                  "(%d total keys in file)", len(restored), len(saved))
 
 
-async def _relocate_credentials(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    # Plaintext model credentials move to secrets.yaml. Verify before strip:
-    # on any failure config.json is left as it was. The config entry's own
-    # copies go too; this runs before the options listener is added, so
-    # clearing them does not reload the entry.
-    from . import ha_secrets
-    await ha_secrets.relocate_plaintext_credentials(hass)
-    await ha_secrets.relocate_entry_credentials(hass, entry)
-
-
-async def _split_credentials(hass: HomeAssistant) -> None:
-    # The legacy shared credential gets a provider-specific slot. Idempotent,
-    # and it never guesses or deletes when ownership is unclear.
-    from . import ha_secrets
-    await ha_secrets.split_shared_credential(hass)
-
-
 async def _move_legacy_snapshots(hass: HomeAssistant) -> None:
     # Intrusion snapshots under the old public www folder move to the private
     # one. Moved, never deleted; a no-op once none are left.
@@ -1154,6 +1137,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: NovaConfigEntry) -> bool
     # entry data), so the boot client, the agent and the tools always agree.
     from . import nova_config
     nova_config.configure(hass)
+    from . import credentials
+    await _attempt("Nova: provider keys could not be filled in: %s",
+                   partial(credentials.async_fill, hass, entry))
+    # After the fill, which must not reload Nova, and before the config is
+    # read, so a key saved during the rest of setup is not missed.
+    entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     effective = await hass.async_add_executor_job(nova_config.effective_config, entry)
     await hass.async_add_executor_job(_prewarm_persisted_state)
 
@@ -1197,6 +1186,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: NovaConfigEntry) -> bool
     except Exception as exc:
         _LOGGER.error("Nova: LLM provider init failed: %s", exc)
         await providers.async_close()
+        async_unregister_panel(hass)
         return False
     _LOGGER.info("Nova: LLM provider '%s' initialised (model=%s)", provider_name, model)
 
@@ -1312,17 +1302,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: NovaConfigEntry) -> bool
     await _attempt("Config restore: %s",
                    partial(_restore_panel_settings, hass, entry, runtime),
                    level=logging.DEBUG)
-    await _attempt("Credential relocation failed — credential(s) remain in "
-                   "config.json, not moved to secrets.yaml: %s",
-                   partial(_relocate_credentials, hass, entry))
-    await _attempt("Credential provider-split migration failed — the shared "
-                   "credential remains in place, unmigrated: %s",
-                   partial(_split_credentials, hass))
     await _attempt("Intrusion snapshot migration: %s",
                    partial(_move_legacy_snapshots, hass), level=logging.DEBUG)
 
     try:
-        entry.async_on_unload(entry.add_update_listener(_async_update_listener))
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
         await sentinel.async_start()
         await reminder_watcher.async_start()
@@ -1339,6 +1322,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: NovaConfigEntry) -> bool
         # clear_runtime then drops the runtime even if that unload failed.
         await async_unload_entry(hass, entry)
         clear_runtime(entry)
+        async_unregister_panel(hass)
         raise
 
     await _attempt("Nova situations restore failed (non-fatal): %s",
@@ -1357,6 +1341,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: NovaConfigEntry) -> bool
             set_observer_running(entry, True)
             await async_unload_entry(hass, entry)
             clear_runtime(entry)
+            async_unregister_panel(hass)
             raise
         set_observer_running(entry, True)
         _LOGGER.info("Nova Observer mode ENABLED — watching for interesting events")
@@ -1457,6 +1442,11 @@ def _unregister_voice_recognition() -> None:
     voice_recognition.unregister()
 
 
+async def async_remove_entry(hass: HomeAssistant, entry: NovaConfigEntry) -> None:
+    """Nova was removed: its panel goes too."""
+    async_unregister_panel(hass)
+
+
 async def async_unload_entry(hass: HomeAssistant, entry: NovaConfigEntry) -> bool:
     """Unload Nova: stop what the entry started, then release its runtime.
 
@@ -1468,8 +1458,10 @@ async def async_unload_entry(hass: HomeAssistant, entry: NovaConfigEntry) -> boo
     runtime = lifecycle_runtime(entry)
     observer_was_running = runtime is not None and runtime.observer_running
 
-    await _attempt("Panel unregister note: %s", lambda: async_unregister_panel(hass),
-                   level=logging.DEBUG)
+    # A reload keeps the panel: removing it would send whoever is looking at it
+    # to their default dashboard.
+    if entry.disabled_by:
+        async_unregister_panel(hass)
     if runtime is not None:
         if runtime.sentinel:
             await runtime.sentinel.async_stop()

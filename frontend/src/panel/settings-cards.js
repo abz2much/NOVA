@@ -560,7 +560,7 @@
         <span class="stub-body" id="aiApplyStatus">No unsaved changes.</span>
       </div>
       <div class="panel-head" style="margin-top:14px"><div class="panel-title">Provider Credentials</div></div>
-      <div class="stub-body">Stored only in Home Assistant's secrets.yaml, one per provider. A saved credential is never shown here again — only whether one is set. Ollama's is optional, for a protected endpoint only.</div>
+      <div class="stub-body">Stored in Nova's own settings in Home Assistant, one per provider. A saved credential is never shown here again — only whether one is set. Ollama's is optional, for a protected endpoint only.</div>
       <div class="new-model-list">${credRows}</div>`;
   }
 

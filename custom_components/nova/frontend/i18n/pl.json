@@ -709,7 +709,7 @@
   "Speak during quiet hours from": "Mów w godzinach ciszy od",
   "Stairs": "Schody",
   "State changes": "Zmiany stanu",
-  "Stored only in Home Assistant's secrets.yaml, one per provider. A saved credential is never shown here again — only whether one is set. Ollama's is optional, for a protected endpoint only.": "Przechowywane tylko w secrets.yaml Home Assistant, po jednym dla dostawcy. Zapisane dane logowania nigdy nie są tu ponownie pokazywane — widać tylko, czy są ustawione. Dane dla Ollama są opcjonalne, tylko dla chronionego punktu końcowego.",
+  "Stored in Nova's own settings in Home Assistant, one per provider. A saved credential is never shown here again — only whether one is set. Ollama's is optional, for a protected endpoint only.": "Przechowywane we własnych ustawieniach Nova w Home Assistant, po jednym dla dostawcy. Zapisane dane logowania nigdy nie są tu ponownie pokazywane — widać tylko, czy są ustawione. Dane dla Ollama są opcjonalne, tylko dla chronionego punktu końcowego.",
   "Suggest anyway": "Zasugeruj mimo to",
   "Suggest “press → scene / action” automations": "Sugeruj automatyzacje „naciśnięcie → scena / działanie”",
   "Suggestion Review": "Przegląd sugestii",

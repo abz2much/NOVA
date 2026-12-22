@@ -709,7 +709,7 @@
   "Speak during quiet hours from": "Spreken tijdens stille uren vanaf",
   "Stairs": "Trap",
   "State changes": "Statuswijzigingen",
-  "Stored only in Home Assistant's secrets.yaml, one per provider. A saved credential is never shown here again — only whether one is set. Ollama's is optional, for a protected endpoint only.": "Alleen opgeslagen in secrets.yaml van Home Assistant, één per provider. Opgeslagen inloggegevens worden hier nooit meer getoond — alleen of ze zijn ingesteld. Die van Ollama is optioneel, alleen voor een beveiligd eindpunt.",
+  "Stored in Nova's own settings in Home Assistant, one per provider. A saved credential is never shown here again — only whether one is set. Ollama's is optional, for a protected endpoint only.": "Opgeslagen in de eigen instellingen van Nova in Home Assistant, één per provider. Opgeslagen inloggegevens worden hier nooit meer getoond — alleen of ze zijn ingesteld. Die van Ollama is optioneel, alleen voor een beveiligd eindpunt.",
   "Suggest anyway": "Toch voorstellen",
   "Suggest “press → scene / action” automations": "Automatiseringen \"druk → scène / actie\" voorstellen",
   "Suggestion Review": "Suggestiebeoordeling",

@@ -709,7 +709,7 @@
   "Speak during quiet hours from": "Tala under tysta timmar från",
   "Stairs": "Trappa",
   "State changes": "Tillståndsändringar",
-  "Stored only in Home Assistant's secrets.yaml, one per provider. A saved credential is never shown here again — only whether one is set. Ollama's is optional, for a protected endpoint only.": "Lagras bara i Home Assistants secrets.yaml, en per leverantör. En sparad inloggningsuppgift visas aldrig här igen — bara om en är satt. Den för Ollama är valfri, bara för en skyddad slutpunkt.",
+  "Stored in Nova's own settings in Home Assistant, one per provider. A saved credential is never shown here again — only whether one is set. Ollama's is optional, for a protected endpoint only.": "Lagras i Novas egna inställningar i Home Assistant, en per leverantör. En sparad inloggningsuppgift visas aldrig här igen — bara om en är satt. Den för Ollama är valfri, bara för en skyddad slutpunkt.",
   "Suggest anyway": "Föreslå ändå",
   "Suggest “press → scene / action” automations": "Föreslå automationer \"tryck → scen / åtgärd\"",
   "Suggestion Review": "Förslagsgranskning",

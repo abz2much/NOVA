@@ -242,8 +242,8 @@ def test_success_path_calls_in_order_with_exact_arguments(env, tmp_path):
     hass = env.hass
     assert run(env.mod.async_register_panel(hass)) is True
 
-    assert kinds(env.rec) == ["static", "remove", "executor", "remove", "register"]
-    static, legacy, executor, preclear, register = env.rec.calls
+    assert kinds(env.rec) == ["static", "remove", "executor", "register"]
+    static, legacy, executor, register = env.rec.calls
 
     (configs,), kw = static[1], static[2]
     assert kw == {}
@@ -254,9 +254,6 @@ def test_success_path_calls_in_order_with_exact_arguments(env, tmp_path):
 
     assert executor[1][0] is env.mod._hash_file
     assert executor[1][1:] == (os.path.join(str(fdir), "nova-panel.js"),)
-
-    assert preclear[1] == (hass, "nova")
-    assert preclear[2] == {"warn_if_unknown": False}
 
     assert register[1] == (hass,)
     assert register[2] == {
@@ -304,8 +301,8 @@ def test_reload_registers_the_static_path_only_once(env, tmp_path):
     make_frontend(env, tmp_path)
     assert run(env.mod.async_register_panel(env.hass)) is True
     assert run(env.mod.async_register_panel(env.hass)) is True
-    assert kinds(env.rec) == (["static", "remove", "executor", "remove", "register"]
-                              + ["remove", "executor", "remove", "register"])
+    assert kinds(env.rec) == (["static", "remove", "executor", "register"]
+                              + ["remove", "executor", "register"])
 
 
 def test_a_new_hass_instance_registers_the_static_path_again(env, tmp_path):
@@ -324,7 +321,7 @@ def test_static_path_failure_is_swallowed(env, tmp_path, caplog, exc):
     env.rec.static_raises = exc
     with caplog.at_level(logging.DEBUG, logger=LOGGER_NAME):
         assert run(env.mod.async_register_panel(env.hass)) is True
-    assert kinds(env.rec) == ["static", "remove", "executor", "remove", "register"]
+    assert kinds(env.rec) == ["static", "remove", "executor", "register"]
     assert any(r.levelno == logging.DEBUG and str(exc) in r.getMessage()
                for r in caplog.records)
     assert not any(r.levelno >= logging.WARNING for r in caplog.records
@@ -339,14 +336,14 @@ def test_missing_http_component_is_tolerated(env, tmp_path):
     make_frontend(env, tmp_path)
     hass = FakeHass(env.rec, http=False)
     assert run(env.mod.async_register_panel(hass)) is True
-    assert kinds(env.rec) == ["remove", "executor", "remove", "register"]
+    assert kinds(env.rec) == ["remove", "executor", "register"]
 
 
 def test_remove_panel_failures_are_swallowed(env, tmp_path):
     make_frontend(env, tmp_path)
     env.rec.remove_raises = KeyError("nope")
     assert run(env.mod.async_register_panel(env.hass)) is True
-    assert kinds(env.rec) == ["static", "remove", "executor", "remove", "register"]
+    assert kinds(env.rec) == ["static", "remove", "executor", "register"]
 
 
 def test_value_error_from_registration_counts_as_success(env, tmp_path, caplog):
@@ -413,9 +410,8 @@ def test_register_one_passes_config_and_uses_shared_static_prefix(env, tmp_path)
         env.hass, str(tmp_path), webcomponent="w-c", url_path="p",
         title="T", icon="mdi:x", js_filename="other.js", config=cfg))
     assert ok is True
-    assert kinds(env.rec) == ["executor", "remove", "register"]
-    assert env.rec.calls[1][1] == (env.hass, "p")
-    kw = env.rec.calls[2][2]
+    assert kinds(env.rec) == ["executor", "register"]
+    kw = env.rec.calls[1][2]
     assert kw["config"] is cfg
     assert kw["module_url"] == f"/nova_panel_static/other.js?v={short_hash(b'z')}"
     assert (kw["webcomponent_name"], kw["frontend_url_path"], kw["sidebar_title"],
@@ -429,7 +425,7 @@ def test_register_one_passes_config_and_uses_shared_static_prefix(env, tmp_path)
 def test_unregister_removes_main_panel_only(env, caplog):
     with caplog.at_level(logging.INFO, logger=LOGGER_NAME):
         assert env.mod.async_unregister_panel(env.hass) is None
-    assert env.rec.calls == [("remove", (env.hass, "nova"), {})]
+    assert env.rec.calls == [("remove", (env.hass, "nova"), {"warn_if_unknown": False})]
     assert any(r.levelno == logging.INFO and "unregistered" in r.getMessage()
                for r in caplog.records)
 
@@ -447,4 +443,4 @@ def test_unregister_then_register_again(env, tmp_path):
     make_frontend(env, tmp_path)
     env.mod.async_unregister_panel(env.hass)
     assert run(env.mod.async_register_panel(env.hass)) is True
-    assert kinds(env.rec) == ["remove", "static", "remove", "executor", "remove", "register"]
+    assert kinds(env.rec) == ["remove", "static", "remove", "executor", "register"]

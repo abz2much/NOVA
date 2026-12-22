@@ -96,25 +96,15 @@ def test_picture_message_only_for_the_picture_test(sr):
 
 
 def test_screen_one_tells_refused_from_could_not_complete(sr):
-    for typed in (True, False):
-        for kind in ("authentication_failed", "missing_credential"):
-            assert sr.key_error(kind, typed) == "invalid_auth"
-        for kind in ("rate_limited", "timeout", "connection_failed", "provider_unavailable",
-                     "malformed_response", "something_new"):
-            assert sr.key_error(kind, typed) == "cannot_connect"
+    for kind in ("authentication_failed", "missing_credential"):
+        assert sr.key_error(kind) == "invalid_auth"
+    for kind in ("rate_limited", "timeout", "connection_failed", "provider_unavailable",
+                 "malformed_response", "something_new"):
+        assert sr.key_error(kind) == "cannot_connect"
 
 
 def test_a_key_that_only_lacks_the_default_model_works(sr):
     # The provider accepted the key but not the default model. The key is
     # good; screen 3 picks a model.
-    assert sr.key_error("model_not_found", True) is None
-    assert sr.key_error("model_not_found", False) is None
-    # Access denied passes for a typed key (the user can see and change it on
-    # screen 3) ...
-    assert sr.key_error("access_denied", True) is None
-
-
-def test_a_saved_key_denied_access_fails_instead_of_trapping(sr):
-    # ... but not for a saved key: a blank field keeps the saved key, so a key
-    # blocked everywhere would fail every model on screen 3 with no way back.
-    assert sr.key_error("access_denied", False) == "invalid_auth"
+    assert sr.key_error("model_not_found") is None
+    assert sr.key_error("access_denied") is None

@@ -394,8 +394,9 @@ async def test_panel_status_tiles_follow_the_settings(ws, load, monkeypatch):
     monkeypatch.setattr(sd, "is_sleeping", lambda hass, **kw: (True, "quiet hours"))
     monkeypatch.setattr(ws, "sleep_detection", sd)
     monkeypatch.setattr(load("nova_config"), "runtime_get", lambda h, e, k, d: {
-        "gemini_api_key": "k", "broadcast_group": "media_player.all"}.get(k, d))
+        "broadcast_group": "media_player.all"}.get(k, d))
     entry = _entry(load, runtime_config={"notify_service": "notify.phone"})
+    entry.data = {"gemini_api_key": "k"}
     res = (await _call(ws.ws_get_panel_data, _hass(entry))).results[0][1]
     st = res["status"]
     assert st["sleep"] == {"state": "ASLEEP", "level": "warn"}

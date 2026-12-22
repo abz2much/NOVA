@@ -1050,7 +1050,7 @@
   "Speak during quiet hours from": "Vorbește în orele liniștite de la",
   "Stairs": "Scări",
   "State changes": "Schimbări de stare",
-  "Stored only in Home Assistant's secrets.yaml, one per provider. A saved credential is never shown here again — only whether one is set. Ollama's is optional, for a protected endpoint only.": "Stocate doar în secrets.yaml din Home Assistant, câte unul pe furnizor. Un credențial salvat nu mai este afișat niciodată aici – doar dacă există unul. Cel Ollama este opțional, doar pentru un punct final protejat.",
+  "Stored in Nova's own settings in Home Assistant, one per provider. A saved credential is never shown here again — only whether one is set. Ollama's is optional, for a protected endpoint only.": "Stocate în setările proprii Nova din Home Assistant, câte unul pe furnizor. Un credențial salvat nu mai este afișat niciodată aici – doar dacă există unul. Cel Ollama este opțional, doar pentru un punct final protejat.",
   "Suggest anyway": "Sugerează oricum",
   "Suggest “press → scene / action” automations": "Sugerează automatizări \"apăsare → scenă / acțiune\"",
   "Suggestion Review": "Revizuirea sugestiilor",

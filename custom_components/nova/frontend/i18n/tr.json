@@ -1050,7 +1050,7 @@
   "Speak during quiet hours from": "Sessiz saatlerde şuradan konuş:",
   "Stairs": "Merdiven",
   "State changes": "Durum değişiklikleri",
-  "Stored only in Home Assistant's secrets.yaml, one per provider. A saved credential is never shown here again — only whether one is set. Ollama's is optional, for a protected endpoint only.": "Yalnızca Home Assistant'ın secrets.yaml dosyasında, sağlayıcı başına bir tane saklanır. Kaydedilmiş bir kimlik bilgisi burada bir daha gösterilmez – yalnızca bir tane olup olmadığı. Ollama'nınki isteğe bağlıdır, yalnızca korumalı bir uç nokta için.",
+  "Stored in Nova's own settings in Home Assistant, one per provider. A saved credential is never shown here again — only whether one is set. Ollama's is optional, for a protected endpoint only.": "Nova'nın Home Assistant'taki kendi ayarlarında, sağlayıcı başına bir tane saklanır. Kaydedilmiş bir kimlik bilgisi burada bir daha gösterilmez – yalnızca bir tane olup olmadığı. Ollama'nınki isteğe bağlıdır, yalnızca korumalı bir uç nokta için.",
   "Suggest anyway": "Yine de öner",
   "Suggest “press → scene / action” automations": "\"basış → sahne / eylem\" otomasyonları öner",
   "Suggestion Review": "Öneri incelemesi",

@@ -714,7 +714,7 @@
   "Status": "状态",
   "Status Dump": "状态转储",
   "Stored Memories": "已存储的记忆",
-  "Stored only in Home Assistant's secrets.yaml, one per provider. A saved credential is never shown here again — only whether one is set. Ollama's is optional, for a protected endpoint only.": "仅存储在 Home Assistant 的 secrets.yaml 中，每个服务商一个。已保存的凭据不会在此再次显示——只显示是否已设置。Ollama 的凭据为可选，仅用于受保护的端点。",
+  "Stored in Nova's own settings in Home Assistant, one per provider. A saved credential is never shown here again — only whether one is set. Ollama's is optional, for a protected endpoint only.": "存储在 Nova 位于 Home Assistant 中的自身设置里，每个服务商一个。已保存的凭据不会在此再次显示——只显示是否已设置。Ollama 的凭据为可选，仅用于受保护的端点。",
   "Stories": "楼层数",
   "Suggest anyway": "仍然建议",
   "Suggest “press → scene / action” automations": "建议“按键 → 场景 / 操作”自动化",

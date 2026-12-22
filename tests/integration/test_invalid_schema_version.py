@@ -34,7 +34,7 @@ async def test_invalid_schema_version_is_reported_and_not_saved(hass, caplog):
 
     assert entry.data["schema_version"] == 0
     assert dict(entry.options) == {"cast_speakers": ["media_player.one"]}
-    assert not any("schema_version" in u.get("data", {}) for u in updates)
+    assert all(u["data"]["schema_version"] == 0 for u in updates if "data" in u)
     errors = [r.getMessage() for r in caplog.records
               if r.name == "custom_components.nova.migrations" and r.levelno == logging.ERROR]
     assert len(errors) == 1 and "invalid" in errors[0]

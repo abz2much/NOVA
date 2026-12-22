@@ -709,7 +709,7 @@
   "Speak during quiet hours from": "Mluvit v klidových hodinách od",
   "Stairs": "Schodiště",
   "State changes": "Změny stavu",
-  "Stored only in Home Assistant's secrets.yaml, one per provider. A saved credential is never shown here again — only whether one is set. Ollama's is optional, for a protected endpoint only.": "Ukládají se jen v secrets.yaml v Home Assistant, jeden pro každého poskytovatele. Uložené přihlašovací údaje se tu už nikdy nezobrazí — jen to, zda jsou nastavené. Údaje pro Ollama jsou volitelné, jen pro chráněný koncový bod.",
+  "Stored in Nova's own settings in Home Assistant, one per provider. A saved credential is never shown here again — only whether one is set. Ollama's is optional, for a protected endpoint only.": "Ukládají se ve vlastním nastavení Nova v Home Assistant, jeden pro každého poskytovatele. Uložené přihlašovací údaje se tu už nikdy nezobrazí — jen to, zda jsou nastavené. Údaje pro Ollama jsou volitelné, jen pro chráněný koncový bod.",
   "Suggest anyway": "Přesto navrhnout",
   "Suggest “press → scene / action” automations": "Navrhovat automatizace „stisk → scéna / akce“",
   "Suggestion Review": "Kontrola návrhů",

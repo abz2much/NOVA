@@ -1,10 +1,11 @@
 """Nova Voice ID 8.36.0: where the address and token live, and discovery.
 
 Discovery fills a field that is empty or still holds what the last discovery
-sent. A value the user typed always wins. The token lives in secrets.yaml,
-never config.json, and only its SHA-256 is kept to make the check.
+sent. A value the user typed always wins. The token lives in the config entry,
+never config.json, with the SHA-256 of the last discovered one beside it.
 """
 import hashlib
+from types import SimpleNamespace
 
 import pytest
 
@@ -23,16 +24,30 @@ def store(load, monkeypatch, tmp_path):
     monkeypatch.setattr(nova_config, "runtime_get",
                         lambda hass, entry, key, default=None: cfg.get(key, default))
     secrets = tmp_path / "secrets.yaml"
-    monkeypatch.setattr(ha_secrets, "_secrets_path", lambda: secrets)
-    ha_secrets._reset_secrets_cache()
+    monkeypatch.setattr(ha_secrets, "SECRETS_PATH", secrets)
     mod._cfg = cfg
     mod._secrets_file = secrets
-    yield mod
-    ha_secrets._reset_secrets_cache()
+    return mod
+
+
+@pytest.fixture
+def fake_hass(fake_hass):
+    """The shared fake with one Nova entry that has no token yet. Each real
+    change to the entry is kept in `saves`."""
+    entry = SimpleNamespace(data={}, options={})
+    fake_hass.entry, fake_hass.saves = entry, []
+
+    def update(target, *, data, options):
+        if (data, options) != (target.data, target.options):
+            target.data, target.options = data, options
+            fake_hass.saves.append(data)
+    fake_hass.config_entries = SimpleNamespace(
+        async_entries=lambda domain=None: [entry], async_update_entry=update)
+    return fake_hass
 
 
 async def _apply(store, hass, uri, token):
-    return await store.async_apply_discovery(hass, None, uri, token)
+    return await store.async_apply_discovery(hass, hass.entry, uri, token)
 
 
 async def test_discovery_fills_empty_fields(store, fake_hass):
@@ -70,18 +85,35 @@ async def test_a_typed_value_set_before_any_discovery_wins(store, fake_hass):
     assert await _apply(store, fake_hass, URI_A, "tok-1") == {"uri": False, "token": False}
 
 
-async def test_the_token_never_reaches_config_json(store, fake_hass):
+async def test_the_token_and_its_hash_are_one_change_to_the_entry_only(store, fake_hass):
     await _apply(store, fake_hass, URI_A, "tok-secret")
-    assert "tok-secret" not in repr(store._cfg)
-    assert store._cfg["voice_id_token_discovered_sha256"] == \
-        hashlib.sha256(b"tok-secret").hexdigest()
-    assert "nova_voice_id_token" in store._secrets_file.read_text()
+    assert fake_hass.saves == [{
+        "voice_id_token": "tok-secret",
+        "voice_id_token_discovered_sha256": hashlib.sha256(b"tok-secret").hexdigest()}]
+    assert not [key for key in store._cfg if "token" in key]
+    assert not store._secrets_file.exists()
 
 
-async def test_clearing_the_token_deletes_the_secret(store, fake_hass):
-    await store.async_set_token(fake_hass, "tok")
+async def test_discovery_fills_a_cleared_token(store, fake_hass):
+    await store.async_set_token(fake_hass, "typed-token")
     await store.async_set_token(fake_hass, "")
     assert await store.async_get_token(fake_hass) == ""
+    assert (await _apply(store, fake_hass, URI_A, "tok-1"))["token"] is True
+    assert await store.async_get_token(fake_hass) == "tok-1"
+
+
+@pytest.mark.parametrize("text", ["nova_voice_id_token: typed\n", '"broken'], ids=["typed", "unreadable"])
+async def test_discovery_waits_while_an_old_token_may_still_be_in_secrets(store, fake_hass, text):
+    store._secrets_file.write_text(text)
+    assert (await _apply(store, fake_hass, URI_A, "tok-1"))["token"] is False
+    assert fake_hass.saves == []
+
+
+async def test_a_hash_saved_by_9_x_still_marks_the_token_as_discovered(store, fake_hass):
+    fake_hass.entry.data = {"voice_id_token": "tok-1"}
+    store._cfg["voice_id_token_discovered_sha256"] = hashlib.sha256(b"tok-1").hexdigest()
+    assert (await _apply(store, fake_hass, URI_A, "tok-2"))["token"] is True
+    assert await store.async_get_token(fake_hass) == "tok-2"
 
 
 @pytest.mark.parametrize("token,ok", [("abc-123_X", True), ("", False), ("a b", False),

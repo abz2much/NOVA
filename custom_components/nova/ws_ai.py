@@ -416,6 +416,9 @@ async def ws_apply_ai_config(hass: HomeAssistant, connection, msg) -> None:
             })
             return
         from .runtime import get_runtime, runtime_config_snapshot
+        # A key saved a moment ago is reloading Nova: wait for that.
+        async with entry.setup_lock:
+            pass
         # Ownership first: no endpoint test or save for an entry without a
         # runtime (raises → apply_failed).
         runtime = get_runtime(entry)
@@ -549,8 +552,8 @@ async def ws_get_credential_status(hass: HomeAssistant, connection, msg) -> None
     _compute_provider_availability for the per-provider-type rule).
     Admin-gated like nova/list_models."""
     try:
-        from . import ha_secrets, nova_config
-        status = await ha_secrets.async_credential_status(hass)
+        from . import credentials, nova_config
+        status = credentials.credential_status(hass)
         entry = _get_entry(hass)
         config = await hass.async_add_executor_job(
             nova_config.effective_config_with_runtime, entry,
@@ -579,13 +582,12 @@ async def ws_get_credential_status(hass: HomeAssistant, connection, msg) -> None
 async def ws_set_credential(hass: HomeAssistant, connection, msg) -> None:
     """Store (or replace) one provider's credential (Phase 2, v7.107.0).
     Never echoes the value back — success is `ok` only. A blank value is
-    rejected by ha_secrets.async_set_provider_credential itself, so an
+    rejected by credentials.async_update_credentials itself, so an
     accidentally-empty submission from the panel can never erase a stored
     credential; clearing one is the separate, explicit nova/delete_credential."""
     try:
-        from . import ha_secrets
-        ok = await ha_secrets.async_set_provider_credential(
-            hass, msg["provider"], msg["value"])
+        from . import credentials
+        ok = credentials.async_update_credentials(hass, {msg["provider"]: msg["value"]})
         if ok:
             # A cached model list fetched under the old (or no) credential
             # must not outlive the credential that produced it (Phase 3,
@@ -608,8 +610,8 @@ async def ws_delete_credential(hass: HomeAssistant, connection, msg) -> None:
     """Explicitly remove one provider's stored credential (Phase 2, v7.107.0).
     The panel confirms with the administrator before ever sending this."""
     try:
-        from . import ha_secrets
-        ok = await ha_secrets.async_delete_provider_credential(hass, msg["provider"])
+        from . import credentials
+        ok = credentials.async_update_credentials(hass, {}, [msg["provider"]])
         if ok:
             invalidate_model_cache(str(msg["provider"] or "").strip().lower())
         connection.send_result(msg["id"], {"ok": ok})

@@ -1055,7 +1055,7 @@
  "Stop reporting this for good? You can turn it back on under Snoozed.",
  "Stopped by you",
  "Stored Memories",
- "Stored only in Home Assistant's secrets.yaml, one per provider. A saved credential is never shown here again — only whether one is set. Ollama's is optional, for a protected endpoint only.",
+ "Stored in Nova's own settings in Home Assistant, one per provider. A saved credential is never shown here again — only whether one is set. Ollama's is optional, for a protected endpoint only.",
  "Stories",
  "Stories, garage and basement, which entity is each door, and the exit doors you leave by.",
  "Suggest anyway",

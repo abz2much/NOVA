@@ -1050,7 +1050,7 @@
   "Speak during quiet hours from": "Puhu hiljaisina tunteina laitteesta",
   "Stairs": "Portaat",
   "State changes": "Tilanmuutokset",
-  "Stored only in Home Assistant's secrets.yaml, one per provider. A saved credential is never shown here again — only whether one is set. Ollama's is optional, for a protected endpoint only.": "Tallennetaan vain Home Assistantin secrets.yaml-tiedostoon, yksi per palveluntarjoaja. Tallennettua tunnusta ei näytetä täällä enää koskaan – vain se, onko sellainen asetettu. Ollaman tunnus on valinnainen, vain suojattua päätepistettä varten.",
+  "Stored in Nova's own settings in Home Assistant, one per provider. A saved credential is never shown here again — only whether one is set. Ollama's is optional, for a protected endpoint only.": "Tallennetaan Novan omiin asetuksiin Home Assistantissa, yksi per palveluntarjoaja. Tallennettua tunnusta ei näytetä täällä enää koskaan – vain se, onko sellainen asetettu. Ollaman tunnus on valinnainen, vain suojattua päätepistettä varten.",
   "Suggest anyway": "Ehdota silti",
   "Suggest “press → scene / action” automations": "Ehdota \"painallus → tunnelma / toiminto\" -automaatioita",
   "Suggestion Review": "Ehdotusten tarkistus",

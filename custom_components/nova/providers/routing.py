@@ -160,7 +160,7 @@ def resolve_provider_credential(config: dict, provider: str) -> str:
     """The credential `provider` should use, and only that provider's own.
 
     Every provider has a dedicated field (const.PROVIDER_API_KEY_FIELDS). Once
-    an installation has migrated (ha_secrets.split_shared_credential), that
+    an installation has migrated (credentials.async_fill), that
     field is always populated for whichever provider owns it and this is the
     only thing read.
 

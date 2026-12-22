@@ -95,7 +95,7 @@ async def test_every_credential_key_is_refused_even_if_added_to_the_allowlist(
         ws, load, store, monkeypatch):
     # The credential check runs before the allowlist, so an edit that puts
     # a credential in PANEL_WRITABLE_KEYS still cannot write it.
-    creds = load("ha_secrets").CREDENTIAL_KEYS
+    creds = load("credentials").CREDENTIAL_KEYS
     monkeypatch.setattr(ws, "PANEL_WRITABLE_KEYS", set(ws.PANEL_WRITABLE_KEYS) | set(creds))
     entry = _entry(load)
     for key in creds:
@@ -112,7 +112,7 @@ async def test_a_key_outside_the_allowlist_is_refused_by_name(ws, load, store):
 
 
 def test_no_credential_key_is_in_the_allowlist(ws, load):
-    assert not set(load("ha_secrets").CREDENTIAL_KEYS) & ws.PANEL_WRITABLE_KEYS
+    assert not set(load("credentials").CREDENTIAL_KEYS) & ws.PANEL_WRITABLE_KEYS
 
 
 @pytest.mark.parametrize("key", ["lockdown_auto_on_arm", "intrusion_requires_confinement",

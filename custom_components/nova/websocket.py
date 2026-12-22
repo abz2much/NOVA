@@ -25,7 +25,7 @@ from homeassistant.core import HomeAssistant, callback
 
 from . import audio_routing, optional_features, settings_schema, sleep_detection
 from .const import (
-    CONF_BEDROOM_AREAS, CONF_BROADCAST_GROUP, CONF_GEMINI_API_KEY, CONF_GROUND_FLOOR_AREAS,
+    CONF_BEDROOM_AREAS, CONF_BROADCAST_GROUP, CONF_GROUND_FLOOR_AREAS,
     CONF_NOTIFY_SERVICE, CONF_NOTIFY_SERVICES, CONF_OBSERVER_ENABLED, CONF_OBSERVER_QUIET_END,
     CONF_OBSERVER_QUIET_START, DEFAULT_OBSERVER_QUIET_END, DEFAULT_OBSERVER_QUIET_START, DOMAIN,
 )
@@ -687,14 +687,8 @@ async def ws_get_panel_data(
             quiet_start=_entry_opt(entry, CONF_OBSERVER_QUIET_START, DEFAULT_OBSERVER_QUIET_START),
             quiet_end=_entry_opt(entry, CONF_OBSERVER_QUIET_END, DEFAULT_OBSERVER_QUIET_END),
         )
-        # The key is read from secrets.yaml, where Nova keeps it.
-        has_gemini = bool(_entry_opt(entry, CONF_GEMINI_API_KEY, ""))
-        if not has_gemini:
-            from . import ha_secrets
-            try:
-                has_gemini = await ha_secrets.async_has_provider_credential(hass, "gemini")
-            except Exception:
-                has_gemini = False
+        from . import credentials
+        has_gemini = credentials.has_provider_credential(hass, "gemini")
         has_broadcast = bool(_entry_opt(entry, CONF_BROADCAST_GROUP, "") or "")
         has_notify = bool(_chosen_notify_services(hass, entry, as_text=False))
         observer_wanted = bool(_runtime_opt(hass, entry, CONF_OBSERVER_ENABLED, False))
@@ -940,8 +934,8 @@ def _vet_panel_write(key: str, value) -> tuple[Optional[str], str, Any]:
     # Credentials only ever go through nova/set_credential and
     # nova/delete_credential. None is in PANEL_WRITABLE_KEYS, but this check
     # runs first so an allowlist slip can never store, log or show one.
-    from . import ha_secrets
-    if key in ha_secrets.CREDENTIAL_KEYS:
+    from . import credentials
+    if key in credentials.CREDENTIAL_KEYS:
         return ("invalid_key",
                 "Credentials are set via nova/set_credential, not nova/update_config", value)
     if key not in PANEL_WRITABLE_KEYS:

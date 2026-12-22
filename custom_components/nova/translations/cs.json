@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Nastavit Novu",
-        "description": "Zadejte klíč pro každého poskytovatele AI, kterého chcete používat, adresu Ollama, nebo obojí. Všechna pole jsou volitelná, ale alespoň jedno je potřeba. Nova každé z nich ověří.\n\nNalezené uložené klíče: {saved}. Pokud chcete uložený klíč zachovat, nechte pole prázdné.",
+        "description": "Zadejte klíč pro každého poskytovatele AI, kterého chcete používat, adresu Ollama, nebo obojí. Všechna pole jsou volitelná, ale alespoň jedno je potřeba. Nova každé z nich ověří.",
         "data": {
           "groq_api_key": "Klíč API pro Groq",
           "anthropic_api_key": "Klíč API pro Anthropic",
@@ -17,7 +17,7 @@
       },
       "roles": {
         "title": "Vyberte poskytovatele pro každou roli",
-        "description": "Vyberte, který poskytovatel dělá kterou práci. Zobrazeni jsou jen poskytovatelé, kteří prošli ověřením.\n\nUložené klíče, které nefungovaly a byly vynechány: {failed}.",
+        "description": "Vyberte, který poskytovatel dělá kterou práci. Zobrazeni jsou jen poskytovatelé, kteří prošli ověřením.",
         "data": {
           "conversation": "Konverzace",
           "classifier": "Klasifikátor",
@@ -50,7 +50,6 @@
     },
     "error": {
       "need_llm": "Zadejte alespoň jeden klíč nebo adresu Ollama.",
-      "no_working_provider": "Zatím žádný funkční poskytovatel: zadejte klíč nebo adresu Ollama.",
       "invalid_auth": "Poskytovatel tento klíč odmítl.",
       "cannot_connect": "Ověření se nepodařilo dokončit. Zkuste to za chvíli znovu, a pokud jde o Ollama, zkontrolujte adresu.",
       "unknown": "Ověření selhalo. Zkuste to znovu.",
@@ -60,7 +59,6 @@
       "model_access_denied": "Váš klíč nemůže tento model používat.",
       "test_incomplete": "Test se nepodařilo dokončit. Zkuste to znovu.",
       "test_failed": "Test selhal. Důvod od poskytovatele najdete v logu Home Assistant.",
-      "secrets_write_failed": "Nova nemohla uložit klíče do secrets.yaml. Zkontrolujte, zda lze do souboru zapisovat, a zkuste to znovu.",
       "config_write_failed": "Nova nemohla uložit vaše volby do svého konfiguračního souboru. Zkontrolujte, zda lze do složky nova zapisovat, a zkuste to znovu."
     },
     "abort": {
@@ -138,7 +136,7 @@
       },
       "credentials": {
         "title": "Nova — Přihlašovací údaje",
-        "description": "Jeden vyhrazený klíč API pro každého poskytovatele — Groq, OpenAI, Anthropic, Gemini, vlastní koncový bod kompatibilní s OpenAI a volitelný klíč Bearer pro chráněný koncový bod Ollama. Ukládá se jen do secrets.yaml v Home Assistant, nikdy do konfigurace panelu, a nikdy se zde znovu nezobrazí. Stav: {status}. Prázdné pole uložený klíč daného poskytovatele nemění. Poskytovatel hlavního agenta je nyní: {active}.",
+        "description": "Jeden vyhrazený klíč API pro každého poskytovatele — Groq, OpenAI, Anthropic, Gemini, vlastní koncový bod kompatibilní s OpenAI a volitelný klíč Bearer pro chráněný koncový bod Ollama. Ukládá se ve vlastním nastavení Nova v Home Assistant a nikdy se zde znovu nezobrazí. Stav: {status}. Prázdné pole uložený klíč daného poskytovatele nemění. Poskytovatel hlavního agenta je nyní: {active}.",
         "data": {
           "groq_credential": "Klíč API pro Groq",
           "clear_groq": "Vymazat uložený klíč Groq",
@@ -198,6 +196,10 @@
     "credential_migration_ambiguous": {
       "title": "Nova: uložené přihlašovací údaje je třeba přiřadit poskytovateli",
       "description": "Nova našla společné přihlašovací údaje z doby před zavedením samostatných údajů pro každého poskytovatele, ale nedokázala určit, ke kterému poskytovateli patří (žádný uložený poskytovatel a tvar klíče neodpovídal žádnému známému poskytovateli). Nic nebylo změněno ani smazáno — staré údaje stále fungují. Přesun dokončíte tak, že otevřete Nastavení → Zařízení a služby → Nova → Nastavit → Přihlašovací údaje a zadáte je u správného poskytovatele. Toto upozornění zmizí samo, jakmile to bude hotové."
+    },
+    "secrets_yaml_leftovers": {
+      "title": "Nova: staré klíče lze odstranit ze secrets.yaml",
+      "description": "Nova nyní uchovává své klíče ve vlastním nastavení v Home Assistant a tyto řádky v secrets.yaml už nepoužívá: {names}.\n\nMůžete je smazat, stejně jako soubor secrets.yaml.nova.bak, pokud existuje. Nova soubor secrets.yaml neupravuje. Toto upozornění zmizí při dalším spuštění Nova po odstranění řádků."
     },
     "voice_setup_step_addons": {
       "title": "Nova nastavuje hlas",

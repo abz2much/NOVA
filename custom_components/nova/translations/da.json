@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Opsæt Nova",
-        "description": "Indtast en nøgle for hver AI-udbyder, du vil bruge, din Ollama-adresse eller begge dele. Alle felter er valgfrie, men mindst ét skal udfyldes. Nova kontrollerer hver enkelt.\n\nGemte nøgler fundet: {saved}. Lad et felt stå tomt for at beholde den gemte nøgle.",
+        "description": "Indtast en nøgle for hver AI-udbyder, du vil bruge, din Ollama-adresse eller begge dele. Alle felter er valgfrie, men mindst ét skal udfyldes. Nova kontrollerer hver enkelt.",
         "data": {
           "groq_api_key": "API-nøgle til Groq",
           "anthropic_api_key": "API-nøgle til Anthropic",
@@ -17,7 +17,7 @@
       },
       "roles": {
         "title": "Vælg en udbyder til hver rolle",
-        "description": "Vælg hvilken udbyder der udfører hver opgave. Kun udbydere, der bestod kontrollen, vises.\n\nGemte nøgler, der ikke virkede og blev udeladt: {failed}.",
+        "description": "Vælg hvilken udbyder der udfører hver opgave. Kun udbydere, der bestod kontrollen, vises.",
         "data": {
           "conversation": "Samtale",
           "classifier": "Klassifikator",
@@ -50,7 +50,6 @@
     },
     "error": {
       "need_llm": "Indtast mindst én nøgle eller en Ollama-adresse.",
-      "no_working_provider": "Ingen fungerende udbyder endnu: indtast en nøgle eller en Ollama-adresse.",
       "invalid_auth": "Udbyderen afviste denne nøgle.",
       "cannot_connect": "Kontrollen kunne ikke gennemføres. Prøv igen om lidt, og tjek adressen, hvis det er Ollama.",
       "unknown": "Kontrollen mislykkedes. Prøv igen.",
@@ -60,7 +59,6 @@
       "model_access_denied": "Din nøgle kan ikke bruge denne model.",
       "test_incomplete": "Testen kunne ikke gennemføres. Prøv igen.",
       "test_failed": "Testen mislykkedes. Udbyderens begrundelse står i Home Assistants log.",
-      "secrets_write_failed": "Nova kunne ikke gemme nøglerne i secrets.yaml. Tjek, at der kan skrives til filen, og prøv så igen.",
       "config_write_failed": "Nova kunne ikke gemme dine valg i sin konfigurationsfil. Tjek, at der kan skrives til mappen nova, og prøv så igen."
     },
     "abort": {
@@ -138,7 +136,7 @@
       },
       "credentials": {
         "title": "Nova — Legitimationsoplysninger",
-        "description": "Én dedikeret API-nøgle pr. udbyder — Groq, OpenAI, Anthropic, Gemini, et eget OpenAI-kompatibelt endpoint og en valgfri Bearer-nøgle til et beskyttet Ollama-endpoint. Gemmes kun i Home Assistants secrets.yaml, aldrig i panelets konfiguration, og vises aldrig her igen. Status: {status}. Et tomt felt ændrer ikke den gemte nøgle for den udbyder. Hovedagentens udbyder er lige nu: {active}.",
+        "description": "Én dedikeret API-nøgle pr. udbyder — Groq, OpenAI, Anthropic, Gemini, et eget OpenAI-kompatibelt endpoint og en valgfri Bearer-nøgle til et beskyttet Ollama-endpoint. Gemmes i Novas egne indstillinger i Home Assistant og vises aldrig her igen. Status: {status}. Et tomt felt ændrer ikke den gemte nøgle for den udbyder. Hovedagentens udbyder er lige nu: {active}.",
         "data": {
           "groq_credential": "API-nøgle til Groq",
           "clear_groq": "Ryd den gemte Groq-nøgle",
@@ -198,6 +196,10 @@
     "credential_migration_ambiguous": {
       "title": "Nova: en gemt legitimationsoplysning skal knyttes til en udbyder",
       "description": "Nova fandt en fælles legitimationsoplysning fra før, der fandtes separate oplysninger pr. udbyder, men kunne ikke afgøre, hvilken udbyder den hører til (ingen gemt udbyder, og nøglens format passede ikke til nogen kendt udbyder). Intet er ændret eller slettet — den gamle oplysning virker stadig. For at gøre flytningen færdig skal du åbne Indstillinger → Enheder & tjenester → Nova → Konfigurér → Legitimationsoplysninger og indtaste den under den rigtige udbyder. Denne meddelelse forsvinder automatisk, når det er gjort."
+    },
+    "secrets_yaml_leftovers": {
+      "title": "Nova: gamle nøgler kan fjernes fra secrets.yaml",
+      "description": "Nova gemmer nu sine nøgler i sine egne indstillinger i Home Assistant og bruger ikke længere disse linjer i secrets.yaml: {names}.\n\nDu kan slette dem og filen secrets.yaml.nova.bak, hvis den findes. Nova redigerer ikke secrets.yaml. Denne besked forsvinder, næste gang Nova starter, efter at linjerne er væk."
     },
     "voice_setup_step_addons": {
       "title": "Nova opsætter stemme",

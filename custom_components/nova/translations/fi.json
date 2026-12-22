@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Määritä Nova",
-        "description": "Anna avain jokaiselle tekoälypalvelulle, jota haluat käyttää, Ollama-osoitteesi tai molemmat. Kaikki kentät ovat valinnaisia, mutta vähintään yksi tarvitaan. Nova tarkistaa jokaisen.\n\nLöydetyt tallennetut avaimet: {saved}. Jätä kenttä tyhjäksi, niin sen tallennettu avain säilyy.",
+        "description": "Anna avain jokaiselle tekoälypalvelulle, jota haluat käyttää, Ollama-osoitteesi tai molemmat. Kaikki kentät ovat valinnaisia, mutta vähintään yksi tarvitaan. Nova tarkistaa jokaisen.",
         "data": {
           "groq_api_key": "Groqin API-avain",
           "anthropic_api_key": "Anthropicin API-avain",
@@ -17,7 +17,7 @@
       },
       "roles": {
         "title": "Valitse palvelu jokaiselle roolille",
-        "description": "Valitse, mikä palvelu hoitaa minkäkin tehtävän. Luettelossa ovat vain tarkistuksen läpäisseet palvelut.\n\nTallennetut avaimet, jotka eivät toimineet ja jätettiin pois: {failed}.",
+        "description": "Valitse, mikä palvelu hoitaa minkäkin tehtävän. Luettelossa ovat vain tarkistuksen läpäisseet palvelut.",
         "data": {
           "conversation": "Keskustelu",
           "classifier": "Luokittelija",
@@ -50,7 +50,6 @@
     },
     "error": {
       "need_llm": "Anna vähintään yksi avain tai Ollama-osoite.",
-      "no_working_provider": "Toimivaa palvelua ei vielä ole: anna avain tai Ollama-osoite.",
       "invalid_auth": "Palvelu hylkäsi tämän avaimen.",
       "cannot_connect": "Tarkistusta ei voitu suorittaa loppuun. Yritä hetken päästä uudelleen, ja jos kyse on Ollamasta, tarkista osoite.",
       "unknown": "Tarkistus epäonnistui. Yritä uudelleen.",
@@ -60,7 +59,6 @@
       "model_access_denied": "Avaimellasi ei voi käyttää tätä mallia.",
       "test_incomplete": "Testiä ei voitu suorittaa loppuun. Yritä uudelleen.",
       "test_failed": "Testi epäonnistui. Palvelun ilmoittama syy on Home Assistantin lokissa.",
-      "secrets_write_failed": "Nova ei voinut tallentaa avaimia secrets.yaml-tiedostoon. Tarkista, että tiedostoon voi kirjoittaa, ja yritä sitten uudelleen.",
       "config_write_failed": "Nova ei voinut tallentaa valintojasi asetustiedostoonsa. Tarkista, että nova-kansioon voi kirjoittaa, ja yritä sitten uudelleen."
     },
     "abort": {
@@ -138,7 +136,7 @@
       },
       "credentials": {
         "title": "Nova — Tunnistetiedot",
-        "description": "Yksi oma API-avain jokaiselle palvelulle — Groq, OpenAI, Anthropic, Gemini, oma OpenAI-yhteensopiva päätepiste sekä valinnainen Bearer-avain suojatulle Ollama-päätepisteelle. Tallennetaan vain Home Assistantin secrets.yaml-tiedostoon, ei koskaan paneelin asetuksiin, eikä niitä koskaan näytetä täällä uudelleen. Tila: {status}. Tyhjä kenttä ei muuta kyseisen palvelun tallennettua avainta. Pääagentin palvelu on tällä hetkellä: {active}.",
+        "description": "Yksi oma API-avain jokaiselle palvelulle — Groq, OpenAI, Anthropic, Gemini, oma OpenAI-yhteensopiva päätepiste sekä valinnainen Bearer-avain suojatulle Ollama-päätepisteelle. Tallennetaan Novan omiin asetuksiin Home Assistantissa, eikä niitä koskaan näytetä täällä uudelleen. Tila: {status}. Tyhjä kenttä ei muuta kyseisen palvelun tallennettua avainta. Pääagentin palvelu on tällä hetkellä: {active}.",
         "data": {
           "groq_credential": "Groqin API-avain",
           "clear_groq": "Tyhjennä tallennettu Groq-avain",
@@ -198,6 +196,10 @@
     "credential_migration_ambiguous": {
       "title": "Nova: tallennettu tunnistetieto on liitettävä palveluun",
       "description": "Nova löysi yhteisen tunnistetiedon ajalta ennen palvelukohtaisia tunnistetietoja, mutta ei pystynyt päättelemään, mille palvelulle se kuuluu (ei tallennettua palvelua, eikä avaimen muoto vastannut mitään tunnettua palvelua). Mitään ei muutettu eikä poistettu — vanha tunnistetieto toimii yhä. Viimeistele siirto avaamalla Asetukset → Laitteet & palvelut → Nova → Määrittele → Tunnistetiedot ja anna se oikean palvelun kohdalle. Tämä ilmoitus poistuu automaattisesti, kun se on tehty."
+    },
+    "secrets_yaml_leftovers": {
+      "title": "Nova: vanhat avaimet voi poistaa secrets.yaml-tiedostosta",
+      "description": "Nova säilyttää avaimensa nyt omissa asetuksissaan Home Assistantissa eikä enää käytä näitä secrets.yaml-tiedoston rivejä: {names}.\n\nVoit poistaa ne sekä tiedoston secrets.yaml.nova.bak, jos se on olemassa. Nova ei muokkaa secrets.yaml-tiedostoa. Tämä ilmoitus poistuu, kun Nova käynnistyy seuraavan kerran rivien poistamisen jälkeen."
     },
     "voice_setup_step_addons": {
       "title": "Nova määrittää puhetta",

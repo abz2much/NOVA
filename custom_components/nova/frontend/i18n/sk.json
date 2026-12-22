@@ -1050,7 +1050,7 @@
   "Speak during quiet hours from": "Hovoriť počas tichých hodín z",
   "Stairs": "Schody",
   "State changes": "Zmeny stavu",
-  "Stored only in Home Assistant's secrets.yaml, one per provider. A saved credential is never shown here again — only whether one is set. Ollama's is optional, for a protected endpoint only.": "Ukladá sa iba do secrets.yaml v Home Assistant, jeden na poskytovateľa. Uložené prihlasovacie údaje sa tu už nikdy nezobrazia – len či je nejaký nastavený. Ollama je voliteľné, len pre chránený koncový bod.",
+  "Stored in Nova's own settings in Home Assistant, one per provider. A saved credential is never shown here again — only whether one is set. Ollama's is optional, for a protected endpoint only.": "Ukladajú sa vo vlastných nastaveniach Nova v Home Assistant, jeden na poskytovateľa. Uložené prihlasovacie údaje sa tu už nikdy nezobrazia – len či je nejaký nastavený. Ollama je voliteľné, len pre chránený koncový bod.",
   "Suggest anyway": "Navrhnúť aj tak",
   "Suggest “press → scene / action” automations": "Navrhovať automatizácie \"stlačenie → scéna / akcia\"",
   "Suggestion Review": "Kontrola návrhov",

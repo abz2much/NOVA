@@ -7,7 +7,7 @@ a restart reads the file again. Read settings with ``get`` here rather than
 from ``entry.options`` or ``hass.data``.
 
 Two merged views sit on top: ``effective_config`` (entry, then config.json,
-then secrets.yaml credentials) and ``runtime_get`` (the same order with the
+with provider keys from the entry) and ``runtime_get`` (the same order with the
 panel's live values first, for one key at a time).
 """
 from __future__ import annotations
@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from . import paths
+from .credentials import CREDENTIAL_KEYS, FIELDS, NEVER_IN_CONFIG
 from .persistence.files import write_json_atomic
 
 _LOGGER = logging.getLogger(__name__)
@@ -246,9 +247,9 @@ def effective_config(entry=None) -> dict:
 
     The entry's data, then its options, then config.json on top, where only
     a real value from config.json counts: a blank panel field never wipes a
-    credential the entry carries. Credentials from secrets.yaml win over
-    all of it. Every provider, model and key lookup goes through here so no
-    two paths can pick a different model.
+    setting the entry carries. A provider key in the entry's data is final,
+    blank included (see credentials.py). Every provider, model and key lookup
+    goes through here so no two paths can pick a different model.
 
     Blocking the first time (reads config.json): from async code use
     ``await hass.async_add_executor_job(nova_config.effective_config, entry)``.
@@ -265,8 +266,9 @@ def effective_config(entry=None) -> dict:
             merged[key] = value or ""
         elif value is not None and value != "":
             merged[key] = value
-    from . import ha_secrets
-    return ha_secrets.overlay_credentials(merged)
+    held = getattr(entry, "data", None) or {}
+    merged.update({key: held[key] for key in CREDENTIAL_KEYS if key in held})
+    return merged
 
 
 def effective_config_with_runtime(entry=None, runtime_config: dict | None = None) -> dict:
@@ -325,29 +327,12 @@ def runtime_get(hass, entry, key: str, default=None):
 
 
 # ── writing ─────────────────────────────────────────────────────────────────
-# Credentials (ha_secrets.CREDENTIAL_KEYS) are never written here with a
-# value: they belong in secrets.yaml. Writing one empty is allowed, as that
-# is how a stale plain copy is cleared. This module's own ``set`` hides the
-# builtin, hence frozenset below.
-
-_credential_keys_cache: Optional[frozenset] = None
-
-
-def _credential_keys() -> frozenset:
-    """The credential key names, looked up once; empty (nothing refused)
-    if ha_secrets cannot be imported."""
-    global _credential_keys_cache
-    if _credential_keys_cache is None:
-        try:
-            from . import ha_secrets
-            _credential_keys_cache = frozenset(ha_secrets.CREDENTIAL_KEYS)
-        except Exception:
-            _credential_keys_cache = frozenset()
-    return _credential_keys_cache
-
+# Credentials (credentials.FIELDS) are never written here with a value: they
+# belong in the config entry. Writing one empty is allowed, as that is how a
+# stale plain copy is cleared.
 
 def _is_credential(key: str, value: Any) -> bool:
-    return bool(value) and key in _credential_keys()
+    return bool(value) and key in FIELDS
 
 
 def set(key: str, value: Any) -> bool:
@@ -356,7 +341,7 @@ def set(key: str, value: Any) -> bool:
     a value is refused (False)."""
     if _is_credential(key, value):
         _LOGGER.warning("Nova config: refused to store credential key '%s' in "
-                        "config.json — use ha_secrets.async_set_provider_credential "
+                        "config.json — use credentials.async_update_credentials "
                         "instead", key)
         return False
     _ensure_loaded()
@@ -374,7 +359,7 @@ def set_many(updates: dict) -> bool:
     refused = len(updates) - len(allowed)
     if refused:
         _LOGGER.warning("Nova config: refused to store %d credential key(s) in "
-                        "config.json — use ha_secrets.async_set_provider_credential "
+                        "config.json — use credentials.async_update_credentials "
                         "instead", refused)
     _ensure_loaded()
     with _lock:
@@ -420,13 +405,14 @@ def delete(key: str) -> bool:
 
 def init_from_entry(entry_data: dict, entry_options: dict) -> None:
     """At setup, copy into config.json any entry setting it does not have
-    yet (options over data), and save only when something was added."""
+    yet (options over data), and save only when something was added. Keys and
+    what goes with them stay in the entry."""
     _ensure_loaded()
     added = 0
     with _lock:
         cache = _cache_dict()
         for key, value in {**entry_data, **entry_options}.items():
-            if value and key not in cache:
+            if value and key not in cache and key not in NEVER_IN_CONFIG:
                 cache[key] = value
                 added += 1
     if added:

@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Konfigurera Nova",
-        "description": "Ange en nyckel för varje AI-leverantör du vill använda, din Ollama-adress eller båda. Alla fält är valfria, men minst ett behövs. Nova kontrollerar vart och ett.\n\nSparade nycklar som hittades: {saved}. Lämna ett fält tomt för att behålla dess sparade nyckel.",
+        "description": "Ange en nyckel för varje AI-leverantör du vill använda, din Ollama-adress eller båda. Alla fält är valfria, men minst ett behövs. Nova kontrollerar vart och ett.",
         "data": {
           "groq_api_key": "API-nyckel för Groq",
           "anthropic_api_key": "API-nyckel för Anthropic",
@@ -17,7 +17,7 @@
       },
       "roles": {
         "title": "Välj en leverantör för varje roll",
-        "description": "Välj vilken leverantör som gör vilket jobb. Endast leverantörer som klarade kontrollen visas.\n\nSparade nycklar som inte fungerade och utelämnades: {failed}.",
+        "description": "Välj vilken leverantör som gör vilket jobb. Endast leverantörer som klarade kontrollen visas.",
         "data": {
           "conversation": "Konversation",
           "classifier": "Klassificerare",
@@ -50,7 +50,6 @@
     },
     "error": {
       "need_llm": "Ange minst en nyckel eller en Ollama-adress.",
-      "no_working_provider": "Ingen fungerande leverantör ännu: ange en nyckel eller en Ollama-adress.",
       "invalid_auth": "Leverantören avvisade den här nyckeln.",
       "cannot_connect": "Kontrollen kunde inte slutföras. Försök igen om en stund och kontrollera adressen om det gäller Ollama.",
       "unknown": "Kontrollen misslyckades. Försök igen.",
@@ -60,7 +59,6 @@
       "model_access_denied": "Din nyckel kan inte använda den här modellen.",
       "test_incomplete": "Testet kunde inte slutföras. Försök igen.",
       "test_failed": "Testet misslyckades. Leverantörens orsak finns i Home Assistants logg.",
-      "secrets_write_failed": "Nova kunde inte spara nycklarna i secrets.yaml. Kontrollera att filen går att skriva till och försök sedan igen.",
       "config_write_failed": "Nova kunde inte spara dina val i sin konfigurationsfil. Kontrollera att mappen nova går att skriva till och försök sedan igen."
     },
     "abort": {
@@ -138,7 +136,7 @@
       },
       "credentials": {
         "title": "Nova — Inloggningsuppgifter",
-        "description": "En egen API-nyckel per leverantör — Groq, OpenAI, Anthropic, Gemini, en egen OpenAI-kompatibel slutpunkt och en valfri Bearer-nyckel för en skyddad Ollama-slutpunkt. Lagras bara i Home Assistants secrets.yaml, aldrig i panelens konfiguration, och visas aldrig här igen. Status: {status}. Ett tomt fält ändrar inte den leverantörens lagrade nyckel. Huvudagentens leverantör är just nu: {active}.",
+        "description": "En egen API-nyckel per leverantör — Groq, OpenAI, Anthropic, Gemini, en egen OpenAI-kompatibel slutpunkt och en valfri Bearer-nyckel för en skyddad Ollama-slutpunkt. Lagras i Novas egna inställningar i Home Assistant och visas aldrig här igen. Status: {status}. Ett tomt fält ändrar inte den leverantörens lagrade nyckel. Huvudagentens leverantör är just nu: {active}.",
         "data": {
           "groq_credential": "API-nyckel för Groq",
           "clear_groq": "Rensa den lagrade Groq-nyckeln",
@@ -198,6 +196,10 @@
     "credential_migration_ambiguous": {
       "title": "Nova: en sparad inloggningsuppgift måste kopplas till en leverantör",
       "description": "Nova hittade en gemensam inloggningsuppgift från tiden före separata uppgifter per leverantör, men kunde inte avgöra vilken leverantör den tillhör (ingen sparad leverantör, och nyckelns format matchade ingen känd leverantör). Inget har ändrats eller raderats — den gamla uppgiften fungerar fortfarande. För att slutföra flytten, öppna Inställningar → Enheter och tjänster → Nova → Konfigurera → Inloggningsuppgifter och ange den under rätt leverantör. Det här meddelandet försvinner automatiskt när det är gjort."
+    },
+    "secrets_yaml_leftovers": {
+      "title": "Nova: gamla nycklar kan tas bort från secrets.yaml",
+      "description": "Nova sparar nu sina nycklar i sina egna inställningar i Home Assistant och använder inte längre dessa rader i secrets.yaml: {names}.\n\nDu kan ta bort dem, och filen secrets.yaml.nova.bak om den finns. Nova ändrar inte secrets.yaml. Det här meddelandet försvinner nästa gång Nova startar efter att raderna är borta."
     },
     "voice_setup_step_addons": {
       "title": "Nova konfigurerar röst",

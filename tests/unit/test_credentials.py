@@ -6,6 +6,9 @@ secrets.yaml, then config.json, then the entry's options.
 """
 from __future__ import annotations
 
+import json
+from types import SimpleNamespace
+
 import pytest
 
 MOVED = {"credentials_in_entry": True}
@@ -177,3 +180,117 @@ def test_a_cleared_key_stays_cleared_through_a_downgrade(cred):
     nova.nine()
     nova.start()
     assert nova.data["groq_api_key"] == ""
+
+
+# ── reading, saving and clearing ───────────────────────────────────────────
+
+class _Entries:
+    """hass.config_entries with one Nova entry (or none), counting real changes."""
+
+    def __init__(self, entry):
+        self.entry, self.updates = entry, 0
+
+    def async_entries(self, domain=None):
+        return [self.entry] if self.entry else []
+
+    def async_update_entry(self, entry, *, data, options):
+        changed = (data, options) != (entry.data, entry.options)
+        entry.data, entry.options = data, options
+        self.updates += changed
+        return changed
+
+
+@pytest.fixture
+def world(load, cred, tmp_path, monkeypatch):
+    """world(data, options, config) -> hass, over a real config.json."""
+    nc = load("nova_config")
+
+    def make(data=None, options=None, config=None):
+        path = tmp_path / "config.json"
+        path.write_text(json.dumps(config or {}))
+        monkeypatch.setattr(nc, "CONFIG_PATH", path)
+        nc._forget()
+        entry = SimpleNamespace(data=dict(data or {}), options=dict(options or {}))
+        return SimpleNamespace(config_entries=_Entries(entry), entry=entry, config_file=path)
+    yield make
+    nc._forget()
+
+
+@pytest.mark.parametrize("held", ["new", ""])
+def test_a_decided_field_beats_every_older_copy(load, world, held):
+    hass = world({"groq_api_key": held}, {"groq_api_key": "option"}, {"groq_api_key": "config"})
+    assert load("nova_config").effective_config(hass.entry)["groq_api_key"] == held
+
+
+def test_an_undecided_field_still_uses_an_older_copy(load, world):
+    hass = world({}, {"openai_api_key": "option"}, {"groq_api_key": "config"})
+    got = load("nova_config").effective_config(hass.entry)
+    assert (got["groq_api_key"], got["openai_api_key"]) == ("config", "option")
+
+
+def test_the_startup_backfill_never_copies_a_key(load, world):
+    hass = world()
+    load("nova_config").init_from_entry(
+        {**MOVED, "groq_api_key": "g", "voice_id_token": "t",
+         "voice_id_token_discovered_sha256": "h", "model": "m"}, {"openai_api_key": "o"})
+    assert json.loads(hass.config_file.read_text()) == {"model": "m"}
+
+
+@pytest.mark.parametrize("key", ["groq_api_key", "api_key", "voice_id_token"])
+def test_config_json_refuses_a_key(load, world, key):
+    hass, nc = world(), load("nova_config")
+    assert nc.set(key, "secret") is False
+    assert "secret" not in hass.config_file.read_text()
+
+
+def test_several_changes_are_one_update(cred, world):
+    hass = world({"gemini_api_key": "old"})
+    assert cred.async_update_credentials(hass, {"groq": " g ", " OpenAI ": "o"}, ["gemini"])
+    assert hass.entry.data == {"groq_api_key": "g", "openai_api_key": "o", "gemini_api_key": ""}
+    assert hass.config_entries.updates == 1
+
+
+def test_a_saved_key_removes_its_option_copy(cred, world):
+    hass = world({}, {"groq_api_key": "old", "model": "m"})
+    cred.async_update_credentials(hass, {"groq": "new"})
+    assert hass.entry.data == {"groq_api_key": "new"} and hass.entry.options == {"model": "m"}
+
+
+@pytest.mark.parametrize("config", [{}, {"llm_provider": "groq"}])
+def test_a_cleared_main_key_is_not_replaced_by_the_shared_one(load, cred, world, config):
+    hass = world({"groq_api_key": "g", "api_key": "shared"}, {}, {**config, "groq_api_key": "old"})
+    assert cred.async_update_credentials(hass, {}, ["groq"])
+    assert hass.entry.data == {"groq_api_key": "", "api_key": ""}
+    resolve = load("providers.routing").resolve_provider_credential
+    assert resolve(load("nova_config").effective_config(hass.entry), "groq") == ""
+
+
+def test_clearing_another_provider_keeps_the_shared_key(cred, world):
+    hass = world({"api_key": "shared", "openai_api_key": "o"}, {}, {"llm_provider": "groq"})
+    cred.async_update_credentials(hass, {}, ["openai"])
+    assert hass.entry.data == {"api_key": "shared", "openai_api_key": ""}
+
+
+@pytest.mark.parametrize("writes,clears", [
+    ({"nope": "x"}, []), ({"groq": "  "}, []), ({"groq": "a\nb"}, []), ({"groq": "ok", "openai": ""}, []),
+    ({}, ["nope"]),
+])
+def test_a_bad_change_changes_nothing(cred, world, writes, clears):
+    hass = world({"groq_api_key": "g"})
+    assert cred.async_update_credentials(hass, writes, clears) is False
+    assert hass.entry.data == {"groq_api_key": "g"} and hass.config_entries.updates == 0
+
+
+def test_without_an_entry_nothing_is_saved_or_found(cred, world):
+    hass = world()
+    hass.config_entries.entry = None
+    assert cred.async_update_credentials(hass, {"groq": "g"}) is False
+    assert cred.set_voice_token(hass, "tok") is False
+    assert cred.get_voice_token(hass) == "" and not any(cred.credential_status(hass).values())
+
+
+def test_the_status_is_yes_or_no_only(cred, world):
+    hass = world({"groq_api_key": "secret", "openai_api_key": ""}, {}, {"openai_api_key": "old"})
+    assert cred.credential_status(hass) == {
+        "groq": True, "openai": False, "anthropic": False, "gemini": False,
+        "custom": False, "ollama": False}

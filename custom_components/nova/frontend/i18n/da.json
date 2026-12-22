@@ -1050,7 +1050,7 @@
   "Speak during quiet hours from": "Tal i stille timer fra",
   "Stairs": "Trapper",
   "State changes": "Tilstandsændringer",
-  "Stored only in Home Assistant's secrets.yaml, one per provider. A saved credential is never shown here again — only whether one is set. Ollama's is optional, for a protected endpoint only.": "Gemmes kun i Home Assistants secrets.yaml, én pr. udbyder. En gemt legitimation vises aldrig her igen – kun om der er angivet en. Ollamas er valgfri, kun til et beskyttet endepunkt.",
+  "Stored in Nova's own settings in Home Assistant, one per provider. A saved credential is never shown here again — only whether one is set. Ollama's is optional, for a protected endpoint only.": "Gemmes i Novas egne indstillinger i Home Assistant, én pr. udbyder. udbyder. En gemt legitimation vises aldrig her igen – kun om der er angivet en. Ollamas er valgfri, kun til et beskyttet endepunkt.",
   "Suggest anyway": "Foreslå alligevel",
   "Suggest “press → scene / action” automations": "Foreslå \"tryk → scene / handling\"-automatiseringer",
   "Suggestion Review": "Gennemgang af forslag",

@@ -20,7 +20,7 @@ import json
 import os
 
 import pytest
-from unittest.mock import AsyncMock, patch
+from unittest.mock import patch
 
 from homeassistant.setup import async_setup_component  # noqa: E402
 
@@ -97,16 +97,14 @@ _OLLAMA_LIST = (["llama3.2", "llava"], [
     {"id": "llava", "capabilities": ["completion", "vision"]}])
 
 
-def _flow_patches(lists, probes=None, saved=None):
+def _flow_patches(lists, probes=None):
     async def discover(self, provider, value):
         return lists.get(provider)
 
     async def probe_all(hass, jobs, creds):
         return {r: (probes or {}).get(r) for r in jobs}
-    writer = AsyncMock(return_value=True)
-    return writer, (
-        # Nova's own setup builds AI clients before it copies settings into
-        # config.json, and the key write is mocked here, so keep it out.
+    return (
+        # Only the screens are under test here.
         patch("custom_components.nova.async_setup_entry", return_value=True),
         # Screen 3 writes the AI choices into the real config.json in PHACC's
         # shared folder. Stub it so these tests leave nothing behind; the real
@@ -115,10 +113,8 @@ def _flow_patches(lists, probes=None, saved=None):
         patch("custom_components.nova.config_flow.NovaConfigFlow._apply_to_config",
               return_value=True),
         patch("custom_components.nova.config_flow._find_config", return_value=None),
-        patch("custom_components.nova.config_flow._saved_keys", return_value=saved or {}),
         patch("custom_components.nova.config_flow.NovaConfigFlow._discover", discover),
         patch("custom_components.nova.setup_probe.probe_all", probe_all),
-        patch("custom_components.nova.ha_secrets.async_set_provider_credential", writer),
     )
 
 
@@ -145,7 +141,7 @@ _TEXT = "openai/gpt-oss-120b"
 
 
 async def test_first_run_one_groq_key(hass):
-    writer, patches = _flow_patches({"groq": _GROQ_LIST})
+    patches = _flow_patches({"groq": _GROQ_LIST})
     r = await _run(hass, patches, {"groq_api_key": "gsk"},
                    {"conversation": "groq", "classifier": "groq", "reasoning": "groq",
                     "camera_reasoning": "groq", "vision": "groq"},
@@ -155,9 +151,8 @@ async def test_first_run_one_groq_key(hass):
     assert r["type"] == "create_entry"
     assert r["_placeholders"] == {f"{x}_provider": "Groq" for x in (
         "conversation", "classifier", "reasoning", "camera_reasoning", "vision")}
-    writer.assert_awaited_once()
     assert r["data"]["vision_model"] == "qwen/qwen3.8-27b"
-    assert "api_key" not in r["data"]
+    assert r["data"]["groq_api_key"] == "gsk" and "api_key" not in r["data"]
     entry = hass.config_entries.async_entries(DOMAIN)[0]
     assert entry.unique_id == DOMAIN
     assert entry.data["classifier_provider"] == "groq"
@@ -165,7 +160,7 @@ async def test_first_run_one_groq_key(hass):
 
 
 async def test_first_run_ollama_only_vision_later(hass):
-    writer, patches = _flow_patches({"ollama": _OLLAMA_LIST})
+    patches = _flow_patches({"ollama": _OLLAMA_LIST})
     r = await _run(hass, patches, {"ollama_base_url": "192.168.1.50"},
                    {r: "ollama" for r in ("conversation", "classifier", "reasoning",
                                            "camera_reasoning")} | {"vision": "not_now"},
@@ -174,11 +169,11 @@ async def test_first_run_ollama_only_vision_later(hass):
     assert r["type"] == "create_entry"
     assert r["data"]["ollama_base_url"] == "http://192.168.1.50:11434"
     assert "vision_provider" not in r["data"]
-    writer.assert_not_awaited()
+    assert not [key for key in r["data"] if key.endswith("_api_key")]
 
 
 async def test_first_run_several_keys(hass):
-    writer, patches = _flow_patches({"groq": _GROQ_LIST, "anthropic": (["claude-sonnet-5-5"], [])})
+    patches = _flow_patches({"groq": _GROQ_LIST, "anthropic": (["claude-sonnet-5-5"], [])})
     r = await _run(hass, patches, {"groq_api_key": "g", "anthropic_api_key": "a"},
                    {"conversation": "anthropic", "classifier": "groq", "reasoning": "groq",
                     "camera_reasoning": "groq", "vision": "anthropic"},
@@ -186,11 +181,11 @@ async def test_first_run_several_keys(hass):
                     "reasoning_model": _TEXT, "camera_reasoning_model": _TEXT,
                     "vision_model": "claude-sonnet-5-5"})
     assert r["type"] == "create_entry"
-    assert writer.await_count == 2
+    assert (r["data"]["groq_api_key"], r["data"]["anthropic_api_key"]) == ("g", "a")
 
 
 async def test_first_run_bad_key_stays_on_screen_one(hass):
-    _writer, patches = _flow_patches({"openai": None})
+    patches = _flow_patches({"openai": None})
     # Screen 1's fallback key test is setup_probe.probe_model (Task 5).
     with patch("custom_components.nova.setup_probe.probe_model",
                return_value="authentication_failed"):
@@ -228,7 +223,6 @@ async def test_new_choices_beat_a_leftover_config_json_after_real_setup(hass, tm
     _hs._reset_secrets_cache()
     try:
         with patch.object(_hs, "SECRETS_PATH", tmp_path / "secrets.yaml"), \
-                patch("custom_components.nova.config_flow._saved_keys", return_value={}), \
                 patch("custom_components.nova.config_flow.NovaConfigFlow._discover", discover), \
                 patch("custom_components.nova.setup_probe.probe_all", probe_all):
             r = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})

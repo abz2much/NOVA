@@ -60,7 +60,7 @@ def clear_llm_problem(hass: HomeAssistant) -> None:
 
 
 # ─── Credential migration ambiguity (Phase 2, v7.107.0) ──────────────────────
-# ha_secrets.split_shared_credential raises this when it can't tell which
+# credentials.async_fill raises this on every start while it can't tell which
 # provider the legacy shared credential belongs to — it deliberately leaves
 # the credential untouched rather than guess, so this is the administrator's
 # only signal that a manual migration (Settings → Nova → Configure →
@@ -101,6 +101,39 @@ def clear_credential_migration_ambiguous(hass: HomeAssistant) -> None:
     except Exception as exc:
         _LOGGER.debug("could not clear credential migration repair issue: %s", exc)
     _cred_state["active"] = False
+
+
+# ─── Old lines in secrets.yaml (10.0.0) ──────────────────────────────────────
+# Provider keys moved to the config entry. Nova never edits secrets.yaml, so
+# its own old lines stay until the user deletes them.
+
+_LEFTOVER_ISSUE = "secrets_yaml_leftovers"
+_leftover_state: dict[str, Any] = {"names": None}
+
+
+def note_secrets_leftovers(hass: HomeAssistant, names: list[str]) -> None:
+    """Name (never quote) the old lines the user can delete. Never raises."""
+    if _leftover_state["names"] == names:
+        return
+    try:
+        ir.async_create_issue(hass, DOMAIN, _LEFTOVER_ISSUE, is_fixable=False,
+                              severity=ir.IssueSeverity.WARNING,
+                              translation_key=_LEFTOVER_ISSUE,
+                              translation_placeholders={"names": ", ".join(names)})
+        _leftover_state["names"] = names
+    except Exception as exc:
+        _LOGGER.debug("could not create old secrets repair issue: %s", exc)
+
+
+def clear_secrets_leftovers(hass: HomeAssistant) -> None:
+    """Remove the notice once the lines are gone. Never raises."""
+    if not _leftover_state["names"]:
+        return
+    try:
+        ir.async_delete_issue(hass, DOMAIN, _LEFTOVER_ISSUE)
+    except Exception as exc:
+        _LOGGER.debug("could not clear old secrets repair issue: %s", exc)
+    _leftover_state["names"] = None
 
 
 # ─── Voice setup (v8.6.0) ────────────────────────────────────────────────────

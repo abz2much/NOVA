@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "设置 Nova",
-        "description": "为您想使用的每个 AI 服务商输入密钥，或输入您的 Ollama 地址，或两者都填。每个字段都是可选的，但至少需要填写一个。Nova 会逐一检查。\n\n找到的已保存密钥：{saved}。字段留空即保留已保存的密钥。",
+        "description": "为您想使用的每个 AI 服务商输入密钥，或输入您的 Ollama 地址，或两者都填。每个字段都是可选的，但至少需要填写一个。Nova 会逐一检查。",
         "data": {
           "groq_api_key": "Groq API 密钥",
           "anthropic_api_key": "Anthropic API 密钥",
@@ -17,7 +17,7 @@
       },
       "roles": {
         "title": "为每个角色选择服务商",
-        "description": "选择由哪个服务商负责每项工作。这里只列出通过检查的服务商。\n\n无法使用并已略过的已保存密钥：{failed}。",
+        "description": "选择由哪个服务商负责每项工作。这里只列出通过检查的服务商。",
         "data": {
           "conversation": "对话",
           "classifier": "分类器",
@@ -50,7 +50,6 @@
     },
     "error": {
       "need_llm": "请至少输入一个密钥或一个 Ollama 地址。",
-      "no_working_provider": "暂无可用的服务商：请输入密钥或 Ollama 地址。",
       "invalid_auth": "服务商拒绝了此密钥。",
       "cannot_connect": "检查未能完成。请稍后重试；如果是 Ollama，请检查地址。",
       "unknown": "检查失败。请重试。",
@@ -60,7 +59,6 @@
       "model_access_denied": "您的密钥无法使用此模型。",
       "test_incomplete": "测试未能完成。请重试。",
       "test_failed": "测试失败。服务商给出的原因见 Home Assistant 日志。",
-      "secrets_write_failed": "Nova 无法将密钥保存到 secrets.yaml。请检查该文件是否可写，然后重试。",
       "config_write_failed": "Nova 无法将您的选择保存到它的配置文件。请检查 nova 文件夹是否可写，然后重试。"
     },
     "abort": {
@@ -138,7 +136,7 @@
       },
       "credentials": {
         "title": "Nova — 凭据",
-        "description": "每个服务商一个专用 API 密钥——Groq、OpenAI、Anthropic、Gemini、一个兼容 OpenAI 的自定义端点，以及受保护 Ollama 端点的可选 Bearer 密钥。仅存储在 Home Assistant 的 secrets.yaml 中，绝不存储在面板配置中，也绝不会在此再次显示。状态：{status}。字段留空不会更改该服务商已存储的密钥。主代理当前使用的服务商：{active}。",
+        "description": "每个服务商一个专用 API 密钥——Groq、OpenAI、Anthropic、Gemini、一个兼容 OpenAI 的自定义端点，以及受保护 Ollama 端点的可选 Bearer 密钥。存储在 Nova 位于 Home Assistant 中的自身设置里，绝不会在此再次显示。状态：{status}。字段留空不会更改该服务商已存储的密钥。主代理当前使用的服务商：{active}。",
         "data": {
           "groq_credential": "Groq API 密钥",
           "clear_groq": "清除已存储的 Groq 密钥",
@@ -198,6 +196,10 @@
     "credential_migration_ambiguous": {
       "title": "Nova：一个已保存的凭据需要指定服务商",
       "description": "Nova 找到了一个在区分服务商凭据之前的共用凭据，但无法判断它属于哪个服务商（没有已保存的服务商，密钥格式也不匹配任何已知服务商）。没有更改或删除任何内容——旧凭据仍可使用。要完成迁移，请打开 设置 → 设备与服务 → Nova → 配置 → 凭据，并在正确的服务商下输入它。完成后，此通知会自动清除。"
+    },
+    "secrets_yaml_leftovers": {
+      "title": "Nova：可以从 secrets.yaml 中删除旧密钥",
+      "description": "Nova 现在将密钥保存在 Home Assistant 中自己的设置里，不再使用 secrets.yaml 中的这些行：{names}。\n\n您可以删除它们，如果存在 secrets.yaml.nova.bak 文件，也可以一并删除。Nova 不会修改 secrets.yaml。删除这些行后，此通知会在 Nova 下次启动时消失。"
     },
     "voice_setup_step_addons": {
       "title": "Nova 正在设置语音",

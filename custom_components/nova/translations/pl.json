@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Konfiguracja Nova",
-        "description": "Wprowadź klucz dla każdego dostawcy AI, którego chcesz używać, adres Ollama albo jedno i drugie. Każde pole jest opcjonalne, ale potrzebne jest co najmniej jedno. Nova sprawdzi każde z nich.\n\nZnalezione zapisane klucze: {saved}. Zostaw pole puste, aby zachować zapisany klucz.",
+        "description": "Wprowadź klucz dla każdego dostawcy AI, którego chcesz używać, adres Ollama albo jedno i drugie. Każde pole jest opcjonalne, ale potrzebne jest co najmniej jedno. Nova sprawdzi każde z nich.",
         "data": {
           "groq_api_key": "Klucz API Groq",
           "anthropic_api_key": "Klucz API Anthropic",
@@ -17,7 +17,7 @@
       },
       "roles": {
         "title": "Wybierz dostawcę dla każdej roli",
-        "description": "Wybierz, który dostawca wykonuje każde zadanie. Na liście są tylko dostawcy, którzy przeszli sprawdzenie.\n\nZapisane klucze, które nie zadziałały i zostały pominięte: {failed}.",
+        "description": "Wybierz, który dostawca wykonuje każde zadanie. Na liście są tylko dostawcy, którzy przeszli sprawdzenie.",
         "data": {
           "conversation": "Rozmowa",
           "classifier": "Klasyfikator",
@@ -50,7 +50,6 @@
     },
     "error": {
       "need_llm": "Wprowadź co najmniej jeden klucz lub adres Ollama.",
-      "no_working_provider": "Nie ma jeszcze działającego dostawcy: wprowadź klucz lub adres Ollama.",
       "invalid_auth": "Dostawca odrzucił ten klucz.",
       "cannot_connect": "Nie udało się dokończyć sprawdzenia. Spróbuj ponownie za chwilę, a jeśli to Ollama, sprawdź adres.",
       "unknown": "Sprawdzenie nie powiodło się. Spróbuj ponownie.",
@@ -60,7 +59,6 @@
       "model_access_denied": "Twój klucz nie może używać tego modelu.",
       "test_incomplete": "Nie udało się dokończyć testu. Spróbuj ponownie.",
       "test_failed": "Test nie powiódł się. Przyczyna podana przez dostawcę jest w logu Home Assistant.",
-      "secrets_write_failed": "Nova nie mogła zapisać kluczy w secrets.yaml. Sprawdź, czy plik można zapisać, i spróbuj ponownie.",
       "config_write_failed": "Nova nie mogła zapisać twoich wyborów w swoim pliku konfiguracji. Sprawdź, czy folder nova można zapisać, i spróbuj ponownie."
     },
     "abort": {
@@ -138,7 +136,7 @@
       },
       "credentials": {
         "title": "Nova — Dane logowania",
-        "description": "Jeden osobny klucz API dla każdego dostawcy — Groq, OpenAI, Anthropic, Gemini, własny punkt końcowy zgodny z OpenAI oraz opcjonalny klucz Bearer dla chronionego punktu końcowego Ollama. Przechowywane tylko w secrets.yaml Home Assistant, nigdy w konfiguracji panelu, i nigdy nie są tu ponownie wyświetlane. Stan: {status}. Puste pole nie zmienia zapisanego klucza tego dostawcy. Obecny dostawca głównego agenta: {active}.",
+        "description": "Jeden osobny klucz API dla każdego dostawcy — Groq, OpenAI, Anthropic, Gemini, własny punkt końcowy zgodny z OpenAI oraz opcjonalny klucz Bearer dla chronionego punktu końcowego Ollama. Przechowywane we własnych ustawieniach Nova w Home Assistant i nigdy nie są tu ponownie wyświetlane. Stan: {status}. Puste pole nie zmienia zapisanego klucza tego dostawcy. Obecny dostawca głównego agenta: {active}.",
         "data": {
           "groq_credential": "Klucz API Groq",
           "clear_groq": "Wyczyść zapisany klucz Groq",
@@ -198,6 +196,10 @@
     "credential_migration_ambiguous": {
       "title": "Nova: zapisane dane logowania trzeba przypisać do dostawcy",
       "description": "Nova znalazła wspólne dane logowania sprzed wprowadzenia osobnych danych dla każdego dostawcy, ale nie mogła ustalić, do którego dostawcy należą (brak zapisanego dostawcy, a format klucza nie pasował do żadnego znanego dostawcy). Niczego nie zmieniono ani nie usunięto — stare dane logowania nadal działają. Aby dokończyć przeniesienie, otwórz Ustawienia → Urządzenia oraz usługi → Nova → Konfiguruj → Dane logowania i wprowadź je u właściwego dostawcy. To powiadomienie zniknie samo, gdy to zrobisz."
+    },
+    "secrets_yaml_leftovers": {
+      "title": "Nova: stare klucze można usunąć z secrets.yaml",
+      "description": "Nova przechowuje teraz swoje klucze we własnych ustawieniach w Home Assistant i nie używa już tych wierszy w secrets.yaml: {names}.\n\nMożesz je usunąć, a także plik secrets.yaml.nova.bak, jeśli istnieje. Nova nie edytuje secrets.yaml. To powiadomienie zniknie przy następnym uruchomieniu Nova po usunięciu wierszy."
     },
     "voice_setup_step_addons": {
       "title": "Nova konfiguruje głos",

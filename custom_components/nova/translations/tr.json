@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Nova'yı kur",
-        "description": "Kullanmak istediğiniz her yapay zekâ sağlayıcısı için bir anahtar, Ollama adresinizi ya da ikisini birden girin. Tüm alanlar isteğe bağlıdır, ancak en az biri gereklidir. Nova her birini denetler.\n\nBulunan kayıtlı anahtarlar: {saved}. Kayıtlı anahtarını korumak için bir alanı boş bırakın.",
+        "description": "Kullanmak istediğiniz her yapay zekâ sağlayıcısı için bir anahtar, Ollama adresinizi ya da ikisini birden girin. Tüm alanlar isteğe bağlıdır, ancak en az biri gereklidir. Nova her birini denetler.",
         "data": {
           "groq_api_key": "Groq API anahtarı",
           "anthropic_api_key": "Anthropic API anahtarı",
@@ -17,7 +17,7 @@
       },
       "roles": {
         "title": "Her rol için bir sağlayıcı seçin",
-        "description": "Her işi hangi sağlayıcının yapacağını seçin. Yalnızca denetimi geçen sağlayıcılar listelenir.\n\nÇalışmayan ve dışarıda bırakılan kayıtlı anahtarlar: {failed}.",
+        "description": "Her işi hangi sağlayıcının yapacağını seçin. Yalnızca denetimi geçen sağlayıcılar listelenir.",
         "data": {
           "conversation": "Konuşma",
           "classifier": "Sınıflandırıcı",
@@ -50,7 +50,6 @@
     },
     "error": {
       "need_llm": "En az bir anahtar ya da bir Ollama adresi girin.",
-      "no_working_provider": "Henüz çalışan bir sağlayıcı yok: bir anahtar ya da bir Ollama adresi girin.",
       "invalid_auth": "Sağlayıcı bu anahtarı reddetti.",
       "cannot_connect": "Denetim tamamlanamadı. Biraz sonra yeniden deneyin ve Ollama kullanıyorsanız adresi kontrol edin.",
       "unknown": "Denetim başarısız oldu. Yeniden deneyin.",
@@ -60,7 +59,6 @@
       "model_access_denied": "Anahtarınız bu modeli kullanamıyor.",
       "test_incomplete": "Test tamamlanamadı. Yeniden deneyin.",
       "test_failed": "Test başarısız oldu. Sağlayıcının belirttiği neden Home Assistant günlüğündedir.",
-      "secrets_write_failed": "Nova, anahtarları secrets.yaml dosyasına kaydedemedi. Dosyaya yazılabildiğini kontrol edip yeniden deneyin.",
       "config_write_failed": "Nova, seçimlerinizi kendi yapılandırma dosyasına kaydedemedi. nova klasörüne yazılabildiğini kontrol edip yeniden deneyin."
     },
     "abort": {
@@ -138,7 +136,7 @@
       },
       "credentials": {
         "title": "Nova — Kimlik bilgileri",
-        "description": "Her sağlayıcı için ayrı bir API anahtarı — Groq, OpenAI, Anthropic, Gemini, OpenAI uyumlu özel bir bitiş noktası ve korumalı bir Ollama bitiş noktası için isteğe bağlı bir Bearer anahtarı. Yalnızca Home Assistant'ın secrets.yaml dosyasında saklanır, asla panel yapılandırmasında tutulmaz ve burada asla yeniden gösterilmez. Durum: {status}. Bir alanı boş bırakmak o sağlayıcının kayıtlı anahtarını değiştirmez. Ana aracının sağlayıcısı şu anda: {active}.",
+        "description": "Her sağlayıcı için ayrı bir API anahtarı — Groq, OpenAI, Anthropic, Gemini, OpenAI uyumlu özel bir bitiş noktası ve korumalı bir Ollama bitiş noktası için isteğe bağlı bir Bearer anahtarı. Nova'nın Home Assistant'taki kendi ayarlarında saklanır ve burada asla yeniden gösterilmez. Durum: {status}. Bir alanı boş bırakmak o sağlayıcının kayıtlı anahtarını değiştirmez. Ana aracının sağlayıcısı şu anda: {active}.",
         "data": {
           "groq_credential": "Groq API anahtarı",
           "clear_groq": "Kayıtlı Groq anahtarını temizle",
@@ -198,6 +196,10 @@
     "credential_migration_ambiguous": {
       "title": "Nova: kayıtlı bir kimlik bilgisinin bir sağlayıcıya atanması gerekiyor",
       "description": "Nova, sağlayıcı başına ayrı kimlik bilgilerinin olmadığı döneme ait ortak bir kimlik bilgisi buldu, ancak hangi sağlayıcıya ait olduğunu anlayamadı (kayıtlı bir sağlayıcı yok ve anahtarın biçimi bilinen hiçbir sağlayıcıyla eşleşmedi). Hiçbir şey değiştirilmedi ya da silinmedi — eski kimlik bilgisi hâlâ çalışıyor. Taşımayı tamamlamak için Ayarlar → Cihazlar ve hizmetler → Nova → Yapılandır → Kimlik bilgileri bölümünü açın ve onu doğru sağlayıcının altına girin. Bu yapıldığında bu bildirim kendiliğinden kalkar."
+    },
+    "secrets_yaml_leftovers": {
+      "title": "Nova: eski anahtarlar secrets.yaml dosyasından silinebilir",
+      "description": "Nova artık anahtarlarını Home Assistant'taki kendi ayarlarında saklıyor ve secrets.yaml dosyasındaki şu satırları kullanmıyor: {names}.\n\nBunları ve varsa secrets.yaml.nova.bak dosyasını silebilirsiniz. Nova secrets.yaml dosyasını düzenlemez. Bu bildirim, satırlar silindikten sonra Nova bir sonraki kez başladığında kaybolur."
     },
     "voice_setup_step_addons": {
       "title": "Nova sesi kuruyor",

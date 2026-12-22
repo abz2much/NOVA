@@ -5,7 +5,7 @@ nova/get_credential_status, nova/set_credential and nova/delete_credential.
 test_ai_config_apply.py already checks the two validators as extracted
 functions; here the handlers themselves run, with the decorators stubbed to
 pass through, a recording connection, and fakes for the network, the config
-store and the secrets store. Tests named test_current_behaviour_* pin
+store and the key store. Tests named test_current_behaviour_* pin
 behaviour that looks wrong; each says why.
 """
 from __future__ import annotations
@@ -416,26 +416,16 @@ async def test_list_models_for_an_unknown_provider_is_the_same_fixed_error(ai, l
 
 @pytest.fixture
 def secrets(load, monkeypatch):
-    hs = load("ha_secrets")
+    creds = load("credentials")
     st = types.SimpleNamespace(ok=True, raise_=False, calls=[])
 
-    async def set_cred(hass, provider, value):
-        st.calls.append(("set", provider, value))
+    def update(hass, writes, clears=()):
+        st.calls.append((writes, list(clears)))
         if st.raise_:
-            raise RuntimeError(f"could not write secrets.yaml with {value}")
+            raise RuntimeError(f"could not save {writes}")
         return st.ok
-
-    async def delete_cred(hass, provider):
-        st.calls.append(("delete", provider))
-        if st.raise_:
-            raise RuntimeError("secrets.yaml locked")
-        return st.ok
-
-    async def status(hass):
-        return {"groq": True, "openai": False}
-    monkeypatch.setattr(hs, "async_set_provider_credential", set_cred)
-    monkeypatch.setattr(hs, "async_delete_provider_credential", delete_cred)
-    monkeypatch.setattr(hs, "async_credential_status", status)
+    monkeypatch.setattr(creds, "async_update_credentials", update)
+    monkeypatch.setattr(creds, "credential_status", lambda hass: {"groq": True, "openai": False})
     return st
 
 
@@ -450,7 +440,7 @@ async def test_setting_a_credential_never_echoes_it(ai, load, secrets, dropped):
     res = await _cred(ai.ws_set_credential, _hass(_entry(load)), provider=" OpenAI ",
                       value="sk-secret")
     assert res == {"ok": True}
-    assert secrets.calls == [("set", " OpenAI ", "sk-secret")]
+    assert secrets.calls == [({" OpenAI ": "sk-secret"}, [])]
     assert dropped == ["openai"]
 
 
@@ -467,6 +457,7 @@ async def test_a_refused_or_failed_credential_write_is_ok_false(ai, load, secret
 async def test_deleting_a_credential(ai, load, secrets, dropped):
     assert await _cred(ai.ws_delete_credential, _hass(_entry(load)),
                        provider="Groq") == {"ok": True}
+    assert secrets.calls == [({}, ["Groq"])]
     assert dropped == ["groq"]
     secrets.ok = False
     assert await _cred(ai.ws_delete_credential, _hass(_entry(load)),
@@ -486,9 +477,9 @@ async def test_credential_status_is_booleans_only(ai, load, cfg, secrets):
 
 
 async def test_credential_status_failure_is_empty(ai, load, cfg, monkeypatch):
-    async def boom(hass):
+    def boom(hass):
         raise RuntimeError("x")
-    monkeypatch.setattr(load("ha_secrets"), "async_credential_status", boom)
+    monkeypatch.setattr(load("credentials"), "credential_status", boom)
     assert await _cred(ai.ws_get_credential_status, _hass(_entry(load))) == {
         "status": {}, "available": {}}
 

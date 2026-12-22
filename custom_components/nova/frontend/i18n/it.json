@@ -1050,7 +1050,7 @@
   "Speak during quiet hours from": "Parla durante le ore di silenzio da",
   "Stairs": "Scale",
   "State changes": "Cambi di stato",
-  "Stored only in Home Assistant's secrets.yaml, one per provider. A saved credential is never shown here again — only whether one is set. Ollama's is optional, for a protected endpoint only.": "Salvate solo nel secrets.yaml di Home Assistant, una per provider. Una credenziale salvata non viene mai più mostrata qui: si vede solo se ne esiste una. Quella di Ollama è facoltativa, solo per un endpoint protetto.",
+  "Stored in Nova's own settings in Home Assistant, one per provider. A saved credential is never shown here again — only whether one is set. Ollama's is optional, for a protected endpoint only.": "Salvate nelle impostazioni di Nova in Home Assistant, una per provider. Una credenziale salvata non viene mai più mostrata qui: si vede solo se ne esiste una. Quella di Ollama è facoltativa, solo per un endpoint protetto.",
   "Suggest anyway": "Suggerisci comunque",
   "Suggest “press → scene / action” automations": "Suggerisci automazioni \"pressione → scena / azione\"",
   "Suggestion Review": "Revisione dei suggerimenti",

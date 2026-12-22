@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Configurează Nova",
-        "description": "Introdu o cheie pentru fiecare furnizor de AI pe care vrei să-l folosești, adresa Ollama sau ambele. Toate câmpurile sunt opționale, dar e nevoie de cel puțin unul. Nova le verifică pe fiecare.\n\nChei salvate găsite: {saved}. Lasă un câmp gol ca să păstrezi cheia salvată.",
+        "description": "Introdu o cheie pentru fiecare furnizor de AI pe care vrei să-l folosești, adresa Ollama sau ambele. Toate câmpurile sunt opționale, dar e nevoie de cel puțin unul. Nova le verifică pe fiecare.",
         "data": {
           "groq_api_key": "Cheie API Groq",
           "anthropic_api_key": "Cheie API Anthropic",
@@ -17,7 +17,7 @@
       },
       "roles": {
         "title": "Alege un furnizor pentru fiecare rol",
-        "description": "Alege ce furnizor face fiecare sarcină. Sunt afișați doar furnizorii care au trecut verificarea.\n\nChei salvate care nu au funcționat și au fost omise: {failed}.",
+        "description": "Alege ce furnizor face fiecare sarcină. Sunt afișați doar furnizorii care au trecut verificarea.",
         "data": {
           "conversation": "Conversație",
           "classifier": "Clasificator",
@@ -50,7 +50,6 @@
     },
     "error": {
       "need_llm": "Introdu cel puțin o cheie sau o adresă Ollama.",
-      "no_working_provider": "Încă nu există niciun furnizor funcțional: introdu o cheie sau o adresă Ollama.",
       "invalid_auth": "Furnizorul a refuzat această cheie.",
       "cannot_connect": "Verificarea nu s-a putut încheia. Încearcă din nou peste puțin timp și, dacă este Ollama, verifică adresa.",
       "unknown": "Verificarea a eșuat. Încearcă din nou.",
@@ -60,7 +59,6 @@
       "model_access_denied": "Cheia ta nu poate folosi acest model.",
       "test_incomplete": "Testul nu s-a putut încheia. Încearcă din nou.",
       "test_failed": "Testul a eșuat. Motivul dat de furnizor se află în jurnalul Home Assistant.",
-      "secrets_write_failed": "Nova nu a putut salva cheile în secrets.yaml. Verifică dacă fișierul poate fi scris, apoi încearcă din nou.",
       "config_write_failed": "Nova nu a putut salva alegerile tale în fișierul său de configurare. Verifică dacă se poate scrie în folderul nova, apoi încearcă din nou."
     },
     "abort": {
@@ -138,7 +136,7 @@
       },
       "credentials": {
         "title": "Nova — Date de acces",
-        "description": "Câte o cheie API dedicată pentru fiecare furnizor — Groq, OpenAI, Anthropic, Gemini, un endpoint propriu compatibil cu OpenAI și o cheie Bearer opțională pentru un endpoint Ollama protejat. Se păstrează doar în secrets.yaml din Home Assistant, niciodată în configurarea panoului, și nu se mai afișează niciodată aici. Stare: {status}. Un câmp gol nu schimbă cheia salvată a acelui furnizor. Furnizorul agentului principal este acum: {active}.",
+        "description": "Câte o cheie API dedicată pentru fiecare furnizor — Groq, OpenAI, Anthropic, Gemini, un endpoint propriu compatibil cu OpenAI și o cheie Bearer opțională pentru un endpoint Ollama protejat. Se păstrează în setările proprii Nova din Home Assistant și nu se mai afișează niciodată aici. Stare: {status}. Un câmp gol nu schimbă cheia salvată a acelui furnizor. Furnizorul agentului principal este acum: {active}.",
         "data": {
           "groq_credential": "Cheie API Groq",
           "clear_groq": "Șterge cheia Groq salvată",
@@ -198,6 +196,10 @@
     "credential_migration_ambiguous": {
       "title": "Nova: o cheie salvată trebuie atribuită unui furnizor",
       "description": "Nova a găsit o cheie comună din perioada dinainte de cheile separate pentru fiecare furnizor, dar nu a putut stabili cărui furnizor îi aparține (niciun furnizor salvat, iar forma cheii nu s-a potrivit cu niciun furnizor cunoscut). Nimic nu a fost schimbat sau șters — vechea cheie funcționează în continuare. Ca să termini mutarea, deschide Setări → Dispozitive și servicii → Nova → Configurează → Date de acces și introdu-o la furnizorul corect. Această notificare dispare automat după ce ai făcut asta."
+    },
+    "secrets_yaml_leftovers": {
+      "title": "Nova: cheile vechi pot fi șterse din secrets.yaml",
+      "description": "Nova își păstrează acum cheile în propriile setări din Home Assistant și nu mai folosește aceste linii din secrets.yaml: {names}.\n\nLe poți șterge, la fel și fișierul secrets.yaml.nova.bak, dacă există. Nova nu modifică secrets.yaml. Acest mesaj dispare la următoarea pornire a Nova după ce liniile au fost șterse."
     },
     "voice_setup_step_addons": {
       "title": "Nova configurează vocea",
