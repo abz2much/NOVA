@@ -44,7 +44,8 @@ async def _exec_review_suggestions(hass: HomeAssistant, args: dict) -> str:
             get_analyzer().get_pending_suggestions)
         if waiting:
             return json.dumps({
-                "suggestions": waiting,
+                "suggestions": [{k: row.get(k) for k in (
+                    "id", "description", "confidence", "pattern_count")} for row in waiting],
                 "note": "The user adds one from Needs you in the Nova panel. "
                         "You cannot add it."})
         return json.dumps({

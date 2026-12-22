@@ -44,13 +44,8 @@ def parse_marker(description: Any) -> tuple[int, str] | None:
     return (int(found[1]), found[2]) if found else None
 
 
-class AutomationWriteError(Exception):
-    """Raised when the HA automation file cannot be changed safely.
-    reason_code goes to the action audit log only."""
-
-    def __init__(self, message: str, *, reason_code: str = "write_or_reload_failed"):
-        super().__init__(message)
-        self.reason_code = reason_code
+class InvalidAutomationError(Exception):
+    """Home Assistant's validator turned the automation down."""
 
 
 async def _validate_with_home_assistant(
@@ -67,7 +62,7 @@ async def _validate_with_home_assistant(
         return
     validated = await async_validate_config_item(hass, automation_id, config)
     if validated is None:
-        raise AutomationWriteError("Home Assistant rejected the automation configuration")
+        raise InvalidAutomationError("Home Assistant rejected the automation configuration")
 
 
 def _named_alias(hass: HomeAssistant, alias: str, details: Any) -> str:
@@ -93,28 +88,51 @@ _WAY_IN_REASON = ("unlocking, disarming or opening a way in is never automated f
                   "learning; set it up yourself if you want it")
 
 
-def _opens_a_way_in(hass, steps) -> bool:
-    """Whether any step, however nested, unlocks, disarms, or opens a door,
-    garage or gate cover, or a cover whose kind cannot be read. Toggling or
-    setting a position can open a cover too."""
+def _is_way_in(hass, entity_id: Any, seen: tuple = ()) -> bool:
+    """Whether changing this entity could unlock, disarm or open a way in. A
+    cover that cannot be read, or has no kind, might be a garage: fail closed."""
+    domain = str(entity_id).partition(".")[0]
+    if domain in ("lock", "alarm_control_panel"):
+        return True
+    if domain in ("scene", "group"):
+        return _holds_a_way_in(hass, entity_id, seen)
+    if domain != "cover":
+        return False
+    state = hass.states.get(entity_id)
+    kind = state.attributes.get("device_class") if state is not None else None
+    return (state is None or state.state in ("unavailable", "unknown")
+            or kind is None or kind in _WAY_IN_COVERS)
+
+
+def _holds_a_way_in(hass, entity_id: str, seen: tuple) -> bool:
+    """Whether a scene or group holds a way in, or doesn't say what it holds.
+    ``seen`` is what led here: groups can hold each other."""
+    seen += (entity_id,)
+    state = hass.states.get(entity_id)
+    held = state.attributes.get("entity_id") if state is not None else None
+    return not held or any(_is_way_in(hass, eid, seen) for eid in held if eid not in seen)
+
+
+def opens_a_way_in(hass, steps) -> bool:
+    """Whether any step, however nested, unlocks, disarms, opens a door,
+    garage or gate cover, or turns on a scene that could. Toggling or setting
+    a position can open a cover too."""
     if isinstance(steps, list):
-        return any(_opens_a_way_in(hass, step) for step in steps)
+        return any(opens_a_way_in(hass, step) for step in steps)
     if not isinstance(steps, dict):
         return False
     service = str(steps.get("action") or steps.get("service") or "").lower()
     if service in _WAY_IN_SERVICES:
         return True
-    if service in _COVER_OPENERS:
+    if service in _COVER_OPENERS or service == "scene.turn_on":
         targets = steps.get("entity_id") or (steps.get("target") or {}).get("entity_id")
         for eid in targets if isinstance(targets, list) else [targets]:
-            state = hass.states.get(eid) if isinstance(eid, str) else None
-            # A cover that cannot be read, or has no kind, might be a garage:
-            # fail closed.
-            kind = state.attributes.get("device_class") if state is not None else None
-            if (state is None or state.state in ("unavailable", "unknown")
-                    or kind is None or kind in _WAY_IN_COVERS):
+            # A target that cannot be read ("all", a template) is as unsafe
+            # as a garage.
+            if (str(eid).partition(".")[0] not in ("cover", "scene", "group")
+                    or _is_way_in(hass, eid)):
                 return True
-    return any(_opens_a_way_in(hass, value) for value in steps.values()
+    return any(opens_a_way_in(hass, value) for value in steps.values()
                if isinstance(value, (list, dict)))
 
 
@@ -135,7 +153,7 @@ async def async_build(hass: HomeAssistant, suggestion_id: int) -> dict:
     parts = normalize_suggestion_automation(row["automation_yaml"])
     if not parts["installable"]:
         return refused(parts["reason"])
-    if _opens_a_way_in(hass, parts["action"]):
+    if opens_a_way_in(hass, parts["action"]):
         return refused(_WAY_IN_REASON)
     config = {
         "alias": f"Nova · {_named_alias(hass, parts['alias'], row.get('details'))}",
@@ -172,7 +190,7 @@ def match_added(records: list[AutomationRecord], store: SuggestionStore) -> list
                 continue
             store.mark_installed(row["id"], record.unique_id, record.entity_id)
             settled.append(row["id"])
-        for row in store.pending():
+        for row in store.pending(limit=-1):      # every one of them
             parts = normalize_suggestion_automation(row["automation_yaml"])
             if not parts["installable"]:
                 continue

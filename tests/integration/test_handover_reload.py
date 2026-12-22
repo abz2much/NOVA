@@ -3,6 +3,7 @@ links the two on the reload the editor makes, on a real hass."""
 from __future__ import annotations
 
 import json
+import os
 
 import yaml
 from homeassistant.core import CoreState
@@ -12,12 +13,11 @@ from .test_wiring_smoke import _make_entry
 
 
 async def _setup(hass, automations: list):
-    config_dir = hass.config.config_dir
+    os.makedirs(hass.config.config_dir, exist_ok=True)
     with open(hass.config.path("configuration.yaml"), "w", encoding="utf-8") as fh:
         fh.write("automation: !include automations.yaml\n")
     with open(hass.config.path("automations.yaml"), "w", encoding="utf-8") as fh:
         fh.write(yaml.safe_dump(automations) if automations else "[]\n")
-    assert config_dir
     assert await async_setup_component(hass, "homeassistant", {})
     assert await async_setup_component(hass, "automation", {"automation": automations})
     entry = _make_entry()

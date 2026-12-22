@@ -1535,5 +1535,6 @@
   "Update approvals": "更新核准",
   "Updates": "更新",
   "Updates {count}": "更新 {count}",
-  "administrators get Marketplace and HACS updates explained, with Install now; a restart only after a second yes": "管理員會收到 Marketplace 和 HACS 更新的說明，並可選擇立即安裝；重新啟動需再次同意"
+  "administrators get Marketplace and HACS updates explained, with Install now; a restart only after a second yes": "管理員會收到 Marketplace 和 HACS 更新的說明，並可選擇立即安裝；重新啟動需再次同意",
+  "These are the suggestions you added in the automation editor. Adding one isn't proof it works. This shows what's actually been observed running. \"Working\" and \"Needs adjustment\" are your own call, not Nova's.": "這些是您在自動化編輯器中新增的建議。新增並不代表它能正常運作。這裡顯示實際觀察到的執行情況。「運作正常」和「需要調整」是您自己的判斷，不是 Nova 的判斷。"
 }

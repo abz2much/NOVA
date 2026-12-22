@@ -34,7 +34,7 @@ ALLOWED_INTERNAL = {
     "waste": set(),
     "attribution": {"models", "inventory", "noise"},
     "suggestions": {"models", "trials", "matching"},
-    "patterns": {"models", "suggestions", "inventory", "matching",
+    "patterns": {"models", "suggestions", "inventory", "matching", "handover",
                  "area_presence", "recorder_time", "noise", "waste"},
     "handover": {"models", "suggestions", "inventory", "matching"},
     "api": {"models", "suggestions"},
@@ -226,7 +226,7 @@ def test_panel_suggestion_items_shape(load):
     (item,) = api.panel_suggestion_items([row])
     assert item == {
         "id": 4, "created": "2026-09-01T10:00:00", "description": "d",
-        "yaml": "{}", "confidence": 0.88, "count": 9,
+        "confidence": 0.88, "count": 9,
         "pattern_type": "time_routine", "entities": ["light.porch"],
         # v7.126.0: the chips show names ("porch" without a friendly name).
         "entity_labels": ["porch"],

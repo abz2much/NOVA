@@ -7687,6 +7687,32 @@ if (require.main === module) setTimeout(async () => {
         /It would unlock a door\./.test(c.querySelector(".new-sug-status")?.textContent || "")
         && copied === 0 && stayed() && c.querySelector(".new-sug-yaml").hidden]);
 
+      // Keyboard and screen reader use, and a poll that redraws the cards.
+      const note = c.querySelector(".new-sug-status");
+      checks.push(["handover: a message on the card is announced", note.getAttribute("role") === "status"]);
+      reply = { ok: true, alias: "Porch on at 18:00", yaml: YAML };
+      clipboard(undefined);
+      const see = c.querySelector(".new-sug-yaml-btn");
+      see.focus(); see.click();
+      see.disabled = false; see.blur(); see.disabled = true;   // what a browser does to a disabled button
+      await settle();
+      checks.push(["handover: focus returns to the button that was used", el.shadowRoot.activeElement === see]);
+      see.click();
+      await settle();
+      checks.push(["handover: an old message goes when the automation is shown or hidden", !note.textContent]);
+      c.querySelector(".new-sug-open").click();
+      await settle();
+      pd.suggestions = [{ id: 78, description: "Hall lamp off at 23:00", confidence: 0.95 }, ...pd.suggestions];
+      await el._fetchLiveData();
+      await settle();
+      const kept = el.shadowRoot.querySelector('.new-sug[data-sug-id="77"]');
+      const keptBox = kept.querySelector(".new-sug-yaml");
+      checks.push(["handover: a new suggestion arriving keeps the text being copied, still selected",
+        kept !== c && !keptBox.hidden && keptBox.value === YAML && el.shadowRoot.activeElement === keptBox
+        && keptBox.selectionEnd === YAML.length
+        && /Copy this/.test(kept.querySelector(".new-sug-status").textContent)
+        && el.shadowRoot.querySelector('.new-sug[data-sug-id="78"] .new-sug-yaml').hidden]);
+
       el._goPlace("knowledge", { force: true });
       await el._fetchAutomationTrials();
       checks.push(["handover: Created by Nova names the automation, with no Always",

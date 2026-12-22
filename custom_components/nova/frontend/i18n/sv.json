@@ -1540,5 +1540,6 @@
   "Update approvals": "Godkännande av uppdateringar",
   "Updates": "Uppdateringar",
   "Updates {count}": "Uppdateringar {count}",
-  "administrators get Marketplace and HACS updates explained, with Install now; a restart only after a second yes": "administratörer får uppdateringar från Marketplace och HACS förklarade, med Installera nu; omstart först efter ett andra ja"
+  "administrators get Marketplace and HACS updates explained, with Install now; a restart only after a second yes": "administratörer får uppdateringar från Marketplace och HACS förklarade, med Installera nu; omstart först efter ett andra ja",
+  "These are the suggestions you added in the automation editor. Adding one isn't proof it works. This shows what's actually been observed running. \"Working\" and \"Needs adjustment\" are your own call, not Nova's.": "Det här är förslagen du har lagt till i automationsredigeraren. Att lägga till ett förslag bevisar inte att det fungerar. Här visas vad som faktiskt har setts köras. \"Fungerar\" och \"Behöver justeras\" är din egen bedömning, inte Novas."
 }

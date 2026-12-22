@@ -762,9 +762,10 @@ class PatternAnalyzer:
     async def _file(self, hass, pattern: DetectedPattern, reviewer, tally: Counter,
                     kept: list) -> None:
         """Store one confident pattern, as a suggestion when it can be one."""
-        if not self._installable(pattern):
+        if not self._installable(hass, pattern):
             # Not something Nova can automate (a read only device, a voice
-            # command), so no suggestion; a person's routine is still kept.
+            # command) or will (a way into the house), so no suggestion; a
+            # person's routine is still kept.
             await self._keep_person_routine(hass, pattern, tally)
             return
         kept.append(pattern)
@@ -1834,12 +1835,14 @@ class PatternAnalyzer:
     def _suggestions(self) -> SuggestionStore:
         return SuggestionStore(self._db)
 
-    def _installable(self, pattern: DetectedPattern) -> bool:
+    def _installable(self, hass, pattern: DetectedPattern) -> bool:
         """Whether the suggestion would be a real automation (something to
-        drive, with a full trigger and action) rather than advice."""
+        drive, with a full trigger and action) that Nova will hand over: not
+        advice, and not one that opens a way into the house."""
+        from .handover import opens_a_way_in
         try:
-            return bool(normalize_suggestion_automation(
-                self._generate_automation(pattern)).get("installable"))
+            norm = normalize_suggestion_automation(self._generate_automation(pattern))
+            return bool(norm.get("installable")) and not opens_a_way_in(hass, norm["action"])
         except Exception:
             return False
 

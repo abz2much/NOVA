@@ -11,6 +11,7 @@ import pytest
 import yaml
 
 MORNING = {"platform": "time", "at": "07:30:00"}
+UNLOCK = {"action": "lock.unlock", "target": {"entity_id": "lock.front"}}
 
 
 @pytest.fixture
@@ -101,12 +102,35 @@ def test_no_marker(handover, text):
     {"service": "cover.set_cover_position", "entity_id": "cover.gate", "position": 100},
     {"action": "cover.open_cover", "target": {"entity_id": "cover.garage"}},
     {"service": "cover.open_cover", "entity_id": "cover.no_class"},  # might be a garage
+    {"choose": [{"conditions": [], "sequence": [UNLOCK]}]},          # however deep it sits
+    {"choose": [], "default": [UNLOCK]},
+    {"if": [], "then": [UNLOCK]},
+    {"if": [], "then": [], "else": [UNLOCK]},
+    {"parallel": [{"sequence": [UNLOCK]}]},
+    {"repeat": {"count": 1, "sequence": [UNLOCK]}},
+    {"service": "scene.turn_on", "entity_id": "scene.locks"},        # a scene that holds one
+    {"action": "scene.turn_on", "target": {"entity_id": ["scene.lamps", "scene.garage"]}},
+    {"service": "scene.turn_on", "entity_id": "scene.alarm"},
+    {"service": "scene.turn_on", "entity_id": "scene.grouped"},
+    {"service": "scene.turn_on", "entity_id": "scene.hidden"},       # doesn't say what it holds
+    {"service": "scene.turn_on", "entity_id": "scene.missing"},
+    {"service": "scene.turn_on", "entity_id": "scene.loop"},         # its groups hold each other, and a lock
+    {"service": "cover.open_cover", "entity_id": "all"},
+    {"service": "cover.open_cover", "entity_id": "{{ states('input_text.cover') }}"},
 ])
 async def test_a_way_in_is_never_offered(handover, pending, fake_hass, action):
     fake_hass.states.set("cover.garage", "closed", device_class="garage")
     fake_hass.states.set("cover.gate", "closed", device_class="gate")
     fake_hass.states.set("cover.offline", "unavailable")
     fake_hass.states.set("cover.no_class", "closed")
+    fake_hass.states.async_set("group.doors", "on", {"entity_id": ["light.hall", "lock.front"]})
+    fake_hass.states.async_set("group.a", "on", {"entity_id": ["group.b"]})
+    fake_hass.states.async_set("group.b", "on", {"entity_id": ["group.a", "lock.front"]})
+    for name, holds in [("locks", ["light.hall", "lock.front"]), ("garage", ["cover.garage"]),
+                        ("alarm", ["alarm_control_panel.home"]), ("grouped", ["group.doors"]),
+                        ("lamps", ["light.hall"]), ("loop", ["group.a"])]:
+        fake_hass.states.async_set(f"scene.{name}", "unknown", {"entity_id": holds})
+    fake_hass.states.set("scene.hidden", "unknown")
     out = await handover.async_build(fake_hass, pending(action)["id"])
     assert out == {"ok": False, "reason": handover._WAY_IN_REASON}
 
@@ -117,10 +141,17 @@ async def test_opening_a_blind_is_still_offered(handover, pending, fake_hass):
     assert (await handover.async_build(fake_hass, row["id"]))["ok"] is True
 
 
+async def test_a_scene_without_a_way_in_is_still_offered(handover, pending, fake_hass):
+    fake_hass.states.set("cover.blind", "closed", device_class="blind")
+    fake_hass.states.async_set("scene.film", "unknown", {"entity_id": ["light.hall", "cover.blind"]})
+    row = pending({"service": "scene.turn_on", "entity_id": "scene.film"})
+    assert (await handover.async_build(fake_hass, row["id"]))["ok"] is True
+
+
 async def test_rejected_by_home_assistant_is_not_offered(handover, pending, fake_hass, monkeypatch):
     async def reject(_hass, _id, config):
         config.clear()                                   # a validator may change what it is given
-        raise handover.AutomationWriteError("Home Assistant rejected the automation configuration")
+        raise handover.InvalidAutomationError("Home Assistant rejected the automation configuration")
     monkeypatch.setattr(handover, "_validate_with_home_assistant", reject)
     out = await handover.async_build(fake_hass, pending()["id"])
     assert out["ok"] is False and "rejected" in out["reason"] and "yaml" not in out
@@ -179,6 +210,15 @@ def test_a_second_match_adds_no_trial(handover, store, pending, loaded, trials):
     assert len(trials.list_trials()) == 1
 
 
+def test_an_added_suggestion_cannot_be_dismissed(handover, store, pending, loaded, trials):
+    row = pending()
+    records = [loaded(handover.marker_for(row))]
+    handover.match_added(records, store)
+    assert store.dismiss(row["id"]) is False
+    handover.match_added(records, store)
+    assert store.get(row["id"])["status"] == "installed" and len(trials.list_trials()) == 1
+
+
 def test_a_marker_from_another_database_is_ignored(handover, store, pending, loaded):
     row = pending()
     record = loaded(f"Suggested by Nova #{row['id']}-000000")
@@ -196,6 +236,23 @@ def test_the_same_behaviour_without_a_marker_is_covered(
     row = pending(status=status)
     handover.match_added([loaded(at=at)], store)
     assert store.get(row["id"])["status"] == after
+
+
+def test_every_pending_suggestion_is_compared(handover, store, pending, loaded):
+    rows = [pending(trigger={"platform": "time", "at": f"06:{n:02}:00"}) for n in range(20)]
+    last = pending()
+    assert handover.match_added([loaded(at="07:30:00")], store) == [last["id"]]
+    assert store.get(rows[0]["id"])["status"] == "pending"
+
+
+def test_runs_still_count_after_the_entity_is_renamed(handover, store, pending, loaded, trials):
+    handover.match_added([loaded(handover.marker_for(pending()))], store)
+    assert trials.record_run("automation.renamed", "1766400000000") is True
+    assert trials.record_run("automation.renamed_again", "1766400000000") is True
+    # Another automation that took over the old entity id is not this one.
+    assert trials.record_run("automation.evening_lamp", "42") is False
+    assert trials.record_run("automation.renamed_again", None) is True   # its id can't be read
+    assert trials.list_trials()[0]["run_count"] == 3
 
 
 def test_an_automation_without_an_id_counts_runs(handover, store, pending, loaded, trials):

@@ -103,11 +103,12 @@ def analyzer(load, monkeypatch):
     return box
 
 
-async def test_pending_suggestions_are_returned_as_they_are(auto, analyzer):
-    analyzer.pending = [{"id": 1, "description": "porch on at 18:00"}]
+async def test_pending_suggestions_are_returned_without_the_automation(auto, analyzer):
+    shown = {"id": 1, "description": "porch on at 18:00", "confidence": 0.9, "pattern_count": 8}
+    analyzer.pending = [{**shown, "automation_yaml": "{}", "details": "{}", "status": "pending"}]
     out = await auto._exec_review_suggestions(FakeHass(), {})
     assert json.loads(out) == {
-        "suggestions": analyzer.pending,
+        "suggestions": [shown],
         "note": "The user adds one from Needs you in the Nova panel. You cannot add it."}
 
 

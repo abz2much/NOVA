@@ -1540,5 +1540,6 @@
   "Update approvals": "Schvalování aktualizací",
   "Updates": "Aktualizace",
   "Updates {count}": "Aktualizace {count}",
-  "administrators get Marketplace and HACS updates explained, with Install now; a restart only after a second yes": "správci dostanou vysvětlené aktualizace z Marketplace a HACS s tlačítkem Instalovat; restart až po druhém souhlasu"
+  "administrators get Marketplace and HACS updates explained, with Install now; a restart only after a second yes": "správci dostanou vysvětlené aktualizace z Marketplace a HACS s tlačítkem Instalovat; restart až po druhém souhlasu",
+  "These are the suggestions you added in the automation editor. Adding one isn't proof it works. This shows what's actually been observed running. \"Working\" and \"Needs adjustment\" are your own call, not Nova's.": "Toto jsou návrhy, které jste přidali v editoru automatizací. Přidání není důkaz, že automatizace funguje. Zde je vidět, co bylo skutečně zaznamenáno při běhu. „Funguje“ a „Potřebuje úpravu“ je vaše vlastní hodnocení, ne hodnocení Novy."
 }

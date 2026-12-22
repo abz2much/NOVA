@@ -1101,6 +1101,7 @@
  "The provider returned more models than fit in one page — list may be incomplete.",
  "The second name must be 1 to 80 characters and cannot be 'unknown'.",
  "Theme",
+ "These are the suggestions you added in the automation editor. Adding one isn't proof it works. This shows what's actually been observed running. \"Working\" and \"Needs adjustment\" are your own call, not Nova's.",
  "These learned patterns were checked by the Suggestion Review model and turned down, so Nova won't suggest them again. Bring one back if you think the review got it wrong.",
  "These steps are optional. Nova can already answer you.",
  "Things you say, linked to a script, automation, scene or command.",

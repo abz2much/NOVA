@@ -1540,5 +1540,6 @@
   "Update approvals": "Päivitysten hyväksyntä",
   "Updates": "Päivitykset",
   "Updates {count}": "Päivitykset {count}",
-  "administrators get Marketplace and HACS updates explained, with Install now; a restart only after a second yes": "ylläpitäjät saavat Marketplacen ja HACSin päivitykset selitettyinä, Asenna nyt -painikkeella; uudelleenkäynnistys vasta toisen kyllä-vastauksen jälkeen"
+  "administrators get Marketplace and HACS updates explained, with Install now; a restart only after a second yes": "ylläpitäjät saavat Marketplacen ja HACSin päivitykset selitettyinä, Asenna nyt -painikkeella; uudelleenkäynnistys vasta toisen kyllä-vastauksen jälkeen",
+  "These are the suggestions you added in the automation editor. Adding one isn't proof it works. This shows what's actually been observed running. \"Working\" and \"Needs adjustment\" are your own call, not Nova's.": "Nämä ovat ehdotukset, jotka olet lisännyt automaatioeditorissa. Lisääminen ei todista, että automaatio toimii. Tässä näkyy, mitä on todella havaittu suoritettavan. \"Toimii\" ja \"Kaipaa säätöä\" ovat oma arviosi, eivät Novan."
 }

@@ -669,6 +669,24 @@ async def test_only_automatable_suggestions_reach_the_panel(world):
         "light.porch"]
 
 
+async def test_a_suggestion_that_opens_a_way_in_is_hidden_and_not_reviewed(world, monkeypatch):
+    an, m = world["an"], world["models"]
+    garage = m.DetectedPattern("time_routine", "garage opens at 07:00", ["cover.garage"],
+                               0.9, 12, details={"hour": 7, "state": "open"})
+    world["hass"].states.set("cover.garage", "closed", device_class="garage")
+    an._suggestions().store(garage)                   # from an older release
+    world["patterns"] = [garage]
+    orig = an._detect_patterns
+
+    def _detect(*a, **k):
+        an._completed_types.add("time_routine")
+        return orig(*a, **k)
+    monkeypatch.setattr(an, "_detect_patterns", _detect)
+    reviewer = _Reviewer(["keep"])
+    await an.analyze(world["hass"], reviewer=reviewer)
+    assert _rows(world["db"]) == [("retired", None)] and reviewer.calls == 0
+
+
 async def test_old_suggestions_the_detectors_no_longer_support_are_retired(world, monkeypatch):
     """Pending rows from before (a presence pairing, a voice command, a
     sequence the stricter rules drop) are hidden once the detectors have run,

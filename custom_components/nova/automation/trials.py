@@ -15,9 +15,9 @@ automation ran. Following the context.parent_id of a later device state to
 judge whether it did what it was *meant* to do is outside this phase.
 
 ``automation_entity_id`` is known when the user added the automation
-(handover.py). Trials made before 10.0.0 have NULL there. It is filled in lazily, on the event loop and never from a background thread (see
-``async_handle_triggered``), the first time the automation really fires. No
-periodic sweep resolves it. Resolution follows events and nothing else.
+(handover.py). Trials made before 10.0.0 may have NULL there. Each run writes
+the entity id the automation has now, so a rename is followed (see
+``async_handle_triggered``). No periodic sweep resolves it.
 
 The module needs only SQLite and the standard library. Every entry point takes
 a ``db_path`` that is resolved when it is called, so tests can run on their own
@@ -65,10 +65,9 @@ def create(
     db_path: Optional[str] = None,
     automation_entity_id: Optional[str] = None,
 ) -> Optional[int]:
-    """Add the trial row for a newly installed automation. The entity id is
-    what counts the runs of an automation that has no id of its own. It is best effort
-    by design: a failure to record must never break the installation it
-    records. Returns the new row id, or None on failure."""
+    """Add the trial row for an automation the user added. The entity id is
+    what counts the runs of an automation that has no id of its own. Best
+    effort: returns the new row id, or None on failure."""
     try:
         conn = _connect(_resolve(db_path))
     except Exception:
@@ -98,10 +97,10 @@ def record_run(
 ) -> bool:
     """Record one confirmed run, from a real ``automation_triggered`` event.
 
-    Matches an already-resolved trial by ``automation_entity_id`` (the fast
-    path, true for every run after the first), or an unresolved one by its
-    ``automation_id`` (the entity registry's unique_id) — resolving it in the
-    very same statement. Returns whether any row was updated (False for a
+    Matches a trial by its ``automation_id`` (the entity registry's
+    unique_id), which a rename does not change, and stores the entity id it
+    has now. The entity id decides only when the trial or this run has no
+    automation id. Returns whether any row was updated (False for a
     non-Nova automation, which is the overwhelmingly common case — every
     automation in the house fires this event, not just Nova's).
     """
@@ -114,9 +113,10 @@ def record_run(
         cur = conn.execute(
             "UPDATE automation_trials SET run_count = run_count + 1, last_run = ?, "
             "automation_entity_id = ? "
-            "WHERE automation_entity_id = ? "
-            "   OR (automation_entity_id IS NULL AND automation_id = ?)",
-            (ran_at, automation_entity_id, automation_entity_id, automation_id),
+            "WHERE (automation_id != '' AND automation_id = ?) "
+            "   OR (automation_entity_id = ? AND (automation_id = '' OR ? = ''))",
+            (ran_at, automation_entity_id, automation_id or "", automation_entity_id,
+             automation_id or ""),
         )
         conn.commit()
         return cur.rowcount > 0

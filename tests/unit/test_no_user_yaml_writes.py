@@ -11,9 +11,12 @@ import pytest
 
 import contract_extract as ce
 
-USER_FILES = ("secrets.yaml", "automations.yaml")
-WRITERS = {"replace", "fdopen", "mkstemp", "write_text", "write_bytes",
-           "write_utf8_file_atomic", "write_json_atomic"}
+USER_FILES = ("secrets.yaml", "automations.yaml", "scripts.yaml", "scenes.yaml",
+              "groups.yaml", "configuration.yaml")
+WRITERS = {"fdopen", "mkstemp", "NamedTemporaryFile", "write_text", "write_bytes",
+           "write_utf8_file", "write_utf8_file_atomic", "write_json_atomic",
+           "save_yaml", "save_json", "AtomicWriter", "atomic_write", "AtomicFile",
+           "copyfile", "copy2", "move", "rename", "unlink"}
 
 
 def _docstrings(tree: ast.AST) -> set[int]:
@@ -25,16 +28,17 @@ def _docstrings(tree: ast.AST) -> set[int]:
 
 def _writes(call: ast.Call) -> bool:
     name = getattr(call.func, "attr", getattr(call.func, "id", ""))
-    if name == "replace":      # os.replace, not str.replace
-        return ast.unparse(call.func) in ("os.replace", "replace")
-    if name in WRITERS:
+    called = ast.unparse(call.func)
+    if name == "replace":      # os.replace or Path.replace(target), not str.replace(old, new)
+        return called in ("os.replace", "replace") or len(call.args) == 1
+    if name in WRITERS or called in ("os.open", "shutil.copy"):
         return True
     if name != "open":
         return False
-    texts = [n.value for arg in [*call.args, *(k.value for k in call.keywords)]
-             for n in ast.walk(arg)
-             if isinstance(n, ast.Constant) and isinstance(n.value, str)]
-    return any(t and set(t) <= set("rwaxbt+") and set(t) & set("wax+") for t in texts)
+    # open(path, mode) or path.open(mode); a mode that isn't written out may write.
+    first = 1 if isinstance(call.func, ast.Name) else 0
+    modes = [*call.args[first:first + 1], *(k.value for k in call.keywords if k.arg == "mode")]
+    return any(not isinstance(m, ast.Constant) or set(str(m.value)) & set("wax+") for m in modes)
 
 
 def writes_user_yaml(source: str) -> bool:
@@ -60,6 +64,10 @@ def test_nova_never_writes_user_yaml():
     "path.write_text(data)", "path.write_bytes(data)",
     "write_utf8_file_atomic(path, data)", "write_json_atomic(path, data)",
     "open(path, 'w')", "open(path, mode='ab')", "path.open('r+')",
+    "open(path, how)", "os.open(path, flags)", "shutil.copy(tmp, path)", "shutil.move(tmp, path)",
+    "os.rename(tmp, path)", "tmp.rename(path)", "tmp.replace(path)", "save_yaml(path, data)",
+    "write_utf8_file(path, data)", "save_json(path, data)", "AtomicWriter(path)",
+    "tempfile.NamedTemporaryFile('w')", "path.unlink()",
 ])
 def test_the_guard_catches_a_writer(write):
     source = ("def _path(hass):\n    return hass.config.path('automations.yaml')\n"
@@ -67,8 +75,14 @@ def test_the_guard_catches_a_writer(write):
     assert writes_user_yaml(source)
 
 
+@pytest.mark.parametrize("name", USER_FILES)
+def test_the_guard_knows_each_user_file(name):
+    assert writes_user_yaml(f"def f(hass, base):\n    open(f'{{base}}/{name}', 'w')\n")
+
+
 @pytest.mark.parametrize("source", [
     "def f(path):\n    open(path + '/secrets.yaml')\n",               # only reads
+    "def f(path):\n    open(path + '/secrets.yaml', 'r').read().replace('a', 'b')\n",
     "def f(path):\n    '''Not automations.yaml.'''\n    open(path, 'w')\n",
     "def f(path):\n    open(path, 'w')\n",                            # another file
 ])

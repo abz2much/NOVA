@@ -37,6 +37,9 @@
       } else if (match.status === "inventory_unavailable") {
         overlap = `<div class="stub-body" style="color:var(--warn)">⚠ Nova could not check existing automations. Review Home Assistant before creating this one.</div>`;
       }
+      // What the card is showing (the automation's text, a message) is kept
+      // here, so a redraw while someone copies it doesn't take it away.
+      const kept = (this._sugShown || {})[s.id] || {};
       return `
         <div class="panel new-sug" data-sug-id="${s.id}">
           <div class="panel-head">
@@ -49,12 +52,13 @@
           ${evidence ? `<div class="mode-bind-head">What Nova observed</div><ul style="margin:0 0 10px;padding-left:18px;font-size:var(--t-sm);color:var(--ink-dim);line-height:1.6">${evidence}</ul>` : ""}
           ${entities}
           <div class="cfg-row"><span class="toggle-desc">${this._tHtml("seen {count}× in 30 days", { count: s.count || "?" })}</span></div>
+          <div class="stub-body new-sug-status" role="status" style="color:var(--warn)">${this._esc(kept.note || "")}</div>
           <div class="mode-grid">
             <button class="mode-chip new-sug-open">Copy and open editor</button>
             <button class="mode-chip new-sug-dismiss">✕ Dismiss</button>
             <button class="mode-chip new-sug-yaml-btn">⌄ See the automation</button>
           </div>
-          <textarea class="new-sug-yaml" hidden readonly spellcheck="false" aria-label="Automation" style="width:100%;box-sizing:border-box;resize:vertical;font-family:var(--font-mono);font-size:var(--t-cap);color:var(--ink-dim);background:var(--surface-2);border:1px solid var(--line-soft);border-radius:var(--r-ctl);padding:10px;margin-top:8px"></textarea>
+          <textarea class="new-sug-yaml" id="sug-yaml-${s.id}"${kept.yaml ? "" : " hidden"} rows="${(kept.yaml || "").split("\n").length}" readonly spellcheck="false" aria-label="Automation" style="width:100%;box-sizing:border-box;resize:vertical;font-family:var(--font-mono);font-size:var(--t-cap);color:var(--ink-dim);background:var(--surface-2);border:1px solid var(--line-soft);border-radius:var(--r-ctl);padding:10px;margin-top:8px">${this._esc(kept.yaml || "")}</textarea>
         </div>`;
     }).join("");
     return `
@@ -216,7 +220,7 @@
           <div class="panel-title">Created by Nova</div>
           <div class="panel-meta">${this._tHtml("{count} tracked", { count: trials.length })}</div>
         </div>
-        <div class="stub-body">These are the suggestions you added in the automation editor. Adding one isn't proof it works. This shows what's actually been observed running; "Working" and "Needs adjustment" are your own call, not Nova's.</div>
+        <div class="stub-body">These are the suggestions you added in the automation editor. Adding one isn't proof it works. This shows what's actually been observed running. "Working" and "Needs adjustment" are your own call, not Nova's.</div>
         ${rows}
       </div>`;
   }
@@ -276,30 +280,34 @@
     root.querySelectorAll(".new-sug").forEach(card => {
       const sid = parseInt(card.getAttribute("data-sug-id"), 10);
       const box = card.querySelector(".new-sug-yaml");
+      const keep = (what) => {
+        this._sugShown = this._sugShown || {};
+        this._sugShown[sid] = { ...this._sugShown[sid], ...what };
+      };
       const show = (yaml) => {
+        keep({ yaml });
+        say("");
         box.value = yaml;
         box.rows = yaml.split("\n").length;
-        box.hidden = false;
+        box.hidden = !yaml;
       };
-      const say = (text) => {
-        let note = card.querySelector(".new-sug-status");
-        if (!note) {
-          note = document.createElement("div");
-          note.className = "stub-body new-sug-status";
-          note.style.color = "var(--warn)";
-          card.querySelector(".new-sug-open")?.parentElement?.before(note);
-        }
-        this._setText(note, text);
+      const say = (note) => {
+        keep({ note });
+        this._setText(card.querySelector(".new-sug-status"), note);
       };
       // One action at a time: the card's buttons rest while it runs, and
       // stay off when it returns true (the suggestion is settled).
-      const run = (where, fn) => async () => {
+      const run = (where, fn) => async (e) => {
         if (!this._hass || isNaN(sid)) return;
+        const used = e.currentTarget;
         const buttons = card.querySelectorAll("button");
         buttons.forEach(b => b.disabled = true);
         let settled = false;
         try { settled = await fn(); } catch (err) { this._fail(err, where); }
-        if (!settled) buttons.forEach(b => b.disabled = false);
+        if (settled) return;
+        buttons.forEach(b => b.disabled = false);
+        // A browser drops focus from a disabled button: give it back.
+        if (document.activeElement === document.body) used.focus();
       };
       const askYaml = () => this._hass.callWS({ type: "nova/suggestion_yaml", suggestion_id: sid });
       const refused = (res) => say(`⚠ ${res.reason}`);
@@ -325,7 +333,7 @@
         say(`⚠ ${this._tx("Could not dismiss this suggestion. Try again.")}`);
       }));
       card.querySelector(".new-sug-yaml-btn")?.addEventListener("click", run("suggestion automation", async () => {
-        if (!box.hidden) { box.hidden = true; return; }
+        if (!box.hidden) { show(""); return; }
         const res = await askYaml();
         if (!res.ok) { refused(res); return; }
         show(res.yaml);

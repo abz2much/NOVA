@@ -1540,5 +1540,6 @@
   "Update approvals": "Aprovação de atualizações",
   "Updates": "Atualizações",
   "Updates {count}": "Atualizações {count}",
-  "administrators get Marketplace and HACS updates explained, with Install now; a restart only after a second yes": "administradores recebem as atualizações do Marketplace e do HACS explicadas, com Instalar agora; reinicialização só após um segundo sim"
+  "administrators get Marketplace and HACS updates explained, with Install now; a restart only after a second yes": "administradores recebem as atualizações do Marketplace e do HACS explicadas, com Instalar agora; reinicialização só após um segundo sim",
+  "These are the suggestions you added in the automation editor. Adding one isn't proof it works. This shows what's actually been observed running. \"Working\" and \"Needs adjustment\" are your own call, not Nova's.": "Estas são as sugestões que você adicionou no editor de automações. Adicionar uma não prova que ela funciona. Aqui aparece o que realmente foi visto em execução. \"Funcionando\" e \"Precisa de ajustes\" são a sua própria avaliação, não a da Nova."
 }

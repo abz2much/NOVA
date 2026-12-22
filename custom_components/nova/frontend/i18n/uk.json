@@ -1540,5 +1540,6 @@
   "Update approvals": "Схвалення оновлень",
   "Updates": "Оновлення",
   "Updates {count}": "Оновлення {count}",
-  "administrators get Marketplace and HACS updates explained, with Install now; a restart only after a second yes": "адміністратори отримують пояснені оновлення з Marketplace і HACS із кнопкою «Встановити зараз»; перезапуск лише після другої згоди"
+  "administrators get Marketplace and HACS updates explained, with Install now; a restart only after a second yes": "адміністратори отримують пояснені оновлення з Marketplace і HACS із кнопкою «Встановити зараз»; перезапуск лише після другої згоди",
+  "These are the suggestions you added in the automation editor. Adding one isn't proof it works. This shows what's actually been observed running. \"Working\" and \"Needs adjustment\" are your own call, not Nova's.": "Це пропозиції, які ви додали в редакторі автоматизацій. Додавання не доводить, що автоматизація працює. Тут показано, що справді виконувалося. «Працює» і «Потрібне налаштування» — це ваша власна оцінка, а не оцінка Nova."
 }

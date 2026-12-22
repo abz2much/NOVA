@@ -1540,5 +1540,6 @@
   "Update approvals": "Güncelleme onayları",
   "Updates": "Güncellemeler",
   "Updates {count}": "Güncellemeler {count}",
-  "administrators get Marketplace and HACS updates explained, with Install now; a restart only after a second yes": "yöneticiler Marketplace ve HACS güncellemelerini açıklamalı ve Şimdi yükle düğmesiyle alır; yeniden başlatma yalnızca ikinci bir onaydan sonra"
+  "administrators get Marketplace and HACS updates explained, with Install now; a restart only after a second yes": "yöneticiler Marketplace ve HACS güncellemelerini açıklamalı ve Şimdi yükle düğmesiyle alır; yeniden başlatma yalnızca ikinci bir onaydan sonra",
+  "These are the suggestions you added in the automation editor. Adding one isn't proof it works. This shows what's actually been observed running. \"Working\" and \"Needs adjustment\" are your own call, not Nova's.": "Bunlar otomasyon düzenleyicisinde eklediğiniz öneriler. Bir öneriyi eklemek, çalıştığını kanıtlamaz. Burada gerçekten çalıştığı görülenler gösterilir. \"Çalışıyor\" ve \"Ayar gerekiyor\" Nova'nın değil, sizin değerlendirmenizdir."
 }

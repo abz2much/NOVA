@@ -1540,5 +1540,6 @@
   "Update approvals": "Aprobarea actualizărilor",
   "Updates": "Actualizări",
   "Updates {count}": "Actualizări {count}",
-  "administrators get Marketplace and HACS updates explained, with Install now; a restart only after a second yes": "administratorii primesc actualizările din Marketplace și HACS explicate, cu Instalează acum; o repornire doar după un al doilea da"
+  "administrators get Marketplace and HACS updates explained, with Install now; a restart only after a second yes": "administratorii primesc actualizările din Marketplace și HACS explicate, cu Instalează acum; o repornire doar după un al doilea da",
+  "These are the suggestions you added in the automation editor. Adding one isn't proof it works. This shows what's actually been observed running. \"Working\" and \"Needs adjustment\" are your own call, not Nova's.": "Acestea sunt sugestiile pe care le-ați adăugat în editorul de automatizări. Adăugarea uneia nu dovedește că funcționează. Aici se vede ce a fost observat rulând cu adevărat. „Funcționează” și „Necesită ajustări” sunt aprecierea dvs., nu a Novei."
 }

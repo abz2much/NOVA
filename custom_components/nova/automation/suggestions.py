@@ -869,10 +869,10 @@ class SuggestionStore:
         finally:
             conn.close()
 
-    def pending(self) -> list[dict]:
-        """The open suggestions, most confident first (at most 20)."""
+    def pending(self, limit: int = 20) -> list[dict]:
+        """The open suggestions, most confident first; -1 gives them all."""
         return self._rows("SELECT * FROM suggestions WHERE status = 'pending' "
-                          "ORDER BY confidence DESC LIMIT 20")
+                          "ORDER BY confidence DESC LIMIT ?", (limit,))
 
     def get(self, suggestion_id: int) -> Optional[dict]:
         """One suggestion row by id, or None."""
@@ -880,11 +880,13 @@ class SuggestionStore:
         return found[0] if found else None
 
     def _update(self, sql: str, args: tuple, after=None) -> bool:
+        """Run one UPDATE, then ``after``. False when no row was changed."""
         conn = self._connect()
         if not conn:
             return False
         try:
-            conn.execute(sql, args)
+            if not conn.execute(sql, args).rowcount:
+                return False
             if after is not None:
                 after()
             conn.commit()
@@ -907,9 +909,9 @@ class SuggestionStore:
             decision_record.set_outcome_by_ref("suggestion:%d" % suggestion_id,
                                                "good", "installed")
         # Whether it then actually runs is a separate question, tracked by an
-        # automation trial; the phone's Undo finds the install through it. It
-        # is written once the update is committed, in this store's database:
-        # written inside the open update it met that write's lock and was lost.
+        # automation trial. It is written once the update is committed, in
+        # this store's database: written inside the open update it met that
+        # write's lock and was lost.
         with _quietly():
             from . import trials
             trials.create(suggestion_id, automation_id, db_path=self._db,
@@ -921,13 +923,15 @@ class SuggestionStore:
                      (suggestion_id,))
 
     def dismiss(self, suggestion_id: int) -> bool:
-        """Mark a suggestion dismissed, and record it as unnecessary."""
+        """Mark a suggestion dismissed, and record it as unnecessary. False
+        for one the user has added: that automation is theirs to remove."""
         def follow_up():
             with _quietly():
                 from .. import decision_record
                 decision_record.set_outcome_by_ref("suggestion:%d" % suggestion_id,
                                                    "unnecessary", "dismiss_suggestion")
-        return self._update("UPDATE suggestions SET status = 'dismissed', dismissed_at = ? WHERE id = ?",
+        return self._update("UPDATE suggestions SET status = 'dismissed', dismissed_at = ? "
+                            "WHERE id = ? AND status != 'installed'",
                             (datetime.now().isoformat(), suggestion_id), follow_up)
 
     def edit_details(self, suggestion_id: int, change) -> bool:

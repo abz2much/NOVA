@@ -226,13 +226,13 @@ def test_store_and_status_vocabulary(load, tmp_path, side_effects, monkeypatch):
     store = an._suggestions()
     store.mark_covered(1)
     assert _statuses(db) == {1: "already_automated"}
+    assert an.dismiss_suggestion(1) is True
+    assert _statuses(db) == {1: "dismissed"}
+    assert ("suggestion:1", "unnecessary", "dismiss_suggestion") in side_effects["outcomes"]
     store.mark_installed(1, "nova_auto_x")
     assert _statuses(db) == {1: "installed"}
     assert ("suggestion:1", "good", "installed") in side_effects["outcomes"]
     assert trials == [(1, "nova_auto_x")]
-    assert an.dismiss_suggestion(1) is True
-    assert _statuses(db) == {1: "dismissed"}
-    assert ("suggestion:1", "unnecessary", "dismiss_suggestion") in side_effects["outcomes"]
 
 
 def test_get_stats_shape(load, tmp_path, side_effects):
