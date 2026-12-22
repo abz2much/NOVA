@@ -4,6 +4,9 @@ package, one per line for `pip install -r /dev/stdin`.
 
 CI installs whatever Home Assistant the test package brings (or a beta on
 top), so these versions follow it instead of being pinned by hand.
+
+habluetooth is added from Home Assistant's own constraints: the test package
+patches it, but nothing pins it, so pip would take the newest release.
 """
 from __future__ import annotations
 
@@ -26,6 +29,9 @@ def requirements(components=COMPONENTS) -> list[str]:
             for req in json.loads(manifest.read_text(encoding="utf-8")).get("requirements", []):
                 if req not in found:
                     found.append(req)
+    constraints = root.parent / "package_constraints.txt"
+    found += [line for line in constraints.read_text(encoding="utf-8").splitlines()
+              if line.startswith("habluetooth==")]
     return found
 
 
