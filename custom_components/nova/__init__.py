@@ -14,7 +14,7 @@ import time
 from collections.abc import Callable
 from contextlib import suppress
 from datetime import datetime, timedelta, timezone
-from functools import partial
+from functools import partial, wraps
 from inspect import isawaitable
 from types import SimpleNamespace
 from typing import Any
@@ -1123,6 +1123,22 @@ def _register_voice_recognition(hass: HomeAssistant) -> None:
     voice_recognition.register(hass)
 
 
+def _no_panel_after_a_failure(setup):
+    """A reload keeps the panel, so a setup that then fails, wherever it
+    stops, must take it away: Home Assistant does not unload that entry."""
+    @wraps(setup)
+    async def run(hass: HomeAssistant, entry: NovaConfigEntry) -> bool:
+        ready = False
+        try:
+            ready = await setup(hass, entry)
+        finally:
+            if not ready:
+                async_unregister_panel(hass)
+        return ready
+    return run
+
+
+@_no_panel_after_a_failure
 async def async_setup_entry(hass: HomeAssistant, entry: NovaConfigEntry) -> bool:
     """Set up one Nova config entry and its NovaRuntime."""
     # async_setup has normally done this; an entry set up on its own must
@@ -1186,7 +1202,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: NovaConfigEntry) -> bool
     except Exception as exc:
         _LOGGER.error("Nova: LLM provider init failed: %s", exc)
         await providers.async_close()
-        async_unregister_panel(hass)
         return False
     _LOGGER.info("Nova: LLM provider '%s' initialised (model=%s)", provider_name, model)
 
@@ -1322,7 +1337,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: NovaConfigEntry) -> bool
         # clear_runtime then drops the runtime even if that unload failed.
         await async_unload_entry(hass, entry)
         clear_runtime(entry)
-        async_unregister_panel(hass)
         raise
 
     await _attempt("Nova situations restore failed (non-fatal): %s",
@@ -1341,7 +1355,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: NovaConfigEntry) -> bool
             set_observer_running(entry, True)
             await async_unload_entry(hass, entry)
             clear_runtime(entry)
-            async_unregister_panel(hass)
             raise
         set_observer_running(entry, True)
         _LOGGER.info("Nova Observer mode ENABLED — watching for interesting events")
@@ -1443,8 +1456,11 @@ def _unregister_voice_recognition() -> None:
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: NovaConfigEntry) -> None:
-    """Nova was removed: its panel goes too."""
+    """Nova was removed: its panel goes too, and the notice about old
+    secrets.yaml lines, which may now be the only copy of the keys."""
+    from . import repair_notices
     async_unregister_panel(hass)
+    repair_notices.clear_secrets_leftovers(hass)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: NovaConfigEntry) -> bool:

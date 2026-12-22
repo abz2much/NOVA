@@ -27,7 +27,7 @@ def diag():
 @pytest.mark.parametrize("key", [
     "groq_api_key", "gemini_api_key", "anthropic_api_key", "refresh_token",
     "client_secret", "password", "floor_plan_address", "imap_user",
-    "notify_service",
+    "notify_service", "voice_id_token", "voice_id_token_discovered_sha256",
     "GROQ_API_KEY",            # key case does not matter
     "backup_password_hint",    # a sensitive word inside a longer key
 ])

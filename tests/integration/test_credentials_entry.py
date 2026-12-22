@@ -150,6 +150,46 @@ async def test_the_panel_goes_with_nova(hass, home, how):
     assert "nova" not in hass.data[DATA_PANELS]
 
 
+async def test_the_panel_goes_when_setup_fails_early(hass, home):
+    from custom_components.nova import nova_config
+    entry = await _start(hass)
+    # A bad address raises before anything of Nova's is built.
+    assert nova_config.set_many({"llm_provider": "ollama", "ollama_base_url": "ftp://bad"})
+    assert not await hass.config_entries.async_reload(entry.entry_id)
+    assert "nova" not in hass.data[DATA_PANELS]
+
+
+async def test_the_leftover_notice_goes_with_nova(hass, home):
+    # Without Nova those lines may be the only copy of the keys.
+    entry = await _start(hass)
+    assert _issue(hass, "secrets_yaml_leftovers")
+    await hass.config_entries.async_remove(entry.entry_id)
+    assert _issue(hass, "secrets_yaml_leftovers") is None
+
+
+async def test_configure_saves_and_clears_keys_in_the_entry(hass, home, clients):
+    entry = await _start(hass, {"credentials_in_entry": True, "openai_api_key": "openai-A"},
+                         {"openai_api_key": "older", "honorific": "Boss"})
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    flow = await hass.config_entries.options.async_configure(
+        flow["flow_id"], {"next_step_id": "credentials"})
+    result = await hass.config_entries.options.async_configure(
+        flow["flow_id"], {"groq_credential": "groq-B", "clear_openai": True})
+    await hass.async_block_till_done()
+    assert result["type"] == "create_entry"
+    assert entry.data["groq_api_key"] == "groq-B" and entry.data["openai_api_key"] == ""
+    assert entry.options == {"honorific": "Boss"}
+    assert clients[-1] == "groq-B" and (home / "secrets.yaml").read_text() == SECRETS
+
+
+async def test_a_broken_secrets_file_never_puts_a_key_in_the_log(hass, home, caplog):
+    caplog.set_level("DEBUG")
+    (home / "secrets.yaml").write_text('nova_groq_api_key: "SECRETVALUE"\nnova_openai_api_key: SECRETVALUE: x\n')
+    await _start(hass)
+    assert "could not read secrets.yaml" in caplog.text
+    assert "SECRETVALUE" not in caplog.text
+
+
 async def test_a_key_saved_during_a_reload_is_used(hass, home, clients):
     from custom_components import nova
     from custom_components.nova import credentials

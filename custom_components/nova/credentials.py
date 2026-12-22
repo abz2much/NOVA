@@ -76,7 +76,11 @@ def fill(data: dict, options: dict, config: dict,
     owner = (saved if saved in CREDENTIAL_LEGACY_FALLBACK_PROVIDERS
              else _provider_from_prefix(shared))
     if owner is None:
-        return data, options, True
+        # Settled once the user has entered it under its provider.
+        settled = shared.strip() in [data.get(f) for f in PROVIDER_API_KEY_FIELDS.values()]
+        if settled:
+            data["api_key"] = ""
+        return data, options, not settled
     data.setdefault(f"{owner}_api_key", shared)
     data["api_key"] = ""
     return data, options, False

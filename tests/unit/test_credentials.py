@@ -93,6 +93,14 @@ def test_an_unclear_shared_key_is_kept_and_reported(fill, config):
     assert data["api_key"] == "mystery" and unsettled is True
 
 
+@pytest.mark.parametrize("entered,settled", [("mystery", True), ("another", False)])
+def test_an_unclear_shared_key_goes_once_a_provider_holds_it(fill, entered, settled):
+    data, _, unsettled = fill({**MOVED, "api_key": "mystery", "openai_api_key": entered}, {},
+                              {"llm_provider": "ollama"}, {"nova_api_key": "mystery"})
+    assert unsettled is not settled
+    assert data["api_key"] == ("" if settled else "mystery") and data["openai_api_key"] == entered
+
+
 @pytest.mark.parametrize("own", ["own", ""])
 def test_the_shared_key_never_replaces_a_decided_field(fill, own):
     data, _, _ = fill({**MOVED, "groq_api_key": own}, {}, {"llm_provider": "groq"},
