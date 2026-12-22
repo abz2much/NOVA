@@ -8,6 +8,7 @@ is looked up at call time, so pointing SECRETS_PATH at a test file works.
 from __future__ import annotations
 
 import pytest
+import yaml
 
 
 @pytest.fixture
@@ -55,6 +56,27 @@ def test_a_path_that_cannot_be_opened_reads_as_no_secrets(hs, tmp_path):
     folder = tmp_path / "secrets.yaml"
     folder.mkdir()                      # exists, but is a directory
     assert hs._read_secrets(folder) == {}
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("a: 1\n", {"a": 1}), ("", {}), ("# only a comment\n", {}),
+])
+def test_the_strict_read_gives_the_mapping(hs, secrets_file, monkeypatch, text, expected):
+    monkeypatch.setattr(hs, "SECRETS_PATH", secrets_file(text))
+    assert hs.read_strict() == expected
+
+
+def test_the_strict_read_of_a_missing_file_is_empty(hs, tmp_path, monkeypatch):
+    monkeypatch.setattr(hs, "SECRETS_PATH", tmp_path / "absent.yaml")
+    assert hs.read_strict() == {}
+
+
+@pytest.mark.parametrize("text", ['"unterminated string', "- just\n- a\n- list\n", "plain words\n"],
+                         ids=["broken", "list", "scalar"])
+def test_the_strict_read_refuses_an_unusable_file(hs, secrets_file, monkeypatch, text):
+    monkeypatch.setattr(hs, "SECRETS_PATH", secrets_file(text))
+    with pytest.raises((yaml.YAMLError, ValueError)):
+        hs.read_strict()
 
 
 # ── looking up one secret ──────────────────────────────────────────────────

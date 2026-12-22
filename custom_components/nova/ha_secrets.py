@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from . import paths
+from .credentials import CREDENTIAL_KEYS
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -30,11 +31,6 @@ SECRETS_PATH: Optional[Path] = None
 # (path, parsed mapping) for the default file, so repeated lookups during
 # setup read the disk once. Nova's own writes clear it.
 _SECRETS_CACHE = None
-
-# Config fields that hold an AI provider credential.
-CREDENTIAL_KEYS = ("api_key", "gemini_api_key", "anthropic_api_key",
-                   "openai_api_key", "groq_api_key",
-                   "custom_api_key", "ollama_api_key")
 
 # A secret value must fit on one quoted YAML line.
 _CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f]")
@@ -85,6 +81,21 @@ def _read_secrets(path: Path | None = None, force: bool = False) -> dict:
     if cacheable:
         _SECRETS_CACHE = (target, parsed)
     return parsed
+
+
+def read_strict() -> dict:
+    """The secrets file as a dict, {} when it is missing or empty. Raises
+    when it cannot be read or is not a mapping, so a caller can tell "no
+    secrets" from "unknown". Blocking."""
+    import yaml  # bundled with Home Assistant
+    path = _secrets_path()
+    if not path.exists():
+        return {}
+    with open(path) as handle:
+        data = yaml.safe_load(handle)
+    if data is not None and not isinstance(data, dict):
+        raise ValueError(f"top level is {type(data).__name__}, expected a mapping")
+    return data or {}
 
 
 def get_secret_sync(key: str, default: Any = None,
