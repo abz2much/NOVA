@@ -184,8 +184,8 @@
 
   // ─── Actions (Action Audit Log) ─────────────────────────────────────────
   // Actions Nova genuinely attempted or performed — device controls, bulk
-  // controls, scene/script/automation execution, safety routines, suggested-
-  // automation installation, notifications. Request-level, keyset-paginated:
+  // controls, scene/script/automation execution, safety routines,
+  // notifications. Request-level, keyset-paginated:
   // one page is a set of COMPLETE request groups (a bulk action's targets
   // are never split across pages). Strictly read-only — no retry/replay/
   // approve/reject control here, matching Spoken History and Decisions.
@@ -680,4 +680,3 @@
       });
     }
   }
-

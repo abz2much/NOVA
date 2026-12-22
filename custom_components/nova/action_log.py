@@ -2,7 +2,7 @@
 
 Records actions Nova genuinely attempted or performed on the user's behalf
 (device controls, bulk controls, scene/script/automation execution, safety
-routines, suggested-automation installation, notifications) so the panel can
+routines, notifications) so the panel can
 show what Nova actually did, distinct from what it merely said or reasoned
 about. Read-only from the panel's side — no retry/replay/approve/reject
 control lives here or is added by this module.

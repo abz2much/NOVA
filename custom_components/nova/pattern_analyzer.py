@@ -1,8 +1,7 @@
 """Compatibility module: pattern learning now lives in
-``automation/patterns.py``, suggestion generation and storage in
-``automation/suggestions.py`` and suggestion installation in
-``automation/installation.py``. Every name here is the package object itself, and assigning one here
-assigns it in the package (see ``automation/_compat.py``).
+``automation/patterns.py``, and suggestion generation and storage in
+``automation/suggestions.py``. Every name here is the package object itself,
+and assigning one here assigns it in the package (see ``automation/_compat.py``).
 
 The thresholds are process configuration that ``set_thresholds`` rebinds, so
 they (and the analyzer singleton) are read through to the package module on
@@ -14,10 +13,8 @@ from .automation import (
     _compat,
     patterns as _patterns,
     suggestions as _suggestions,
-    installation as _installation,
     models as _models,
 )
-from .automation.installation import install_approved_suggestion
 from .automation.models import DetectedPattern
 from .automation.patterns import (
     _ADAPT_MIN_JUDGED,
@@ -77,14 +74,13 @@ __all__ = [
     "_trigger_phrase",
     "explain_suggestion",
     "get_analyzer",
-    "install_approved_suggestion",
     "normalize_suggestion_automation",
     "service_for",
     "set_thresholds",
 ]
 
 _compat.install(
-    __name__, (_patterns, _suggestions, _installation, _models,),
+    __name__, (_patterns, _suggestions, _models,),
     live={
         "MIN_OCCURRENCES": _patterns,
         "CONFIDENCE_THRESHOLD": _patterns,

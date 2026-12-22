@@ -1,6 +1,6 @@
 """Phase 4: Nova's services live for the process lifetime (PHACC).
 
-async_setup registers all 29 nova.* services once, at integration scope.
+async_setup registers all 28 nova.* services once, at integration scope.
 Config-entry setup, unload, reload and setup failure never add or remove
 them. Every call resolves the loaded entry and its NovaRuntime at call
 time, so this file drives the real lifecycle to prove:
@@ -46,7 +46,7 @@ import shutil
 from pathlib import Path
 import voluptuous as vol
 
-SERVICE_COUNT = 29
+SERVICE_COUNT = 28
 
 # Minimal valid data for every service, so a rejection is the lifecycle
 # check's and never schema validation's.
@@ -58,7 +58,6 @@ VALID_DATA = {
     "briefing": {},
     "check_packages": {},
     "conversation_summary": {},
-    "create_automation": {"alias": "a", "trigger": [], "action": []},
     "database_purge": {},
     "database_stats": {},
     "diagnose_doorbell": {},
@@ -118,7 +117,7 @@ def _delegates_recorded():
     """Replace everything a service could hand work to with a recorder, for
     the duration of the block only (setup and unload keep the real ones)."""
     from custom_components.nova import (
-        action_log, automation_creator, backup, cognitive_core, doorbell_training,
+        action_log, backup, cognitive_core, doorbell_training,
         knowledge, notify_targets, observer, output_gate, package_monitor,
         proactive_audio, services, sleep_detection, tts_helper,
     )
@@ -139,7 +138,7 @@ def _delegates_recorded():
         (services, "async_analyze_camera"), (services, "async_auto_analyze_on_event"),
         (services, "async_briefing"), (services, "async_add_reminder_service"),
         (services, "async_summarise"), (cognitive_core, "request_lockdown"),
-        (automation_creator, "create_automation"), (observer, "start"), (observer, "stop"),
+        (observer, "start"), (observer, "stop"),
         (notify_targets, "async_send_configured_notifications"),
         (doorbell_training, "scan_backlog"), (package_monitor, "periodic_check"),
         (tts_helper, "async_announce"),
@@ -518,33 +517,6 @@ async def _context_for(hass, caller):
     group = GROUP_ID_ADMIN if caller == "admin" else GROUP_ID_USER
     user = await hass.auth.async_create_user(caller, group_ids=[group])
     return Context(user_id=user.id)
-
-
-@ADMIN_CALLERS
-async def test_create_automation_is_for_admins(hass, monkeypatch, caller, allowed):
-    """It writes actions, lock and cover ones included, into automations.yaml,
-    so a user who is not an admin must be refused before anything is written."""
-    from homeassistant.exceptions import Unauthorized
-    from custom_components.nova import automation_creator
-
-    created = []
-
-    async def fake_create(*args, **kwargs):
-        created.append(kwargs.get("alias"))
-        return {"success": False, "error": "stubbed"}
-    monkeypatch.setattr(automation_creator, "create_automation", fake_create)
-    await _setup(hass)
-    context = await _context_for(hass, caller)
-    call = hass.services.async_call(
-        DOMAIN, "create_automation", {"alias": "porch", "trigger": [], "action": []},
-        blocking=True, context=context)
-
-    if allowed:
-        await call
-    else:
-        with pytest.raises(Unauthorized):
-            await call
-    assert created == (["porch"] if allowed else [])
 
 
 @ADMIN_CALLERS

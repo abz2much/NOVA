@@ -17,7 +17,6 @@ MATCH_EXACT = "already_automated"
 MATCH_OVERLAP = "possible_overlap"
 MATCH_OPAQUE = "unknown_overlap"
 MATCH_ADVISORY = "advisory"
-MATCH_UNAVAILABLE = "inventory_unavailable"
 
 # ── Suggestion statuses (suggestions.status) ────────────────────────────────
 SUGGESTION_PENDING = "pending"
@@ -170,41 +169,6 @@ class NormalizedAutomation:
         return cls(alias=data["alias"], triggers=tuple(data["trigger"]),
                    conditions=tuple(data.get("condition") or ()),
                    actions=tuple(data["action"]))
-
-
-@dataclass(frozen=True, slots=True)
-class InstallationRequest:
-    """One request to add an automation to Home Assistant."""
-
-    alias: str
-    description: str
-    triggers: tuple
-    conditions: tuple
-    actions: tuple
-    mode: str
-    request_id: str
-    source: str
-    requested_by_user_id: Optional[str] = None
-    requested_by_name: Optional[str] = None
-    request_device_id: Optional[str] = None
-
-
-@dataclass(frozen=True, slots=True)
-class InstallationResult:
-    """Outcome of one installation. ``reason_code`` is for the action audit
-    log only and never appears in the returned dictionary."""
-
-    success: bool
-    automation_id: str = ""
-    alias: str = ""
-    error: str = ""
-    reason_code: str = ""
-
-    def to_dict(self) -> dict[str, Any]:
-        if self.success:
-            return {"success": True, "automation_id": self.automation_id,
-                    "alias": self.alias}
-        return {"success": False, "error": self.error}
 
 
 def loads_json(text: Any, default: Any) -> Any:

@@ -157,7 +157,7 @@ def test_the_coordinator_never_speaks_notifies_or_calls_a_service():
 # actuator path and must be reviewed against policy and the output gate.
 SERVICE_CALLERS = {
     # 9.3.0: notify.mobile_app_* of administrators' own phones, for a
-    # suggestion's Approve/Always/Reject/Undo buttons. Never a device action.
+    # suggestion's Open and Reject buttons. Never a device action.
     "automation/phone_approvals.py",
     # 9.13.0: the repairs watcher, the same notify.mobile_app_* push to
     # administrators' own phones for a repair's Approve/Keep buttons.
@@ -170,7 +170,7 @@ SERVICE_CALLERS = {
     # hot water, heat pump), every call through policy.authorize_now.
     "energy_act.py",
     "__init__.py", "agent_runtime/capabilities/control.py",
-    "agent_runtime/capabilities/environment.py", "automation/installation.py",
+    "agent_runtime/capabilities/environment.py",
     "cognitive_core.py", "continued_conversation.py",
     "local_engine.py", "mode_scene.py", "notify_targets.py",
     "proactive_audio.py", "services.py", "tts_helper.py",

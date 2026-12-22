@@ -307,23 +307,6 @@ lockdown:
       selector:
         text:
 
-# ── Automations ─────────────────────────────────────────────────────────────
-
-create_automation:
-  fields:
-    alias:
-      required: true
-      selector:
-        text:
-    trigger:
-      required: true
-      selector:
-        object:
-    action:
-      required: true
-      selector:
-        object:
-
 # ── Tests for notifications, voice and speakers ─────────────────────────────
 
 test_notify:

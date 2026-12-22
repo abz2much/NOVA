@@ -106,13 +106,14 @@ def test_names_check_fails_on_an_undefined_name(tmp_path, monkeypatch, capsys):
 
 def test_a_compatibility_module_without_a_final_newline_still_counts_its_last_line(tmp_path):
     audit = _audit()
+    limit = audit.FACADE_LIMITS["pattern_analyzer"][0]
     files = _write(tmp_path, {
         **{f"{name}.py": "" for name in audit.FACADE_LIMITS},
         "__init__.py": "",
-        "pattern_analyzer.py": "\n".join(["x = 1"] * 96),
+        "pattern_analyzer.py": "\n".join(["x = 1"] * (limit + 1)),
     })
     problems = audit.architecture_gate(tmp_path, files)
-    assert any("pattern_analyzer.py grew to 96 lines (limit 95)" in p for p in problems)
+    assert any(f"pattern_analyzer.py grew to {limit + 1} lines (limit {limit})" in p for p in problems)
 
 
 def test_report_and_exit_codes(tmp_path, monkeypatch, capsys):

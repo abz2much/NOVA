@@ -232,11 +232,10 @@ FACADE_LIMITS = {
                          "_is_duplicate", "_note_event", "_pick", "_security_relevant",
                          "_state_phrase", "assess", "assess_core", "compose_announcement",
                          "history_profile", "stats")),
-    "automation_creator": (34, ()),
     "automation_inventory": (50, ()),
     "automation_matcher": (34, ()),
     "automation_trials": (35, ()),
-    "pattern_analyzer": (95, ()),
+    "pattern_analyzer": (91, ()),
 }
 
 

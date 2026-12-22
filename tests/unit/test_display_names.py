@@ -124,22 +124,22 @@ def test_without_names_suggestions_are_unchanged(load):
 
 
 def test_installed_alias_is_named(load, fake_hass):
-    inst = load("automation.installation")
+    handover = load("automation.handover")
     for eid, name in NAMES.items():
         fake_hass.states.set(eid, "off", friendly_name=name)
-    alias = inst._named_alias(
+    alias = handover._named_alias(
         fake_hass, "Nova Learned: light.hall after binary_sensor.front_door",
         _old_sequence_row()["details"])
     assert alias == "Nova Learned: Hall Light after Front Door"
 
 
 def test_installed_alias_prefers_names_learned_with_the_suggestion(load, fake_hass):
-    inst = load("automation.installation")
+    handover = load("automation.handover")
     details = json.dumps({"names": {"light.hall": "Hall Light"}})
-    assert inst._named_alias(fake_hass, "Nova Learned: light.hall on", details) \
+    assert handover._named_alias(fake_hass, "Nova Learned: light.hall on", details) \
         == "Nova Learned: Hall Light on"
     # Nothing known: unchanged.
-    assert inst._named_alias(fake_hass, "Nova Learned: light.x on", None) \
+    assert handover._named_alias(fake_hass, "Nova Learned: light.x on", None) \
         == "Nova Learned: light.x on"
 
 

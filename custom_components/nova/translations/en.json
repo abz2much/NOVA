@@ -522,24 +522,6 @@
         }
       }
     },
-    "create_automation": {
-      "name": "Create an automation",
-      "description": "Creates a Home Assistant automation from the parts given.",
-      "fields": {
-        "alias": {
-          "name": "Name",
-          "description": "A readable name for the automation."
-        },
-        "trigger": {
-          "name": "Trigger",
-          "description": "The trigger, in Home Assistant's format."
-        },
-        "action": {
-          "name": "Action",
-          "description": "The action, in Home Assistant's format."
-        }
-      }
-    },
     "test_notify": {
       "name": "Test notification",
       "description": "Sends a test push notification to the phone set up for alerts."

@@ -6,8 +6,25 @@ import json
 
 import yaml
 from homeassistant.core import CoreState
+from homeassistant.setup import async_setup_component
 
-from .test_automation_capability import _setup
+from .test_wiring_smoke import _make_entry
+
+
+async def _setup(hass, automations: list):
+    config_dir = hass.config.config_dir
+    with open(hass.config.path("configuration.yaml"), "w", encoding="utf-8") as fh:
+        fh.write("automation: !include automations.yaml\n")
+    with open(hass.config.path("automations.yaml"), "w", encoding="utf-8") as fh:
+        fh.write(yaml.safe_dump(automations) if automations else "[]\n")
+    assert config_dir
+    assert await async_setup_component(hass, "homeassistant", {})
+    assert await async_setup_component(hass, "automation", {"automation": automations})
+    entry = _make_entry()
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return entry
 
 
 def _suggest() -> int:

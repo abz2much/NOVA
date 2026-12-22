@@ -23,7 +23,6 @@ from typing import Any, Optional, cast
 
 from .models import (
     REVIVABLE_STATUSES,
-    SUGGESTION_INSTALLED,
     SUGGESTION_PENDING,
     SUGGESTION_REJECTED,
     SUGGESTION_RETIRED,
@@ -920,11 +919,6 @@ class SuggestionStore:
         """Retire a suggestion Home Assistant now has an equal automation for."""
         self._update("UPDATE suggestions SET status = 'already_automated' WHERE id = ?",
                      (suggestion_id,))
-
-    def approve(self, suggestion_id: int) -> bool:
-        """Mark a suggestion approved."""
-        return self._update("UPDATE suggestions SET status = 'approved', approved_at = ? WHERE id = ?",
-                            (datetime.now().isoformat(), suggestion_id))
 
     def dismiss(self, suggestion_id: int) -> bool:
         """Mark a suggestion dismissed, and record it as unnecessary."""

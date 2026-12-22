@@ -1,9 +1,9 @@
 """Write-through compatibility for the root automation modules.
 
 The automation code moved into this package, but callers, tests and the
-evaluation harness still import and patch it through five root modules
-(``automation_creator``, ``automation_inventory``, ``automation_matcher``,
-``automation_trials`` and ``pattern_analyzer``). A plain re-export would keep
+evaluation harness still import and patch it through four root modules
+(``automation_inventory``, ``automation_matcher``, ``automation_trials`` and
+``pattern_analyzer``). A plain re-export would keep
 imports working but silently break two things those callers rely on:
 
 * process configuration that is rebound at runtime (``set_thresholds``

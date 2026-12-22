@@ -1,30 +1,8 @@
 """Phase 5 automation capability against a real Home Assistant: a real
-executor thread pool (D1), and a real automation component reloading a real
-automations.yaml so installation is confirmed by Home Assistant itself
-(D2, D4, D6)."""
+executor thread pool (D1). Adding a suggestion through Home Assistant's own
+automations is in test_handover_reload.py."""
 import sqlite3
 from datetime import datetime, timedelta
-
-import yaml
-from homeassistant.setup import async_setup_component
-
-from .test_wiring_smoke import _make_entry
-
-
-async def _setup(hass, automations: list):
-    config_dir = hass.config.config_dir
-    with open(hass.config.path("configuration.yaml"), "w", encoding="utf-8") as fh:
-        fh.write("automation: !include automations.yaml\n")
-    with open(hass.config.path("automations.yaml"), "w", encoding="utf-8") as fh:
-        fh.write(yaml.safe_dump(automations) if automations else "[]\n")
-    assert config_dir
-    assert await async_setup_component(hass, "homeassistant", {})
-    assert await async_setup_component(hass, "automation", {"automation": automations})
-    entry = _make_entry()
-    entry.add_to_hass(hass)
-    assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
-    return entry
 
 
 def _seed_history(db: str, days: int = 12) -> None:
@@ -70,46 +48,3 @@ async def test_pattern_analysis_finds_routines_on_the_real_executor(
 
     assert any(p.pattern_type == "time_routine" for p in found)
     assert stored
-
-
-async def test_installation_is_confirmed_by_home_assistant(hass, monkeypatch):
-    from custom_components.nova import action_log
-    from custom_components.nova.automation import installation
-    monkeypatch.setattr(action_log, "start", lambda *a, **k: 1)
-    monkeypatch.setattr(action_log, "set_execution", lambda *a, **k: None)
-    legacy = [{"id": "legacy", "alias": "Legacy",
-               # A state trigger: a sun trigger leaves HA's sunset timer
-               # running after the test, which newer HA test runs reject.
-               "triggers": [{"trigger": "state", "entity_id": "input_boolean.legacy"}],
-               "actions": [{"action": "light.turn_on", "entity_id": "light.hall"}]}]
-    await _setup(hass, legacy)
-    path = hass.config.path("automations.yaml")
-
-    result = await installation.create_automation(
-        hass, alias="Porch evening",
-        trigger={"trigger": "time", "at": "18:00:00"},
-        action={"action": "light.turn_on", "entity_id": "light.porch"})
-    await hass.async_block_till_done()
-
-    assert result["success"] is True, result
-    with open(path, encoding="utf-8") as fh:
-        ids = [item["id"] for item in yaml.safe_load(fh)]
-    assert ids == ["legacy", result["automation_id"]]
-    registry_ids = {state.attributes.get("id")
-                    for state in hass.states.async_all("automation")}
-    assert result["automation_id"] in registry_ids
-
-    with open(path, "rb") as fh:
-        before = fh.read()
-    again = await installation.create_automation(
-        hass, alias="Porch evening",
-        trigger={"trigger": "time", "at": "18:00:00"},
-        action={"action": "light.turn_on", "entity_id": "light.porch"})
-    assert again["success"] is False
-    assert "already exists" in again["error"]
-    with open(path, "rb") as fh:
-        assert fh.read() == before
-    # HA does not tear automations down when a test ends; switching them off
-    # removes their trigger timers, which newer HA test runs reject.
-    await hass.services.async_call("automation", "turn_off", {"entity_id": "all"},
-                                   blocking=True)

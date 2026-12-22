@@ -122,7 +122,7 @@ def test_installed_release_is_untouched_by_the_plain_variant(load, store_db):
 def test_decided_rows_are_never_retired(load, store_db):
     store, models = _store(load, store_db)
     store.store(_sequence(models, release=False, count=11))
-    store.approve(1)
+    _set_status(store_db, 1, "approved")     # from before 10.0.0
     store.store(_sequence(models, release=True, count=10))
     store.mark_covered(2)
     store.store(_sequence(models, release=False, count=12))

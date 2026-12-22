@@ -272,7 +272,7 @@ def test_proposal_then_dismissal_against_the_real_store(analyser, store):
 @pytest.mark.parametrize("act, sid, verdict, source, status", [
     (lambda engine, sid: engine.dismiss_suggestion(sid), 7, "unnecessary",
      "dismiss_suggestion", "dismissed"),
-    (lambda engine, sid: engine.mark_installed(sid, "automation.foo"), 9, "good",
+    (lambda engine, sid: engine._suggestions().mark_installed(sid, "automation.foo"), 9, "good",
      "installed", "installed"),
 ], ids=["dismissed", "installed"])
 def test_a_persons_choice_judges_the_suggestion(analyser, store, monkeypatch,
@@ -292,7 +292,7 @@ def test_installing_also_opens_an_automation_trial(load, analyser, monkeypatch, 
     trials_db = analyser._db          # the trial lives with the suggestion
     _seed_suggestion(analyser, 12)
 
-    analyser.mark_installed(12, "nova_auto_porch_light")
+    analyser._suggestions().mark_installed(12, "nova_auto_porch_light")
 
     (trial,) = trials.list_trials(db_path=trials_db)
     assert (trial["suggestion_id"], trial["automation_id"]) == (12, "nova_auto_porch_light")
@@ -308,7 +308,7 @@ def test_a_failing_trial_does_not_undo_the_install(load, analyser, store, monkey
     monkeypatch.setattr(store, "set_outcome_by_ref", spy)
     _seed_suggestion(analyser, 13)
 
-    analyser.mark_installed(13, "nova_auto_x")
+    analyser._suggestions().mark_installed(13, "nova_auto_x")
 
     assert _status_of(analyser, 13) == "installed"
     assert spy.calls == [(("suggestion:13", "good", "installed"), {})]
