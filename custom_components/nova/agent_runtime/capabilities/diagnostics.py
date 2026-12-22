@@ -23,7 +23,7 @@ async def _exec_cognitive_status(hass: HomeAssistant, args: dict) -> str:
     try:
         from ... import cognitive_core
         from ...automation.patterns import get_analyzer
-        report = cognitive_core.status()
+        report = await hass.async_add_executor_job(cognitive_core.status)
         stats = get_analyzer().get_stats
         report["pattern_analysis"] = await hass.async_add_executor_job(stats)
         return json.dumps(report)

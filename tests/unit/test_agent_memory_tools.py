@@ -8,6 +8,7 @@ last section runs the ignore tools against the real cognitive core and its
 IgnoreManager, with files in tmp_path: a pattern that matches everything is
 refused and every ignore expires.
 """
+import asyncio
 import json
 import logging
 import sys
@@ -598,6 +599,7 @@ async def test_ignore_for_a_while_then_it_expires(mem, cc, running, clock):
 
 async def test_ignore_survives_a_restart_of_the_manager(mem, cc, running):
     await mem._exec_ignore(FakeHass(), {"entity_pattern": "sensor.pool_*"})
+    await asyncio.get_running_loop().shutdown_default_executor()    # the save has landed
     running.ignore_mgr = cc.IgnoreManager()             # reloaded from the file
     assert cc.is_ignored("sensor.pool_temp") is True
 

@@ -198,7 +198,8 @@ async def ws_goal_action(hass: HomeAssistant, connection: websocket_api.ActiveCo
                 connection.send_error(msg["id"], "create_failed", made["error"])
                 return
             nova_log("LEARN", f"Goal created from panel: {title or outcome[:50]}")
-            connection.send_result(msg["id"], {"ok": True, "goal": made, "goals": _get_goals()})
+            connection.send_result(msg["id"], {
+                "ok": True, "goal": made, "goals": await hass.async_add_executor_job(_get_goals)})
             return
         if msg.get("goal_id") is None:
             connection.send_error(msg["id"], "missing_goal_id", f"{action} needs a goal_id")
@@ -210,7 +211,8 @@ async def ws_goal_action(hass: HomeAssistant, connection: websocket_api.ActiveCo
         else:
             ok = await hass.async_add_executor_job(goals.cancel, gid)
             nova_log("LEARN", f"Goal #{gid} cancelled from panel (ok={ok})")
-        connection.send_result(msg["id"], {"ok": bool(ok), "goals": _get_goals()})
+        connection.send_result(msg["id"], {
+            "ok": bool(ok), "goals": await hass.async_add_executor_job(_get_goals)})
     except Exception as exc:
         connection.send_error(msg["id"], "goal_action_failed", _failure("ws_goal_action", exc))
 

@@ -1114,6 +1114,7 @@ async def _move_legacy_snapshots(hass: HomeAssistant) -> None:
     # one. Moved, never deleted; a no-op once none are left.
     from . import intrusion
     await hass.async_add_executor_job(intrusion.migrate_legacy_snapshots)
+    await intrusion.async_clear_notify_copies(hass)
 
 
 async def _resume_situations(hass: HomeAssistant) -> None:

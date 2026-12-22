@@ -348,7 +348,7 @@ def set(key: str, value: Any) -> bool:
     with _lock:
         _cache_dict()[key] = value
     saved = save()
-    _LOGGER.debug("Nova config set: %s = %s", key, str(value)[:100])
+    _LOGGER.debug("Nova config set: %s", key)
     return saved
 
 

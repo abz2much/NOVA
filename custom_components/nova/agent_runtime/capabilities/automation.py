@@ -27,7 +27,8 @@ async def _exec_manage_autonomy(hass: HomeAssistant, args: dict) -> str:
             if not key:
                 return json.dumps({"error": "pattern_key required for revoke"})
             return json.dumps(cognitive_core.revoke_autonomy(key))
-        counts = cognitive_core.status().get("autonomy_grants", [])
+        counts = (await hass.async_add_executor_job(cognitive_core.status)).get(
+            "autonomy_grants", [])
         return json.dumps({
             "acts_on_its_own": False,
             "note": "Every offer waits for a yes; these are acceptance counts only.",

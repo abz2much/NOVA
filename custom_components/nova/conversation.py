@@ -14,6 +14,7 @@ import os
 import re
 import time
 import weakref
+from functools import partial
 from typing import Any, Literal, Optional
 
 from homeassistant.config_entries import ConfigEntry
@@ -1001,7 +1002,7 @@ class NovaAgent(conversation.ConversationEntity):
             handled_locally = bool(local_result and local_result.handled)
             if local_result and local_result.handled:
                 response_text = local_result.text
-                _LOGGER.info("Nova local: %s", response_text[:100])
+                _LOGGER.info("Nova local: handled (%d characters)", len(response_text))
                 nova_log("LOCAL", f"handled: {response_text[:80]}")
             else:
                 from . import connectivity
@@ -1014,7 +1015,7 @@ class NovaAgent(conversation.ConversationEntity):
                                               force=True, device_id=device_id)
                     if salvage and salvage.handled:
                         response_text = salvage.text
-                        _LOGGER.info("Nova offline-salvage: %s", response_text[:100])
+                        _LOGGER.info("Nova offline-salvage: handled (%d characters)", len(response_text))
                     else:
                         response_text = (
                             f"I'm offline at the moment{addr}, so I can't handle that "
@@ -1094,13 +1095,14 @@ class NovaAgent(conversation.ConversationEntity):
             # The command log for pattern learning (v5.8.03), under the person
             # resolved above (v6.29.0), "unknown" otherwise.
             try:
-                from . import cognitive_core, voice_recognition
+                from . import cognitive_core, offload, voice_recognition
                 if ident is not None:
                     who = ident.person
                 else:
                     who = identity_module.UNKNOWN if identity_module is not None else "unknown"
-                cognitive_core.log_command(text=user_input.text, person=who,
-                                           handled_by="local" if handled_locally else "agent")
+                offload.run_off_loop(partial(
+                    cognitive_core.log_command, text=user_input.text, person=who,
+                    handled_by="local" if handled_locally else "agent"))
                 # The legacy voice sensor may label its pending sample when
                 # other signals know the speaker. Never on a Voice ID turn.
                 if turn_voice is None:
@@ -1194,7 +1196,7 @@ class NovaAgent(conversation.ConversationEntity):
             with contextlib.suppress(Exception):
                 await self.hass.async_add_executor_job(save_message, "assistant",
                                                        response_text, cid, episodic_subject)
-            _LOGGER.debug("Nova → %s", response_text[:120])
+            _LOGGER.debug("Nova replied (%d characters)", len(response_text))
             # The reply's semantic record carries the user message's turn id,
             # pairing the two. A turn that ended early leaves its user half
             # unpaired, and a later reply always has its own id.

@@ -104,6 +104,12 @@ def _budget_multiplier() -> float:
     return multiplier
 
 
+async def async_refresh_budget(hass) -> None:
+    """Read the adaptive budget in the executor, so the gate check that
+    follows finds it cached and never reads the database on the event loop."""
+    await hass.async_add_executor_job(_budget_multiplier)
+
+
 def _habit_key(entity_id: str, habit_key: Optional[str]) -> str:
     """The key habituation counts days under: the caller's own when given
     ("" meaning the caller counts its own), otherwise the entity."""

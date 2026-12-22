@@ -16,6 +16,7 @@ from dataclasses import dataclass
 
 from . import core_common as _m_common
 from .core_bridge import _ignore_file
+from .offload import LatestSave
 
 _LOGGER = logging.getLogger(f"{__package__}.cognitive_core")
 
@@ -64,6 +65,7 @@ class IgnoreManager:
 
     def __init__(self):
         self._rules: list[IgnoreRule] = []
+        self._file = LatestSave(self._write)
         self._load()
 
     def _load(self):
@@ -94,9 +96,14 @@ class IgnoreManager:
         return self._rules
 
     def _save(self):
-        live = [rule.as_stored() for rule in self._rules if not rule.is_expired()]
+        """Save a copy, in the background when called on the event loop."""
+        self._file.save(_ignore_file(), [rule.as_stored() for rule in self._rules
+                                         if not rule.is_expired()])
+
+    @staticmethod
+    def _write(path, live: list) -> None:
         try:
-            _m_common.write_json_atomic(_ignore_file(), live, indent=2)
+            _m_common.write_json_atomic(path, live, indent=2)
         except Exception as exc:
             _LOGGER.warning("Failed to save ignore rules: %s", exc)
 
@@ -140,7 +147,7 @@ class IgnoreManager:
             "expires_at": rule.expires_at,
             "remaining_min": (max(0, int((rule.expires_at - now) / 60))
                               if rule.expires_at > 0 else "permanent"),
-        } for rule in self._prune()]
+        } for rule in self._rules if not rule.is_expired()]
 
 
 # ── outdoor events ──────────────────────────────────────────────────────────

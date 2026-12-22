@@ -145,6 +145,10 @@ def env(cc, fake_hass, clock, monkeypatch):
     async def departure(hass, now):
         return list(e.cog.departure)
     cog.predict_departure = departure
+
+    async def record_decisions(hass, actions):
+        e.cog.calls.append(("records", len(actions)))
+    cog.async_record_decisions = record_decisions
     cog.save_to_db = lambda path: e.cog.saved.append(path)
     _stub(monkeypatch, "observer", _cognition_enabled=lambda: True)
 

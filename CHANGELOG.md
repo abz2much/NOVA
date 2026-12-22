@@ -20,6 +20,10 @@ Nova no longer writes to your own Home Assistant files. Two things work differen
 ### Fixed
 - **Runs are still counted after you rename an automation.**
 - **A suggestion you have added can no longer be dismissed**, which could make it be added and counted twice.
+- **Home Assistant no longer pauses while Nova saves.** Nova now saves its history, intrusion log, mode and settings in the background. Before, a busy database could freeze Home Assistant for several seconds.
+- **Home Assistant's log no longer holds setting values.** A camera or server address with a password in it could end up there. Only the setting's name is logged now.
+- **What Nova says and remembers stays out of Home Assistant's log.** Parts of replies, briefings, alerts, remembered facts and camera descriptions were written there. Nova's own log in the panel still shows them.
+- **Intrusion photos sent to your phone are always cleaned up.** Deleting the temporary copy no longer logs an error, and copies left behind by a restart are removed.
 
 ### If you go back to 9.x
 Version 9.x moves the keys back into `secrets.yaml`, and 10.0.0 picks them up again when you return. These cases need care:

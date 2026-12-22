@@ -54,13 +54,13 @@ async def ws_get_calibration(hass: HomeAssistant, connection: websocket_api.Acti
     budget is doing, for the dashboard."""
     try:
         from . import decision_record as record
-        payload = {
+        payload = await hass.async_add_executor_job(lambda: {
             "calibration": record.calibration(),
             "interruption_budget": record.interruption_budget(),
             "stats": record.stats(),
             "suggestion": record.outcome_rate("suggestion"),
             "anticipation": record.outcome_rate("anticipation", None, None, True),
-        }
+        })
         try:
             from . import adaptive_awareness
             payload["adaptive_awareness"] = adaptive_awareness.status()
@@ -68,11 +68,11 @@ async def ws_get_calibration(hass: HomeAssistant, connection: websocket_api.Acti
             pass
         try:
             from .automation import patterns
-            payload["suggestion_threshold"] = {
+            payload["suggestion_threshold"] = await hass.async_add_executor_job(lambda: {
                 "base": round(patterns.CONFIDENCE_THRESHOLD, 3),
                 "effective": round(patterns._effective_threshold(), 3),
                 "learned_delta": round(patterns._learned_threshold_delta(), 3),
-            }
+            })
         except Exception:
             pass
         connection.send_result(msg["id"], payload)
@@ -234,7 +234,7 @@ async def ws_get_cognitive_status(hass: HomeAssistant, connection: websocket_api
     """The cognitive core's status for the dashboard."""
     try:
         from . import cognitive_core
-        connection.send_result(msg["id"], cognitive_core.status())
+        connection.send_result(msg["id"], await hass.async_add_executor_job(cognitive_core.status))
     except Exception as exc:
         failure = safe_error_message(exc, where="get_cognitive_status", log=True)
         connection.send_result(msg["id"], {"running": False, "error": failure,

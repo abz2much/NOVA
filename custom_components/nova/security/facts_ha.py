@@ -275,6 +275,9 @@ def has_public_webhook(config) -> bool:
     for trigger in triggers:
         if not isinstance(trigger, dict):
             continue
+        # A nested list of triggers, which Home Assistant flattens itself.
+        if "triggers" in trigger and has_public_webhook(trigger):
+            return True
         kind = trigger.get("trigger", trigger.get("platform"))
         if kind == "webhook" and trigger.get("local_only") is False:
             return True
@@ -289,10 +292,7 @@ def _read_webhooks(hass) -> list | None:
         return None
     found = []
     for entity in list(component.entities):
-        triggers = getattr(entity, "_trigger_config", None)
-        config = ({"triggers": triggers} if isinstance(triggers, list)
-                  else getattr(entity, "raw_config", None))
-        if has_public_webhook(config):
+        if has_public_webhook(getattr(entity, "raw_config", None)):
             found.append(entity.entity_id)
     return sorted(found)
 

@@ -538,21 +538,23 @@ async def test_exempt_locks_are_applied_live(ws, load, store, monkeypatch):
     assert applied == [("lockdown_exempt_locks", '["lock.shed"]')]
 
 
-async def test_a_write_logs_the_key_and_a_short_value(ws, load, store, caplog):
+async def test_a_write_logs_the_key_and_never_the_value(ws, load, store, caplog):
     with caplog.at_level(logging.INFO, logger=ws.__name__):
         value = '{"1f": "' + "x" * 200 + '"}'
         conn = await _update(ws, _hass(_entry(load)), "floor_plan_bg", value)
     assert conn.errors == []
     line = next(r.getMessage() for r in caplog.records if "Nova panel: set" in r.getMessage())
-    assert line == "Nova panel: set floor_plan_bg = " + value[:80]
+    assert line == "Nova panel: set floor_plan_bg"
+    assert "xxx" not in caplog.text
 
 
 async def test_an_unsaved_write_is_a_warning(ws, load, store, caplog):
     store.ok = False
     with caplog.at_level(logging.WARNING, logger=ws.__name__):
-        await _update(ws, _hass(_entry(load)), "banter_level", 1)
+        await _update(ws, _hass(_entry(load)), "floor_plan_bg", '{"1f": "xxx"}')
     assert any(r.levelno == logging.WARNING and "FAILED to persist" in r.getMessage()
                for r in caplog.records)
+    assert "xxx" not in caplog.text
 
 
 async def test_a_sleep_override_that_will_not_apply_still_saves(ws, load, store, monkeypatch,

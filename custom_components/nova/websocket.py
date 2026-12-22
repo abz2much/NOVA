@@ -723,8 +723,10 @@ async def ws_get_panel_data(
         # The doorbell log is read whole on every poll: keep it off the loop.
         doorbell = await hass.async_add_executor_job(_get_doorbell_training, hass)
         # The SQLite reads behind the tiles, together in one executor job.
-        announced, knowledge_stats, activity_24h = await hass.async_add_executor_job(
-            lambda: (_get_announcements_today(), _get_knowledge_stats(), _get_activity_counts()))
+        (announced, knowledge_stats, activity_24h, active_goals,
+         memory_stats) = await hass.async_add_executor_job(
+            lambda: (_get_announcements_today(), _get_knowledge_stats(), _get_activity_counts(),
+                     _get_goals(), _get_memory_stats()))
         home = _get_home_doors(hass, entry)
         review_provider = (_runtime_opt(hass, entry, "suggestion_review_provider", "")
                            or _runtime_opt(hass, entry, "llm_provider", "") or "")
@@ -755,7 +757,7 @@ async def ws_get_panel_data(
                 _get_suggestions, _entity_names(hass)),
             "suggestions_filtered": await hass.async_add_executor_job(
                 _get_filtered_suggestions, _entity_names(hass)),
-            "goals": _get_goals(),
+            "goals": active_goals,
             "config": {
                 # Every "plain" setting, from its kind and default
                 # (settings_schema); the entries below come after and win.
@@ -788,7 +790,7 @@ async def ws_get_panel_data(
                 "output_mutes": _get_output_mutes(),
                 "lockdown": _get_lockdown_status(),
                 "appliances": _get_appliance_status(),
-                "memory_stats": _get_memory_stats(),
+                "memory_stats": memory_stats,
                 "satellites": _get_satellites(hass),
                 "cast_devices": _get_cast_devices(hass),
                 "cameras": _get_cameras(hass),
@@ -1126,7 +1128,8 @@ async def ws_update_config(hass: HomeAssistant, connection: websocket_api.Active
                 set_observer_running(entry, False)
 
         rc[key] = value
-        _LOGGER.info("Nova panel: set %s = %s", key, str(value)[:80])
+        # The name only: an address can carry a password.
+        _LOGGER.info("Nova panel: set %s", key)
 
         if key == "cognition_enabled" and not value:
             # The observation gap starts now, so "none yet today" never
@@ -1144,9 +1147,8 @@ async def ws_update_config(hass: HomeAssistant, connection: websocket_api.Active
             _LOGGER.debug("Config persist note: %s", exc)
             persisted = False
         if not persisted:
-            _LOGGER.warning("Nova panel: %s = %s applied for this session but "
-                            "FAILED to persist to disk — it will revert on restart",
-                            key, str(value)[:80])
+            _LOGGER.warning("Nova panel: %s applied for this session but "
+                            "FAILED to persist to disk — it will revert on restart", key)
 
         if key == "sleep_override":
             await _apply_sleep_override(hass, value)

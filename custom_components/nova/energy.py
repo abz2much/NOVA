@@ -187,6 +187,8 @@ async def evaluate_outlook_for_proactive(hass) -> Optional[dict]:
             if kind not in _OUTLOOK_KINDS or not key or not _outlook_due(key, kind, now):
                 continue
             _outlook_offered[key] = now
+            from . import output_gate
+            await output_gate.async_refresh_budget(hass)
             return _gated_outlook_offer(hass, advice.get("message") or "")
     except Exception as exc:
         _LOGGER.debug("energy outlook offer failed: %s", exc)

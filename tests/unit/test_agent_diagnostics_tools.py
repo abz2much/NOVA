@@ -45,7 +45,8 @@ async def test_cognitive_status_adds_the_pattern_stats(diag, monkeypatch):
 
 
 async def test_the_pattern_stats_are_read_in_the_executor(diag, monkeypatch):
-    _stub(monkeypatch, "cognitive_core", status=lambda: {})
+    status = lambda: {}                                     # noqa: E731
+    _stub(monkeypatch, "cognitive_core", status=status)
     analyzer = _Analyzer()
     _stub(monkeypatch, "automation.patterns", get_analyzer=lambda: analyzer)
     hass, jobs = FakeHass(), []
@@ -55,8 +56,8 @@ async def test_the_pattern_stats_are_read_in_the_executor(diag, monkeypatch):
         return {"via": "executor"}
     hass.async_add_executor_job = run
     out = await diag._exec_cognitive_status(hass, {})
-    assert jobs == [(analyzer.get_stats, ())]
-    assert json.loads(out) == {"pattern_analysis": {"via": "executor"}}
+    assert jobs == [(status, ()), (analyzer.get_stats, ())]
+    assert json.loads(out) == {"via": "executor", "pattern_analysis": {"via": "executor"}}
 
 
 async def test_cognitive_status_failure_is_a_safe_error(diag, monkeypatch):

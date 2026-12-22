@@ -10,12 +10,14 @@ from __future__ import annotations
 
 import logging
 import sqlite3
+import threading
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Iterator, Optional
 
 from . import paths
+from .offload import run_off_loop
 from .persistence import sqlite as _store
 
 _LOGGER = logging.getLogger(__name__)
@@ -25,6 +27,10 @@ DB_PATH: Optional[Path] = None   # set to use another file; None asks paths.py
 # The last connect, schema or write failure, for diagnostics; None when the
 # last attempt worked.
 _last_error: Optional[str] = None
+
+# One thread opens the store at a time: SQLite does not wait its turn while a
+# new file is switched to WAL, so two first writes at once would lose one.
+_open_lock = threading.Lock()
 
 # Newest `limit` rows of a window, handed back oldest first. id breaks ties
 # between rows with the same timestamp so the order is always the same.
@@ -57,9 +63,10 @@ def _connect() -> sqlite3.Connection:
     logged and kept for health() before it is raised to the caller."""
     global _last_error
     try:
-        conn = _store.connect(_db_path())
-        _store.ensure(conn, "conversations")
-        conn.commit()
+        with _open_lock:
+            conn = _store.connect(_db_path())
+            _store.ensure(conn, "conversations")
+            conn.commit()
     except Exception as exc:
         _failed(exc)
         _LOGGER.error("conversation DB connect/schema failed: %s", exc)
@@ -186,11 +193,16 @@ def purge_old_records(days: int = 30) -> int:
 # ── sentinel events and the activity log ────────────────────────────────────
 
 def save_sentinel_event(entity_id: str, event_type: str, detail: str = "") -> None:
+    """Log one sentinel alert, in the background when called on the loop."""
+    run_off_loop(_write_sentinel_event,
+                 (_utc_now().isoformat(), entity_id, event_type, detail))
+
+
+def _write_sentinel_event(row: tuple) -> None:
     try:
         with _session() as conn:
             conn.execute("INSERT INTO sentinel_events (timestamp, entity_id, event_type, "
-                         "detail) VALUES (?,?,?,?)",
-                         (_utc_now().isoformat(), entity_id, event_type, detail))
+                         "detail) VALUES (?,?,?,?)", row)
     except Exception as exc:
         _LOGGER.warning("Nova sentinel DB write error: %s", exc)
 
@@ -200,10 +212,15 @@ def save_activity(*, entity_id: str = "", category: str = "other", urgency: str 
                   pushed: bool = False, outcome: str = "", request_id: str = "") -> None:
     """Log one observer event, sentinel alert or other activity. A proactive
     message also records whether it was pushed, why it was or was not
-    delivered, and its action request (delivery.py)."""
+    delivered, and its action request (delivery.py). Written in the
+    background when called on the event loop."""
     row = (_utc_now().isoformat(), entity_id, category, urgency, message,
            int(bool(was_spoken)), source, int(bool(pushed)),
            outcome or None, request_id or None)
+    run_off_loop(_write_activity, row)
+
+
+def _write_activity(row: tuple) -> None:
     try:
         with _session() as conn:
             conn.execute(

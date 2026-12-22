@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+from functools import partial
 from typing import Any, Optional
 from datetime import datetime, timedelta
 
@@ -406,7 +407,8 @@ class NovaSentinel:
         # Kept in the chat history only when it will be spoken, so a held back
         # overnight alert never reads later as something Nova already said.
         if not asleep:
-            save_message("assistant", f"[Sentinel] {text}", device_id="sentinel")
+            await self.hass.async_add_executor_job(
+                partial(save_message, "assistant", f"[Sentinel] {text}", device_id="sentinel"))
         # delivery.py decides whether it is spoken (mute, shush, quiet hours,
         # sleep, notifications only); it always reaches the phones, and only
         # the phones when sentinel has no speaker.

@@ -288,7 +288,7 @@ async def _collect_context(hass: HomeAssistant, wants, hours: int) -> list[str]:
     if wants("include_presence"):
         lines.extend(_presence_lines(hass))
     if wants("include_events"):
-        recent = _gather_overnight_events(hass, hours)
+        recent = await hass.async_add_executor_job(_gather_overnight_events, hass, hours)
         if recent:
             lines.append(f"Events in the last {hours} hours:\n- " + "\n- ".join(recent))
     open_now = _gather_open_things(hass)
@@ -380,8 +380,8 @@ async def async_briefing(
         unsupported = ungrounded_briefing_fact(text, context)
         if unsupported:
             _LOGGER.warning(
-                "Nova briefing rejected — %s is not in the gathered facts; "
-                "reading the facts instead: %s", unsupported, text[:200])
+                "Nova briefing rejected — it says something that is not in the "
+                "gathered facts; reading the facts instead")
             text = _plain_briefing(greeting, honorific, lines)
 
     await hass.async_add_executor_job(save_message, "assistant", f"[Briefing] {text}",
@@ -395,8 +395,8 @@ async def async_briefing(
 
 
 async def _announce(hass, text: str, tts_entity, speakers) -> bool:
-    _LOGGER.info("Nova briefing announce: tts=%s, speakers=%s, text_len=%d, first_50=%s",
-                  tts_entity, speakers, len(text), text[:50])
+    _LOGGER.info("Nova briefing announce: tts=%s, speakers=%s, text_len=%d",
+                  tts_entity, speakers, len(text))
     if not tts_entity:
         _LOGGER.warning("Nova briefing: no TTS entity resolved")
         return False

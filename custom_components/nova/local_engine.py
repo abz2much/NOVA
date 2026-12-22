@@ -1601,7 +1601,7 @@ async def try_local(hass, text, honorific="sir", force=False, device_id=None):
     normalized = _normalize(text)
     complexity = score_complexity(text)
     if complexity >= _AGENT_SCORE:
-        _LOGGER.debug("Local: complexity %d for '%s' — LLM", complexity, text[:60])
+        _LOGGER.debug("Local: complexity %d — LLM", complexity)
         return None
 
     aliases = await hass.async_add_executor_job(_read_aliases)
@@ -1660,7 +1660,7 @@ async def try_local(hass, text, honorific="sir", force=False, device_id=None):
         if bare is not None:
             return bare
 
-    _LOGGER.debug("Local: no match for '%s' (complexity=%d) — LLM", text[:60], complexity)
+    _LOGGER.debug("Local: no match (complexity=%d) — LLM", complexity)
     return None
 
 

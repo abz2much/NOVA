@@ -83,8 +83,8 @@ async def _emit_action(hass, config, action, sleeping, *, reading=None) -> tuple
         if habit and not habituation.exempt(
                 urgency=urgency, kind=action_type, entity_id=action.get("entity_id", "")):
             if habituation.is_quiet(habit):
-                _LOGGER.info("Cognitive action [%s] quiet (normal for this home): %s",
-                             action_type, message[:100])
+                _LOGGER.info("Cognitive action [%s] quiet (normal for this home)",
+                             action_type)
                 return False, "normal for this home (given three days running)"
             message = habituation.with_note(habit, message)
             counts_as_a_day = True      # counted below, once it is delivered
@@ -94,8 +94,8 @@ async def _emit_action(hass, config, action, sleeping, *, reading=None) -> tuple
     _m_state._CORE.actions_taken += 1
 
     _LOGGER.info(
-        "Cognitive action [%s] urgency=%s: %s",
-        action_type, urgency, message[:100],
+        "Cognitive action [%s] urgency=%s",
+        action_type, urgency,
     )
 
     # Set on anticipation alerts: the Decision Record the user can rate.

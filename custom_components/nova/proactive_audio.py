@@ -432,7 +432,7 @@ async def _audit_alert(hass, entry, runtime, fault_log, verdict, honorific) -> N
     earlier = await hass.async_add_executor_job(fault_log.query_related_faults, tags)
     if earlier:
         message += _history_phrase(earlier, honorific)
-    _LOGGER.info("Infrastructure audit: %s", message)
+    _LOGGER.info("Infrastructure audit: alert raised (%d earlier)", len(earlier or ()))
     from . import nova_config
     area = str(nova_config.runtime_get(hass, entry, AUDIT_AREA_KEY, "") or "").strip()
     if area:

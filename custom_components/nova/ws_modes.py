@@ -47,7 +47,7 @@ async def ws_biometrics(hass: HomeAssistant, connection: websocket_api.ActiveCon
         action = msg["action"]
         if action in ("enable", "disable"):
             on = action == "enable"
-            nova_config.set("biometrics_enabled", on)
+            await hass.async_add_executor_job(nova_config.set, "biometrics_enabled", on)
             nova_log("BIO", f"biometric context {action}d")
         found = await hass.async_add_executor_job(biometrics.discover, hass)
         entities = [{"kind": kind, **ent}
@@ -94,7 +94,7 @@ async def ws_energy(hass: HomeAssistant, connection: websocket_api.ActiveConnect
                                       f"unknown agency '{level}'")
                 return
             await energy_control.level_set(hass, level)
-            nova_config.set("energy_agency", level)
+            await hass.async_add_executor_job(nova_config.set, "energy_agency", level)
             nova_log("ENERGY", f"agency → {level}")
         status = await hass.async_add_executor_job(energy.power_status, hass)
         status["devices"] = energy_control.devices_status(hass)

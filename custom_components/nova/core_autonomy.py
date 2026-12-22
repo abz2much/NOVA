@@ -16,12 +16,20 @@ from homeassistant.util import dt as dt_util
 
 from . import core_common as _m_common
 from .core_bridge import _autonomy_file
+from .offload import LatestSave
 
 _LOGGER = logging.getLogger(f"{__package__}.cognitive_core")
 
 
 def _now() -> str:
     return dt_util.utcnow().isoformat()
+
+
+def _write(path, grants: dict) -> None:
+    try:
+        _m_common.write_json_atomic(path, grants, indent=2, encoding="utf-8")
+    except Exception as exc:
+        _LOGGER.warning("Autonomy grants save failed: %s", exc)
 
 
 # ── Acceptance counts (kept from graduated autonomy, v5.9.07) ───────────────
@@ -40,6 +48,7 @@ class AutonomyManager:
     def __init__(self):
         # pattern_key -> {approvals, granted, confidence, ...}
         self._grants: dict[str, dict] = {}
+        self._file = LatestSave(_write)
         self._load()
 
     def _load(self) -> None:
@@ -67,11 +76,10 @@ class AutonomyManager:
         self._save()
 
     def _save(self) -> None:
-        try:
-            _m_common.write_json_atomic(
-                _autonomy_file(), self._grants, indent=2, encoding="utf-8")
-        except Exception as exc:
-            _LOGGER.warning("Autonomy grants save failed: %s", exc)
+        """Save a copy, in the background when called on the event loop."""
+        self._file.save(_autonomy_file(), {
+            key: dict(record) if isinstance(record, dict) else record
+            for key, record in self._grants.items()})
 
     def record_acceptance(self, pattern_key: str, confidence: float = 1.0) -> dict:
         """
@@ -127,5 +135,5 @@ class AutonomyManager:
                 "granted": False,
                 "confidence": round(record.get("confidence", 0.0), 2),
             }
-            for key, record in self._grants.items()
+            for key, record in list(self._grants.items())
         ]

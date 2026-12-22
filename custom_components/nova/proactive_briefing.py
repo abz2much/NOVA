@@ -553,7 +553,8 @@ async def _trigger_briefing(reason: str, person_name: str = "",
             open_things = [t for t in open_things if not t.endswith("is open")]
         if open_things:
             facts.append(f"Open/unlocked: {', '.join(open_things)}.")
-        events = _gather_overnight_events(hass, hours)
+        assert hass is not None
+        events = await hass.async_add_executor_job(_gather_overnight_events, hass, hours)
         if events:
             facts.append(f"Recent events: {'; '.join(events[:5])}.")
         if cameras:
@@ -588,16 +589,14 @@ async def _trigger_briefing(reason: str, person_name: str = "",
         if contains_unsupported_device_action_claim(text):
             _LOGGER.warning(
                 "Proactive briefing (%s) rejected — unsupported device-action "
-                "claim in generated text; using deterministic fallback: %s",
-                reason, text[:200])
+                "claim in generated text; using deterministic fallback", reason)
             problem = True
         else:
             bad = ungrounded_briefing_fact(text, plain)
             if bad:
                 _LOGGER.warning(
-                    "Proactive briefing (%s) rejected — %s is not in the "
-                    "gathered facts; using deterministic fallback: %s",
-                    reason, bad, text[:200])
+                    "Proactive briefing (%s) rejected — it says something that is "
+                    "not in the gathered facts; using deterministic fallback", reason)
             problem = bool(bad)
         if problem:
             text = _deterministic_fallback_briefing(
@@ -606,7 +605,7 @@ async def _trigger_briefing(reason: str, person_name: str = "",
             if not text:
                 return
 
-        _LOGGER.info("Proactive briefing (%s): %s", reason, text[:100])
+        _LOGGER.info("Proactive briefing (%s): %d characters", reason, len(text))
 
         # Delivery applies the household's rules. Every briefing goes to the
         # phones as a record and is spoken when someone is home and the rules
