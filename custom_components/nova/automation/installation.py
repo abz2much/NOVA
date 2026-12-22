@@ -21,6 +21,10 @@ import tempfile
 import yaml
 from typing import TYPE_CHECKING, Any, Optional
 
+from .handover import (
+    _WAY_IN_REASON, AutomationWriteError, _named_alias, _opens_a_way_in,
+    _validate_with_home_assistant,
+)
 from .matching import fingerprint
 from .models import (
     MATCH_EXACT, MATCH_UNAVAILABLE, SUGGESTION_APPROVED, SUGGESTION_PENDING,
@@ -32,15 +36,6 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 _WRITE_LOCK = asyncio.Lock()
-
-
-class AutomationWriteError(Exception):
-    """Raised when the HA automation file cannot be changed safely.
-    reason_code goes to the action audit log only."""
-
-    def __init__(self, message: str, *, reason_code: str = "write_or_reload_failed"):
-        super().__init__(message)
-        self.reason_code = reason_code
 
 
 def _reply_text(exc: BaseException) -> str:
@@ -159,24 +154,6 @@ def _restore_original(path: str, original: bytes | None) -> None:
             os.unlink(temp_path)
         except FileNotFoundError:
             pass
-
-
-async def _validate_with_home_assistant(
-    hass: HomeAssistant, automation_id: str, config: dict[str, Any],
-) -> None:
-    """Run the same validator used by HA's automation editor."""
-    try:
-        from homeassistant.components.automation.config import (
-            async_validate_config_item,
-        )
-    except ImportError:
-        # Only reached by the lightweight unit-test harness. A real supported
-        # Home Assistant install always provides this module.
-        return
-    validated = await async_validate_config_item(hass, automation_id, config)
-    if validated is None:
-        raise AutomationWriteError("Home Assistant rejected the automation configuration")
-
 
 
 # ── The installation transaction ────────────────────────────────────────────
@@ -496,22 +473,6 @@ async def remove_automation(hass: HomeAssistant, automation_id: str) -> dict[str
     return {"removed": True, "automation_id": automation_id}
 
 
-def _named_alias(hass: HomeAssistant, alias: str, details: Any) -> str:
-    """`alias` with known entity_ids replaced by friendly names (the names
-    learned with the suggestion first, then Home Assistant's current ones).
-    Never raises; returns `alias` unchanged on any problem."""
-    try:
-        from ..cognitive.naming import humanize_text, names_from_states
-        from .models import loads_json
-        learned = loads_json(details, {}) if isinstance(details, str) else details
-        learned = learned.get("names") if isinstance(learned, dict) else None
-        names = dict(learned) if isinstance(learned, dict) else {}
-        names.update(names_from_states(hass.states.async_all()))
-        return humanize_text(alias, names) if names else alias
-    except Exception:
-        return alias
-
-
 def _log_install(alias: str, suggestion_id: int) -> None:
     """Add the install to the learn log. A logging problem is never an install
     problem."""
@@ -521,38 +482,6 @@ def _log_install(alias: str, suggestion_id: int) -> None:
                           f"from suggestion #{suggestion_id}")
     except Exception:
         pass
-
-
-_WAY_IN_SERVICES = frozenset({"lock.unlock", "lock.open", "alarm_control_panel.alarm_disarm"})
-_WAY_IN_COVERS = frozenset({"door", "garage", "gate"})
-_COVER_OPENERS = frozenset({"cover.open_cover", "cover.toggle", "cover.set_cover_position"})
-_WAY_IN_REASON = ("unlocking, disarming or opening a way in is never automated from "
-                  "learning; set it up yourself if you want it")
-
-
-def _opens_a_way_in(hass, steps) -> bool:
-    """Whether any step, however nested, unlocks, disarms, or opens a door,
-    garage or gate cover, or a cover whose kind cannot be read. Toggling or
-    setting a position can open a cover too."""
-    if isinstance(steps, list):
-        return any(_opens_a_way_in(hass, step) for step in steps)
-    if not isinstance(steps, dict):
-        return False
-    service = str(steps.get("action") or steps.get("service") or "").lower()
-    if service in _WAY_IN_SERVICES:
-        return True
-    if service in _COVER_OPENERS:
-        targets = steps.get("entity_id") or (steps.get("target") or {}).get("entity_id")
-        for eid in targets if isinstance(targets, list) else [targets]:
-            state = hass.states.get(eid) if isinstance(eid, str) else None
-            # A cover that cannot be read, or has no kind, might be a garage:
-            # fail closed.
-            kind = state.attributes.get("device_class") if state is not None else None
-            if (state is None or state.state in ("unavailable", "unknown")
-                    or kind is None or kind in _WAY_IN_COVERS):
-                return True
-    return any(_opens_a_way_in(hass, value) for value in steps.values()
-               if isinstance(value, (list, dict)))
 
 
 async def install_approved_suggestion(

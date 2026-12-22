@@ -69,6 +69,7 @@ from .ws_ai import (  # noqa: F401
 from .ws_automation import (
     ws_automation_trial_feedback, ws_forget_person_routine, ws_get_person_routines, ws_goal_action,
     ws_list_automation_inventory, ws_list_automation_trials, ws_suggestion_action,
+    ws_suggestion_yaml,
 )
 from .ws_cameras import (
     ws_camera_diagnostics, ws_camera_location, ws_camera_snapshot, ws_compute_camera_coverage,
@@ -171,6 +172,7 @@ def async_register(hass: HomeAssistant) -> None:
         ws_list_automation_inventory,
         ws_list_automation_trials,
         ws_suggestion_action,
+        ws_suggestion_yaml,
         # Cameras.
         ws_camera_diagnostics,
         ws_camera_location,

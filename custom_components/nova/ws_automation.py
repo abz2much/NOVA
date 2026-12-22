@@ -1,6 +1,6 @@
 """Panel commands for suggestions, automation trials, goals and routines.
 
-nova/suggestion_action, nova/list_automation_inventory,
+nova/suggestion_action, nova/suggestion_yaml, nova/list_automation_inventory,
 nova/list_automation_trials, nova/automation_trial_feedback, nova/goal_action
 and nova/get_person_routines. websocket.py imports each handler by name to
 register it, and the logger keeps websocket.py's name.
@@ -99,6 +99,25 @@ async def ws_suggestion_action(hass: HomeAssistant,
     except Exception as exc:
         connection.send_error(msg["id"], "suggestion_action_failed",
                               _failure("ws_suggestion_action", exc))
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({
+    vol.Required("type"): "nova/suggestion_yaml",
+    vol.Required("suggestion_id"): int,
+})
+@websocket_api.async_response
+async def ws_suggestion_yaml(hass: HomeAssistant,
+                             connection: websocket_api.ActiveConnection,
+                             msg: dict) -> None:
+    """One suggestion as YAML to paste into the automation editor."""
+    try:
+        from .automation import handover
+        connection.send_result(
+            msg["id"], await handover.async_build(hass, msg["suggestion_id"]))
+    except Exception as exc:
+        connection.send_error(msg["id"], "suggestion_yaml_failed",
+                              _failure("ws_suggestion_yaml", exc))
 
 
 # ── automations already in Home Assistant ───────────────────────────────────

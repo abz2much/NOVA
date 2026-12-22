@@ -316,6 +316,22 @@ def analyzer_fake(monkeypatch):
     return types.SimpleNamespace(calls=calls, state=state)
 
 
+async def test_suggestion_yaml_is_the_built_automation(hass, hass_ws_client, nova, monkeypatch):
+    from custom_components.nova.automation import handover
+    asked = []
+
+    async def build(_hass, sid):
+        asked.append(sid)
+        return {"ok": True, "yaml": "alias: x\n", "alias": "x"}
+    monkeypatch.setattr(handover, "async_build", build)
+    ask = {"type": "nova/suggestion_yaml", "suggestion_id": 5}
+    assert (await _ws(hass, hass_ws_client, ask))["result"] == {
+        "ok": True, "yaml": "alias: x\n", "alias": "x"}
+    assert asked == [5]
+    monkeypatch.setattr(handover, "async_build", _boom)
+    _assert_error(await _ws(hass, hass_ws_client, ask), "suggestion_yaml_failed")
+
+
 async def test_suggestion_approve_installed(hass, hass_ws_client, nova, analyzer_fake):
     resp = await _ws(hass, hass_ws_client,
                      {"type": "nova/suggestion_action", "suggestion_id": 5, "action": "approve"})
