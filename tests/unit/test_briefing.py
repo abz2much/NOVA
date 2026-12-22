@@ -36,25 +36,39 @@ def test_greeting_follows_the_hour(br, monkeypatch, hour, expected):
 
 # ── weather ─────────────────────────────────────────────────────────────────
 
-def test_weather_reads_condition_temperature_and_today(br, fake_hass):
-    fake_hass.states.set("weather.home", "cloudy", temperature=12, temperature_unit="°C",
-                         forecast=[{"temperature": 15, "templow": 7}, {"temperature": 99}])
-    assert br._gather_weather(fake_hass) == "cloudy, currently 12°C, high 15°C, low 7°C"
+def _forecast(hass, days):
+    """Home Assistant's weather.get_forecasts; `days` as an exception is raised."""
+    async def call(domain, service, data=None, blocking=False, return_response=False):
+        assert (domain, service, blocking, return_response) == (
+            "weather", "get_forecasts", True, True)
+        assert data == {"entity_id": "weather.home", "type": "daily"}
+        if isinstance(days, Exception):
+            raise days
+        return {"weather.home": {"forecast": days}}
+    hass.services.async_call = call
 
 
-def test_weather_without_temperature_or_forecast(br, fake_hass):
-    fake_hass.states.set("weather.home", "rainy")
-    assert br._gather_weather(fake_hass) == "rainy"
+async def test_weather_reads_condition_temperature_and_today(br, fake_hass):
+    fake_hass.states.set("weather.home", "cloudy", temperature=12, temperature_unit="°C")
+    _forecast(fake_hass, [{"temperature": 15, "templow": 7}, {"temperature": 99}])
+    assert await br._gather_weather(fake_hass) == "cloudy, currently 12°C, high 15°C, low 7°C"
 
 
-def test_weather_default_unit_and_half_forecast(br, fake_hass):
-    fake_hass.states.set("weather.home", "sunny", temperature=20,
-                         forecast=[{"temperature": 24}])
-    assert br._gather_weather(fake_hass) == "sunny, currently 20°"
+@pytest.mark.parametrize("days", [[], [{"temperature": 24}], RuntimeError("no daily forecast")])
+async def test_weather_without_a_full_forecast_gives_what_it_has(br, fake_hass, days):
+    fake_hass.states.set("weather.home", "sunny", temperature=20)
+    _forecast(fake_hass, days)
+    assert await br._gather_weather(fake_hass) == "sunny, currently 20°"
 
 
-def test_no_weather_entity_gives_nothing(br, fake_hass):
-    assert br._gather_weather(fake_hass) == ""
+async def test_no_weather_entity_gives_nothing(br, fake_hass):
+    assert await br._gather_weather(fake_hass) == ""
+
+
+def _sky(text):
+    async def gather(hass):
+        return text
+    return gather
 
 
 # ── open things ─────────────────────────────────────────────────────────────
@@ -279,7 +293,7 @@ def run(br, load, monkeypatch, fake_hass):
     monkeypatch.setattr(br, "build_system_prompt", lambda hass, hon, task: f"SYS[{task}]")
     monkeypatch.setattr(br, "get_presence_summary", lambda hass: {"people": [
         {"name": "Ann", "state": "home"}, {"name": "Bo", "state": "work"}]})
-    monkeypatch.setattr(br, "_gather_weather", lambda hass: "dry, currently 9°C")
+    monkeypatch.setattr(br, "_gather_weather", _sky("dry, currently 9°C"))
     monkeypatch.setattr(br, "_gather_overnight_events", lambda hass, h: ["01:00: Door opened"])
     monkeypatch.setattr(br, "_gather_open_things", lambda hass: ["Side is unlocked"])
     monkeypatch.setattr(br, "_gather_calendar", lambda hass: ["Dentist at 09:30"])
@@ -381,7 +395,7 @@ async def test_empty_sections_add_no_lines(run, br, load, monkeypatch):
         monkeypatch.setattr(br, name, lambda hass, h: [])
     for name in ("_gather_open_things", "_gather_calendar", "_gather_energy_anomalies"):
         monkeypatch.setattr(br, name, lambda hass: [])
-    monkeypatch.setattr(br, "_gather_weather", lambda hass: "")
+    monkeypatch.setattr(br, "_gather_weather", _sky(""))
     monkeypatch.setattr(br, "get_presence_summary", lambda hass: {"people": []})
     monkeypatch.setattr(load("proactive_briefing"), "get_snapshot_summary", lambda hours: "")
 

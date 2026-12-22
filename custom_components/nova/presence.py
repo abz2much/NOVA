@@ -88,6 +88,7 @@ def _room_from(name: str) -> str:
 
 
 def _occupied_rooms(hass: HomeAssistant) -> dict:
+    from .outdoor import is_outdoor
     excluded, is_object = _filters()
     rooms: dict[str, list] = {}
     for st in hass.states.async_all("binary_sensor"):
@@ -98,7 +99,7 @@ def _occupied_rooms(hass: HomeAssistant) -> dict:
         if excluded(hass, st.entity_id):
             continue
         name = st.attributes.get("friendly_name", st.entity_id)
-        if is_object(st.entity_id, name):
+        if is_object(st.entity_id, name) or is_outdoor(hass, st.entity_id, name):
             continue
         room = _area_name(hass, st.entity_id).strip().lower() or _room_from(name)
         if room:

@@ -12,7 +12,7 @@ from .reasoning import visible_text
 
 def _without_extra_content(message: dict) -> dict:
     """The message with provider specific ``extra_content`` removed from its
-    tool calls (the native Gemini adapter's recorded steps ride there). A
+    tool calls (native Gemini and OpenAI Responses turns ride there). A
     copy: the caller's history is never changed."""
     calls = message.get("tool_calls")
     if not isinstance(calls, list) or not any(
@@ -28,8 +28,8 @@ def _without_extra_content(message: dict) -> dict:
 def build_openai_kwargs(request: ChatRequest, model: str) -> dict[str, Any]:
     """The chat.completions.create keyword arguments for a request. Caller-
     built OpenAI message and tool dicts are sent exactly as built, except that
-    provider specific tool call ``extra_content`` (the native Gemini adapter's
-    recorded steps) is removed: no OpenAI shaped API accepts it."""
+    provider specific tool call ``extra_content`` (recorded native Gemini
+    and OpenAI Responses turns) is removed: no OpenAI shaped API accepts it."""
     messages = [_without_extra_content(m.to_openai()) for m in request.messages]
     kwargs: dict[str, Any] = {
         "model": model,
@@ -57,6 +57,21 @@ def openai_style_usage(resp: Any) -> Usage:
     )
 
 
+def parse_tool_arguments(arguments: Any, provider: str) -> dict:
+    """A tool call's arguments as an object, or a MALFORMED_RESPONSE error."""
+    try:
+        args = json.loads(arguments or "{}")
+    except (TypeError, ValueError) as exc:
+        raise ProviderError(ProviderErrorKind.MALFORMED_RESPONSE, provider,
+                            detail="the provider returned invalid tool arguments") from exc
+    if args is None:
+        args = {}
+    if not isinstance(args, dict):
+        raise ProviderError(ProviderErrorKind.MALFORMED_RESPONSE, provider,
+                            detail="the provider returned non-object tool arguments")
+    return args
+
+
 def parse_openai_completion(resp: Any, *, provider: str, model: str) -> ChatResponse:
     """Normalize a chat completion. Reads only the visible content and the
     structured tool calls: provider reasoning fields (``reasoning``,
@@ -71,16 +86,7 @@ def parse_openai_completion(resp: Any, *, provider: str, model: str) -> ChatResp
     # Check message.tool_calls directly — some providers set
     # finish_reason="stop" even when tool_calls are present.
     for tc in getattr(message, "tool_calls", None) or []:
-        try:
-            args = json.loads(tc.function.arguments or "{}")
-        except (TypeError, ValueError) as exc:
-            raise ProviderError(ProviderErrorKind.MALFORMED_RESPONSE, provider,
-                                detail="the provider returned invalid tool arguments") from exc
-        if args is None:
-            args = {}
-        if not isinstance(args, dict):
-            raise ProviderError(ProviderErrorKind.MALFORMED_RESPONSE, provider,
-                                detail="the provider returned non-object tool arguments")
+        args = parse_tool_arguments(tc.function.arguments, provider)
         calls.append(ToolCall(id=str(tc.id or ""), name=str(tc.function.name or ""), args=args))
     text = visible_text(getattr(message, "content", None))
     tool_calls = tuple(calls)

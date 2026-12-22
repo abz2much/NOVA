@@ -107,9 +107,10 @@ class ToolCall:
     # whether that is an error (native Ollama) or an empty object (Anthropic).
     arguments_error: Optional[str] = field(default=None, compare=False)
     # Opaque data the provider needs echoed back with this call on the next
-    # turn. Today only native Gemini's recorded model steps
-    # (``{"google": {"steps": [...]}}``, thought signatures included), which
-    # it needs back unchanged. Kept out of repr(), never shown to the user.
+    # turn: native Gemini's recorded model steps
+    # (``{"google": {"steps": [...]}}``, thought signatures included) and
+    # OpenAI's (``{"openai": {"output": [...]}}``, encrypted reasoning
+    # included). Kept out of repr(), never shown to the user.
     extra_content: Optional[Mapping[str, Any]] = field(
         default=None, repr=False, compare=False)
 
@@ -217,6 +218,7 @@ class ChatMessage:
                 name=str(fn.get("name") or ""),
                 args=arguments,
                 arguments_error=error,
+                extra_content=call.get("extra_content"),
             ))
         return cls(
             role=str(message.get("role") or "user"),

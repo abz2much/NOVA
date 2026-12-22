@@ -594,6 +594,15 @@ def _find_entities_in_area(hass, area_name, domain):
     """(entity_id, name) of every device of the domain in the first area
     whose name contains area_name. Excluded devices take no part in room
     commands, though they can still be named one by one."""
+    try:
+        area = _first_area(_registries(hass)[0], area_name)
+    except Exception:
+        return []
+    return _find_entities_in_area_id(hass, area.id, domain) if area else []
+
+
+def _find_entities_in_area_id(hass, area_id, domain):
+    """_find_entities_in_area for an area already known by its id."""
     hass = assistant_view(hass)
     found = []
     try:
@@ -602,11 +611,8 @@ def _find_entities_in_area(hass, area_name, domain):
         except Exception:
             def is_excluded(hass, entity_id, *args, **kwargs):  # type: ignore[misc]
                 return False
-        area_reg, ent_reg, dev_reg = _registries(hass)
-        area = _first_area(area_reg, area_name)
-        if area is None:
-            return []
-        for entry in _area_members(hass, area.id, domain, ent_reg, dev_reg):
+        _area_reg, ent_reg, dev_reg = _registries(hass)
+        for entry in _area_members(hass, area_id, domain, ent_reg, dev_reg):
             if is_excluded(hass, entry.entity_id):
                 continue
             state = hass.states.get(entry.entity_id)
@@ -1231,6 +1237,18 @@ async def _act_on_each(hass, action: str, targets: list, row_ids: dict, device_i
     return sent
 
 
+def _spoken_room(hass, device_id):
+    """(area id, name in lower case) of the voice satellite's room, or
+    (None, None) for typed requests and satellites with no room."""
+    from .voice_learn import _satellite_area
+    area_id = _satellite_area(hass, device_id) if device_id else None
+    if area_id:
+        for area in _registries(hass)[0].async_list_areas():
+            if area.id == area_id:
+                return area_id, area.name.lower()
+    return None, None
+
+
 async def _bulk(hass, normalized: str, addr: str, device_id):
     """A command for a whole kind of device. None to carry on (no pattern,
     or nothing of that kind); _DEFER when policy wants a
@@ -1258,6 +1276,13 @@ async def _bulk(hass, normalized: str, addr: str, device_id):
             targets = _find_entities_in_area(hass, area, domain)
         else:
             targets = [(s.entity_id, _name_of(s)) for s in seen.async_all(domain)]
+            # "Turn off the lights" said to a satellite means its room; "all"
+            # the lights, and any lock or cover, still means the house.
+            if domain in ("light", "fan") and not re.search(r"\ball\b", match.group(0)):
+                room_id, room = _spoken_room(hass, device_id)
+                nearby = _find_entities_in_area_id(hass, room_id, domain) if room_id else []
+                if nearby:
+                    targets, area = nearby, room
         if not targets:
             continue
         row_ids = await _log_rows(hass, "bulk_control", [

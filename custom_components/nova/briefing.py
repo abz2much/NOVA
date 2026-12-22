@@ -59,7 +59,7 @@ def _label(state) -> str:
     return one_line(state.attributes.get("friendly_name", state.entity_id))
 
 
-def _gather_weather(hass: HomeAssistant) -> str:
+async def _gather_weather(hass: HomeAssistant) -> str:
     """Condition, current temperature and today's range from the first
     weather entity, joined into one line."""
     states = hass.states.async_all("weather")
@@ -71,7 +71,14 @@ def _gather_weather(hass: HomeAssistant) -> str:
     bits = [f"{first.state}"]
     if info.get("temperature") is not None:
         bits.append(f"currently {info.get('temperature')}{unit}")
-    days = info.get("forecast") or []
+    # Home Assistant gives forecasts only through this action, no longer as
+    # an attribute. Without a daily forecast, the current conditions will do.
+    try:
+        from .agent_runtime.capabilities.environment import _forecast
+        days = (await _forecast(hass, first.entity_id, "daily"))[first.entity_id]["forecast"]
+    except Exception as exc:
+        _LOGGER.debug("Briefing: no daily forecast: %s", exc)
+        days = []
     today = days[0] if days else {}
     top, bottom = today.get("temperature"), today.get("templow")
     if top is not None and bottom is not None:
@@ -275,7 +282,7 @@ async def _collect_context(hass: HomeAssistant, wants, hours: int) -> list[str]:
     now = datetime.now()
     lines = [f"It is {format_date(now, hass)}, {now.strftime('%-I:%M %p')}."]
     if wants("include_weather"):
-        sky = _gather_weather(hass)
+        sky = await _gather_weather(hass)
         if sky:
             lines.append(f"Weather: {sky}.")
     if wants("include_presence"):

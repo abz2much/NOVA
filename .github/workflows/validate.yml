@@ -89,7 +89,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install --upgrade pytest-homeassistant
           # Nova's own requirements from manifest.json, newest that match.
-          pip install --upgrade 'groq>=0.9.0' 'openai>=1.0.0' 'anthropic>=0.39.0' 'pypdf>=4.0.0' 'wyoming>=1.10.2'
+          pip install --upgrade 'groq>=0.9.0' 'openai>=1.66.0' 'anthropic>=0.39.0' 'pypdf>=4.0.0' 'wyoming>=1.10.2'
           # The exact versions the installed HA's components (conversation,
           # camera, frontend, assist pipeline...) ask for.
           python scripts/ha_component_requirements.py > ha-component-requirements.txt
@@ -126,7 +126,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install "pytest-homeassistant-custom-component==$PHACC_FOR_MIN_HA"
           # Nova's own requirements from manifest.json, newest that match.
-          pip install 'groq>=0.9.0' 'openai>=1.0.0' 'anthropic>=0.39.0' 'pypdf>=4.0.0' 'wyoming>=1.10.2'
+          pip install 'groq>=0.9.0' 'openai>=1.66.0' 'anthropic>=0.39.0' 'pypdf>=4.0.0' 'wyoming>=1.10.2'
           python scripts/ha_component_requirements.py > ha-component-requirements.txt
           pip install -r ha-component-requirements.txt
       - name: Check the Home Assistant under test

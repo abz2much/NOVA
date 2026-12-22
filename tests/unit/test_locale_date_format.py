@@ -68,7 +68,10 @@ async def test_briefing_keeps_its_exact_us_date_and_time(load, monkeypatch):
     monkeypatch.setattr(br, "datetime", FixedDateTime)
     monkeypatch.setattr(br, "save_message", lambda *args: None)
     monkeypatch.setattr(br, "_gather_open_things", lambda hass: [])
-    monkeypatch.setattr(br, "_gather_weather", lambda hass: "")
+
+    async def no_weather(hass):
+        return ""
+    monkeypatch.setattr(br, "_gather_weather", no_weather)
     monkeypatch.setattr(br, "_gather_overnight_events", lambda *args: [])
     monkeypatch.setattr(br, "_gather_calendar", lambda hass: [])
     monkeypatch.setattr(br, "_gather_energy_anomalies", lambda hass: [])

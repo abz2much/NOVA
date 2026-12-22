@@ -111,6 +111,15 @@ async def _eufy(pm, hass, role, camera=BELL):
     ("The postie is at the door", False, True),
     ("No postie visible", False, False),
     ("USPS", True, False),
+    # Fixtures and furniture are not a delivery.
+    ("A man leaning on the gate post", False, False),
+    ("Someone beside the lamp post", False, False),
+    ("A visitor next to the letter box", False, False),
+    ("A child by the post box", False, False),
+    ("A toy box on the porch", False, False),
+    ("Someone puts a letter in the letter box", False, True),
+    ("A box beside the gate post", True, False),
+    ("At the door post was left on the mat", False, True),
     # A carrier name inside another word is not a carrier.
     ("The wiglsworth sign is visible", False, False),
     ("", False, False),
@@ -218,6 +227,9 @@ def model(load, camera_mod, monkeypatch):
     ('```json\n{"package": true, "mail": true, "count": 3, "description": "three boxes"}\n```',
      _seen(True, True, 3, "three boxes")),
     ('{"package": true, "mail": false, "count": "several"}', _seen(package=True)),
+    # Flags sent as text mean what they say.
+    ('{"package": "false", "mail": "false", "count": 0}', _seen()),
+    ('{"package": "true", "mail": "no"}', _seen(package=True)),
 ])
 async def test_a_reply_is_read_as_what_it_says_and_garble_is_never_a_delivery(
         pm, model, fake_hass, reply, expected):

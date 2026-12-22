@@ -7,6 +7,7 @@ back to OpenAI's default endpoint.
 """
 from __future__ import annotations
 
+import re
 from typing import Any, ClassVar, Optional
 
 from .base import LLMProvider
@@ -14,6 +15,7 @@ from .capabilities import SDK_CLIENT_OPTIONS, SDK_CLIENT_POLICY, ProviderCapabil
 from .destinations import check_url
 from .errors import ProviderConfigurationError, ProviderErrorKind
 from .models import ChatRequest, ChatResponse
+from .openai_responses_wire import build_responses_kwargs, parse_response
 from .openai_wire import build_openai_kwargs, parse_openai_completion
 
 def _import_openai():
@@ -84,6 +86,9 @@ _REASONING_EFFORT = "low"
 _NO_EFFORT_PREFIXES = ("o1-mini", "o1-preview")
 
 
+_GPT_VERSION = re.compile(r"gpt-(\d+)(?:\.(\d+))?")
+
+
 def _openai_base_model(model: str) -> str:
     """The base model name, lower case: a fine-tuned "ft:gpt-5-mini:org::id"
     gives "gpt-5-mini"."""
@@ -93,11 +98,29 @@ def _openai_base_model(model: str) -> str:
     return name
 
 
+def _needs_responses_api(model: str) -> bool:
+    """GPT-5.4 and newer take tools only through the Responses API. The chat
+    snapshots do not reason and stay on Chat Completions."""
+    base = _openai_base_model(model)
+    found = _GPT_VERSION.match(base)
+    return bool(found and "-chat" not in base
+                and (int(found[1]), int(found[2] or 0)) >= (5, 4))
+
+
 class OpenAIProvider(OpenAICompatibleProvider):
     """OpenAI's own API."""
 
     name: ClassVar[str] = "openai"
     requires_credential = True
+
+    def complete(self, request: ChatRequest) -> ChatResponse:
+        model = request.model or self.model
+        if not _needs_responses_api(model):
+            return super().complete(request)
+        resp = self._client.responses.create(**build_responses_kwargs(
+            request, model, max_output_tokens=int(request.max_tokens) + _REASONING_TOKEN_ROOM,
+            effort=_REASONING_EFFORT))
+        return parse_response(resp, provider=self.name, model=model)
 
     def _adjust_kwargs(self, kwargs: dict[str, Any], model: str) -> dict[str, Any]:
         """OpenAI's reasoning models reject max_tokens and any temperature

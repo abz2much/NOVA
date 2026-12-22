@@ -427,6 +427,10 @@ each message goes to the activity log. A few of the rules:
   instead, and hovering over it shows the reason. An older shared endpoint
   setting moves to the right address by itself, without tying Nova to any
   particular host, address or model.
+- OpenAI's GPT-5.4 and newer models use OpenAI's Responses API, because they
+  take tools no other way. Nova keeps the conversation itself and asks OpenAI
+  not to store it. Older OpenAI models and custom endpoints use Chat
+  Completions.
 - Model lists from Groq, OpenAI, Anthropic, Gemini, Ollama and custom
   endpoints are fetched live. Gemini and Anthropic lists are paged within
   strict limits, results are cached briefly per provider, and a saved model

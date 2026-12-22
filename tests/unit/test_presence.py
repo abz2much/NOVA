@@ -164,6 +164,12 @@ def test_only_on_occupancy_and_presence_sensors_count(pr, hass, filt):
     assert pr.get_presence_summary(hass)["rooms"] == {}
 
 
+def test_outdoor_sensors_are_not_occupied_rooms(pr, hass, filt):
+    _occ(hass, "driveway_presence", friendly_name="Driveway Presence")
+    _occ(hass, "kitchen_presence", friendly_name="Kitchen Presence")
+    assert list(pr.get_presence_summary(hass)["rooms"]) == ["kitchen"]
+
+
 def test_every_presence_and_occupancy_word_is_removed(pr, hass, filt):
     _occ(hass, "two", friendly_name="LOUNGE OCCUPANCY PRESENCE")
     _occ(hass, "three", friendly_name="   Study   ")

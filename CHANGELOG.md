@@ -1,3 +1,15 @@
+## [9.16.3] - 2026-12-22
+
+### Changed
+- **"Turn off the lights" means the room you are in.** Said to a voice satellite with a room, a light, switch or fan command that names no room now acts in that room instead of the whole house. Say "all the lights" for the whole house. Typed requests, locks and covers, and rooms with none of those devices work as before.
+
+### Fixed
+- **OpenAI's GPT-5.4 and newer can control your home.** OpenAI no longer lets these models use tools the way Nova asked, so they could not control devices. Nova now uses OpenAI's Responses API for them and asks OpenAI not to store the conversation. Older models, custom endpoints and the default model are unchanged.
+- **Briefings give the day's high and low again.** Nova now asks Home Assistant for the forecast; the attribute it used to read was removed.
+- **A gate post is not post.** Doorbell descriptions that mention a gate, lamp, fence or sign post, a letter box, a toy box and similar no longer raise a parcel or post alert. Nor does an AI reply that sends "false" as text.
+- **A new briefing time applies at once**, without restarting Home Assistant.
+- **Outdoor sensors no longer count as occupied rooms**, so a presence sensor on the driveway does not put someone in a room.
+
 ## [9.16.2] - 2026-12-19
 
 ### Fixed
