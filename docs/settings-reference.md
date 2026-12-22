@@ -26,7 +26,7 @@ need them if you edit that file by hand.
 | `llm_provider` and the model for each role | Setup → AI Models | Choose Groq, Gemini, OpenAI, Anthropic, Ollama or a custom endpoint, separately for the Main Agent, Classifier, Reasoning, Vision, Camera Reasoning and Suggestion Review roles. A saved model that is missing from a provider's live list is kept, never quietly replaced. |
 | `ollama_base_url` | Setup → AI Models | The Ollama server used by Ollama roles, for example `http://ollama-host.local:11434`. Nova uses Ollama's own chat interface and can list the server's models and what they can do. |
 | `custom_base_url` | Setup → AI Models | A separate OpenAI compatible endpoint, used only by roles set to the custom provider. It never takes the Ollama address or another provider's key. |
-| Provider credentials | Setup → AI Models, or Configure → Credentials | One key per provider, stored only in `secrets.yaml`. Each role uses only its own provider's key, never another's. |
+| Provider credentials | Setup → AI Models, or Configure → Credentials | One key per provider, kept in Nova's own settings in Home Assistant and never shown again. Each role uses only its own provider's key, never another's. |
 | `rich_reasoning` | Setup → General → Rich Reasoning | Uses the cloud reasoning model first for medium and high urgency events. It costs a bit more and reasons better. |
 | `cognition_threshold` | `config.json` only | How noteworthy an event must be before Nova escalates it. |
 
@@ -73,7 +73,7 @@ All on **Setup → Voice & Speakers → Voice ID**. They need the
 | Setting | Where | What it does |
 | --- | --- | --- |
 | `voice_id_uri` | Voice ID → App address | The app's address, such as `tcp://<name>:10350`. Filled in by the app when Nova finds it; a value you type always wins. Empty turns the app off. |
-| App token | Voice ID → App token | The app's token, needed to record, list and delete voices. Kept in Home Assistant's `secrets.yaml` as `nova_voice_id_token`, never in `config.json`. Filled in by the app; a value you type always wins. |
+| App token | Voice ID → App token | The app's token, needed to record, list and delete voices. Kept in Nova's own settings in Home Assistant, never in `config.json`. Filled in by the app; a value you type always wins. |
 | `voice_id_fallback_stt` | Voice ID → Fallback speech to text | The speech to text entity used when the app can't be reached, usually your Whisper entity. Never Nova Voice ID itself. |
 | `voice_id_identity` | Voice ID → Speaker recognition | Off by default. A known voice becomes one of the signals Nova uses to tell who is talking. A hint, never a key: unlocking, opening and disarming still need your phone. |
 | `voice_id_learning` | Voice ID → Improve voices from everyday use | Off by default. Needs `voice_id_identity` on and app 0.3.0. Adds a sample from an ordinary voice command when Nova is very sure who spoke. |

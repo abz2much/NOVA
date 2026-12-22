@@ -252,7 +252,7 @@ themselves.
 
 ## Security
 
-- Each AI provider has its own key in `secrets.yaml`: Groq, OpenAI,
+- Each AI provider has its own key in Nova's config entry: Groq, OpenAI,
   Anthropic, Gemini, a custom endpoint, and an optional key for a protected
   Ollama server. A key set for one provider can never be sent to another.
   Key values are never shown in any screen, only whether a provider is set
@@ -362,14 +362,15 @@ each message goes to the activity log. A few of the rules:
   suggested.
 - Suggestions only link things in the same area (arrivals and departures
   excepted), need the trigger to be followed by the action most of the time,
-  keep one suggestion per device, and only appear when Nova can install
-  them. With "Review suggestions with AI" on, the Suggestion Review model
+  keep one suggestion per device, and only appear when they make a complete
+  automation that doesn't open a way into the house. With "Review suggestions with AI" on, the Suggestion Review model
   checks each one first. Rejected ones are never suggested again, and are
   listed with the reason so you can bring one back.
 - Sequence and threshold suggestions can use same area presence as a
   condition when history supports it, and can learn to turn the device off
   when that presence clears.
-- Nova tracks whether an automation it created actually runs.
+- Nova never writes automations. You add a suggestion in Home Assistant's
+  automation editor, and Nova tracks whether it actually runs.
 - Detections from Eufy, Frigate, Nest and Nova's own vision feed the same
   pattern learner as every other entity. A detection is stored as a
   synthetic `camera_event.<location>` entity that can trigger an automation

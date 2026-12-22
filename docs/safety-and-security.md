@@ -512,7 +512,7 @@ someone is home, get none and stay in the activity feed.
 
 Nova only learns from things you confirmed: a Helpful or Not helpful tap on
 an alert, saying "it's a false alarm", a real or false label on the
-**Intrusion log**, and accepting or dismissing a suggestion. Nothing it
+**Intrusion log**, and adding or dismissing a suggestion. Nothing it
 guesses for itself changes how it behaves.
 
 Saying "it's a false alarm" also teaches it. After three false alarms at the
