@@ -1,0 +1,86 @@
+"""A suggestion pasted into Home Assistant's automation editor and saved: Nova
+links the two on the reload the editor makes, on a real hass."""
+from __future__ import annotations
+
+import json
+
+import yaml
+from homeassistant.core import CoreState
+
+from .test_automation_capability import _setup
+
+
+def _suggest() -> int:
+    from custom_components.nova import paths
+    from custom_components.nova.persistence import sqlite as stores
+    conn = stores.connect(paths.patterns_db())
+    stores.ensure(conn, "pattern_log")
+    conn.execute("DELETE FROM suggestions")
+    sid = conn.execute(
+        "INSERT INTO suggestions (created, description, automation_yaml) VALUES (?, ?, ?)",
+        ("2026-12-01T10:00:00", "Porch light comes on at 18:00", json.dumps({
+            "alias": "Porch evening", "trigger": {"platform": "time", "at": "18:00:00"},
+            "action": {"service": "light.turn_on", "entity_id": "light.porch"}}))).lastrowid
+    conn.commit()
+    conn.close()
+    return sid
+
+
+def _status(sid: int) -> str:
+    from custom_components.nova.automation.suggestions import SuggestionStore
+    return SuggestionStore().get(sid)["status"]
+
+
+async def _pasted(hass, sid: int) -> dict:
+    """What the editor saves: the pasted YAML with the id it adds itself."""
+    from custom_components.nova.automation import handover
+    out = await handover.async_build(hass, sid)
+    assert out["ok"], out
+    return {"id": "1766400000000", **yaml.safe_load(out["yaml"])}
+
+
+async def _finish(hass):
+    # Home Assistant leaves automations running when a test ends; their timers
+    # would fail the test.
+    await hass.services.async_call("automation", "turn_off", {"entity_id": "all"}, blocking=True)
+
+
+async def test_saving_in_the_editor_settles_the_suggestion(hass, hass_ws_client):
+    await _setup(hass, [])
+    sid = _suggest()
+    item = await _pasted(hass, sid)
+    item["alias"] = "My porch"                              # edited before saving
+    assert _status(sid) == "pending"
+    with open(hass.config.path("automations.yaml"), "w", encoding="utf-8") as fh:
+        yaml.safe_dump([item], fh)
+    await hass.services.async_call("automation", "reload", {"id": item["id"]}, blocking=True)
+    await hass.async_block_till_done()
+    assert _status(sid) == "installed"
+
+    ws = await hass_ws_client(hass)
+    await ws.send_json({"id": 1, "type": "nova/list_automation_trials"})
+    [row] = [t for t in (await ws.receive_json())["result"]["trials"] if t["suggestion_id"] == sid]
+    assert row["name"] == "My porch" and row["automation_id"] == item["id"]
+    await _finish(hass)
+
+
+async def test_an_automation_added_while_nova_was_off_is_found_at_startup(hass):
+    entry = await _setup(hass, [])
+    sid = _suggest()
+    item = await _pasted(hass, sid)
+    await hass.config_entries.async_unload(entry.entry_id)
+    with open(hass.config.path("automations.yaml"), "w", encoding="utf-8") as fh:
+        yaml.safe_dump([item], fh)
+    await hass.services.async_call("automation", "reload", blocking=True)
+    await hass.async_block_till_done()
+    assert _status(sid) == "pending"                        # nothing listens after the unload
+    # As in a restart, where automations may load after Nova.
+    hass.set_state(CoreState.starting)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert _status(sid) == "pending"
+    hass.set_state(CoreState.running)
+    hass.bus.async_fire("homeassistant_started")
+    await hass.async_block_till_done()
+    assert _status(sid) == "installed"
+    await _finish(hass)

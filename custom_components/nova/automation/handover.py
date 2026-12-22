@@ -9,15 +9,24 @@ from __future__ import annotations
 import copy
 import hashlib
 import re
+import threading
+from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
 import yaml
 
-from .models import SUGGESTION_APPROVED, SUGGESTION_PENDING
+from .models import (
+    MATCH_EXACT, SUGGESTION_APPROVED, SUGGESTION_INSTALLED, SUGGESTION_PENDING,
+    AutomationRecord,
+)
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
+    from .suggestions import SuggestionStore
+
+# Two reloads close together must not both record the same automation.
+_MATCHING = threading.Lock()
 _MARKER = re.compile(r"Suggested by Nova #(\d+)-([0-9a-f]{6})\b")
 
 
@@ -143,3 +152,43 @@ async def async_build(hass: HomeAssistant, suggestion_id: int) -> dict:
         return refused(f"Home Assistant did not accept it: {exc}")
     return {"ok": True, "alias": config["alias"],
             "yaml": yaml.safe_dump(config, sort_keys=False, allow_unicode=True)}
+
+
+def match_added(records: list[AutomationRecord], store: SuggestionStore) -> list[int]:
+    """Settle the suggestions the user has added, and return their ids. An
+    automation with a suggestion's marker makes it installed, however much was
+    edited; a pending one whose exact behaviour is loaded without the marker
+    is already automated. Blocking."""
+    from .matching import classify
+    from .suggestions import normalize_suggestion_automation
+    settled = []
+    with _MATCHING:
+        for record in records:
+            raw = record.raw_config
+            marker = parse_marker(raw.get("description")) if isinstance(raw, Mapping) else None
+            row = store.get(marker[0]) if marker else None
+            if (not row or row["status"] == SUGGESTION_INSTALLED
+                    or parse_marker(marker_for(row)) != marker):
+                continue
+            store.mark_installed(row["id"], record.unique_id, record.entity_id)
+            settled.append(row["id"])
+        for row in store.pending():
+            parts = normalize_suggestion_automation(row["automation_yaml"])
+            if not parts["installable"]:
+                continue
+            match = classify({"triggers": parts["trigger"], "actions": parts["action"],
+                              "conditions": parts.get("condition") or [],
+                              "mode": parts.get("mode", "single")}, records)
+            if match["status"] == MATCH_EXACT:
+                store.mark_covered(row["id"])
+                settled.append(row["id"])
+    return settled
+
+
+async def async_match_added(hass: HomeAssistant, inventory: Any) -> list[int]:
+    """match_added against what Home Assistant has loaded right now. The
+    inventory's own reload listener may not have run yet, so it is refreshed
+    here."""
+    from .suggestions import SuggestionStore
+    records = inventory.refresh()
+    return await hass.async_add_executor_job(lambda: match_added(records, SuggestionStore()))

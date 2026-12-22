@@ -1038,7 +1038,10 @@ def _start_inventory(hass: HomeAssistant, runtime: NovaRuntime,
                      contexts: Any, resources: Any) -> None:
     """Read-only inventory of every automation Home Assistant has loaded,
     rebuilt only on automation_reloaded, never on state events."""
-    from .automation.inventory import AutomationInventory
+    from homeassistant.helpers.start import async_at_started
+
+    from .automation.inventory import EVENT_AUTOMATION_RELOADED, AutomationInventory
+    from .ws_log import nova_log
     inventory = AutomationInventory(hass)
     inventory.start()
     contexts.inventory = inventory
@@ -1053,6 +1056,18 @@ def _start_inventory(hass: HomeAssistant, runtime: NovaRuntime,
     contexts.device_of = _device_of
     runtime.automation_inventory = inventory
     resources.add_closeable(inventory)
+
+    async def _match_added(_event_or_hass: Any) -> None:
+        # The user pasted a suggestion into the automation editor and saved.
+        from . import nova_state
+        from .automation.handover import async_match_added
+        added = await async_match_added(hass, inventory)
+        if added:
+            nova_log("LEARN", f"Suggestions now in Home Assistant: {added}")
+            nova_state.notify()
+    resources.add_unsub(hass.bus.async_listen(EVENT_AUTOMATION_RELOADED, _match_added))
+    # At startup Home Assistant may load its automations after Nova.
+    resources.add_unsub(async_at_started(hass, _match_added))
 
 
 # Restored from config.json besides the panel-writable keys.

@@ -114,6 +114,8 @@ def _install(monkeypatch, load, world: World):
         "homeassistant.helpers.event": _mod(
             "ev", async_track_time_change=_track_time,
             async_track_state_change_event=_track_state),
+        "homeassistant.helpers.start": _mod(
+            "start", async_at_started=lambda hass, job: "started-unsub"),
         "homeassistant.helpers.typing": _mod("typing", ConfigType=dict),
     }
     for key, mod in ha.items():
@@ -244,7 +246,8 @@ def _install(monkeypatch, load, world: World):
         "automation": _mod("automation"),
         "automation.attribution": _mod("attribution", AutomationContextTracker=Tracker),
         "automation.trials": _mod("trials", async_handle_triggered=asyn("trials.handle")),
-        "automation.inventory": _mod("inventory", AutomationInventory=Inventory),
+        "automation.inventory": _mod("inventory", AutomationInventory=Inventory,
+                                     EVENT_AUTOMATION_RELOADED="automation_reloaded"),
         "providers": _mod("providers"),
         "providers.manager": _mod("manager", ProviderManager=Providers),
         "providers.routing": _mod("routing", ProviderSpec=types.SimpleNamespace),
@@ -591,7 +594,8 @@ async def test_setup_builds_the_runtime_and_wires_everything(env, caplog):
     # 8.85.x: HA itself also stops these on unload, even with no runtime.
     assert env.entry.on_unload == ["update-unsub", rt.reminder_watcher.async_stop,
                                    rt.sentinel.async_stop, rt.resources.async_close_all]
-    assert set(env.hass.listeners) == {"nest_event", "frigate_event", "automation_triggered"}
+    assert set(env.hass.listeners) == {"nest_event", "frigate_event", "automation_triggered",
+                                       "automation_reloaded"}
     # Energy control: the Yes listener, and the restart restore in the background.
     assert w.calls("energy.listen") and [n for n, _t in env.hass.background] == ["nova_energy_restore"]
     assert "Nova online. Good day, sir." in caplog.text
@@ -860,7 +864,7 @@ async def test_unload_closes_every_listener(env):
     assert sorted(unsubs) == sorted([
         "unsub.camera", "unsub.nest_event", "unsub.frigate_event", "unsub.state",
         "unsub.state", "unsub.time", "unsub.recognition",
-        "unsub.automation_triggered", "unsub.adaptive", "unsub.energy"])
+        "unsub.automation_triggered", "unsub.automation_reloaded", "unsub.adaptive", "unsub.energy"])
     assert "energy.stop" in env.world.names()
 
 

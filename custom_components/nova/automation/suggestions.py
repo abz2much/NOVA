@@ -906,8 +906,9 @@ class SuggestionStore:
             conn.close()
         return True
 
-    def mark_installed(self, suggestion_id: int, automation_id: str) -> None:
-        """Record that an approved suggestion became a live automation."""
+    def mark_installed(self, suggestion_id: int, automation_id: str,
+                       entity_id: Optional[str] = None) -> None:
+        """Record that a suggestion became a live automation."""
         if not self._update(
                 "UPDATE suggestions SET status = 'installed', approved_at = ? WHERE id = ?",
                 (datetime.now().isoformat(), suggestion_id)):
@@ -923,7 +924,8 @@ class SuggestionStore:
         # written inside the open update it met that write's lock and was lost.
         with _quietly():
             from . import trials
-            trials.create(suggestion_id, automation_id, db_path=self._db)
+            trials.create(suggestion_id, automation_id, db_path=self._db,
+                          automation_entity_id=entity_id)
 
     def mark_covered(self, suggestion_id: int) -> None:
         """Retire a suggestion Home Assistant now has an equal automation for."""

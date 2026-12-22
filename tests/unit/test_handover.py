@@ -140,3 +140,73 @@ async def test_advice_and_unknown_suggestions_say_why(handover, pending, db, fak
     conn.close()
     assert "advisory" in (await handover.async_build(fake_hass, row["id"]))["reason"]
     assert "not found" in (await handover.async_build(fake_hass, 404))["reason"]
+
+
+# ── noticing that the user added it ─────────────────────────────────────────
+
+@pytest.fixture
+def loaded(load):
+    """One automation Home Assistant has loaded."""
+    def make(description="", *, unique_id="1766400000000", at="19:45:00", name="Evening lamp"):
+        return load("automation.models").AutomationRecord(
+            entity_id=f"automation.{name.lower().replace(' ', '_')}", unique_id=unique_id, name=name,
+            raw_config={"alias": name, "description": description,
+                        "triggers": [{"trigger": "time", "at": at}],
+                        "actions": [{"action": "light.turn_on", "entity_id": "light.hall"}]})
+    return make
+
+
+@pytest.fixture
+def trials(load, db):
+    return load("automation.trials")
+
+
+@pytest.mark.parametrize("status", ["pending", "dismissed", "retired"])
+def test_the_marker_matches_an_edited_automation(handover, store, pending, loaded, trials, status):
+    row = pending(status=status)
+    record = loaded(f"My words. {handover.marker_for(row)}")
+    assert handover.match_added([record], store) == [row["id"]]
+    assert store.get(row["id"])["status"] == "installed"
+    [trial] = trials.list_trials()
+    assert (trial["suggestion_id"], trial["automation_id"]) == (row["id"], "1766400000000")
+
+
+def test_a_second_match_adds_no_trial(handover, store, pending, loaded, trials):
+    marker = handover.marker_for(pending())
+    records = [loaded(marker, unique_id="1", name="One"), loaded(marker, unique_id="2", name="Two")]
+    handover.match_added(records, store)
+    handover.match_added(records, store)
+    assert len(trials.list_trials()) == 1
+
+
+def test_a_marker_from_another_database_is_ignored(handover, store, pending, loaded):
+    row = pending()
+    record = loaded(f"Suggested by Nova #{row['id']}-000000")
+    assert handover.match_added([record], store) == []
+    assert store.get(row["id"])["status"] == "pending"
+
+
+@pytest.mark.parametrize("status,at,after", [
+    ("pending", "07:30:00", "already_automated"),
+    ("pending", "08:00:00", "pending"),
+    ("dismissed", "07:30:00", "dismissed"),        # a decision stands without the marker
+])
+def test_the_same_behaviour_without_a_marker_is_covered(
+        handover, store, pending, loaded, status, at, after):
+    row = pending(status=status)
+    handover.match_added([loaded(at=at)], store)
+    assert store.get(row["id"])["status"] == after
+
+
+def test_an_automation_without_an_id_counts_runs(handover, store, pending, loaded, trials):
+    handover.match_added([loaded(handover.marker_for(pending()), unique_id="")], store)
+    assert trials.record_run("automation.evening_lamp", None) is True
+    assert trials.record_run("automation.another", None) is False
+    assert trials.list_trials()[0]["run_count"] == 1
+
+
+def test_a_marked_automation_counts_as_novas(load, handover, pending):
+    origin = load("automation.inventory")._origin
+    marked = {"alias": "Evening lamp", "description": handover.marker_for(pending())}
+    assert origin("1766400000000", "Evening lamp", marked) == "nova"
+    assert origin("1766400000000", "Evening lamp", {"alias": "Evening lamp"}) == "existing"

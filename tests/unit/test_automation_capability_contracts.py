@@ -65,7 +65,9 @@ SIGNATURES = {
         "create": [("suggestion_id", "POSITIONAL_OR_KEYWORD", None),
                    ("automation_id", "POSITIONAL_OR_KEYWORD", None),
                    ("installed_at", "POSITIONAL_OR_KEYWORD", "None"),
-                   ("db_path", "POSITIONAL_OR_KEYWORD", "None")],
+                   ("db_path", "POSITIONAL_OR_KEYWORD", "None"),
+                   # 10.0.0: additive, so every existing call is unchanged.
+                   ("automation_entity_id", "POSITIONAL_OR_KEYWORD", "None")],
         "record_run": [("automation_entity_id", "POSITIONAL_OR_KEYWORD", None),
                        ("automation_id", "POSITIONAL_OR_KEYWORD", "None"),
                        ("ts", "POSITIONAL_OR_KEYWORD", "None"),

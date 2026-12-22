@@ -159,12 +159,20 @@ async def ws_list_automation_trials(hass: HomeAssistant,
     running, never that it works."""
     try:
         from .automation import trials
+        from .automation.inventory import get_inventory
         from .automation.suggestions import SuggestionStore
+        inventory = get_inventory(hass)
+        records = inventory.records() if inventory else []
+        names = {r.unique_id: r.name for r in records if r.unique_id}
+        names.update({r.entity_id: r.name for r in records})
 
         def listed() -> list:
             # Each row says whether its suggestion is set to Always (9.3.0).
             always = SuggestionStore().always_ids()
-            return [dict(t, always=t.get("suggestion_id") in always)
+            return [dict(t, always=t.get("suggestion_id") in always,
+                         name=names.get(t["automation_entity_id"])
+                         or names.get(t["automation_id"]) or t["automation_id"]
+                         or t["automation_entity_id"])
                     for t in trials.list_trials()]
         connection.send_result(msg["id"], {
             "trials": await hass.async_add_executor_job(listed)})

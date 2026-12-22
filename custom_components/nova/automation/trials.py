@@ -14,8 +14,8 @@ one documented and supported way to see that an automation fired
 automation ran. Following the context.parent_id of a later device state to
 judge whether it did what it was *meant* to do is outside this phase.
 
-``automation_entity_id`` is NULL when the trial is created. It is filled in
-lazily, on the event loop and never from a background thread (see
+``automation_entity_id`` is known when the user added the automation
+(handover.py). Trials made before 10.0.0 have NULL there. It is filled in lazily, on the event loop and never from a background thread (see
 ``async_handle_triggered``), the first time the automation really fires. No
 periodic sweep resolves it. Resolution follows events and nothing else.
 
@@ -63,8 +63,10 @@ def create(
     automation_id: str,
     installed_at: Optional[float] = None,
     db_path: Optional[str] = None,
+    automation_entity_id: Optional[str] = None,
 ) -> Optional[int]:
-    """Add the trial row for a newly installed automation. It is best effort
+    """Add the trial row for a newly installed automation. The entity id is
+    what counts the runs of an automation that has no id of its own. It is best effort
     by design: a failure to record must never break the installation it
     records. Returns the new row id, or None on failure."""
     try:
@@ -76,8 +78,8 @@ def create(
         cur = conn.execute(
             "INSERT INTO automation_trials "
             "(suggestion_id, automation_id, automation_entity_id, installed_at, run_count) "
-            "VALUES (?, ?, NULL, ?, 0)",
-            (int(suggestion_id), str(automation_id), started),
+            "VALUES (?, ?, ?, ?, 0)",
+            (int(suggestion_id), str(automation_id), automation_entity_id, started),
         )
         conn.commit()
         new_id = cur.lastrowid
