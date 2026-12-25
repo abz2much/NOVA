@@ -223,6 +223,12 @@ def _prompt_eligible(hass: HomeAssistant, config: dict) -> bool:
         prompt_time = time(23, 0)
     if dt_util.now().time() < prompt_time:
         return False
+    from . import household
+    if household.residents(hass) == household.AWAY:
+        # Nobody is home to answer. Not marked as asked, so the prompt still
+        # goes out if someone gets back later tonight. Unknown presence does
+        # not block it.
+        return False
     tv_entity = config.get("movie_media_player") or ""
     if tv_entity:
         st = hass.states.get(tv_entity)

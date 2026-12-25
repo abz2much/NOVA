@@ -135,6 +135,47 @@ def test_prompt_eligible_past_time_with_tv_off(sd, fake_hass, monkeypatch):
     assert sd._prompt_eligible(fake_hass, cfg) is True
 
 
+def _person(fake_hass, state, trackers=()):
+    fake_hass.states.set("person.abi", state, {"device_trackers": list(trackers)})
+
+
+def test_prompt_not_eligible_when_everyone_away(sd, fake_hass, monkeypatch):
+    _freeze(monkeypatch, sd, datetime(2026, 9, 13, 23, 30, tzinfo=timezone.utc))
+    _person(fake_hass, "not_home")
+    assert sd._prompt_eligible(fake_hass, {"sleep_prompt_time": "23:00"}) is False
+
+
+def test_prompt_eligible_when_someone_home(sd, fake_hass, monkeypatch):
+    _freeze(monkeypatch, sd, datetime(2026, 9, 13, 23, 30, tzinfo=timezone.utc))
+    _person(fake_hass, "home")
+    assert sd._prompt_eligible(fake_hass, {"sleep_prompt_time": "23:00"}) is True
+
+
+def test_prompt_eligible_when_presence_unknown(sd, fake_hass, monkeypatch):
+    _freeze(monkeypatch, sd, datetime(2026, 9, 13, 23, 30, tzinfo=timezone.utc))
+    _person(fake_hass, "unknown")
+    assert sd._prompt_eligible(fake_hass, {"sleep_prompt_time": "23:00"}) is True
+
+
+def test_away_skip_does_not_use_up_tonights_prompt(sd, fake_hass, monkeypatch):
+    _freeze(monkeypatch, sd, datetime(2026, 9, 13, 23, 30, tzinfo=timezone.utc))
+    monkeypatch.setattr(sd, "_PROMPTED_DATE", None)
+    sent = []
+
+    async def _fake_send(hass, quiet_end, config):
+        sent.append(quiet_end)
+
+    monkeypatch.setattr(sd, "_send_sleep_prompt", _fake_send)
+    import asyncio
+    cfg = {"sleep_prompt_time": "23:00"}
+    _person(fake_hass, "not_home")
+    asyncio.run(sd.maybe_prompt_sleep(fake_hass, cfg))
+    assert sent == [] and sd._PROMPTED_DATE is None
+    _person(fake_hass, "home")
+    asyncio.run(sd.maybe_prompt_sleep(fake_hass, cfg))
+    assert len(sent) == 1
+
+
 def test_prompt_not_eligible_when_already_overridden(sd, fake_hass, monkeypatch):
     _freeze(monkeypatch, sd, datetime(2026, 9, 13, 23, 30, tzinfo=timezone.utc))
     sd.set_override("awake", "07:00")
