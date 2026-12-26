@@ -1,3 +1,8 @@
+## [10.0.1] - 2026-12-26
+
+### Fixed
+- **"Heading to bed?" is no longer sent when nobody is home.** Nova holds it back when everyone is away, or when your chosen alarm is armed away and nobody shows as home. If someone comes home later that night, they still get it.
+
 ## [10.0.0] - 2026-12-22
 
 Nova no longer writes to your own Home Assistant files. Two things work differently, and some buttons and actions are gone.

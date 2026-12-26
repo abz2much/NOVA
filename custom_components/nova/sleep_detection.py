@@ -228,13 +228,16 @@ def _prompt_eligible(hass: HomeAssistant, config: dict) -> bool:
         st = hass.states.get(tv_entity)
         if st is not None and st.state != "off":
             return False  # TV still on — not a good moment to ask
-    return True
+    # Nobody home to answer. Not marked as asked, so someone coming back
+    # later tonight still gets it.
+    from . import household
+    return not household.snapshot(hass, config).residents_away
 
 
 async def maybe_prompt_sleep(hass: HomeAssistant, config: dict) -> None:
     """Once per night, past a configurable time (default 23:00) with the TV
-    off, ask via an actionable phone notification whether the household is
-    going to sleep (v7.86.0). Yes → explicit "asleep" override until
+    off and the residents not away, ask via an actionable phone notification
+    whether the household is going to sleep (v7.86.0). Yes → explicit "asleep" override until
     quiet-hours end. No → explicit "awake" override until quiet-hours end
     (a deliberate "not yet" should hold, not fall back to an occupancy
     heuristic that could still flip to asleep from someone else's bedroom).

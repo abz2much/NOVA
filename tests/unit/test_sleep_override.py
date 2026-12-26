@@ -135,6 +135,47 @@ def test_prompt_eligible_past_time_with_tv_off(sd, fake_hass, monkeypatch):
     assert sd._prompt_eligible(fake_hass, cfg) is True
 
 
+_ALARM = "alarm_control_panel.home_security"
+
+
+@pytest.mark.parametrize("people, alarm, eligible", [
+    ({"person.alex": "not_home"}, "disarmed", False),
+    ({"person.alex": "Work"}, "disarmed", False),
+    ({"person.alex": "home", "person.sam": "not_home"}, "disarmed", True),
+    # A person with no tracker always reads unknown, so the alarm decides.
+    ({"person.alex": "Work", "person.child": "unknown"}, "armed_away", False),
+    ({"person.alex": "Work", "person.child": "unknown"}, "disarmed", True),
+])
+def test_prompt_is_not_sent_to_an_empty_house(
+        sd, fake_hass, monkeypatch, people, alarm, eligible):
+    _freeze(monkeypatch, sd, datetime(2026, 9, 13, 23, 30, tzinfo=timezone.utc))
+    for eid, state in people.items():
+        fake_hass.states.set(eid, state)
+    fake_hass.states.set(_ALARM, alarm)
+    cfg = {"sleep_prompt_time": "23:00", "security_alarm_entity": _ALARM}
+    assert sd._prompt_eligible(fake_hass, cfg) is eligible
+
+
+def test_coming_home_later_still_gets_tonights_prompt(sd, fake_hass, monkeypatch):
+    _freeze(monkeypatch, sd, datetime(2026, 9, 13, 23, 30, tzinfo=timezone.utc))
+    monkeypatch.setattr(sd, "_PROMPTED_DATE", None)
+    sent = []
+
+    async def _fake_send(hass, quiet_end, config):
+        sent.append(quiet_end)
+
+    monkeypatch.setattr(sd, "_send_sleep_prompt", _fake_send)
+
+    import asyncio
+    fake_hass.states.set("person.alex", "not_home")
+    asyncio.run(sd.maybe_prompt_sleep(fake_hass, {"sleep_prompt_time": "23:00"}))
+    assert sent == []
+
+    fake_hass.states.set("person.alex", "home")
+    asyncio.run(sd.maybe_prompt_sleep(fake_hass, {"sleep_prompt_time": "23:00"}))
+    assert sent == ["07:00"]
+
+
 def test_prompt_not_eligible_when_already_overridden(sd, fake_hass, monkeypatch):
     _freeze(monkeypatch, sd, datetime(2026, 9, 13, 23, 30, tzinfo=timezone.utc))
     sd.set_override("awake", "07:00")
