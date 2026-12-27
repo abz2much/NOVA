@@ -839,11 +839,14 @@ class SafetyManager:
         if not camera:
             return {}
         vision = await self._confirm_person_with_vision(camera)
-        snap = await self._snapshot(camera)
+        return {**await self.camera_snapshot(camera), "vision": vision}
+
+    async def camera_snapshot(self, camera: str) -> dict:
+        """A snapshot from this camera, ready for an alert: {"camera",
+        "snapshot_url", "snapshot_path"}, the last two None if it failed."""
         holder: dict = {}
-        await self._attach_snapshot(holder, snap)
-        return {"camera": camera, "vision": vision,
-                "snapshot_url": holder.get("snapshot_url"),
+        await self._attach_snapshot(holder, await self._snapshot(camera))
+        return {"camera": camera, "snapshot_url": holder.get("snapshot_url"),
                 "snapshot_path": holder.get("snapshot_path")}
 
     async def _investigate_step(self, now: float, away: bool, sleeping: bool) -> Optional[dict]:

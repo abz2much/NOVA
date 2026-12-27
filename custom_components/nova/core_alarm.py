@@ -8,24 +8,44 @@ what the alarm cannot: which sensor tripped, read from the alarm's
 open_sensors (Alarmo sets it), and what the camera for that room shows,
 checked by Nova's own vision.
 
+An alarm set off by another panel or an automation lists no sensor (10.1.0).
+Then Nova says what it can tell: another alarm panel that went off first, and
+what the cameras detected around that time (camera_detections.py). It never
+says one caused the other, because the states can't prove it.
+
 One critical action: spoken everywhere and pushed to every phone with the
-snapshot. The camera check is capped at CAMERA_WAIT_S, and a slow or broken
-one never stops the alert.
+snapshot. All the checks together are capped at CAMERA_WAIT_S, and a slow or
+broken one never stops the alert.
 """
 from __future__ import annotations
 
 import asyncio
 import logging
-from typing import Optional
+from datetime import datetime, timedelta
+from typing import TYPE_CHECKING, Optional
 
 from homeassistant.core import Event, HomeAssistant
 
 from . import core_common as _m_common
 
+if TYPE_CHECKING:
+    from .camera_detections import Detection
+
 _LOGGER = logging.getLogger(f"{__package__}.cognitive_core")
 
 ACTION_TYPE = "alarm_triggered"
 CAMERA_WAIT_S = 8.0
+# With no sensor listed: how far back a detection counts, how long to wait for
+# one, how long to keep looking after the first (a person may follow a pet),
+# and how long before the alarm another panel still counts as first.
+LOOKBACK_S = 15.0
+DETECTION_WAIT_S = 5.0
+SETTLE_S = 1.0
+POLL_S = 0.25
+PANEL_FIRST_S = 10.0
+CAMERAS_NAMED = 2
+_SAW = {"person": "a person", "animal": "an animal", "vehicle": "a vehicle",
+        "package": "a package", "motion": "movement"}
 _NOT_A_CHANGE = ("triggered", "unavailable", "unknown")
 
 
@@ -73,13 +93,80 @@ async def _camera_answer(safety, entity_id: Optional[str]) -> dict:
         return {}
 
 
-async def alarm_action(hass: HomeAssistant, config: dict, state, safety=None) -> dict:
-    """The critical action for the alarm going off."""
-    sensors = tripped(state)
-    first = sensors[0] if sensors else None
+def first_panels(hass: HomeAssistant, state) -> list[str]:
+    """The other alarm panels that went off with the chosen alarm or just
+    before it, earliest first. One that went off after it only followed."""
+    from .entity_filter import is_excluded
+    earliest = state.last_changed - timedelta(seconds=PANEL_FIRST_S)
+    found = [panel for panel in hass.states.async_all("alarm_control_panel")
+             if panel.entity_id != state.entity_id and panel.state == "triggered"
+             and earliest <= panel.last_changed <= state.last_changed
+             and not is_excluded(hass, panel.entity_id)]
+    return [panel.entity_id for panel in sorted(found, key=lambda p: p.last_changed)]
+
+
+async def wait_for_detections(hass: HomeAssistant, since: datetime) -> list[Detection]:
+    """What the cameras detected from `since`, a person first. Waits
+    DETECTION_WAIT_S for a first one, then SETTLE_S for more, and stops at
+    once for a person."""
+    from . import camera_detections
+    rank = camera_detections.KINDS.index
+    clock = asyncio.get_running_loop().time
+    until = clock() + DETECTION_WAIT_S
+    seen: dict[str, Detection] = {}
+    while True:
+        for found in camera_detections.recent(hass, since):
+            if not seen:
+                until = min(until, clock() + SETTLE_S)
+            before = seen.get(found.source)
+            if before is None or rank(found.kind) < rank(before.kind):
+                seen[found.source] = found
+        if any(d.kind == "person" for d in seen.values()) or clock() >= until:
+            return sorted(seen.values(), key=lambda d: rank(d.kind))
+        await asyncio.sleep(POLL_S)
+
+
+async def _without_a_sensor(hass: HomeAssistant, state, safety) -> tuple[str, dict]:
+    """(what is known of the cause, the snapshot answer) when the alarm lists
+    no sensor. Each part that fails is left out."""
+    clock = asyncio.get_running_loop().time
+    deadline = clock() + CAMERA_WAIT_S
+    panels: list[str] = []
+    seen: list[Detection] = []
+    answer: dict = {}
+    try:
+        panels = first_panels(hass, state)
+    except Exception as exc:
+        _LOGGER.info("alarm: other panels not read (%s)", exc)
+    try:
+        seen = await wait_for_detections(
+            hass, state.last_changed - timedelta(seconds=LOOKBACK_S))
+    except Exception as exc:
+        _LOGGER.info("alarm: camera detections not read (%s)", exc)
+    if seen and seen[0].camera and safety is not None:
+        try:
+            answer = await asyncio.wait_for(
+                safety.camera_snapshot(seen[0].camera), deadline - clock()) or {}
+        except Exception as exc:
+            _LOGGER.info("alarm: snapshot skipped (%s)", exc or type(exc).__name__)
+    if not panels and not seen:
+        return "the alarm was triggered, but I can't tell by what.", answer
+    text = "the alarm was triggered."
+    if panels:
+        text += f" {_name(hass, panels[0])} went off first."
+    for found in seen[:CAMERAS_NAMED]:
+        text += f" The {found.name} saw {_SAW[found.kind]}."
+    if answer.get("snapshot_url"):
+        text += " A snapshot is attached."
+    return text, answer
+
+
+async def _with_a_sensor(hass: HomeAssistant, sensors: list, safety) -> tuple[str, dict]:
+    """(the sensors that tripped and what their room's camera shows, the
+    camera answer)."""
     where = ", ".join(_name(hass, eid) for eid in sensors)
-    text = f"the alarm is going off: {where}." if where else "the alarm is going off."
-    answer = await _camera_answer(safety, first)
+    text = f"the alarm was triggered by {where}."
+    answer = await _camera_answer(safety, sensors[0])
     if answer.get("camera"):
         vision = answer.get("vision")
         if vision is True:
@@ -90,10 +177,20 @@ async def alarm_action(hass: HomeAssistant, config: dict, state, safety=None) ->
             text += " I couldn't tell from the camera."
         if answer.get("snapshot_url"):
             text += " A snapshot is attached."
+    return text, answer
+
+
+async def alarm_action(hass: HomeAssistant, config: dict, state, safety=None) -> dict:
+    """The critical action for the alarm going off."""
+    sensors = tripped(state)
+    if sensors:
+        text, answer = await _with_a_sensor(hass, sensors, safety)
+    else:
+        text, answer = await _without_a_sensor(hass, state, safety)
     action = {
         "type": ACTION_TYPE, "urgency": "critical",
         "message": _m_common._persona().lead_in(_m_common._live_honorific(hass), text),
-        "auto_act": False, "notify_all": True, "entity_id": first or "",
+        "auto_act": False, "notify_all": True, "entity_id": sensors[0] if sensors else "",
     }
     for key in ("camera", "snapshot_url", "snapshot_path"):
         if answer.get(key):
