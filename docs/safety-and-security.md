@@ -179,8 +179,21 @@ after the alarm goes off is still spoken.
   house and pushed to every phone. It says which sensor tripped (Alarmo's
   `open_sensors`) and, if a camera covers that room on your floor plan,
   what Nova's vision check sees there: a person, no one, or that it couldn't
-  tell. The snapshot comes with it. The camera check waits a few seconds at
-  most, and a broken camera never stops the alert.
+  tell. The snapshot comes with it.
+- **When the alarm lists no sensor**, because another alarm panel or an
+  automation set it off, Nova says what it can tell: another panel that went
+  off first, and what your cameras detected from 15 seconds before the alarm
+  to 5 seconds after, with a snapshot from the first camera. For example: "The
+  alarm was triggered. Garden Hub went off first. The Drive camera saw an
+  animal." If it finds nothing, it says it can't tell what triggered the
+  alarm. Nova reports these as facts, not as proof that one caused the other.
+  - This works for any camera whose detection event or detection sensor is on
+    the camera's own device in Home Assistant. A detection that arrives more
+    than 5 seconds after the alarm is missed, and so is a sensor that went on
+    and off again before it, unless the camera also has a detection event.
+  - The snapshot is a live picture, so what the camera saw may have moved on.
+- All these checks together take 8 seconds at most, and a slow or broken
+  camera never stops the alert.
 - The alarm's entry countdown (`pending`) as you come home is not an alarm,
   so Nova says nothing. Other alarm panels, such as camera hubs kept in sync
   with your chosen alarm, are not announced separately.

@@ -301,8 +301,10 @@ each message goes to the activity log. A few of the rules:
 - While the alarm is armed away or on vacation, Nova trusts it: motion never
   starts Nova's own intrusion check and is not announced. When the alarm
   goes off, Nova sends one alert with the sensor that tripped and what the
-  camera for that room sees. The entry countdown as you come home is not an
-  alarm.
+  camera for that room sees. If the alarm lists no sensor, because another
+  panel or an automation set it off, Nova names a panel that went off first
+  and what the cameras detected around then. The entry countdown as you come
+  home is not an alarm.
 - Your own Home Assistant labels, on the entity or its device, beat any
   guess from a name: Appliance is never a way in, Entry Point always is, and
   a Group sensor never counts, so one person is never two rooms.
