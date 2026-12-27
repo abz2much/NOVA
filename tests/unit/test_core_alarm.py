@@ -11,7 +11,7 @@ never holds the alert up for long, and never stops it.
 All state here is fake. Nothing touches a real alarm.
 """
 import asyncio
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import pytest
@@ -165,10 +165,220 @@ async def test_a_slow_broken_or_missing_camera_check_never_stops_the_alert(ca, s
     assert action["urgency"] == "critical" and "Back Door" in action["message"]
 
 
-async def test_no_sensor_named_still_alerts(ca):
-    action = await _action(ca, _Safety({}), open_sensors={})
-    assert action["urgency"] == "critical" and action["message"]
-    assert "entity_id" not in action or not action["entity_id"]
+async def test_a_listed_sensor_is_the_cause_and_waits_for_no_camera(ca, load, monkeypatch):
+    asked = []
+    monkeypatch.setattr(load("camera_detections"), "recent",
+                        lambda hass, since: asked.append(since) or [])
+    action = await _action(ca, _Safety({}))
+    assert action["message"] == "The alarm was triggered by Back Door." and asked == []
+
+
+# ── no sensor listed: another panel or an automation set the alarm off (10.1.0) ──
+
+T0 = datetime(2026, 12, 1, 3, 0, tzinfo=timezone.utc)
+HUB, FOLLOWER = "alarm_control_panel.garden_hub", "alarm_control_panel.porch_hub"
+NAMES = {"camera.drive": "Drive", "camera.garden": "Garden Camera", "camera.porch": "Porch"}
+
+
+@pytest.fixture
+def home(fake_hass):
+    """The chosen alarm going off at T0 with no sensor listed."""
+    fake_hass.states.set(ALARM, "triggered", last_changed=T0, open_sensors=None)
+    for camera, name in NAMES.items():
+        fake_hass.states.set(camera, "idle", friendly_name=name)
+    return fake_hass
+
+
+def _hub(hass, eid=HUB, state="triggered", seconds=-0.011, name="Garden Hub"):
+    hass.states.set(eid, state, last_changed=T0 + timedelta(seconds=seconds), friendly_name=name)
+
+
+@pytest.fixture
+def cameras(ca, load, monkeypatch):
+    """What camera_detections.recent answers: one list per look, the last
+    one repeated. The waits are short but keep their order."""
+    looks = [[]]
+    calls = []
+
+    def recent(hass, since):
+        calls.append(since)
+        return looks[min(len(calls), len(looks)) - 1]
+    monkeypatch.setattr(load("camera_detections"), "recent", recent)
+    monkeypatch.setattr(ca, "CAMERA_WAIT_S", 2.0)
+    monkeypatch.setattr(ca, "DETECTION_WAIT_S", 0.2)
+    monkeypatch.setattr(ca, "SETTLE_S", 0.05)
+    monkeypatch.setattr(ca, "POLL_S", 0.01)
+    return SimpleNamespace(looks=looks, calls=calls)
+
+
+class _Snapshots:
+    """The safety manager's snapshot of one camera."""
+
+    def __init__(self, slow=False, broken=False):
+        self.slow, self.broken, self.asked = slow, broken, []
+
+    async def camera_snapshot(self, camera):
+        self.asked.append(camera)
+        if self.broken:
+            raise RuntimeError("camera gone")
+        if self.slow:
+            await asyncio.sleep(60)
+        return {"camera": camera, "snapshot_url": "/local/x.jpg",
+                "snapshot_path": "/config/www/x.jpg"}
+
+
+async def _no_sensor(ca, hass, safety=None):
+    return await ca.alarm_action(hass, {}, hass.states.get(ALARM), safety)
+
+
+@pytest.mark.parametrize("state,seconds,first", [
+    ("triggered", -0.011, [HUB]), ("triggered", 0, [HUB]),
+    ("triggered", 3, []),          # it followed the alarm
+    ("triggered", -60, []),        # an older alarm of its own
+    ("armed_night", -1, []),
+])
+def test_the_panel_that_went_off_first(ca, home, state, seconds, first):
+    _hub(home, state=state, seconds=seconds)
+    assert ca.first_panels(home, home.states.get(ALARM)) == first
+
+
+def test_an_excluded_panel_is_not_named(ca, home, load, monkeypatch):
+    _hub(home)
+    monkeypatch.setattr(load("entity_filter"), "is_excluded", lambda hass, eid: eid == HUB)
+    assert ca.first_panels(home, home.states.get(ALARM)) == []
+
+
+async def test_a_detection_just_after_the_alarm_is_caught(ca, home, cameras):
+    cameras.looks[:] = [[], [("camera.drive", "animal")]]
+    assert await ca.wait_for_detections(home, T0) == [("camera.drive", "animal")]
+
+
+async def test_a_person_after_an_animal_is_named_first(ca, home, cameras):
+    both = [("camera.garden", "person"), ("camera.drive", "animal")]
+    cameras.looks[:] = [[("camera.drive", "animal")], both]
+    assert await ca.wait_for_detections(home, T0) == both
+
+
+async def test_a_detection_that_ends_while_settling_is_kept(ca, home, cameras):
+    cameras.looks[:] = [[("camera.drive", "animal")], []]
+    assert await ca.wait_for_detections(home, T0) == [("camera.drive", "animal")]
+
+
+async def test_a_person_ends_the_wait(ca, home, cameras):
+    cameras.looks[:] = [[("camera.drive", "person")]]
+    await ca.wait_for_detections(home, T0)
+    assert len(cameras.calls) == 1
+
+
+async def test_no_detection_gives_up_in_time(ca, home, cameras):
+    assert await asyncio.wait_for(ca.wait_for_detections(home, T0), 1) == []
+
+
+async def test_it_looks_back_before_the_alarm(ca, home, cameras):
+    await _no_sensor(ca, home)
+    assert cameras.calls[0] == T0 - timedelta(seconds=15)
+
+
+@pytest.mark.parametrize("hub,seen,message", [
+    (True, [("camera.drive", "animal")],
+     "The alarm was triggered. Garden Hub went off first. The Drive camera saw an animal."),
+    (True, [], "The alarm was triggered. Garden Hub went off first."),
+    (False, [("camera.garden", "person")],
+     "The alarm was triggered. The Garden Camera saw a person."),
+    (False, [("camera.drive", "vehicle")],
+     "The alarm was triggered. The Drive camera saw a vehicle."),
+    (False, [("camera.drive", "package")],
+     "The alarm was triggered. The Drive camera saw a package."),
+    (False, [("camera.drive", "motion")],
+     "The alarm was triggered. The Drive camera saw movement."),
+    (False, [("camera.garden", "person"), ("camera.drive", "animal"), ("camera.porch", "motion")],
+     "The alarm was triggered. The Garden Camera saw a person. The Drive camera saw an animal."),
+    (False, [], "The alarm was triggered, but I can't tell by what."),
+])
+async def test_what_is_said_with_no_sensor(ca, home, cameras, hub, seen, message):
+    if hub:
+        _hub(home)
+    cameras.looks[:] = [seen]
+    action = await _no_sensor(ca, home)
+    assert action["message"] == message
+    assert action["urgency"] == "critical" and action["notify_all"] is True
+
+
+async def test_the_snapshot_comes_from_the_first_camera(ca, home, cameras):
+    cameras.looks[:] = [[("camera.garden", "person"), ("camera.drive", "animal")]]
+    safety = _Snapshots()
+    action = await _no_sensor(ca, home, safety)
+    assert safety.asked == ["camera.garden"] and action["camera"] == "camera.garden"
+    assert action["snapshot_url"] == "/local/x.jpg"
+    assert action["snapshot_path"] == "/config/www/x.jpg"
+    assert action["message"].endswith(" A snapshot is attached.")
+
+
+@pytest.mark.parametrize("safety", [_Snapshots(slow=True), _Snapshots(broken=True)])
+async def test_a_slow_or_broken_snapshot_keeps_the_cause(ca, home, cameras, monkeypatch, safety):
+    monkeypatch.setattr(ca, "CAMERA_WAIT_S", 0.3)
+    _hub(home)
+    cameras.looks[:] = [[("camera.drive", "animal")]]
+    action = await asyncio.wait_for(_no_sensor(ca, home, safety), 2)
+    assert action["message"] == ("The alarm was triggered. Garden Hub went off first. "
+                                 "The Drive camera saw an animal.")
+
+
+@pytest.mark.parametrize("broken", ["first_panels", "wait_for_detections"])
+async def test_a_broken_lookup_keeps_what_the_other_found(ca, home, cameras, monkeypatch, broken):
+    def fails(*args):
+        raise RuntimeError("lookup broke")
+    _hub(home)
+    cameras.looks[:] = [[("camera.drive", "animal")]]
+    monkeypatch.setattr(ca, broken, fails)
+    message = (await _no_sensor(ca, home))["message"]
+    assert ("Garden Hub" in message) is (broken != "first_panels")
+    assert ("Drive camera" in message) is (broken != "wait_for_detections")
+
+
+async def test_an_alarm_set_off_by_another_panel_names_the_cause(ca, home, load, monkeypatch):
+    """The whole path, with the order and gaps of a real alarm: the hub goes
+    off, the chosen alarm 11 ms later, the camera's event 0.35 s after that,
+    and a second hub follows. Real registry reads, invented names."""
+    import sys
+    from types import ModuleType
+    if "aiohttp" not in sys.modules:   # camera.py's backends import it
+        monkeypatch.setitem(sys.modules, "aiohttp", ModuleType("aiohttp"))
+    cd, rt = load("camera_detections"), load("core_runtime")
+    core = load("core_state")._CORE
+    entries = {eid: SimpleNamespace(entity_id=eid, device_id="dev1", unique_id=eid)
+               for eid in ("camera.drive", "event.drive_detection")}
+    monkeypatch.setattr(cd.er, "async_get", lambda hass: SimpleNamespace(async_get=entries.get))
+    monkeypatch.setattr(cd.er, "async_entries_for_device",
+                        lambda reg, device_id: list(entries.values()), raising=False)
+    monkeypatch.setattr(ca, "CAMERA_WAIT_S", 2.0)
+    monkeypatch.setattr(ca, "SETTLE_S", 0.05)
+    monkeypatch.setattr(ca, "POLL_S", 0.01)
+    sent = []
+
+    async def emit(hass, config, action, sleeping, **kw):
+        sent.append(action)
+    monkeypatch.setattr(load("core_delivery"), "_emit_action", emit)
+    for name, value in (("running", True), ("hass", home), ("config", {}),
+                        ("safety_mgr", _Snapshots()),
+                        ("ignore_mgr", SimpleNamespace(is_ignored=lambda e: True))):
+        monkeypatch.setattr(core, name, value)
+    home.loop = SimpleNamespace(call_soon_threadsafe=lambda cb, *a: cb(*a))
+    _hub(home)
+    rt._on_state_changed(SimpleNamespace(data={
+        "entity_id": ALARM, "old_state": _state("armed_home"),
+        "new_state": home.states.get(ALARM)}))
+
+    async def later():
+        await asyncio.sleep(0.03)
+        home.states.set("event.drive_detection", (T0 + timedelta(seconds=0.35)).isoformat(),
+                        event_type="pet")
+        _hub(home, FOLLOWER, seconds=3, name="Porch Hub")
+    await asyncio.gather(home.drain(), later())
+    assert [a["message"] for a in sent] == [
+        "The alarm was triggered. Garden Hub went off first. "
+        "The Drive camera saw an animal. A snapshot is attached."]
+    assert sent[0]["urgency"] == "critical" and sent[0]["camera"] == "camera.drive"
 
 
 def test_the_core_announces_it_before_ignore_rules():
@@ -213,6 +423,22 @@ async def test_the_camera_answer_carries_vision_and_the_snapshot(cognitive_core,
     assert asked == ["garden"]
     assert answer == {"camera": "camera.garden", "vision": False,
                       "snapshot_url": "/local/x.jpg", "snapshot_path": "/config/www/x.jpg"}
+
+
+async def test_a_snapshot_alone_asks_vision_nothing(cognitive_core, fake_hass, monkeypatch):
+    safety = cognitive_core.SafetyManager(fake_hass, {})
+    asked = []
+
+    async def vision(cam):
+        asked.append(cam)
+
+    async def snapshot(cam):
+        return None
+    monkeypatch.setattr(safety, "_confirm_person_with_vision", vision)
+    monkeypatch.setattr(safety, "_snapshot", snapshot)
+    assert await safety.camera_snapshot("camera.garden") == {
+        "camera": "camera.garden", "snapshot_url": None, "snapshot_path": None}
+    assert asked == []
 
 
 def test_the_phone_alert_has_a_security_title_in_every_language(load):
