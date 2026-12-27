@@ -22,11 +22,14 @@ from __future__ import annotations
 import asyncio
 import logging
 from datetime import datetime, timedelta
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 from homeassistant.core import Event, HomeAssistant
 
 from . import core_common as _m_common
+
+if TYPE_CHECKING:
+    from .camera_detections import Detection
 
 _LOGGER = logging.getLogger(f"{__package__}.cognitive_core")
 
@@ -102,23 +105,24 @@ def first_panels(hass: HomeAssistant, state) -> list[str]:
     return [panel.entity_id for panel in sorted(found, key=lambda p: p.last_changed)]
 
 
-async def wait_for_detections(hass: HomeAssistant, since: datetime) -> list[tuple[str, str]]:
-    """What the cameras detected from `since`, as (camera, kind), a person
-    first. Waits DETECTION_WAIT_S for a first one, then SETTLE_S for more,
-    and stops at once for a person."""
+async def wait_for_detections(hass: HomeAssistant, since: datetime) -> list[Detection]:
+    """What the cameras detected from `since`, a person first. Waits
+    DETECTION_WAIT_S for a first one, then SETTLE_S for more, and stops at
+    once for a person."""
     from . import camera_detections
     rank = camera_detections.KINDS.index
     clock = asyncio.get_running_loop().time
     until = clock() + DETECTION_WAIT_S
-    seen: dict[str, str] = {}
+    seen: dict[str, Detection] = {}
     while True:
-        for camera, kind in camera_detections.recent(hass, since):
+        for found in camera_detections.recent(hass, since):
             if not seen:
                 until = min(until, clock() + SETTLE_S)
-            if camera not in seen or rank(kind) < rank(seen[camera]):
-                seen[camera] = kind
-        if "person" in seen.values() or clock() >= until:
-            return sorted(seen.items(), key=lambda item: rank(item[1]))
+            before = seen.get(found.source)
+            if before is None or rank(found.kind) < rank(before.kind):
+                seen[found.source] = found
+        if any(d.kind == "person" for d in seen.values()) or clock() >= until:
+            return sorted(seen.values(), key=lambda d: rank(d.kind))
         await asyncio.sleep(POLL_S)
 
 
@@ -128,7 +132,7 @@ async def _without_a_sensor(hass: HomeAssistant, state, safety) -> tuple[str, di
     clock = asyncio.get_running_loop().time
     deadline = clock() + CAMERA_WAIT_S
     panels: list[str] = []
-    seen: list[tuple[str, str]] = []
+    seen: list[Detection] = []
     answer: dict = {}
     try:
         panels = first_panels(hass, state)
@@ -139,10 +143,10 @@ async def _without_a_sensor(hass: HomeAssistant, state, safety) -> tuple[str, di
             hass, state.last_changed - timedelta(seconds=LOOKBACK_S))
     except Exception as exc:
         _LOGGER.info("alarm: camera detections not read (%s)", exc)
-    if seen and safety is not None:
+    if seen and seen[0].camera and safety is not None:
         try:
             answer = await asyncio.wait_for(
-                safety.camera_snapshot(seen[0][0]), deadline - clock()) or {}
+                safety.camera_snapshot(seen[0].camera), deadline - clock()) or {}
         except Exception as exc:
             _LOGGER.info("alarm: snapshot skipped (%s)", exc or type(exc).__name__)
     if not panels and not seen:
@@ -150,11 +154,8 @@ async def _without_a_sensor(hass: HomeAssistant, state, safety) -> tuple[str, di
     text = "the alarm was triggered."
     if panels:
         text += f" {_name(hass, panels[0])} went off first."
-    for camera, kind in seen[:CAMERAS_NAMED]:
-        name = _name(hass, camera)
-        if "camera" not in name.lower():
-            name += " camera"
-        text += f" The {name} saw {_SAW[kind]}."
+    for found in seen[:CAMERAS_NAMED]:
+        text += f" The {found.name} saw {_SAW[found.kind]}."
     if answer.get("snapshot_url"):
         text += " A snapshot is attached."
     return text, answer

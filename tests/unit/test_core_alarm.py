@@ -177,7 +177,8 @@ async def test_a_listed_sensor_is_the_cause_and_waits_for_no_camera(ca, load, mo
 
 T0 = datetime(2026, 12, 1, 3, 0, tzinfo=timezone.utc)
 HUB, FOLLOWER = "alarm_control_panel.garden_hub", "alarm_control_panel.porch_hub"
-NAMES = {"camera.drive": "Drive", "camera.garden": "Garden Camera", "camera.porch": "Porch"}
+NAMES = {"camera.drive": "Drive camera", "camera.garden": "Garden Camera",
+         "camera.porch": "Porch camera"}
 
 
 @pytest.fixture
@@ -185,7 +186,7 @@ def home(fake_hass):
     """The chosen alarm going off at T0 with no sensor listed."""
     fake_hass.states.set(ALARM, "triggered", last_changed=T0, open_sensors=None)
     for camera, name in NAMES.items():
-        fake_hass.states.set(camera, "idle", friendly_name=name)
+        fake_hass.states.set(camera, "idle", friendly_name=name.removesuffix(" camera"))
     return fake_hass
 
 
@@ -199,11 +200,13 @@ def cameras(ca, load, monkeypatch):
     one repeated. The waits are short but keep their order."""
     looks = [[]]
     calls = []
+    cd = load("camera_detections")
 
     def recent(hass, since):
         calls.append(since)
-        return looks[min(len(calls), len(looks)) - 1]
-    monkeypatch.setattr(load("camera_detections"), "recent", recent)
+        return [cd.Detection(camera or "nvr", NAMES.get(camera, "Garage Recorder"), kind, camera)
+                for camera, kind in looks[min(len(calls), len(looks)) - 1]]
+    monkeypatch.setattr(cd, "recent", recent)
     monkeypatch.setattr(ca, "CAMERA_WAIT_S", 2.0)
     monkeypatch.setattr(ca, "DETECTION_WAIT_S", 0.2)
     monkeypatch.setattr(ca, "SETTLE_S", 0.05)
@@ -225,6 +228,10 @@ class _Snapshots:
             await asyncio.sleep(60)
         return {"camera": camera, "snapshot_url": "/local/x.jpg",
                 "snapshot_path": "/config/www/x.jpg"}
+
+
+async def _waited(ca, hass):
+    return [(d.camera, d.kind) for d in await ca.wait_for_detections(hass, T0)]
 
 
 async def _no_sensor(ca, hass, safety=None):
@@ -250,18 +257,18 @@ def test_an_excluded_panel_is_not_named(ca, home, load, monkeypatch):
 
 async def test_a_detection_just_after_the_alarm_is_caught(ca, home, cameras):
     cameras.looks[:] = [[], [("camera.drive", "animal")]]
-    assert await ca.wait_for_detections(home, T0) == [("camera.drive", "animal")]
+    assert await _waited(ca, home) == [("camera.drive", "animal")]
 
 
 async def test_a_person_after_an_animal_is_named_first(ca, home, cameras):
     both = [("camera.garden", "person"), ("camera.drive", "animal")]
     cameras.looks[:] = [[("camera.drive", "animal")], both]
-    assert await ca.wait_for_detections(home, T0) == both
+    assert await _waited(ca, home) == both
 
 
 async def test_a_detection_that_ends_while_settling_is_kept(ca, home, cameras):
     cameras.looks[:] = [[("camera.drive", "animal")], []]
-    assert await ca.wait_for_detections(home, T0) == [("camera.drive", "animal")]
+    assert await _waited(ca, home) == [("camera.drive", "animal")]
 
 
 async def test_a_person_ends_the_wait(ca, home, cameras):
@@ -293,6 +300,8 @@ async def test_it_looks_back_before_the_alarm(ca, home, cameras):
      "The alarm was triggered. The Drive camera saw movement."),
     (False, [("camera.garden", "person"), ("camera.drive", "animal"), ("camera.porch", "motion")],
      "The alarm was triggered. The Garden Camera saw a person. The Drive camera saw an animal."),
+    # A recorder's cameras can't be told apart, so the recorder is named.
+    (False, [(None, "motion")], "The alarm was triggered. The Garage Recorder saw movement."),
     (False, [], "The alarm was triggered, but I can't tell by what."),
 ])
 async def test_what_is_said_with_no_sensor(ca, home, cameras, hub, seen, message):
@@ -312,6 +321,26 @@ async def test_the_snapshot_comes_from_the_first_camera(ca, home, cameras):
     assert action["snapshot_url"] == "/local/x.jpg"
     assert action["snapshot_path"] == "/config/www/x.jpg"
     assert action["message"].endswith(" A snapshot is attached.")
+
+
+async def test_no_snapshot_when_the_camera_is_not_known(ca, home, cameras):
+    cameras.looks[:] = [[(None, "person"), ("camera.drive", "animal")]]
+    safety = _Snapshots()
+    action = await _no_sensor(ca, home, safety)
+    assert safety.asked == [] and "snapshot" not in action["message"]
+
+
+async def test_the_snapshot_only_gets_the_time_that_is_left(ca, home, cameras, monkeypatch):
+    given = []
+    real = asyncio.wait_for
+
+    async def wait_for(coro, timeout):
+        given.append(timeout)
+        return await real(coro, timeout)
+    cameras.looks[:] = [[], [("camera.drive", "person")]]
+    monkeypatch.setattr(ca.asyncio, "wait_for", wait_for)
+    await _no_sensor(ca, home, _Snapshots())
+    assert len(given) == 1 and given[0] <= ca.CAMERA_WAIT_S - ca.POLL_S
 
 
 @pytest.mark.parametrize("safety", [_Snapshots(slow=True), _Snapshots(broken=True)])
@@ -346,7 +375,8 @@ async def test_an_alarm_set_off_by_another_panel_names_the_cause(ca, home, load,
         monkeypatch.setitem(sys.modules, "aiohttp", ModuleType("aiohttp"))
     cd, rt = load("camera_detections"), load("core_runtime")
     core = load("core_state")._CORE
-    entries = {eid: SimpleNamespace(entity_id=eid, device_id="dev1", unique_id=eid)
+    entries = {eid: SimpleNamespace(entity_id=eid, device_id="dev1", unique_id=eid,
+                                    translation_key=None, entity_category=None)
                for eid in ("camera.drive", "event.drive_detection")}
     monkeypatch.setattr(cd.er, "async_get", lambda hass: SimpleNamespace(async_get=entries.get))
     monkeypatch.setattr(cd.er, "async_entries_for_device",

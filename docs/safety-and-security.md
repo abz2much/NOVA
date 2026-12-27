@@ -191,6 +191,12 @@ after the alarm goes off is still spoken.
     the camera's own device in Home Assistant. A detection that arrives more
     than 5 seconds after the alarm is missed, and so is a sensor that went on
     and off again before it, unless the camera also has a detection event.
+  - A detection event only keeps its latest detection. If a camera saw a
+    person and then a pet before the alarm, Nova knows only about the pet.
+  - A camera that reconnects just before or after the alarm with its sensor
+    already on can look like a new detection.
+  - If several cameras share one device, such as a recorder, Nova can't tell
+    which one it was. It names the device and attaches no snapshot.
   - The snapshot is a live picture, so what the camera saw may have moved on.
 - All these checks together take 8 seconds at most, and a slow or broken
   camera never stops the alert.

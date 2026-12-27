@@ -1,7 +1,7 @@
 ## [10.1.0] - 2026-12-27
 
 ### Changed
-- **The alarm alert says what set the alarm off.** When another alarm panel or an automation triggers your alarm, the alarm lists no sensor, and Nova only said "The alarm is going off." It now names another panel that went off first and what your cameras detected around that time, with a snapshot: "The alarm was triggered. Garden Hub went off first. The Drive camera saw an animal." If it finds nothing, it says it can't tell. This works with any camera whose detections are on the camera's own device in Home Assistant, and there is nothing to set up.
+- **The alarm alert says what set the alarm off.** When another alarm panel or an automation triggers your alarm, the alarm lists no sensor, and Nova only said "The alarm is going off." It now names another panel that went off first and what your cameras detected around that time, with a snapshot: "The alarm was triggered. Garden Hub went off first. The Drive camera saw an animal." If it finds nothing, it says it can't tell. This works with any camera whose detections are on the camera's own device in Home Assistant, and there is nothing to set up. If several cameras share one device, such as a recorder, Nova names the device and attaches no snapshot, because it can't tell which camera it was.
 - **With no sensor listed, the alert can come a few seconds later than before**, while Nova waits up to 5 seconds for a camera detection. All its checks still take 8 seconds at most.
 - **A sensor that trips the alarm is named as the cause:** "The alarm was triggered by Back Door."
 
