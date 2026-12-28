@@ -34,11 +34,13 @@ _REDACT_KEYS = {
     "person_honorifics", "voice_id_hidden_people",                      # who lives there
 }
 
-# Log lines that quote what somebody said, or Nova's answer to it: the part
-# that says what the line is, then the words, then the device it came from.
+# Log lines that quote what somebody said or typed, or Nova's answer to it: the
+# part that says what the line is, then the words, then the device it came from.
 _QUOTED = re.compile(
     r"^(ENTRY text=|handled: |LLM down — local salvage: |LLM needed \([^)]*\): "
-    r"|ignored ambient input: |web research |visual query on [^:]*: )"
+    r"|ignored ambient input: |web research |visual query on |document search "
+    r"|mode → \S+ (?=\()|Intrusion called off by user \(false alarm\): "
+    r"|Goal created from panel: |accepted \S+ by \S+ on [^:]*: )"
     r".*?( device=\S*)?$", re.DOTALL)
 
 # Values are scrubbed too, whatever their key, by safe_errors.scrub_secrets.

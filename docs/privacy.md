@@ -219,7 +219,7 @@ your own device or a medical professional.
   tokens and webhook addresses from every value, including error lines, the
   log tails and service health. They also leave out your hazard location and
   areas, the titles you gave people, the people hidden from Voice ID, and
-  the words people said to Nova.
+  the words people said to Nova or typed as a reason, a goal or a search.
 
 ## What leaves your network
 

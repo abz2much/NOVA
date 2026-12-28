@@ -7843,6 +7843,14 @@ if (require.main === module) setTimeout(async () => {
       checks.push(["updates: each row has Open update; only the row with notes links them",
         box?.querySelectorAll("[data-update-open]").length === 2
         && box.querySelectorAll('a[href="https://example.invalid/r"][rel="noopener"]').length === 1]);
+      checks.push(["updates: each button and link names its update to a screen reader",
+        JSON.stringify([...box.querySelectorAll(".mode-chip")].map(b => b.getAttribute("aria-label")))
+          === JSON.stringify(["Open update: Demo Lights", "Release notes: Demo Lights", "Open update: Demo Locks"])]);
+      const css = A._css();
+      checks.push(["updates, repairs: the buttons are at least 44px, with a gap above them",
+        ["#needsRepairs", "#needsUpdates"].every(id =>
+          new RegExp(`${id} \\.mode-chip[,{][^}]*min-height:44px`).test(css)
+          && new RegExp(`${id} \\.mode-grid[,{][^}]*margin-top:8px`).test(css))]);
       A._updates = { updates: [{ ...rows[0], release_url: "javascript:alert(1)" }] };
       A._renderUpdates();
       checks.push(["updates: a non-http release_url is not rendered as a link",

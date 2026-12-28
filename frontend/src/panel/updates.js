@@ -29,14 +29,15 @@
     const list = this._updates?.updates || [];
     panel.hidden = !list.length;
     if (panel.hidden) return;
+    const named = (label, u) => `aria-label="${this._esc(`${this._tx(label)}: ${u.name || ""}`)}"`;   // i18n-ok: built with _tx
     const rows = list.map(u => {
       const url = typeof u.release_url === "string" && /^https?:\/\//i.test(u.release_url.trim()) ? u.release_url.trim() : "";
       const notes = url
-        ? `<a class="mode-chip" href="${this._esc(url)}" target="_blank" rel="noopener">${this._esc(this._tx("Release notes"))}</a>` : "";
+        ? `<a class="mode-chip" href="${this._esc(url)}" target="_blank" rel="noopener" ${named("Release notes", u)}>${this._esc(this._tx("Release notes"))}</a>` : "";
       return `
           <div class="update-row">
             <div class="stub-body"><b>${this._esc(u.name || "")}</b> ${this._esc(u.installed || "")} → ${this._esc(u.latest || "")}: ${this._esc(u.summary || "")}</div>
-            <div class="mode-grid"><button class="mode-chip" data-update-open="${this._esc(u.entity_id)}">${this._esc(this._tx("Open update"))}</button>${notes}</div>
+            <div class="mode-grid"><button class="mode-chip" data-update-open="${this._esc(u.entity_id)}" ${named("Open update", u)}>${this._esc(this._tx("Open update"))}</button>${notes}</div>
           </div>`;
     }).join("");
     this._setHtml(panel, `

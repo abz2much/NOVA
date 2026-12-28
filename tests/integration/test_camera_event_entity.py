@@ -72,3 +72,44 @@ async def test_two_events_at_once_make_one_entity_with_the_last(hass):
     async_dispatcher_send(hass, SIGNAL_CAMERA_EVENT, "porch", "vehicle", "eufy")
     await hass.async_block_till_done()
     assert hass.states.get(_entity(hass, entry)).attributes["event_type"] == "vehicle"
+
+
+async def test_a_deleted_entity_comes_back_with_the_next_event_only(hass):
+    entry = await _setup(hass)
+    await _see(hass)
+    er.async_get(hass).async_remove(_entity(hass, entry))
+    await hass.async_block_till_done()
+    assert _entity(hass, entry) is None
+    await _see(hass, "vehicle")
+    assert hass.states.get(_entity(hass, entry)).attributes["event_type"] == "vehicle"
+
+
+async def test_an_event_that_waited_is_reported_once(hass):
+    """A rename adds the entity again. An event that waited for the first
+    time must not come back with the second."""
+    from custom_components.nova import camera_semantic
+    entry, registry = await _setup(hass), er.async_get(hass)
+    await _see(hass)
+    camera_semantic.event_entities.pop("porch").seen("animal", "eufy")   # still being added
+    registry.async_update_entity(_entity(hass, entry), new_entity_id="event.first_name")
+    await hass.async_block_till_done()
+    assert hass.states.get("event.first_name").attributes["event_type"] == "animal"
+    await _see(hass, "vehicle")
+    registry.async_update_entity("event.first_name", new_entity_id="event.second_name")
+    await hass.async_block_till_done()
+    assert hass.states.get("event.second_name").attributes["event_type"] == "vehicle"
+
+
+async def test_areas_in_any_script_get_their_own_entity(hass):
+    from homeassistant.helpers import area_registry as ar
+    from custom_components.nova import camera_semantic
+    entry, areas, registry = await _setup(hass), ar.async_get(hass), er.async_get(hass)
+    for number, name in enumerate(("Вход", "Гараж", "Küche", "Front Door")):
+        camera = registry.async_get_or_create("camera", "demo", str(number)).entity_id
+        registry.async_update_entity(camera, area_id=areas.async_create(name).id)
+        await _see(hass, camera_entity=camera)
+    prefix = f"{entry.entry_id}-camera_event-"
+    assert {e.unique_id.removeprefix(prefix) for e in
+            er.async_entries_for_config_entry(registry, entry.entry_id)
+            if e.unique_id.startswith(prefix)} == {"vkhod", "garazh", "kuche", "front_door"}
+    assert camera_semantic.live_entity_id("camera_event.front_door") == "event.nova_front_door_camera_event"

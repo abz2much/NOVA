@@ -186,7 +186,16 @@ async def test_unreadable_entry_still_gives_a_file(diag, fake_hass):
     ("LLM needed (complexity=3): my secret", f"LLM needed (complexity=3): {HIDDEN}"),
     ("ignored ambient input: 'my secret'", f"ignored ambient input: {HIDDEN}"),
     ("web research 'my secret' via searxng", f"web research {HIDDEN}"),
-    ("visual query on camera.porch: my secret", f"visual query on camera.porch: {HIDDEN}"),
+    ("visual query on Porch: my secret", f"visual query on {HIDDEN}"),
+    ("visual query on Door: left: my secret", f"visual query on {HIDDEN}"),
+    ("document search 'my secret' → 3 hits (keyword)", f"document search {HIDDEN}"),
+    ("mode → vacation (my secret)", f"mode → vacation {HIDDEN}"),
+    ("mode → vacation", "mode → vacation"),
+    ("Intrusion called off by user (false alarm): my secret",
+     f"Intrusion called off by user (false alarm): {HIDDEN}"),
+    ("Goal created from panel: my secret", f"Goal created from panel: {HIDDEN}"),
+    ("accepted offer-1 by unknown on abc: Done, my secret.",
+     f"accepted offer-1 by unknown on abc: {HIDDEN}"),
     # what the log is there for stays
     ("→ Cast media_player.hall via tts.piper", "→ Cast media_player.hall via tts.piper"),
 ])

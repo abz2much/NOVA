@@ -24,7 +24,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry,
     @callback
     def entity_for(place: str) -> NovaCameraEvent:
         if place not in made:
-            made[place] = NovaCameraEvent(entry, place)
+            made[place] = NovaCameraEvent(entry, place, made)
             async_add_entities([made[place]])
         return made[place]
 
@@ -52,8 +52,9 @@ class NovaCameraEvent(EventEntity):
     _attr_translation_key = "camera_event"
     _attr_event_types = EVENT_TYPES
 
-    def __init__(self, entry: ConfigEntry, place: str) -> None:
+    def __init__(self, entry: ConfigEntry, place: str, made: dict) -> None:
         self._place = place
+        self._made = made
         self._attr_unique_id = _unique_id(entry, place)
         self._attr_translation_placeholders = {"place": place.replace("_", " ").capitalize()}
         self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, entry.entry_id)})
@@ -70,7 +71,11 @@ class NovaCameraEvent(EventEntity):
     async def async_added_to_hass(self) -> None:
         event_entities[self._place] = self
         if self._waiting:
-            self.seen(*self._waiting)
+            waited, self._waiting = self._waiting, None
+            self.seen(*waited)
+
+    async def async_removed_from_registry(self) -> None:
+        self._made.pop(self._place, None)   # deleted: the next event makes a new one
 
     async def async_will_remove_from_hass(self) -> None:
         event_entities.pop(self._place, None)

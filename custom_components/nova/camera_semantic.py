@@ -36,7 +36,6 @@ from __future__ import annotations
 
 import logging
 import math
-import re
 import time
 from typing import Optional
 
@@ -202,9 +201,10 @@ def slugify(value) -> str:
     id/name, both of which the fallback and area path already resolve
     independently of anything a user could rename mid-session in a way
     that breaks the identity (a rename changes the slug too, but never
-    produces an unsafe or unbounded one)."""
-    s = re.sub(r"[^a-z0-9]+", "_", bounded(value, 128).strip().lower()).strip("_")
-    return (s or "unknown")[:64]
+    produces an unsafe or unbounded one). Home Assistant's own slugify, so
+    names in any script stay apart."""
+    from homeassistant.util import slugify as ha_slugify
+    return (ha_slugify(bounded(value, 128)) or "unknown")[:64]
 
 
 def resolve_location(hass: HomeAssistant, camera_entity: str) -> str:
