@@ -122,7 +122,9 @@ Panel, **Setup → Anticipation & Memory**:
 
 **Configure → Email**: "Enable email reading", "IMAP host", "IMAP port",
 "IMAP username / email address", "Mailbox folder" (INBOX by default), "Use
-SSL", and "secrets.yaml key holding the password".
+SSL", and "secrets.yaml key holding the password". With "Use SSL" on, Nova
+checks the server's certificate: a self-signed or expired one, or one for a
+different host name, is refused.
 
 ## See also
 

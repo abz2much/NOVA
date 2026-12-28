@@ -1527,19 +1527,11 @@
   "Run this fix? Home Assistant changes the item it names.": "Запустити це виправлення? Home Assistant змінить названий елемент.",
   "That repair was already handled.": "Це виправлення вже оброблено.",
   "administrators get new Home Assistant repairs explained, with Approve only for fixes on Nova's safe list": "адміністратори отримують нові виправлення Home Assistant з поясненням, а «Схвалити» — лише для виправлень із безпечного списку Nova",
-  "Install": "Встановити",
-  "Installed.": "Встановлено.",
-  "Nothing waits for a restart.": "Перезапуску нічого не чекає.",
   "Release notes": "Примітки до випуску",
-  "Restart": "Перезапустити",
-  "Restart Home Assistant now?": "Перезапустити Home Assistant зараз?",
-  "Restart Home Assistant to finish {names}": "Перезапустіть Home Assistant, щоб завершити {names}",
-  "Restarting Home Assistant.": "Home Assistant перезапускається.",
-  "That update changed; the list is refreshed.": "Це оновлення змінилося; список оновлено.",
-  "Still installing.": "Встановлення ще триває.",
   "Update approvals": "Схвалення оновлень",
   "Updates": "Оновлення",
   "Updates {count}": "Оновлення {count}",
-  "administrators get Marketplace and HACS updates explained, with Install now; a restart only after a second yes": "адміністратори отримують пояснені оновлення з Marketplace і HACS із кнопкою «Встановити зараз»; перезапуск лише після другої згоди",
-  "These are the suggestions you added in the automation editor. Adding one isn't proof it works. This shows what's actually been observed running. \"Working\" and \"Needs adjustment\" are your own call, not Nova's.": "Це пропозиції, які ви додали в редакторі автоматизацій. Додавання не доводить, що автоматизація працює. Тут показано, що справді виконувалося. «Працює» і «Потрібне налаштування» — це ваша власна оцінка, а не оцінка Nova."
+  "These are the suggestions you added in the automation editor. Adding one isn't proof it works. This shows what's actually been observed running. \"Working\" and \"Needs adjustment\" are your own call, not Nova's.": "Це пропозиції, які ви додали в редакторі автоматизацій. Додавання не доводить, що автоматизація працює. Тут показано, що справді виконувалося. «Працює» і «Потрібне налаштування» — це ваша власна оцінка, а не оцінка Nova.",
+  "Open update": "Відкрити оновлення",
+  "administrators get Marketplace and HACS updates explained; you install them in Home Assistant": "адміністратори отримують пояснені оновлення з Marketplace і HACS; встановлюються вони в Home Assistant"
 }

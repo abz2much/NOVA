@@ -16,7 +16,10 @@
     "stt",
     "hassio",
     "repairs",
-    "update"
+    "update",
+    "media_source",
+    "zwave_js",
+    "cloud"
   ],
   "codeowners": [
     "@abz2much"
@@ -38,5 +41,5 @@
     "pypdf>=4.0.0",
     "wyoming>=1.10.2"
   ],
-  "version": "10.1.0"
+  "version": "11.0.0"
 }

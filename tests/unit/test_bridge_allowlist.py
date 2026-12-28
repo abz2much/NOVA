@@ -30,13 +30,6 @@ NOVA_OWNED_HASS_DATA: dict[tuple[str, str, str], str] = {}
 
 # Other integrations' data, which is not Nova's.
 FOREIGN_ALLOWLIST = {
-    ("camera.py", "_fetch_nest_event_image", 'nest = hass.data.get("nest")'):
-        "the Nest integration's own data",
-    ("camera_backends.py", "fetch_best_image", 'nest_data = hass.data.get("nest")'):
-        "the Nest integration's own data",
-    ("doorbell_training.py", "_iter_nest_doorbell_devices",
-     'nest = hass.data.get("nest") or {}'):
-        "the Nest integration's own data",
     ("automation/inventory.py", "_runtime_entities",
      "component = hass.data.get(DATA_COMPONENT)"):
         "the automation integration's entity component",
@@ -52,10 +45,6 @@ FOREIGN_ALLOWLIST = {
     ("indirect_guard.py", "_entity",
      'component = getattr(hass, "data", {}).get(domain)'):
         "the script, scene and automation entity components, read for what one would do",
-    ("security/facts_ha.py", "_read_cloud", 'cloud = hass.data.get("cloud")'):
-        "the cloud integration's preferences, read for the remote UI switch",
-    ("security/facts_ha.py", "_read_cloud_login", 'cloud = hass.data.get("cloud")'):
-        "the cloud integration, read for whether it is logged in",
     ("security/facts_ha.py", "_read_webhooks", 'component = hass.data.get("automation")'):
         "the automation integration's entity component, read for webhook triggers",
     ("updates/review.py", "release_notes",
@@ -147,7 +136,7 @@ def test_each_foreign_use_appears_exactly_once():
 
 
 def test_every_foreign_entry_has_a_reason():
-    assert len(FOREIGN_ALLOWLIST) == 12
+    assert len(FOREIGN_ALLOWLIST) == 7
     for key, reason in FOREIGN_ALLOWLIST.items():
         assert isinstance(reason, str) and len(reason) > 10, key
 

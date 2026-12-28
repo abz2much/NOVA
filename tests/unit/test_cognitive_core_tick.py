@@ -1050,8 +1050,15 @@ def test_nothing_is_logged_when_not_running_or_without_a_new_state(cc, listen):
     assert listen("light.kitchen", "off", "on") == []
 
 
-def test_synthetic_camera_events_are_left_to_their_own_writer(listen):
-    assert listen("camera_event.porch", "idle", "person") == []
+def test_novas_own_camera_event_entity_is_not_learned_twice(cc, listen, load, monkeypatch):
+    """camera_semantic already stored the event; learning the entity too
+    would count it again."""
+    porch = types.SimpleNamespace(entity_id="event.porch")
+    monkeypatch.setitem(load("camera_semantic").event_entities, "porch", porch)
+    monkeypatch.setattr(load("core_learning"), "_pattern_opted_in", lambda *a: True)
+    assert listen("event.porch", "t1", "t2", event_type="person") == []
+    assert not load("core_learning")._learnable("event.porch", "")
+    assert load("core_learning")._learnable("event.button", "")
 
 
 def test_ignore_rules_and_user_exclusions_stop_logging(cc, listen):

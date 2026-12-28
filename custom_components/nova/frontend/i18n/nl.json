@@ -1527,19 +1527,11 @@
   "Run this fix? Home Assistant changes the item it names.": "Deze oplossing uitvoeren? Home Assistant wijzigt het genoemde item.",
   "That repair was already handled.": "Die reparatie is al afgehandeld.",
   "administrators get new Home Assistant repairs explained, with Approve only for fixes on Nova's safe list": "beheerders krijgen nieuwe Home Assistant-reparaties uitgelegd, met Goedkeuren alleen voor oplossingen op de veilige lijst van Nova",
-  "Install": "Installeren",
-  "Installed.": "Geïnstalleerd.",
-  "Nothing waits for a restart.": "Er wacht niets op een herstart.",
   "Release notes": "Release-opmerkingen",
-  "Restart": "Herstarten",
-  "Restart Home Assistant now?": "Home Assistant nu herstarten?",
-  "Restart Home Assistant to finish {names}": "Herstart Home Assistant om {names} af te ronden",
-  "Restarting Home Assistant.": "Home Assistant wordt herstart.",
-  "That update changed; the list is refreshed.": "Die update is gewijzigd; de lijst is vernieuwd.",
-  "Still installing.": "Nog bezig met installeren.",
   "Update approvals": "Goedkeuring van updates",
   "Updates": "Updates",
   "Updates {count}": "Updates {count}",
-  "administrators get Marketplace and HACS updates explained, with Install now; a restart only after a second yes": "beheerders krijgen updates uit Marketplace en HACS uitgelegd, met Nu installeren; een herstart pas na een tweede ja",
-  "These are the suggestions you added in the automation editor. Adding one isn't proof it works. This shows what's actually been observed running. \"Working\" and \"Needs adjustment\" are your own call, not Nova's.": "Dit zijn de suggesties die je hebt toegevoegd in de automatiseringseditor. Toevoegen bewijst niet dat een automatisering werkt. Hier zie je wat er echt is uitgevoerd. \"Werkt\" en \"Moet worden aangepast\" zijn je eigen oordeel, niet dat van Nova."
+  "These are the suggestions you added in the automation editor. Adding one isn't proof it works. This shows what's actually been observed running. \"Working\" and \"Needs adjustment\" are your own call, not Nova's.": "Dit zijn de suggesties die je hebt toegevoegd in de automatiseringseditor. Toevoegen bewijst niet dat een automatisering werkt. Hier zie je wat er echt is uitgevoerd. \"Werkt\" en \"Moet worden aangepast\" zijn je eigen oordeel, niet dat van Nova.",
+  "Open update": "Update openen",
+  "administrators get Marketplace and HACS updates explained; you install them in Home Assistant": "beheerders krijgen updates uit Marketplace en HACS uitgelegd; je installeert ze in Home Assistant"
 }

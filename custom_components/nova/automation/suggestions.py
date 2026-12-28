@@ -133,8 +133,8 @@ def service_for(entity_id: str, state: str) -> Optional[dict]:
     no clean mapping (the caller then offers advice instead).
 
     Only real services are produced: a lock is locked with lock.lock, never
-    lock.turn_on. ``camera_event.*`` is a pattern learning entity that is
-    never a real Home Assistant entity, so it can only ever be a trigger."""
+    lock.turn_on. ``camera_event.*`` is how camera events are kept in Nova's
+    history, so it can only ever be a trigger."""
     if not entity_id or "." not in entity_id:
         return None
     domain = entity_id.split(".")[0]
@@ -298,6 +298,12 @@ def _domain(entity: str) -> str:
     return entity.split(".")[0] if "." in entity else ""
 
 
+def _camera_entity(entity: str) -> Optional[str]:
+    """The event entity for a learned camera event, if there is one yet."""
+    from ..camera_semantic import live_entity_id
+    return live_entity_id(entity)
+
+
 def _trigger_for(entity: str, state: str) -> dict:
     """The trigger for a learned sequence's first step.
 
@@ -305,9 +311,13 @@ def _trigger_for(entity: str, state: str) -> dict:
     Assistant's own way to fire on that. An ``event.*`` entity (a button or
     remote) changes on every press, so it is a bare state trigger and the
     press type is checked by ``_trigger_extra_conditions``. A scene's state
-    is a timestamp, so any change is an activation. Anything else waits for
-    the learned state."""
+    is a timestamp, so any change is an activation. A camera event uses its
+    place's event entity, whose last event comes back when Nova reloads.
+    Anything else waits for the learned state."""
     domain = _domain(entity)
+    if domain == "camera_event":
+        return {"platform": "state", "entity_id": _camera_entity(entity),
+                "not_from": "unavailable"}
     if domain in ("person", "device_tracker") and state in ("home", "not_home"):
         return {"platform": "zone", "entity_id": entity, "zone": "zone.home",
                 "event": "enter" if state == "home" else "leave"}
@@ -318,8 +328,8 @@ def _trigger_for(entity: str, state: str) -> dict:
 
 def _trigger_extra_conditions(entity: str, state: str) -> list:
     """Conditions a trigger needs besides the learned ones: for an event
-    entity, a template that matches the learned press type."""
-    if _domain(entity) != "event":
+    entity, a template that matches the learned press or camera event."""
+    if _domain(entity) not in ("event", "camera_event"):
         return []
     return [{"condition": "template",
              "value_template": "{{ trigger.to_state.attributes.event_type == '%s' }}" % state}]
@@ -435,7 +445,8 @@ def _release_steps(sensor_id: str, settle: int, call: dict, off_call: dict) -> l
 def _sequence_automation(d: dict, n) -> str:
     first, then = d.get("trigger", {}), d.get("action", {})
     call = service_for(then.get("entity", ""), then.get("state", ""))
-    if not call:
+    waits = _domain(first.get("entity", "")) == "camera_event" and not _camera_entity(first["entity"])
+    if not call or waits:
         return _advice(f"Consider automating: {n(then.get('entity', '?'))} → "
                        f"{then.get('state', '?')} after {n(first.get('entity', '?'))} "
                        f"{first.get('state', '?')}", note_first=True)

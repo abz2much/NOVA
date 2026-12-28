@@ -15,6 +15,7 @@ from typing import Optional
 
 from homeassistant.core import HomeAssistant, callback
 
+from . import camera_semantic
 from . import core_state as _m_state
 from .core_pattern_store import META_DOMAINS, NOISY_DOMAINS
 
@@ -170,7 +171,7 @@ def _learnable(entity_id: str, device_class: str) -> bool:
     """The live logger's domain rules (core_pattern_store.py), so history
     brings in exactly what live logging would have stored (8.49.37)."""
     domain = entity_id.split(".")[0]
-    if domain in META_DOMAINS:
+    if domain in META_DOMAINS or camera_semantic.is_live_entity(entity_id):
         return False
     return domain not in NOISY_DOMAINS or _pattern_opted_in(entity_id, device_class)
 

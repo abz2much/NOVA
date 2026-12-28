@@ -374,10 +374,12 @@ each message goes to the activity log. A few of the rules:
 - Nova never writes automations. You add a suggestion in Home Assistant's
   automation editor, and Nova tracks whether it actually runs.
 - Detections from Eufy, Frigate, Nest and Nova's own vision feed the same
-  pattern learner as every other entity. A detection is stored as a
-  synthetic `camera_event.<location>` entity that can trigger an automation
-  but can never be its target. Detections are merged across sources within
-  a short window. See [Privacy and your data](privacy.md) for what is kept.
+  pattern learner as every other entity. Each place a camera watches also
+  has an event entity on Nova's device, such as "Driveway camera event". It
+  appears the first time a camera there sees something, and an automation
+  can use it as a trigger. Its event types are person, vehicle, animal,
+  package, activity, and package delivered, stranded, taken or mail.
+  Detections are merged across sources within a short window. See [Privacy and your data](privacy.md) for what is kept.
 - Nova can add a short "what I've noticed lately" block to conversations
   from repeated camera patterns. It stays clearly about the past, needs
   sightings over several days, and never claims something is there now.

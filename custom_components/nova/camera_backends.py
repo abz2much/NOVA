@@ -13,8 +13,9 @@ from typing import Any, Optional
 
 import aiohttp
 from homeassistant.helpers import aiohttp_client, network
-from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+
+from . import nest_media
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -107,70 +108,15 @@ class FrigateBackend(_PlatformBackend):
         return _big_enough(body)
 
 
-def _nest_device_name(hass: Any, device_id: str) -> Optional[str]:
-    """The Nest API name of the HA device, from its ("nest", name) identifier."""
-    entry = dr.async_get(hass).async_get(device_id)
-    names = (str(n) for d, n in getattr(entry, "identifiers", None) or () if d == "nest")
-    return next(names, None)
-
-
-def _nest_sdm_device(hass: Any, nest_id: str) -> Any:
-    """The device a loaded Nest entry's device manager holds under ``nest_id``."""
-    for entry in hass.config_entries.async_entries("nest"):
-        manager = getattr(getattr(entry, "runtime_data", None), "device_manager", None)
-        device = None if manager is None else manager.devices.get(nest_id)
-        if device is not None:
-            return device
-    return None
-
-
-async def _media_from_store(store: Any, device_id: str, event_id: str,
-                            entity_id: str) -> Optional[bytes]:
-    try:
-        media = await store.async_get_media(device_id, event_id)
-    except Exception as err:  # noqa: BLE001
-        _LOGGER.debug("Nest media fetch failed for %s: %s", entity_id, err)
-        return None
-    return _big_enough(getattr(media, "contents", None))
-
-
 class NestBackend(_PlatformBackend):
-    """Fetches the Nest event's own image from the Nest integration."""
+    """Fetches the Nest event's own image, through Home Assistant's media source."""
 
     name = "nest"
     platforms = ("nest",)
 
     async def fetch_best_image(self, hass: Any, entity_id: str,
                                event_cache: dict) -> Optional[bytes]:
-        event = _cached_event(event_cache, entity_id, "nest")
-        device_id, event_id = event.get("device_id"), event.get("event_id")
-        if not (device_id and event_id):
-            return None
-
-        try:
-            # Current HA: the Nest device in a loaded entry's device manager
-            # serves the event's media from its token. Once that device is
-            # found, its answer is final.
-            nest_id = _nest_device_name(hass, device_id)
-            device = _nest_sdm_device(hass, nest_id) if nest_id else None
-            if device is not None:
-                media = await device.event_media_manager.get_media_from_token(event_id)
-                return _big_enough(getattr(media, "contents", None))
-        except Exception as err:  # noqa: BLE001
-            _LOGGER.debug("Nest event media unavailable for %s: %s", entity_id, err)
-
-        try:
-            # Older HA kept subscribers with media stores in hass.data.
-            nest_data = hass.data.get("nest")
-            subscribers = getattr(nest_data, "subscribers", []) if nest_data else ()
-            for store in (getattr(sub, "media_store", None) for sub in subscribers):
-                image = await _media_from_store(store, device_id, event_id,
-                                                entity_id) if store else None
-                if image:
-                    return image
-        except Exception as err:  # noqa: BLE001
-            _LOGGER.debug("Nest backend error for %s: %s", entity_id, err)
-        return None
+        return await nest_media.async_event_image(hass, event_cache.get(entity_id))
 
 
 class UniFiProtectBackend(_GenericSnapshotBackend):

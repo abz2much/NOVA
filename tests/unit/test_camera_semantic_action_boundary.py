@@ -1,6 +1,9 @@
 """Camera events can be pattern TRIGGERS but must never become action
 targets — enforced in code (Phase 4, v7.109.0), not only in prompt wording.
 """
+import json
+import types
+
 import pytest
 
 
@@ -65,16 +68,28 @@ def test_execute_plan_allowlist_still_covers_real_home_control_domains(agent_dom
 
 # ── camera events remain usable as TRIGGERS (the positive side of the boundary) ──
 
-def test_camera_event_still_produces_a_valid_state_trigger(pa):
-    """The other half of the boundary: camera_event.* must still work as a
-    TRIGGER (just never as an action) — _trigger_for falls through to a
-    normal state trigger for any domain it doesn't special-case, and
-    camera_event was never special-cased to be excluded."""
-    trigger = pa._trigger_for("camera_event.front_door", "person")
-    assert trigger == {"platform": "state", "entity_id": "camera_event.front_door", "to": "person"}
+def _learned(load):
+    return json.loads(load("automation.suggestions")._sequence_automation(
+        {"trigger": {"entity": "camera_event.front_door", "state": "package_delivered"},
+         "action": {"entity": "light.porch", "state": "on"}, "delay_seconds": 0},
+        lambda entity_id: entity_id))
 
 
-def test_camera_event_package_substate_trigger(pa):
-    trigger = pa._trigger_for("camera_event.porch", "package_delivered")
-    assert trigger["entity_id"] == "camera_event.porch"
-    assert trigger["to"] == "package_delivered"
+def test_a_learned_camera_event_triggers_on_novas_event_entity(load, monkeypatch):
+    """History is kept under camera_event.<place>; the automation uses the
+    place's real event entity, whatever the user has renamed it to. Nova
+    reloading brings the last event back, which is not a new one."""
+    monkeypatch.setitem(load("camera_semantic").event_entities, "front_door",
+                        types.SimpleNamespace(entity_id="event.my_front_door"))
+    made = _learned(load)
+    assert made["trigger"] == {"platform": "state", "entity_id": "event.my_front_door",
+                               "not_from": "unavailable"}
+    assert made["condition"] == [{
+        "condition": "template",
+        "value_template":
+            "{{ trigger.to_state.attributes.event_type == 'package_delivered' }}"}]
+
+
+def test_without_the_event_entity_there_is_only_advice(load, monkeypatch):
+    monkeypatch.setattr(load("camera_semantic"), "event_entities", {})
+    assert "trigger" not in _learned(load)

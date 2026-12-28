@@ -1527,19 +1527,11 @@
   "Run this fix? Home Assistant changes the item it names.": "Bu düzeltme çalıştırılsın mı? Home Assistant adını verdiği öğeyi değiştirir.",
   "That repair was already handled.": "Bu onarım zaten ele alındı.",
   "administrators get new Home Assistant repairs explained, with Approve only for fixes on Nova's safe list": "yöneticiler yeni Home Assistant onarımlarını açıklamasıyla alır; Onayla yalnızca Nova'nın güvenli listesindeki düzeltmeler için gösterilir",
-  "Install": "Yükle",
-  "Installed.": "Yüklendi.",
-  "Nothing waits for a restart.": "Yeniden başlatma bekleyen bir şey yok.",
   "Release notes": "Sürüm notları",
-  "Restart": "Yeniden başlat",
-  "Restart Home Assistant now?": "Home Assistant şimdi yeniden başlatılsın mı?",
-  "Restart Home Assistant to finish {names}": "{names} işlemini bitirmek için Home Assistant'ı yeniden başlatın",
-  "Restarting Home Assistant.": "Home Assistant yeniden başlatılıyor.",
-  "That update changed; the list is refreshed.": "Bu güncelleme değişti; liste yenilendi.",
-  "Still installing.": "Yükleme sürüyor.",
   "Update approvals": "Güncelleme onayları",
   "Updates": "Güncellemeler",
   "Updates {count}": "Güncellemeler {count}",
-  "administrators get Marketplace and HACS updates explained, with Install now; a restart only after a second yes": "yöneticiler Marketplace ve HACS güncellemelerini açıklamalı ve Şimdi yükle düğmesiyle alır; yeniden başlatma yalnızca ikinci bir onaydan sonra",
-  "These are the suggestions you added in the automation editor. Adding one isn't proof it works. This shows what's actually been observed running. \"Working\" and \"Needs adjustment\" are your own call, not Nova's.": "Bunlar otomasyon düzenleyicisinde eklediğiniz öneriler. Bir öneriyi eklemek, çalıştığını kanıtlamaz. Burada gerçekten çalıştığı görülenler gösterilir. \"Çalışıyor\" ve \"Ayar gerekiyor\" Nova'nın değil, sizin değerlendirmenizdir."
+  "These are the suggestions you added in the automation editor. Adding one isn't proof it works. This shows what's actually been observed running. \"Working\" and \"Needs adjustment\" are your own call, not Nova's.": "Bunlar otomasyon düzenleyicisinde eklediğiniz öneriler. Bir öneriyi eklemek, çalıştığını kanıtlamaz. Burada gerçekten çalıştığı görülenler gösterilir. \"Çalışıyor\" ve \"Ayar gerekiyor\" Nova'nın değil, sizin değerlendirmenizdir.",
+  "Open update": "Güncellemeyi aç",
+  "administrators get Marketplace and HACS updates explained; you install them in Home Assistant": "yöneticiler Marketplace ve HACS güncellemelerini açıklamalı alır; kurulum Home Assistant'ta yapılır"
 }

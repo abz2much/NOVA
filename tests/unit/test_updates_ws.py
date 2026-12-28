@@ -1,4 +1,4 @@
-"""What update approvals' panel commands do (ws_updates.py).
+"""What update approvals' panel command does (ws_updates.py).
 
 The real admin gate is pinned by test_websocket_admin_gate.py, which reads
 the decorators. Here require_admin is stubbed as a working gate, so a
@@ -36,21 +36,9 @@ def _require_admin(fn):
 class _Watch:
     def __init__(self):
         self.rows = [{"entity_id": "update.demo_lights", "latest": "1.1.0"}]
-        self.calls = []
 
     async def panel(self):
-        return {"updates": self.rows, "restart": ["Demo Lights"]}
-
-    async def install(self, keys, user_id, now):
-        self.calls.append(("install", keys, user_id))
-        return {"installed": ["Demo Lights"], "failed": [], "changed": []}
-
-    async def restart(self, user_id):
-        self.calls.append(("restart", user_id))
-        return "restarting"
-
-    def pending_restart(self):
-        return ["Demo Lights"]
+        return {"updates": self.rows}
 
 
 @pytest.fixture
@@ -72,53 +60,23 @@ def ws(load, monkeypatch):
     sys.modules.pop("jc.ws_updates", None)
 
 
-@pytest.mark.parametrize("name", ["ws_updates_list", "ws_updates_install", "ws_updates_restart"])
-async def test_non_admin_gets_an_error(ws, name):
+async def test_non_admin_gets_an_error(ws):
     conn = _Conn(admin=False)
-    await getattr(ws, name)(None, conn, {"id": 1, "entity_id": "update.demo_lights", "latest": "1.1.0"})
-    assert conn.errors == [(1, "unauthorized", "")] and conn.results == [] and ws._fake.calls == []
+    await ws.ws_updates_list(None, conn, {"id": 1})
+    assert conn.errors == [(1, "unauthorized", "")] and conn.results == []
 
 
-async def test_list_returns_rows_and_the_waiting_restart(ws):
+async def test_list_returns_the_waiting_updates(ws):
     conn = _Conn()
     await ws.ws_updates_list(None, conn, {"id": 2})
-    assert conn.results == [(2, {"updates": [{"entity_id": "update.demo_lights", "latest": "1.1.0"}],
-                                 "restart": ["Demo Lights"]})]
-
-
-async def test_install_passes_the_connections_user_and_the_version(ws):
-    conn = _Conn()
-    await ws.ws_updates_install(None, conn, {"id": 3, "entity_id": "update.demo_lights", "latest": "1.1.0"})
-    assert ws._fake.calls == [("install", ["update.demo_lights|1.1.0"], "user-1")]
-    assert conn.results == [(3, {"outcome": "installed", "restart": ["Demo Lights"]})]
-
-
-async def test_install_outcome_failed_and_changed(ws):
-    async def failed(keys, user_id, now):
-        return {"installed": [], "failed": ["Demo Lights"], "changed": []}
-    async def changed(keys, user_id, now):
-        return {"installed": [], "failed": [], "changed": ["Demo Lights"]}
-    async def running(keys, user_id, now):
-        return {"installed": [], "failed": [], "running": ["Demo Lights"], "changed": []}
-    for fn, outcome in ((failed, "failed"), (changed, "changed"), (running, "running")):
-        ws._fake.install = fn
-        conn = _Conn()
-        await ws.ws_updates_install(None, conn, {"id": 4, "entity_id": "update.demo_lights", "latest": "1.1.0"})
-        assert conn.results[0][1]["outcome"] == outcome
-
-
-async def test_restart_passes_the_connections_user(ws):
-    conn = _Conn()
-    await ws.ws_updates_restart(None, conn, {"id": 5})
-    assert ws._fake.calls == [("restart", "user-1")]
-    assert conn.results == [(5, {"outcome": "restarting"})]
+    assert conn.results == [(2, {"updates": [{"entity_id": "update.demo_lights", "latest": "1.1.0"}]})]
 
 
 async def test_an_error_is_sent_safely(ws):
-    async def boom(user_id):
+    async def boom():
         raise RuntimeError("secret token abc")
-    ws._fake.restart = boom
+    ws._fake.panel = boom
     conn = _Conn()
-    await ws.ws_updates_restart(None, conn, {"id": 6})
-    assert conn.errors[0][:2] == (6, "updates_restart_failed")
+    await ws.ws_updates_list(None, conn, {"id": 6})
+    assert conn.errors[0][:2] == (6, "updates_list_failed")
     assert "secret" not in conn.errors[0][2]

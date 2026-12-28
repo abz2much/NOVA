@@ -69,17 +69,19 @@ async def test_fetch_event_media_eufy_with_no_image_role_returns_none(cam, load,
     assert result is None
 
 
-async def test_fetch_event_media_dispatches_to_nest_unchanged(cam, fake_hass, monkeypatch):
+async def test_fetch_event_media_dispatches_to_nest(cam, load, fake_hass, monkeypatch):
     monkeypatch.setattr(cam, "_camera_integration", lambda h, e: "nest")
+    cached = {"source": "nest", "event_id": "e"}
+    monkeypatch.setitem(cam._EVENT_CACHE, "camera.nest_cam", cached)
     called = {}
-    async def _fake_nest_fetch(hass, entity_id):
-        called["entity"] = entity_id
+    async def _fake_nest_fetch(hass, event):
+        called["event"] = event
         return b"nest-bytes"
-    monkeypatch.setattr(cam, "_fetch_nest_event_image", _fake_nest_fetch)
+    monkeypatch.setattr(load("nest_media"), "async_event_image", _fake_nest_fetch)
 
     result = await cam._fetch_event_media_image(fake_hass, "camera.nest_cam")
     assert result == b"nest-bytes"
-    assert called["entity"] == "camera.nest_cam"
+    assert called["event"] is cached
 
 
 async def test_fetch_event_media_no_fallback_for_other_platforms(cam, fake_hass, monkeypatch):

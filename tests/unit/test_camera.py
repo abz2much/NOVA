@@ -66,7 +66,6 @@ def test_constants(cam, load):
     assert cam.VISION_MODEL == load("const").DEFAULT_VISION_MODEL
     assert cam.MIN_IMAGE_SIZE == 2_000
     assert cam.SMALL_SUSPECT_SIZE == 12_000
-    assert cam.EVENT_FRESH_SECONDS == 120
 
 
 # ── small pure helpers ───────────────────────────────────────────────────────
@@ -467,53 +466,15 @@ async def test_prewarm_stream(cam, ha_camera, monkeypatch, fake_hass):
 
 # ── event media ──────────────────────────────────────────────────────────────
 
-def _nest_cache(cam, eid="camera.n", age=0, **over):
-    entry = {"event_id": "ev1", "device_id": "dev1", "source": "nest",
-             "ts": datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(seconds=age)}
-    entry.update(over)
-    cam._EVENT_CACHE[eid] = entry
-
-
-def _nest_data(media=None, raise_in_sub=False, device=True):
-    class Store:
-        async def async_get_media(self, device_id, event_id):
-            if raise_in_sub:
-                raise RuntimeError
-            return media
-    sub = types.SimpleNamespace(
-        device_manager=types.SimpleNamespace(devices={"dev1": object()} if device else {}),
-        media_store=Store())
-    return types.SimpleNamespace(subscribers=[sub])
-
-
-async def test_nest_event_image(cam, fake_hass):
-    assert await cam._fetch_nest_event_image(fake_hass, "camera.n") is None
-    _nest_cache(cam, source="frigate")
-    assert await cam._fetch_nest_event_image(fake_hass, "camera.n") is None
-    _nest_cache(cam, age=120)
-    fake_hass.data["nest"] = _nest_data(types.SimpleNamespace(contents=GOOD))
-    assert await cam._fetch_nest_event_image(fake_hass, "camera.n") is None
-    _nest_cache(cam, age=10, event_id="")
-    assert await cam._fetch_nest_event_image(fake_hass, "camera.n") is None
-    _nest_cache(cam, age=10)
-    assert await cam._fetch_nest_event_image(fake_hass, "camera.n") == GOOD
-    fake_hass.data["nest"] = _nest_data(types.SimpleNamespace(contents=b"x" * 2000))
-    assert await cam._fetch_nest_event_image(fake_hass, "camera.n") is None
-    fake_hass.data["nest"] = _nest_data(raise_in_sub=True)
-    assert await cam._fetch_nest_event_image(fake_hass, "camera.n") is None
-    fake_hass.data["nest"] = _nest_data(types.SimpleNamespace(contents=GOOD), device=False)
-    assert await cam._fetch_nest_event_image(fake_hass, "camera.n") is None
-    fake_hass.data["nest"] = None
-    assert await cam._fetch_nest_event_image(fake_hass, "camera.n") is None
-
-
 async def test_event_media_by_integration(cam, load, monkeypatch, fake_hass):
     kinds = {"camera.n": "nest", "camera.e": "eufy", "camera.f": "frigate"}
     monkeypatch.setattr(cam, "_camera_integration", lambda h, e: kinds.get(e, "other"))
 
-    async def nest(hass, eid):
-        return b"NEST:" + eid.encode()
-    monkeypatch.setattr(cam, "_fetch_nest_event_image", nest)
+    cam._EVENT_CACHE["camera.n"] = {"event_id": "ev1"}
+
+    async def nest(hass, event):
+        return b"NEST:" + event["event_id"].encode()
+    monkeypatch.setattr(load("nest_media"), "async_event_image", nest)
     eufy = load("eufy")
     monkeypatch.setattr(eufy, "discover_roles",
                         lambda h, e: {"event_image": "image.e_event"} if e == "camera.e" else {})
@@ -521,7 +482,7 @@ async def test_event_media_by_integration(cam, load, monkeypatch, fake_hass):
     async def eufy_img(hass, image_entity):
         return b"EUFY:" + image_entity.encode()
     monkeypatch.setattr(eufy, "async_fetch_event_image", eufy_img)
-    assert await cam._fetch_event_media_image(fake_hass, "camera.n") == b"NEST:camera.n"
+    assert await cam._fetch_event_media_image(fake_hass, "camera.n") == b"NEST:ev1"
     assert await cam._fetch_event_media_image(fake_hass, "camera.e") == b"EUFY:image.e_event"
     assert await cam._fetch_event_media_image(fake_hass, "camera.f") is None
     kinds["camera.e2"] = "eufy"
@@ -530,32 +491,18 @@ async def test_event_media_by_integration(cam, load, monkeypatch, fake_hass):
 
 # ── bus events ───────────────────────────────────────────────────────────────
 
-def _devices(cam, monkeypatch, devices, entities):
-    monkeypatch.setattr(cam, "dr", types.SimpleNamespace(
-        # HA 2026.10+: iterating registry.devices gives the entries; reading
-        # it as a mapping is deprecated and ends in 2027.9.
-        async_get=lambda h: types.SimpleNamespace(devices=list(devices.values()))))
-    monkeypatch.setattr(cam, "er", types.SimpleNamespace(
-        async_get=lambda h: types.SimpleNamespace(entities=entities)))
-
-
-def _dev(id_, *identifiers):
-    return types.SimpleNamespace(id=id_, identifiers=set(identifiers))
-
-
 def _ent(eid, device_id, domain="camera"):
     return types.SimpleNamespace(entity_id=eid, device_id=device_id, domain=domain)
 
 
 def test_nest_device_to_camera(cam, monkeypatch, fake_hass):
-    _devices(cam, monkeypatch,
-             {"a": _dev("ha1", ("other", "enterprises/x/devices/NEST1")),
-              "b": _dev("ha2", ("nest", "enterprises/x/devices/NEST1"))},
-             {"1": _ent("sensor.s", "ha2", "sensor"), "2": _ent("camera.door", "ha2")})
-    assert cam._nest_device_to_camera(fake_hass, "NEST1") == "camera.door"
-    assert cam._nest_device_to_camera(fake_hass, "NEST9") is None
-    monkeypatch.setattr(cam, "dr", None)
-    assert cam._nest_device_to_camera(fake_hass, "NEST1") is None
+    """nest_event names the Home Assistant device, not Nest's own id."""
+    entities = {"1": _ent("sensor.s", "ha2", "sensor"), "2": _ent("camera.other", "ha1"),
+                "3": _ent("camera.door", "ha2")}
+    monkeypatch.setattr(cam, "er", types.SimpleNamespace(
+        async_get=lambda h: types.SimpleNamespace(entities=entities)))
+    assert cam._nest_device_to_camera(fake_hass, "ha2") == "camera.door"
+    assert cam._nest_device_to_camera(fake_hass, "ha9") is None
 
 
 def _event(data):

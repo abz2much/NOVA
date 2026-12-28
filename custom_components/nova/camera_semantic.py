@@ -12,7 +12,7 @@ cognitive_core.log_camera_event() into the same state_changes table (and
 the same StateLogger instance) every other entity's pattern data already
 goes through.
 
-Recorded fields only: canonical label (as the synthetic entity's state),
+Recorded fields only: canonical label (as the row's state),
 camera entity, resolved area/location, timestamp (implicit — StateLogger
 stamps it), source, confidence (only when the source supplied one),
 resident (person events only, only when Nova's existing recognition cache
@@ -22,8 +22,9 @@ face embedding, raw provider payload, raw vision-model response, prompt,
 or credential — callers physically cannot pass one through this API, since
 it has no parameter for any of them.
 
-Camera events are recorded as camera_event.<stable-location> — a synthetic
-id that was never registered as a real Home Assistant entity. Nothing in
+Camera events are recorded as camera_event.<stable-location> — an id used
+only in Nova's own history. Home Assistant gets a real event entity for each
+place (event.py), which a learned automation uses as its trigger. Nothing in
 Nova's action paths (pattern_analyzer.service_for, agent.py's execute_plan
 domain allowlist) maps the "camera_event" domain to any service call, so a
 learned camera_event trigger can only ever appear on the TRIGGER side of a
@@ -47,11 +48,18 @@ _LOGGER = logging.getLogger(__name__)
 CANONICAL_LABELS = ("person", "vehicle", "animal", "package", "activity")
 _CANONICAL_LABELS = set(CANONICAL_LABELS)
 
-# Package sub-states stored as the synthetic entity's actual state value for
+# Package sub-states stored as the row's actual state value for
 # package events, so the pattern analyzer can tell "delivered" from "taken"
 # apart as distinct triggers rather than one flattened "package" state.
 PACKAGE_STATES = ("delivered", "stranded", "taken", "mail")
 _PACKAGE_STATES = set(PACKAGE_STATES)
+
+# Every state an event can have, which is what event.py's entities can report.
+EVENT_TYPES = [*CANONICAL_LABELS, *(f"package_{state}" for state in PACKAGE_STATES)]
+# Sent for each recorded event: (place, event type, source).
+SIGNAL_CAMERA_EVENT = "nova_camera_event_seen"
+# The event entities Home Assistant has now, by place. event.py keeps it.
+event_entities: dict = {}
 
 VALID_SOURCES = ("eufy", "frigate", "nest", "vision")
 _VALID_SOURCES = set(VALID_SOURCES)
@@ -231,6 +239,18 @@ def synthetic_entity_id(location: str) -> str:
     return f"camera_event.{slugify(location)}"
 
 
+def live_entity_id(entity_id: str) -> Optional[str]:
+    """The event entity for a learned camera_event.<place> id, or None while
+    Home Assistant has none."""
+    entity = event_entities.get(entity_id.partition(".")[2])
+    return entity.entity_id if entity else None
+
+
+def is_live_entity(entity_id: str) -> bool:
+    """Whether this is one of Nova's own camera event entities."""
+    return any(entity.entity_id == entity_id for entity in list(event_entities.values()))
+
+
 def attribute_resident(hass: HomeAssistant, camera_entity: str) -> Optional[tuple[str, float]]:
     """(name, confidence) for a PERSON detection at this specific camera,
     only when Nova's existing recognition cache (recognition.py, populated
@@ -291,7 +311,7 @@ async def record_event(
     failure can never break camera perception, announcements, or
     notifications upstream of this call.
 
-    Only ever writes: canonical label (as the synthetic entity's state, or
+    Only ever writes: canonical label (as the row's state, or
     a package sub-state), the resolved location, source, confidence when
     supplied, a resident name when safely attributed (person only), and a
     bounded package_state. No image, embedding, raw payload, prompt, or
@@ -351,20 +371,12 @@ async def record_event(
             resident_name, resident_confidence, norm_confidence,
         )
         if ok:
-            # A live state too — not just the pattern-learning log row — so
-            # a suggested automation using this entity as a trigger can
-            # actually fire once installed. Deliberately minimal attributes:
-            # no resident, no confidence, no package sub-detail beyond what
-            # `new_state` already carries — those stay in state_changes
-            # only, never in a live entity attribute any signed-in HA user
-            # can read from Developer Tools / the Logbook.
-            try:
-                hass.states.async_set(
-                    entity_id, new_state,
-                    {"source": source, "area": location},
-                )
-            except Exception as exc:
-                _LOGGER.debug("camera_semantic: live state set failed for %s: %s", entity_id, exc)
+            # The place's event entity too, so a suggested automation using it
+            # can actually fire. No resident and no confidence: those stay in
+            # state_changes only, never where any signed-in HA user can read
+            # them from Developer Tools / the Logbook.
+            from homeassistant.helpers.dispatcher import async_dispatcher_send
+            async_dispatcher_send(hass, SIGNAL_CAMERA_EVENT, location, new_state, source)
             _LOGGER.debug(
                 "camera_semantic: recorded %s @ %s (source=%s conf=%s pkg=%s)",
                 norm_label, entity_id, source, norm_confidence, norm_package_state,

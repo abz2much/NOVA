@@ -1,3 +1,21 @@
+## [11.0.0] - 2026-12-28
+
+Nova no longer installs updates or restarts Home Assistant, and camera events are now real Home Assistant entities. If an automation of yours uses a `camera_event.` entity, it needs a small change (see below).
+
+### Removed
+- **Nova no longer installs updates or restarts Home Assistant.** Install now, Later and Restart are gone from the phone message and from Needs you. You still get each Marketplace and HACS update explained, and **Open update** takes you to it in Home Assistant, where you install it.
+
+### Changed
+- **Camera events are event entities.** Each place a camera watches gets one on Nova's device, such as "Driveway camera event", the first time a camera there sees something. What Nova has already learned is kept.
+- **Automations that use `camera_event.` entities stop working until you change them.** Those entities are gone. Use the new event entity as the trigger, and check its `event_type` for what was seen, such as `person` or `package_delivered`.
+- **Nova only changes the Assist pipeline it created.** Before, it changed any pipeline with "nova" in its name or voice. Pipelines made before this version are left as they are. If one is named Nova but uses another agent, choose Nova as its conversation agent in Settings, Voice assistants.
+- **Email checks the mail server's certificate.** A server with a self-signed or expired certificate, or one for a different host name, no longer connects with "Use SSL" on.
+- **Nest, Z-Wave and Home Assistant Cloud are read the way Home Assistant offers them to other integrations**, not from their internal data.
+
+### Fixed
+- **Nest events are matched to their camera.** On current Home Assistant versions Nova never found the match, so it missed the picture that comes with a Nest event.
+- **The diagnostics download leaves out more personal details:** your hazard location and areas, the titles you gave people, the people hidden from Voice ID, and the words people said to Nova.
+
 ## [10.1.0] - 2026-12-27
 
 ### Changed

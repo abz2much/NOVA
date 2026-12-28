@@ -30,6 +30,7 @@ ALWAYS_AVAILABLE = frozenset({
     "websocket_api",             # core API, never needs declaring
     # Entity platforms (hassfest allows every homeassistant.const.Platform).
     "binary_sensor",
+    "event",
     "sensor",
 })
 

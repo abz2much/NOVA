@@ -1527,19 +1527,11 @@
   "Run this fix? Home Assistant changes the item it names.": "Kør denne rettelse? Home Assistant ændrer det element, den nævner.",
   "That repair was already handled.": "Den reparation er allerede håndteret.",
   "administrators get new Home Assistant repairs explained, with Approve only for fixes on Nova's safe list": "administratorer får nye Home Assistant-reparationer forklaret, med Godkend kun for rettelser på Novas sikre liste",
-  "Install": "Installer",
-  "Installed.": "Installeret.",
-  "Nothing waits for a restart.": "Intet venter på en genstart.",
   "Release notes": "Udgivelsesnoter",
-  "Restart": "Genstart",
-  "Restart Home Assistant now?": "Genstart Home Assistant nu?",
-  "Restart Home Assistant to finish {names}": "Genstart Home Assistant for at gøre {names} færdig",
-  "Restarting Home Assistant.": "Home Assistant genstarter.",
-  "That update changed; the list is refreshed.": "Opdateringen er ændret; listen er opdateret.",
-  "Still installing.": "Installerer stadig.",
   "Update approvals": "Godkendelse af opdateringer",
   "Updates": "Opdateringer",
   "Updates {count}": "Opdateringer {count}",
-  "administrators get Marketplace and HACS updates explained, with Install now; a restart only after a second yes": "administratorer får opdateringer fra Marketplace og HACS forklaret med Installer nu; genstart først efter et andet ja",
-  "These are the suggestions you added in the automation editor. Adding one isn't proof it works. This shows what's actually been observed running. \"Working\" and \"Needs adjustment\" are your own call, not Nova's.": "Dette er de forslag, du har tilføjet i automatiseringseditoren. At tilføje et forslag beviser ikke, at det virker. Her vises, hvad der faktisk er set køre. \"Virker\" og \"Skal justeres\" er din egen vurdering, ikke Novas."
+  "These are the suggestions you added in the automation editor. Adding one isn't proof it works. This shows what's actually been observed running. \"Working\" and \"Needs adjustment\" are your own call, not Nova's.": "Dette er de forslag, du har tilføjet i automatiseringseditoren. At tilføje et forslag beviser ikke, at det virker. Her vises, hvad der faktisk er set køre. \"Virker\" og \"Skal justeres\" er din egen vurdering, ikke Novas.",
+  "Open update": "Åbn opdatering",
+  "administrators get Marketplace and HACS updates explained; you install them in Home Assistant": "administratorer får opdateringer fra Marketplace og HACS forklaret; du installerer dem i Home Assistant"
 }

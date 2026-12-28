@@ -21,6 +21,7 @@ from typing import Optional
 
 from homeassistant.core import Event, HomeAssistant
 
+from . import camera_semantic
 from . import core_alarm as _m_alarm
 from . import core_common as _m_common
 from . import core_delivery as _m_delivery
@@ -162,10 +163,10 @@ def _on_state_changed(event: Event) -> None:
         return
     entity_id = data.get("entity_id", "")
     old_state = data.get("old_state")
-    # camera_event.* rows are written by camera_semantic with their own
-    # confidence, dedup and resident rules; logging them here would add a
-    # second row with a presence guess those events must not carry.
-    if entity_id.startswith("camera_event."):
+    # Camera events are stored by camera_semantic with their own confidence,
+    # dedup and resident rules; logging their entities here would add a second
+    # row with a presence guess those events must not carry.
+    if camera_semantic.is_live_entity(entity_id):
         return
     # Smoke, CO, gas and leak alarms are announced before any ignore rule.
     if _m_hazards.on_state_changed(core.hass, core.config, event):

@@ -8,6 +8,7 @@ site". Everything in the file has credentials taken out.
 from __future__ import annotations
 
 import logging
+import re
 
 from ..safe_errors import REDACTED, scrub_secrets as _scrub_text
 
@@ -29,7 +30,16 @@ _REDACT_KEYS = {
     "notify_services",
     "floor_plan_address", "imap_user",
     "webhook",   # a webhook URL's path is itself the secret (n8n_webhook_base_url)
+    "hazard_lat", "hazard_lon", "hazard_counties", "hazard_cap_area",   # where the home is
+    "person_honorifics", "voice_id_hidden_people",                      # who lives there
 }
+
+# Log lines that quote what somebody said, or Nova's answer to it: the part
+# that says what the line is, then the words, then the device it came from.
+_QUOTED = re.compile(
+    r"^(ENTRY text=|handled: |LLM down — local salvage: |LLM needed \([^)]*\): "
+    r"|ignored ambient input: |web research |visual query on [^:]*: )"
+    r".*?( device=\S*)?$", re.DOTALL)
 
 # Values are scrubbed too, whatever their key, by safe_errors.scrub_secrets.
 
@@ -62,6 +72,12 @@ def _redact(obj):
         return _scrub_text(obj) if isinstance(obj, str) else obj
     except Exception:
         return "**redaction-error**"
+
+
+def _redact_log(entries: list) -> list:
+    """Log entries with the words people said taken out, then redacted."""
+    return _redact([{**entry, "msg": _QUOTED.sub(rf"\1{REDACTED}\2", str(entry.get("msg", "")))}
+                    for entry in entries])
 
 
 def _fill(diag: dict, key: str, failed_key: str, read) -> None:
@@ -182,11 +198,11 @@ async def async_get_config_entry_diagnostics(hass, entry) -> dict:
     # log keeps those lines even when observer noise has flushed the main log.
     def recent_log():
         from ..websocket import recent_debug_log
-        return _redact(recent_debug_log(150))
+        return _redact_log(recent_debug_log(150))
     _fill(diag, "recent_log", "recent_log_error", recent_log)
 
     def conversation_log():
         from ..websocket import recent_conversation_log
-        return _redact(recent_conversation_log(80))
+        return _redact_log(recent_conversation_log(80))
     _fill(diag, "conversation_log", "conversation_log_error", conversation_log)
     return diag

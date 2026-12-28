@@ -417,7 +417,8 @@ async def test_agent_wait_polls_then_gives_up(bs, sleeps, monkeypatch):
 # ── assist_pipeline fake ────────────────────────────────────────────────────
 
 class _Pipe:
-    def __init__(self, name="Nova", conversation_engine=None, tts_voice=None):
+    def __init__(self, name="Nova", conversation_engine=None, tts_voice=None, id="p1"):
+        self.id = id
         self.name = name
         self.conversation_engine = conversation_engine
         self.tts_voice = tts_voice
@@ -477,7 +478,7 @@ def engines(fake_hass, registry):
 
 async def test_without_the_component_it_logs_the_manual_steps(bs, fake_hass, caplog):
     with caplog.at_level(logging.INFO, logger=bs.__name__):
-        assert await bs._create_pipeline(fake_hass) is False
+        assert await bs._create_pipeline(fake_hass, {}) is False
     assert ("Nova bootstrap: set the pipeline up manually under Settings → Voice "
             "Assistants — Conversation: Nova, STT: faster-whisper, TTS: piper, "
             "Wake word: openWakeWord.") in caplog.text
@@ -488,7 +489,7 @@ async def test_missing_engine_cannot_build(bs, fake_hass, registry, caplog):
     fake_hass.states.set("stt.faster_whisper", "idle")
     fake = _AssistPipeline(created=_Pipe())
     with _component(fake), caplog.at_level(logging.WARNING, logger=bs.__name__):
-        assert await bs._create_pipeline(fake_hass) is False
+        assert await bs._create_pipeline(fake_hass, {}) is False
     assert fake.create_calls == []
     assert "can't build pipeline yet" in caplog.text
 
@@ -496,8 +497,10 @@ async def test_missing_engine_cannot_build(bs, fake_hass, registry, caplog):
 async def test_new_pipeline_uses_found_engines_and_name(bs, engines):
     created = _Pipe()
     fake = _AssistPipeline(created=created)
+    status = {}
     with _component(fake):
-        assert await bs._create_pipeline(engines) is True
+        assert await bs._create_pipeline(engines, status) is True
+    assert status == {"pipeline_id": "p1"}
     assert fake.create_calls == [("stt.faster_whisper", "tts.piper", "Nova")]
     assert created.conversation_engine == "conversation.nova"
 
@@ -505,46 +508,53 @@ async def test_new_pipeline_uses_found_engines_and_name(bs, engines):
 async def test_create_returning_nothing_is_false(bs, engines, caplog):
     with _component(_AssistPipeline(created=None)), \
             caplog.at_level(logging.WARNING, logger=bs.__name__):
-        assert await bs._create_pipeline(engines) is False
+        assert await bs._create_pipeline(engines, {}) is False
     assert "default pipeline creation returned nothing" in caplog.text
 
 
 async def test_create_raising_is_false(bs, engines, caplog):
     fake = _AssistPipeline(create_error=RuntimeError("bad"))
     with _component(fake), caplog.at_level(logging.WARNING, logger=bs.__name__):
-        assert await bs._create_pipeline(engines) is False
+        assert await bs._create_pipeline(engines, {}) is False
     assert "pipeline creation failed (bad)" in caplog.text
 
 
 async def test_agent_set_failure_after_create_still_counts(bs, engines, caplog):
     fake = _AssistPipeline(created=_Pipe(), update_error=lambda p: True)
     with _component(fake), caplog.at_level(logging.WARNING, logger=bs.__name__):
-        assert await bs._create_pipeline(engines) is True
+        assert await bs._create_pipeline(engines, {}) is True
     assert "couldn't set the agent" in caplog.text
 
 
 async def test_listing_error_means_create_new(bs, engines):
     fake = _AssistPipeline(created=_Pipe(), list_error=RuntimeError("x"))
     with _component(fake):
-        assert await bs._create_pipeline(engines) is True
+        assert await bs._create_pipeline(engines, {}) is True
     assert len(fake.create_calls) == 1
 
 
-async def test_existing_match_is_by_name_any_case(bs, engines):
-    other = _Pipe(name="Home Assistant", conversation_engine="conversation.home")
-    mine = _Pipe(name="My NOVA", conversation_engine="conversation.home")
-    fake = _AssistPipeline(pipelines=[other, mine])
+async def test_a_pipeline_nova_did_not_create_is_never_changed(bs, engines, caplog):
+    """Not even one named Nova: the notice says what to change instead."""
+    fake = _AssistPipeline(pipelines=[_Pipe(name="My NOVA", conversation_engine="conversation.home",
+                                            tts_voice="en_GB-nova-medium")])
+    with _component(fake), caplog.at_level(logging.WARNING, logger=bs.__name__):
+        assert await bs._create_pipeline(engines, {"pipeline_id": "gone"}) is False
+    assert (fake.create_calls, fake.updates) == ([], [])
+    assert "pipeline 'My NOVA' does not use Nova" in caplog.text
+
+
+async def test_any_pipeline_already_using_nova_is_enough(bs, engines):
+    fake = _AssistPipeline(pipelines=[_Pipe(name="Home", conversation_engine="conversation.nova")])
     with _component(fake):
-        assert await bs._create_pipeline(engines) is True
-    assert fake.create_calls == []
-    assert fake.updates == [("My NOVA", {"conversation_engine": "conversation.nova"})]
+        assert await bs._create_pipeline(engines, {}) is True
+    assert (fake.create_calls, fake.updates) == ([], [])
 
 
 async def test_existing_repair_of_agent_and_voice_together(bs, engines, caplog):
     pipe = _Pipe(conversation_engine=None, tts_voice="en_GB-nova-medium")
     fake = _AssistPipeline(pipelines=[pipe])
     with _component(fake), caplog.at_level(logging.INFO, logger=bs.__name__):
-        assert await bs._create_pipeline(engines) is True
+        assert await bs._create_pipeline(engines, {"pipeline_id": "p1"}) is True
     assert fake.updates == [("Nova", {"conversation_engine": "conversation.nova",
                                       "tts_voice": None})]
     assert "updated pipeline 'Nova' (conversation_engine, tts_voice)" in caplog.text
@@ -555,14 +565,14 @@ async def test_existing_update_error_still_counts(bs, engines, caplog):
     fake = _AssistPipeline(pipelines=[_Pipe(conversation_engine="conversation.x")],
                            update_error=lambda p: True)
     with _component(fake), caplog.at_level(logging.WARNING, logger=bs.__name__):
-        assert await bs._create_pipeline(engines) is True
+        assert await bs._create_pipeline(engines, {"pipeline_id": "p1"}) is True
     assert "couldn't update existing pipeline: update refused" in caplog.text
 
 
 async def test_existing_correct_pipeline_is_left_alone(bs, engines, caplog):
     fake = _AssistPipeline(pipelines=[_Pipe(conversation_engine="conversation.nova")])
     with _component(fake), caplog.at_level(logging.INFO, logger=bs.__name__):
-        assert await bs._create_pipeline(engines) is True
+        assert await bs._create_pipeline(engines, {"pipeline_id": "p1"}) is True
     assert fake.updates == []
     assert "Nova pipeline already correct (agent=conversation.nova)" in caplog.text
 
@@ -632,7 +642,7 @@ def run(bs, load, monkeypatch, fake_hass):
         w.waits.append(kw)
         return w.agent
 
-    async def _create(hass):
+    async def _create(hass, status):
         w.created += 1
         return w.pipeline_ok
     monkeypatch.setattr(bs, "_ensure_addon", _ensure)
@@ -649,6 +659,12 @@ async def test_full_run_status_and_marker(bs, run, fake_hass):
     assert run.ensured == list(bs.REQUIRED_ADDONS.items())
     assert run.waits == [{}]
     assert bs._read_marker() == {"version": bs._current_version(), **status}
+
+
+async def test_the_created_pipeline_is_remembered_across_versions(bs, run, fake_hass):
+    bs._write_marker("0", {"addons_ok": True, "pipeline_id": "p1"})
+    await bs.async_run_bootstrap(fake_hass)
+    assert bs._read_marker()["pipeline_id"] == "p1"
 
 
 async def test_every_addon_is_tried_after_a_failure(bs, run, fake_hass):
@@ -769,6 +785,7 @@ def agent_wait(bs, monkeypatch):
         seen.kwargs.append(kw)
         return seen.agent
     monkeypatch.setattr(bs, "_wait_for_agent", _wait)
+    bs._write_marker("1", {"pipeline_id": "p1"})
     return seen
 
 
@@ -797,31 +814,33 @@ async def test_repair_listing_error_is_quiet(bs, agent_wait, fake_hass):
         assert await bs.async_ensure_pipeline_agent(fake_hass) is None
 
 
-async def test_repair_matches_name_or_voice_and_skips_the_rest(bs, agent_wait, fake_hass,
-                                                               caplog):
+async def test_repair_touches_only_the_pipeline_nova_created(bs, agent_wait, fake_hass, caplog):
+    """OpenAI has a voice called nova, and anybody may name a pipeline Nova."""
     pipes = [
-        _Pipe(name="Home", conversation_engine="conversation.home"),
-        _Pipe(name="Kitchen", conversation_engine="conversation.home",
-              tts_voice="en_GB-Nova-high"),
-        _Pipe(name="NOVA", conversation_engine="conversation.nova"),
-        _Pipe(name="nova two", conversation_engine=None, tts_voice=None),
+        _Pipe(name="Kitchen", conversation_engine="conversation.home", tts_voice="nova", id="a"),
+        _Pipe(name="Nova", conversation_engine="conversation.home", id="b"),
+        _Pipe(name="Renamed", conversation_engine="conversation.home", id="p1"),
     ]
     fake = _AssistPipeline(pipelines=pipes)
     with _component(fake), caplog.at_level(logging.INFO, logger=bs.__name__):
         await bs.async_ensure_pipeline_agent(fake_hass)
-    assert fake.updates == [("Kitchen", {"conversation_engine": "conversation.nova"}),
-                            ("nova two", {"conversation_engine": "conversation.nova"})]
-    assert pipes[0].conversation_engine == "conversation.home"
-    assert ("Nova: set pipeline 'Kitchen' conversation agent -> conversation.nova "
+    assert fake.updates == [("Renamed", {"conversation_engine": "conversation.nova"})]
+    assert ("Nova: set pipeline 'Renamed' conversation agent -> conversation.nova "
             "(was conversation.home)") in caplog.text   # fixed (bugs.md #21)
 
 
-async def test_repair_error_moves_on_to_the_next(bs, agent_wait, fake_hass, caplog):
-    pipes = [_Pipe(name="Nova A"), _Pipe(name="Nova B")]
-    fake = _AssistPipeline(pipelines=pipes, update_error=lambda p: p.name == "Nova A")
+async def test_repair_does_nothing_when_nova_created_none(bs, agent_wait, fake_hass):
+    bs._write_marker("1", {})
+    fake = _AssistPipeline(pipelines=[_Pipe(conversation_engine="conversation.home")])
+    with _component(fake):
+        await bs.async_ensure_pipeline_agent(fake_hass)
+    assert fake.updates == [] and agent_wait.kwargs == []
+
+
+async def test_repair_error_is_logged_not_raised(bs, agent_wait, fake_hass, caplog):
+    fake = _AssistPipeline(pipelines=[_Pipe(name="Nova A")], update_error=lambda p: True)
     with _component(fake), caplog.at_level(logging.WARNING, logger=bs.__name__):
         await bs.async_ensure_pipeline_agent(fake_hass)
-    assert fake.updates == [("Nova B", {"conversation_engine": "conversation.nova"})]
     assert "Nova: couldn't set pipeline 'Nova A' conversation agent: update refused" in caplog.text
 
 

@@ -1527,19 +1527,11 @@
   "Run this fix? Home Assistant changes the item it names.": "Rulezi această remediere? Home Assistant modifică elementul pe care îl numește.",
   "That repair was already handled.": "Această reparație a fost deja rezolvată.",
   "administrators get new Home Assistant repairs explained, with Approve only for fixes on Nova's safe list": "administratorii primesc noile reparații Home Assistant explicate, cu Aprobă doar pentru remedierile din lista sigură a Nova",
-  "Install": "Instalează",
-  "Installed.": "Instalat.",
-  "Nothing waits for a restart.": "Nimic nu așteaptă o repornire.",
   "Release notes": "Note de lansare",
-  "Restart": "Repornește",
-  "Restart Home Assistant now?": "Repornești Home Assistant acum?",
-  "Restart Home Assistant to finish {names}": "Repornește Home Assistant pentru a finaliza {names}",
-  "Restarting Home Assistant.": "Home Assistant repornește.",
-  "That update changed; the list is refreshed.": "Actualizarea s-a schimbat; lista a fost reîmprospătată.",
-  "Still installing.": "Se instalează încă.",
   "Update approvals": "Aprobarea actualizărilor",
   "Updates": "Actualizări",
   "Updates {count}": "Actualizări {count}",
-  "administrators get Marketplace and HACS updates explained, with Install now; a restart only after a second yes": "administratorii primesc actualizările din Marketplace și HACS explicate, cu Instalează acum; o repornire doar după un al doilea da",
-  "These are the suggestions you added in the automation editor. Adding one isn't proof it works. This shows what's actually been observed running. \"Working\" and \"Needs adjustment\" are your own call, not Nova's.": "Acestea sunt sugestiile pe care le-ați adăugat în editorul de automatizări. Adăugarea uneia nu dovedește că funcționează. Aici se vede ce a fost observat rulând cu adevărat. „Funcționează” și „Necesită ajustări” sunt aprecierea dvs., nu a Novei."
+  "These are the suggestions you added in the automation editor. Adding one isn't proof it works. This shows what's actually been observed running. \"Working\" and \"Needs adjustment\" are your own call, not Nova's.": "Acestea sunt sugestiile pe care le-ați adăugat în editorul de automatizări. Adăugarea uneia nu dovedește că funcționează. Aici se vede ce a fost observat rulând cu adevărat. „Funcționează” și „Necesită ajustări” sunt aprecierea dvs., nu a Novei.",
+  "Open update": "Deschide actualizarea",
+  "administrators get Marketplace and HACS updates explained; you install them in Home Assistant": "administratorii primesc actualizările din Marketplace și HACS explicate; se instalează în Home Assistant"
 }

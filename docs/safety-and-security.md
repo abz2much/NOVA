@@ -456,33 +456,20 @@ says "Update to" and the version.
 
 The message has two buttons:
 
-- **Install now** installs every update in that message, one at a time, as
-  the administrator who tapped. Before each one Nova checks it is still the
-  version you were shown; a newer one is skipped and left in **Needs you**.
-  Nova's own update goes last. A reply lists what was installed, what
-  failed and why, and what changed. Nova waits at most 10 minutes for each
-  install; a slower one is not stopped, it carries on in Home Assistant and
-  the reply says it is still installing.
-- **Later** leaves them in **Needs you**. Nova does not ask about them
-  again. A newer version of the same thing gets a new message.
+- **Open update** opens that update in Home Assistant, where you read the
+  full notes and install it. With several updates in one message, the button
+  is **Open updates** and opens Home Assistant's updates page.
+- **Open Needs you** opens the list in Nova.
 
-When an install needs a restart, Nova asks once more (dashboard cards and
-themes usually need none; refresh the browser to see a new card): **Restart now** or
-**Later**. Nothing restarts without that second tap. Home Assistant checks
-its configuration first and refuses to restart when it is broken; Nova then
-replies with the first line of the reason. Later leaves the restart in
-**Needs you** and on Home Assistant's own Repairs page. A restart needed
-after an update you installed yourself stays with the repairs watcher, as
-an ordinary repair with no restart button.
+Nova never installs an update and never restarts Home Assistant. When an
+update needs a restart, Home Assistant asks for it itself, and the
+[repairs watcher](#home-assistant-repairs) can tell you about it.
 
-Nova does not back up before an install (the Marketplace offers no backup)
-and does not roll back. If an update breaks something, install the previous
-version from the Marketplace or HACS.
-
-A tap counts only from an administrator, within 24 hours. Otherwise Nova
-replies "Those updates were already handled." Administrators also see the
-waiting updates on **Needs you**, with an Install button for each and a
-Restart button, which asks first. Other users don't see them.
+Administrators also see the waiting updates on **Needs you**, with an
+**Open update** button for each. An update leaves the list once it is
+installed or skipped in Home Assistant. Nova does not send a second message
+about the same version; a newer version gets a new one. Other users don't
+see the list.
 
 ## Checking what Nova did
 
@@ -562,8 +549,8 @@ always alerts. One "real" label stops it learning to ignore that pattern.
   lock, close, and change lights or heating. Every action that can change a
   lock, cover, alarm, scene or script passes one authority check.
 - Engage lockdown unless you turned on **Automatic lockdown**.
-- Install an update or restart Home Assistant. Update approvals install
-  only on an administrator's tap, and restart only on a second tap.
+- Install an update or restart Home Assistant. Nova tells you about an
+  update and opens it in Home Assistant; you install it there.
 - Silence a critical alert. Mutes, the blanket shush and quiet hours never
   apply to one.
 - Stop mentioning a lock, a cover (garage door, gate, door or blind), the
@@ -641,7 +628,7 @@ Panel, **Setup → Anticipation & Memory**: **Repairs watcher** sends new
 Home Assistant repairs to administrators' phones (see
 [Home Assistant repairs](#home-assistant-repairs)). Off by default.
 **Update approvals** sends new Marketplace and HACS updates to administrators'
-phones, with Install now (see [Marketplace and HACS updates](#marketplace-and-hacs-updates)).
+phones, with a button that opens them in Home Assistant (see [Marketplace and HACS updates](#marketplace-and-hacs-updates)).
 Off by default.
 
 Only in `/config/nova/config.json`:

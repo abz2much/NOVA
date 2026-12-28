@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import inspect
 import math
+import sys
+import types
 
 import pytest
 
@@ -20,6 +22,15 @@ def _reset_dedup(cs):
     cs.reset_dedup_state()
     yield
     cs.reset_dedup_state()
+
+
+@pytest.fixture(autouse=True)
+def announced(monkeypatch):
+    """What record_event tells the event entities (event.py)."""
+    sent = []
+    monkeypatch.setitem(sys.modules, "homeassistant.helpers.dispatcher", types.SimpleNamespace(
+        async_dispatcher_send=lambda hass, signal, *args: sent.append((signal, *args))))
+    return sent
 
 
 # ── canonical label normalisation — fixed allowlist ───────────────────────────
@@ -357,23 +368,19 @@ async def test_record_event_missing_confidence_not_rejected_even_with_floor_set(
     assert len(cc_stub) == 1
 
 
-async def test_record_event_sets_a_live_bounded_state(cs, fake_hass, cc_stub, load, monkeypatch):
+async def test_record_event_tells_the_places_event_entity(cs, fake_hass, cc_stub, load, monkeypatch,
+                                                          announced):
+    """Only the place, the event and its source: no resident or confidence,
+    which any signed-in user could read from the entity."""
     rec = load("recognition")
     monkeypatch.setattr(rec, "last_seen_at", lambda hass, cam: None)
     await cs.record_event(fake_hass, label="person", camera_entity="camera.front_door", source="eufy")
-    st = fake_hass.states.get("camera_event.front_door")
-    assert st is not None
-    assert st.state == "person"
-    # deliberately minimal — no resident/confidence/package leakage into the
-    # live state any signed-in HA user can read
-    assert set(st.attributes) <= {"source", "area"}
-
-
-async def test_record_event_package_state_becomes_the_live_state_value(cs, fake_hass, cc_stub):
     await cs.record_event(fake_hass, label="package", camera_entity="camera.porch",
                           source="eufy", package_state="delivered")
-    st = fake_hass.states.get("camera_event.porch")
-    assert st.state == "package_delivered"
+    assert announced == [(cs.SIGNAL_CAMERA_EVENT, "front_door", "person", "eufy"),
+                         (cs.SIGNAL_CAMERA_EVENT, "porch", "package_delivered", "eufy")]
+    assert not fake_hass.states.async_all()   # Nova writes no states of its own
+    assert {"person", "package_delivered"} <= set(cs.EVENT_TYPES)
 
 
 # ── master learning setting (cognitive_core.learning_active) ─────────────────

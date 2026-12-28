@@ -1522,19 +1522,11 @@
   "Run this fix? Home Assistant changes the item it names.": "要執行此修正嗎？Home Assistant 會變更它所指的項目。",
   "That repair was already handled.": "該修復已處理。",
   "administrators get new Home Assistant repairs explained, with Approve only for fixes on Nova's safe list": "管理員會收到附說明的新 Home Assistant 修復項目，只有 Nova 安全清單上的修正才有「核准」",
-  "Install": "安裝",
-  "Installed.": "已安裝。",
-  "Nothing waits for a restart.": "沒有等待重新啟動的項目。",
   "Release notes": "版本說明",
-  "Restart": "重新啟動",
-  "Restart Home Assistant now?": "現在重新啟動 Home Assistant？",
-  "Restart Home Assistant to finish {names}": "重新啟動 Home Assistant 以完成 {names}",
-  "Restarting Home Assistant.": "正在重新啟動 Home Assistant。",
-  "That update changed; the list is refreshed.": "該更新已變更；清單已重新整理。",
-  "Still installing.": "仍在安裝中。",
   "Update approvals": "更新核准",
   "Updates": "更新",
   "Updates {count}": "更新 {count}",
-  "administrators get Marketplace and HACS updates explained, with Install now; a restart only after a second yes": "管理員會收到 Marketplace 和 HACS 更新的說明，並可選擇立即安裝；重新啟動需再次同意",
-  "These are the suggestions you added in the automation editor. Adding one isn't proof it works. This shows what's actually been observed running. \"Working\" and \"Needs adjustment\" are your own call, not Nova's.": "這些是您在自動化編輯器中新增的建議。新增並不代表它能正常運作。這裡顯示實際觀察到的執行情況。「運作正常」和「需要調整」是您自己的判斷，不是 Nova 的判斷。"
+  "These are the suggestions you added in the automation editor. Adding one isn't proof it works. This shows what's actually been observed running. \"Working\" and \"Needs adjustment\" are your own call, not Nova's.": "這些是您在自動化編輯器中新增的建議。新增並不代表它能正常運作。這裡顯示實際觀察到的執行情況。「運作正常」和「需要調整」是您自己的判斷，不是 Nova 的判斷。",
+  "Open update": "開啟更新",
+  "administrators get Marketplace and HACS updates explained; you install them in Home Assistant": "管理員會收到 Marketplace 和 HACS 更新的說明；請在 Home Assistant 中安裝"
 }

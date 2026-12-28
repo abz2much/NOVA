@@ -222,119 +222,6 @@ def test_the_category_labels(dbt):
         "animal": "an animal", "empty": "nothing", "other": "something"}
 
 
-# ── finding Nest doorbells ──────────────────────────────────────────────────
-
-class _Dev:
-    def __init__(self, emm=object()):
-        self.event_media_manager = emm
-
-
-def _hass(entries, data=None, loaded=True):
-    ce = types.SimpleNamespace()
-    if loaded:
-        ce.async_loaded_entries = lambda domain: entries if domain == "nest" else []
-    else:
-        ce.async_entries = lambda domain: entries if domain == "nest" else []
-    return types.SimpleNamespace(config_entries=ce, data=data or {})
-
-
-def test_devices_come_from_the_runtime_device_manager(dbt):
-    with_media, without = _Dev(), _Dev(None)
-    dm = types.SimpleNamespace(devices={"d1": with_media, "d2": without})
-    entry = types.SimpleNamespace(runtime_data=types.SimpleNamespace(device_manager=dm))
-    assert dbt._iter_nest_doorbell_devices(_hass([entry])) == [("d1", with_media)]
-
-
-def test_a_dict_runtime_data_works_too(dbt):
-    dev = _Dev()
-    entry = types.SimpleNamespace(runtime_data={"device_manager":
-                                                types.SimpleNamespace(devices={"d": dev})})
-    assert dbt._iter_nest_doorbell_devices(_hass([entry])) == [("d", dev)]
-
-
-def test_older_cores_use_the_nest_data_and_loaded_entries(dbt):
-    dev = _Dev()
-    loaded = types.SimpleNamespace(entry_id="e1", state="ConfigEntryState.LOADED",
-                                   runtime_data=None)
-    failed = types.SimpleNamespace(entry_id="e2", state="setup_error", runtime_data=None)
-    data = {"nest": {"e1": {"device_manager": types.SimpleNamespace(devices={"d": dev})},
-                     "e2": {"device_manager": types.SimpleNamespace(devices={"x": _Dev()})}}}
-    hass = _hass([loaded, failed], data=data, loaded=False)
-    assert dbt._iter_nest_doorbell_devices(hass) == [("d", dev)]
-
-
-def test_no_nest_means_no_devices(dbt):
-    assert dbt._iter_nest_doorbell_devices(_hass([])) == []
-    broken = types.SimpleNamespace(config_entries=types.SimpleNamespace(), data={})
-    assert dbt._iter_nest_doorbell_devices(broken) == []
-    entry = types.SimpleNamespace(runtime_data=types.SimpleNamespace(device_manager=None),
-                                  entry_id="e")
-    assert dbt._iter_nest_doorbell_devices(_hass([entry])) == []
-
-
-# ── recorded events and their images ───────────────────────────────────────
-
-async def _agen(items):
-    for i in items:
-        yield i
-
-
-async def test_clip_and_image_sessions_are_listed(dbt):
-    async def images():
-        return ["i1"]
-
-    def boom():
-        raise RuntimeError("x")
-    emm = types.SimpleNamespace(async_clip_preview_sessions=lambda: _agen(["c1", "c2"]),
-                                async_image_sessions=images)
-    assert await dbt._events_for_device(_Dev(emm)) == [
-        ("clip", "c1"), ("clip", "c2"), ("image", "i1")]
-    emm2 = types.SimpleNamespace(async_clip_preview_sessions=boom)
-    assert await dbt._events_for_device(_Dev(emm2)) == []
-    assert await dbt._events_for_device(_Dev(None)) == []
-
-
-def _media(contents):
-    return types.SimpleNamespace(contents=contents)
-
-
-async def test_an_image_comes_from_the_kind_appropriate_getter_first(dbt):
-    calls = []
-    jpeg = b"\xff\xd8" + b"x" * 3000
-
-    def getter(name, result):
-        async def fn(token):
-            calls.append((name, token))
-            return result
-        return fn
-    emm = types.SimpleNamespace(
-        get_clip_thumbnail_from_token=getter("thumb", _media(jpeg)),
-        get_media_from_token=getter("media", _media(jpeg)))
-    ev = types.SimpleNamespace(event_token="tok")
-    assert await dbt._event_image_bytes(_Dev(emm), "clip", ev) == jpeg
-    assert calls == [("thumb", "tok")]
-    calls.clear()
-    assert await dbt._event_image_bytes(_Dev(emm), "image", ev) == jpeg
-    assert calls == [("media", "tok")]
-
-
-async def test_video_small_or_missing_media_is_refused(dbt):
-    mp4 = b"\x00\x00\x00\x18ftypmp42" + b"x" * 3000
-
-    async def video(token):
-        return _media(mp4)
-
-    async def tiny(token):
-        return _media(b"x" * 100)
-    ev = types.SimpleNamespace(event_token="tok")
-    emm = types.SimpleNamespace(get_media_from_token=video,
-                                get_clip_thumbnail_from_token=tiny)
-    assert await dbt._event_image_bytes(_Dev(emm), "image", ev) is None
-    assert await dbt._event_image_bytes(_Dev(emm), "image",
-                                        types.SimpleNamespace()) is None
-    assert await dbt._event_image_bytes(_Dev(None), "image", ev) is None
-
-
 # ── the backlog scan ────────────────────────────────────────────────────────
 
 class _ExecHass:
@@ -351,35 +238,47 @@ class _ExecHass:
             self.in_job = False
 
 
-async def test_scan_with_no_nest_explains_why(dbt, monkeypatch):
-    monkeypatch.setattr(dbt, "_iter_nest_doorbell_devices", lambda hass: [])
+@pytest.fixture
+def nest(dbt, load, monkeypatch):
+    """The Nest media source: each device's events, and each event's picture."""
+    media = load("nest_media")
+    rig = types.SimpleNamespace(events={}, pictures={}, broken=set())
+
+    async def devices(hass):
+        return list(rig.events)
+
+    async def events(hass, device):
+        if device in rig.broken:
+            raise RuntimeError("down")
+        return rig.events[device]
+
+    async def picture(hass, content_id):
+        return rig.pictures.get(content_id, b"jpeg")
+    monkeypatch.setattr(media, "async_devices", devices)
+    monkeypatch.setattr(media, "async_events", events)
+    monkeypatch.setattr(media, "async_picture", picture)
+    return rig
+
+
+DEV = "media-source://nest/dev"
+
+
+async def test_scan_with_no_nest_explains_why(dbt, nest):
     report = await dbt.scan_backlog(None, None, "sir")
     assert report["ok"] is False and report["devices"] == 0 and report["analyzed"] == 0
-    assert "No loaded Nest config entry" in report["reason"]
+    assert "no Nest camera" in report["reason"]
 
 
-async def test_scan_analyses_and_logs_up_to_the_limit(dbt, monkeypatch):
-    evs = [types.SimpleNamespace(event_types=["sdm.devices.events.DoorbellChime.Chime"]),
-           types.SimpleNamespace(event_type="camera_person"),
-           types.SimpleNamespace(),
-           types.SimpleNamespace()]
-    monkeypatch.setattr(dbt, "_iter_nest_doorbell_devices", lambda hass: [("dev", _Dev())])
-
-    async def events(dev):
-        return [("clip", e) for e in evs]
-
-    async def image(dev, kind, ev):
-        return None if ev is evs[2] else b"jpeg"
+async def test_scan_analyses_and_logs_up_to_the_limit(dbt, nest):
+    nest.events[DEV] = [("e1", "Doorbell"), ("e2", "Person"), ("e3", "Motion"), ("e4", "Motion")]
     labels = []
 
     async def analyse(img, label):
         labels.append(label)
-        return {"success": True, "summary": label} if label != "camera_person" else {
+        return {"success": True, "summary": label} if label != "Person" else {
             "success": True, "camera": "Porch", "summary": "p"}
-    monkeypatch.setattr(dbt, "_events_for_device", events)
-    monkeypatch.setattr(dbt, "_event_image_bytes", image)
     report = await dbt.scan_backlog(_ExecHass(), analyse, "sir", limit=2)
-    assert labels == ["Chime", "camera_person"]
+    assert labels == ["Doorbell", "Person"]
     assert report["analyzed"] == 2 and report["ok"] is True and report["found"] == 4
     assert report["no_image"] == 0 and report["reason"] == ""
     logged = dbt.load_events()
@@ -387,14 +286,8 @@ async def test_scan_analyses_and_logs_up_to_the_limit(dbt, monkeypatch):
         ("dev", "nest:dev", "backlog"), ("Porch", "nest:dev", "backlog")]
 
 
-async def test_scan_writes_the_log_off_the_event_loop(dbt, monkeypatch):
-    monkeypatch.setattr(dbt, "_iter_nest_doorbell_devices", lambda hass: [("dev", _Dev())])
-
-    async def events(dev):
-        return [("clip", types.SimpleNamespace(event_type="t"))] * 2
-
-    async def image(dev, kind, ev):
-        return b"jpeg"
+async def test_scan_writes_the_log_off_the_event_loop(dbt, nest, monkeypatch):
+    nest.events[DEV] = [("e", "t")] * 2
 
     async def analyse(img, label):
         return {"success": True}
@@ -405,8 +298,6 @@ async def test_scan_writes_the_log_off_the_event_loop(dbt, monkeypatch):
         if not hass.in_job:
             on_loop.append(a)
         real(*a)
-    monkeypatch.setattr(dbt, "_events_for_device", events)
-    monkeypatch.setattr(dbt, "_event_image_bytes", image)
     monkeypatch.setattr(dbt, "log_event", log_event)
     report = await dbt.scan_backlog(hass, analyse, "sir")
     assert report["analyzed"] == 2
@@ -414,49 +305,28 @@ async def test_scan_writes_the_log_off_the_event_loop(dbt, monkeypatch):
     assert len(dbt.load_events()) == 2
 
 
-async def test_scan_reports_events_without_images(dbt, monkeypatch):
-    monkeypatch.setattr(dbt, "_iter_nest_doorbell_devices", lambda hass: [("dev", _Dev())])
-
-    async def events(dev):
-        return [("clip", types.SimpleNamespace())] * 2
-
-    async def image(dev, kind, ev):
-        return None
-    monkeypatch.setattr(dbt, "_events_for_device", events)
-    monkeypatch.setattr(dbt, "_event_image_bytes", image)
+async def test_scan_reports_events_without_images(dbt, nest):
+    nest.events[DEV] = [("e", "t")] * 2
+    nest.pictures["e"] = None
     report = await dbt.scan_backlog(None, None, "sir")
     assert report["no_image"] == 2 and report["ok"] is False
     assert report["reason"].startswith("Found 2 event(s) but none yielded an image")
 
 
-async def test_scan_collects_at_most_five_errors(dbt, monkeypatch):
-    monkeypatch.setattr(dbt, "_iter_nest_doorbell_devices",
-                        lambda hass: [("a", _Dev()), ("b", _Dev())])
-
-    async def events(dev):
-        if dev is not None and getattr(dev, "fail", False):
-            raise RuntimeError("down")
-        return [("image", types.SimpleNamespace(event_type="t"))] * 7
-
-    async def image(dev, kind, ev):
-        return b"jpeg"
+async def test_scan_collects_at_most_five_errors(dbt, nest):
+    nest.events.update({"a": [("e", "t")] * 7, "b": [("e", "t")] * 7})
 
     async def analyse(img, label):
         raise RuntimeError("model down")
-    monkeypatch.setattr(dbt, "_events_for_device", events)
-    monkeypatch.setattr(dbt, "_event_image_bytes", image)
     report = await dbt.scan_backlog(None, analyse, "sir")
     assert len(report["errors"]) == 5 and report["errors"][0] == "model down"
     assert report["reason"] == ("Found 14 event record(s) but could not extract "
                                 "analysable images (0 without media).")
 
 
-async def test_scan_records_a_device_whose_events_fail(dbt, monkeypatch):
-    monkeypatch.setattr(dbt, "_iter_nest_doorbell_devices", lambda hass: [("a", _Dev())])
-
-    async def events(dev):
-        raise RuntimeError("down")
-    monkeypatch.setattr(dbt, "_events_for_device", events)
+async def test_scan_records_a_device_whose_events_fail(dbt, nest):
+    nest.events[DEV] = []
+    nest.broken.add(DEV)
     report = await dbt.scan_backlog(None, None, "sir", limit=0)
     assert report["errors"] == ["events:down"] and report["found"] == 0
 

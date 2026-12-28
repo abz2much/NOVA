@@ -30,6 +30,11 @@ def diag():
     "notify_service", "voice_id_token", "voice_id_token_discovered_sha256",
     "GROQ_API_KEY",            # key case does not matter
     "backup_password_hint",    # a sensitive word inside a longer key
+    # where the home is
+    "hazard_lat", "hazard_lon", "hazard_counties", "hazard_cap_area_codes",
+    "hazard_cap_area_names",
+    # who lives there
+    "person_honorifics", "voice_id_hidden_people",
 ])
 def test_sensitive_keys_are_hidden(diag, key):
     assert diag._redact({key: "value-to-hide"}) == {key: HIDDEN}
@@ -171,6 +176,29 @@ async def test_unreadable_entry_still_gives_a_file(diag, fake_hass):
     assert out["integration"] == "nova"
     assert out["config_error"].startswith("RuntimeError: entry store is broken")
     assert "entry_data" not in out
+
+
+@pytest.mark.parametrize("line, shown", [
+    ("ENTRY text='it's my secret' device=abc", f"ENTRY text={HIDDEN} device=abc"),
+    ("ENTRY text='it's my secret' device=None", f"ENTRY text={HIDDEN} device=None"),
+    ("handled: my secret", f"handled: {HIDDEN}"),
+    ("LLM down — local salvage: my secret", f"LLM down — local salvage: {HIDDEN}"),
+    ("LLM needed (complexity=3): my secret", f"LLM needed (complexity=3): {HIDDEN}"),
+    ("ignored ambient input: 'my secret'", f"ignored ambient input: {HIDDEN}"),
+    ("web research 'my secret' via searxng", f"web research {HIDDEN}"),
+    ("visual query on camera.porch: my secret", f"visual query on camera.porch: {HIDDEN}"),
+    # what the log is there for stays
+    ("→ Cast media_player.hall via tts.piper", "→ Cast media_player.hall via tts.piper"),
+])
+async def test_logs_never_hold_what_people_said(diag, fake_hass, monkeypatch, line, shown):
+    import sys
+    entry = {"date": "2026-01-01", "ts": "10:00:00", "cat": "CONV", "msg": line}
+    log = types.ModuleType("jc.websocket")
+    log.recent_debug_log = log.recent_conversation_log = lambda n: [entry]
+    monkeypatch.setitem(sys.modules, "jc.websocket", log)
+    out = await diag.async_get_config_entry_diagnostics(fake_hass, _entry())
+    assert out["recent_log"][0]["msg"] == shown
+    assert out["conversation_log"][0]["msg"] == shown
 
 
 def test_entry_point_is_exported(diag):

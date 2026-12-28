@@ -95,7 +95,7 @@ def _prewarm_persisted_state() -> None:
         scene_memory.prune()
 
 
-PLATFORMS = ["binary_sensor", "conversation", "sensor", "stt"]
+PLATFORMS = ["binary_sensor", "conversation", "event", "sensor", "stt"]
 # Nova is set up through its config entry only; a `nova:` block in YAML
 # gets Home Assistant's standard warning.
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -756,8 +756,7 @@ async def _repairs_tick(hass: HomeAssistant, entry: NovaConfigEntry,
 async def _updates_tick(hass: HomeAssistant, entry: NovaConfigEntry,
                         _now: Any) -> None:
     """Update approvals (9.15.0): Marketplace and HACS updates explained to
-    administrators, installed and restarted only on their taps. Off until
-    switched on in Setup."""
+    administrators. Off until switched on in Setup."""
     try:
         import time
         from . import nova_config
@@ -1028,7 +1027,7 @@ def _listen_phone_approvals(hass: HomeAssistant, resources: Any) -> None:
     # (9.13.0), likewise from setup on.
     from .repairs import renames, watch as repairs_watch
     resources.add_unsub(repairs_watch.async_listen(hass))
-    # Update approvals' buttons and update entity changes (9.15.0).
+    # Update approvals: update entity changes (9.15.0).
     from .updates import watch as update_watch
     resources.add_unsub(update_watch.async_listen(hass))
     resources.add_unsub(renames.async_listen(hass, renames.RenameStore()))

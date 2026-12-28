@@ -318,9 +318,7 @@
     const facts = this._knowledgeLoaded ? n(this._knowledge?.pending?.length) : n(live.knowledge?.pending);
     const links = this._relationsLoaded ? n(this._relations?.pending?.length) : n(live.knowledge?.relations?.pending);
     const repairs = this._repairsAdmin() ? n(this._repairs?.length) : 0;
-    // A waiting restart is one more thing to say yes to.
-    const updates = this._repairsAdmin()
-      ? n(this._updates?.updates?.length) + (this._updates?.restart?.length ? 1 : 0) : 0;
+    const updates = this._repairsAdmin() ? n(this._updates?.updates?.length) : 0;
     return { suggestions, repairs, updates, facts, links, all: suggestions + repairs + updates + facts + links };
   }
 
