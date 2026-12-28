@@ -1,6 +1,8 @@
 """Security watch radio readers against a REAL device registry: devices are
 classified by the integration that owns them, Zigbee2MQTT by its MQTT
 identifiers, and a Z-Wave JS entry without a ready client is "not read"."""
+from types import SimpleNamespace
+
 import pytest
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers import device_registry as dr
@@ -77,5 +79,45 @@ async def test_z2m_permit_join_switch_on(hass):
 
 async def test_zwave_set_up_but_not_loaded_is_not_read(hass):
     _entry(hass, "zwave_js", loaded=False)
+    facts = await facts_radio.collect_radio(hass)
+    assert facts["zwave_nodes"] is None and facts["zwave_inclusion_active"] is None
+
+
+def _zwave_network(hass, inclusion_state=0, driver=True):
+    """A loaded Z-Wave JS entry: a controller, a lock and a sensor that has
+    never been interviewed."""
+    entry = _entry(hass, "zwave_js")
+    controller = SimpleNamespace(home_id=1234, inclusion_state=inclusion_state)
+    client = SimpleNamespace(driver=SimpleNamespace(controller=controller) if driver else None)
+    controller.nodes = {
+        1: SimpleNamespace(node_id=1, client=client, is_controller_node=True,
+                           highest_security_class=None),
+        2: SimpleNamespace(node_id=2, client=client, is_controller_node=False,
+                           highest_security_class=2),
+        3: SimpleNamespace(node_id=3, client=client, is_controller_node=False,
+                           highest_security_class=None)}
+    entry.runtime_data = SimpleNamespace(client=client)
+    registry = dr.async_get(hass)
+    ids = {node_id: registry.async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers={("zwave_js", f"1234-{node_id}")}).id
+        for node_id in controller.nodes}
+    # Left behind when node 2 was replaced, and one not joined yet.
+    for old in ("1234-2-99:1:1", "provision_12345"):
+        registry.async_get_or_create(config_entry_id=entry.entry_id,
+                                     identifiers={("zwave_js", old)})
+    return ids
+
+
+@pytest.mark.parametrize(("state", "including"), [(0, False), (1, True), (None, False)])
+async def test_zwave_nodes_and_inclusion(hass, state, including):
+    ids = _zwave_network(hass, state)
+    facts = await facts_radio.collect_radio(hass)
+    assert facts["zwave_nodes"] == {ids[2]: 2, ids[3]: None}
+    assert facts["zwave_inclusion_active"] is including
+
+
+async def test_one_zwave_network_not_ready_leaves_both_facts_unread(hass):
+    _zwave_network(hass)
+    _zwave_network(hass, driver=False)
     facts = await facts_radio.collect_radio(hass)
     assert facts["zwave_nodes"] is None and facts["zwave_inclusion_active"] is None

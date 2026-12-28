@@ -233,116 +233,19 @@ async def test_frigate_rejects_bad_responses(cb, env, fake_hass, status, body, e
 
 # ── Nest ─────────────────────────────────────────────────────────────────────
 
-class MediaStore:
-    def __init__(self, contents=BIG, exc=None, has_contents=True):
-        self.contents, self.exc, self.has_contents = contents, exc, has_contents
-        self.calls = []
+async def test_nest_asks_for_the_cached_events_picture(cb, load, monkeypatch, fake_hass):
+    """nest_media reads it, through Home Assistant's own media source."""
+    asked = []
 
-    async def async_get_media(self, device_id, event_id):
-        self.calls.append((device_id, event_id))
-        if self.exc:
-            raise self.exc
-        if not self.has_contents:
-            return types.SimpleNamespace()
-        return types.SimpleNamespace(contents=self.contents)
-
-
-NEST_CACHE = {"camera.hall": {"source": "nest", "device_id": "dev-1", "event_id": "ev-9"}}
-
-
-async def test_nest_returns_media(cb, fake_hass):
-    store = MediaStore()
-    fake_hass.data["nest"] = types.SimpleNamespace(subscribers=[types.SimpleNamespace(media_store=store)])
-    assert await cb.NestBackend().fetch_best_image(fake_hass, "camera.hall", NEST_CACHE) == BIG
-    assert store.calls == [("dev-1", "ev-9")]
-
-
-async def test_nest_tries_next_subscriber(cb, fake_hass):
-    good = MediaStore()
-    subs = [types.SimpleNamespace(media_store=None),
-            types.SimpleNamespace(),
-            types.SimpleNamespace(media_store=MediaStore(exc=RuntimeError("x"))),
-            types.SimpleNamespace(media_store=MediaStore(contents=EDGE)),
-            types.SimpleNamespace(media_store=MediaStore(has_contents=False)),
-            types.SimpleNamespace(media_store=good)]
-    fake_hass.data["nest"] = types.SimpleNamespace(subscribers=subs)
-    assert await cb.NestBackend().fetch_best_image(fake_hass, "camera.hall", NEST_CACHE) == BIG
-    assert good.calls == [("dev-1", "ev-9")]
-
-
-@pytest.mark.parametrize("cache", [
-    {}, {"camera.hall": {"source": "frigate", "device_id": "d", "event_id": "e"}},
-    {"camera.hall": {"source": "nest", "event_id": "e"}},
-    {"camera.hall": {"source": "nest", "device_id": "d"}}])
-async def test_nest_needs_complete_cache(cb, fake_hass, cache):
-    store = MediaStore()
-    fake_hass.data["nest"] = types.SimpleNamespace(subscribers=[types.SimpleNamespace(media_store=store)])
-    assert await cb.NestBackend().fetch_best_image(fake_hass, "camera.hall", cache) is None
-    assert store.calls == []
-
-
-async def test_nest_without_integration_data(cb, fake_hass):
-    assert await cb.NestBackend().fetch_best_image(fake_hass, "camera.hall", NEST_CACHE) is None
-
-
-class EventMedia:
-    def __init__(self, contents=BIG):
-        self.contents = contents
-        self.tokens = []
-
-    async def get_media_from_token(self, token):
-        self.tokens.append(token)
-        return types.SimpleNamespace(contents=self.contents)
-
-
-NEST_NAME = "enterprises/p1/devices/cam-1"
-
-
-@pytest.fixture
-def nest_devices(monkeypatch, fake_hass):
-    """Current HA: a loaded Nest entry whose device manager holds Nest devices
-    by API name, and the HA device registry tying dev-1 to that name."""
-    from fakes import FakeConfigEntries
-    devices = {}
-    entry = types.SimpleNamespace(
-        domain="nest", runtime_data=types.SimpleNamespace(
-            device_manager=types.SimpleNamespace(devices=devices)))
-    fake_hass.config_entries = FakeConfigEntries([
-        types.SimpleNamespace(domain="nest"), entry])   # first one not loaded
-    registry = {"dev-1": types.SimpleNamespace(identifiers={("nest", NEST_NAME)})}
-    dr = sys.modules["homeassistant.helpers.device_registry"]
-    monkeypatch.setattr(dr, "async_get", lambda hass: types.SimpleNamespace(
-        async_get=registry.get))
-    return devices
-
-
-async def test_nest_current_ha_reads_event_media(cb, fake_hass, nest_devices):
-    # Regression (8.49.2): current HA keeps no subscribers in hass.data, so
-    # Nest never returned an image.
-    media = EventMedia()
-    nest_devices[NEST_NAME] = types.SimpleNamespace(event_media_manager=media)
-    fake_hass.data["nest"] = {"entry1": object()}
-    assert await cb.NestBackend().fetch_best_image(fake_hass, "camera.hall", NEST_CACHE) == BIG
-    assert media.tokens == ["ev-9"]
-
-
-async def test_nest_current_ha_small_image_is_none(cb, fake_hass, nest_devices):
-    nest_devices[NEST_NAME] = types.SimpleNamespace(event_media_manager=EventMedia(EDGE))
-    assert await cb.NestBackend().fetch_best_image(fake_hass, "camera.hall", NEST_CACHE) is None
-
-
-async def test_nest_unknown_device_on_current_ha(cb, fake_hass, nest_devices):
-    nest_devices["other"] = types.SimpleNamespace(event_media_manager=EventMedia())
-    fake_hass.data["nest"] = {"entry1": object()}
-    assert await cb.NestBackend().fetch_best_image(fake_hass, "camera.hall", NEST_CACHE) is None
-
-
-async def test_nest_broken_hass_data(cb):
-    class BadData:
-        def get(self, key):
-            raise RuntimeError("x")
-    hass = types.SimpleNamespace(data=BadData())
-    assert await cb.NestBackend().fetch_best_image(hass, "camera.hall", NEST_CACHE) is None
+    async def image(hass, event):
+        asked.append(event)
+        return BIG
+    monkeypatch.setattr(load("nest_media"), "async_event_image", image)
+    cached = {"source": "nest", "device_id": "dev-1", "event_id": "ev-9"}
+    backend = cb.NestBackend()
+    assert await backend.fetch_best_image(fake_hass, "camera.hall", {"camera.hall": cached}) == BIG
+    await backend.fetch_best_image(fake_hass, "camera.hall", {})
+    assert asked == [cached, None]
 
 
 # ── placeholders ─────────────────────────────────────────────────────────────
@@ -373,24 +276,3 @@ async def test_frigate_read_failure_is_none(cb, env, fake_hass):
 async def test_frigate_looks_up_base_url_even_without_event(cb, env, fake_hass):
     await cb.FrigateBackend().fetch_best_image(fake_hass, "camera.porch", {})
     assert env.url_kwargs == {"allow_internal": True, "prefer_external": False}
-
-
-async def test_nest_device_without_media_manager_falls_back(cb, fake_hass, nest_devices):
-    nest_devices[NEST_NAME] = types.SimpleNamespace()
-    store = MediaStore()
-    fake_hass.data["nest"] = types.SimpleNamespace(subscribers=[types.SimpleNamespace(media_store=store)])
-    assert await cb.NestBackend().fetch_best_image(fake_hass, "camera.hall", NEST_CACHE) == BIG
-    assert store.calls == [("dev-1", "ev-9")]
-
-
-async def test_nest_found_device_small_image_skips_old_path(cb, fake_hass, nest_devices):
-    nest_devices[NEST_NAME] = types.SimpleNamespace(event_media_manager=EventMedia(EDGE))
-    store = MediaStore()
-    fake_hass.data["nest"] = types.SimpleNamespace(subscribers=[types.SimpleNamespace(media_store=store)])
-    assert await cb.NestBackend().fetch_best_image(fake_hass, "camera.hall", NEST_CACHE) is None
-    assert store.calls == []
-
-
-async def test_nest_subscribers_none_is_none(cb, fake_hass):
-    fake_hass.data["nest"] = types.SimpleNamespace(subscribers=None)
-    assert await cb.NestBackend().fetch_best_image(fake_hass, "camera.hall", NEST_CACHE) is None

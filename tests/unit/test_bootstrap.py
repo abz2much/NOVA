@@ -189,6 +189,7 @@ def test_engine_choice(boot, fake_hass, present, domain, hint, expected):
 
 class _Pipeline:
     def __init__(self, conversation_engine=None, tts_voice=None, name="Nova"):
+        self.id = "p1"
         self.name = name
         self.conversation_engine = conversation_engine
         self.tts_voice = tts_voice
@@ -234,7 +235,7 @@ def assist(monkeypatch, fake_hass):
 async def test_new_pipeline_gets_nova_as_agent_and_the_default_voice(boot, assist, fake_hass):
     made = _Pipeline()
     component = assist(made=made)
-    assert await boot._create_pipeline(fake_hass) is True
+    assert await boot._create_pipeline(fake_hass, {}) is True
     assert component.updates == [{"conversation_engine": AGENT}]
     assert made.conversation_engine == AGENT
     assert made.tts_voice is None                    # Home Assistant's default voice
@@ -256,7 +257,7 @@ async def test_existing_pipeline_is_repaired_only_where_needed(
     component = assist(existing=[existing])
     if on_disk is not None:
         monkeypatch.setattr(boot, "_legacy_voice_present", lambda v: on_disk)
-    assert await boot._create_pipeline(fake_hass) is True
+    assert await boot._create_pipeline(fake_hass, {"pipeline_id": "p1"}) is True
     assert component.updates == updates
     assert existing.tts_voice == voice_after
     assert existing.conversation_engine == AGENT

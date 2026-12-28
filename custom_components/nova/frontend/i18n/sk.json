@@ -1527,19 +1527,11 @@
   "Run this fix? Home Assistant changes the item it names.": "Spustiť túto opravu? Home Assistant zmení položku, ktorú uvádza.",
   "That repair was already handled.": "Táto oprava už bola vybavená.",
   "administrators get new Home Assistant repairs explained, with Approve only for fixes on Nova's safe list": "správcovia dostanú nové opravy Home Assistanta s vysvetlením a Schváliť len pri opravách z bezpečného zoznamu Novy",
-  "Install": "Inštalovať",
-  "Installed.": "Nainštalované.",
-  "Nothing waits for a restart.": "Na reštart nič nečaká.",
   "Release notes": "Poznámky k vydaniu",
-  "Restart": "Reštartovať",
-  "Restart Home Assistant now?": "Reštartovať Home Assistant teraz?",
-  "Restart Home Assistant to finish {names}": "Reštartujte Home Assistant na dokončenie {names}",
-  "Restarting Home Assistant.": "Home Assistant sa reštartuje.",
-  "That update changed; the list is refreshed.": "Táto aktualizácia sa zmenila; zoznam je obnovený.",
-  "Still installing.": "Stále sa inštaluje.",
   "Update approvals": "Schvaľovanie aktualizácií",
   "Updates": "Aktualizácie",
   "Updates {count}": "Aktualizácie {count}",
-  "administrators get Marketplace and HACS updates explained, with Install now; a restart only after a second yes": "správcovia dostanú vysvetlené aktualizácie z Marketplace a HACS s tlačidlom Inštalovať; reštart až po druhom súhlase",
-  "These are the suggestions you added in the automation editor. Adding one isn't proof it works. This shows what's actually been observed running. \"Working\" and \"Needs adjustment\" are your own call, not Nova's.": "Toto sú návrhy, ktoré ste pridali v editore automatizácií. Pridanie nie je dôkaz, že automatizácia funguje. Tu je vidieť, čo sa skutočne spustilo. „Funguje“ a „Treba upraviť“ je vaše vlastné hodnotenie, nie hodnotenie Novy."
+  "These are the suggestions you added in the automation editor. Adding one isn't proof it works. This shows what's actually been observed running. \"Working\" and \"Needs adjustment\" are your own call, not Nova's.": "Toto sú návrhy, ktoré ste pridali v editore automatizácií. Pridanie nie je dôkaz, že automatizácia funguje. Tu je vidieť, čo sa skutočne spustilo. „Funguje“ a „Treba upraviť“ je vaše vlastné hodnotenie, nie hodnotenie Novy.",
+  "Open update": "Otvoriť aktualizáciu",
+  "administrators get Marketplace and HACS updates explained; you install them in Home Assistant": "správcovia dostanú vysvetlené aktualizácie z Marketplace a HACS; nainštalujete ich v Home Assistante"
 }

@@ -2,7 +2,9 @@
 must write nothing (Home Assistant's own helper saves a default), and the
 auth inventory never carries a token value."""
 import copy
+from types import SimpleNamespace
 
+import pytest
 from homeassistant.components.homeassistant.const import DATA_EXPOSED_ENTITIES
 from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
@@ -113,3 +115,20 @@ async def test_app_reader_reads_the_supervisor_shapes(hass, monkeypatch):
     assert facts_ha._read_addons(hass) == [{
         "slug": "core_example", "name": "Example app", "ports": [8080],
         "protected": False, "running": True, "info_known": True}]
+
+
+@pytest.mark.parametrize(("logged_in", "remote", "remote_ui"), [
+    (True, True, True), (True, False, False), (False, True, False)])
+async def test_cloud_login_and_remote_access(hass, logged_in, remote, remote_ui):
+    hass.config.components.add("cloud")
+    hass.data["cloud"] = SimpleNamespace(
+        is_logged_in=logged_in,
+        client=SimpleNamespace(prefs=SimpleNamespace(remote_enabled=remote, remote_domain=None)),
+        remote=SimpleNamespace(instance_domain="example.ui.nabu.casa"))
+    assert facts_ha.collect_sync(hass, only=("cloud_remote_ui", "cloud_logged_in")) == {
+        "cloud_remote_ui": remote_ui, "cloud_logged_in": logged_in}
+
+
+async def test_without_cloud_there_is_no_remote_access(hass):
+    assert facts_ha.collect_sync(hass, only=("cloud_remote_ui", "cloud_logged_in")) == {
+        "cloud_remote_ui": False, "cloud_logged_in": False}

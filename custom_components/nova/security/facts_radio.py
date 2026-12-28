@@ -122,27 +122,29 @@ def _read_zwave(hass) -> tuple[dict, bool]:
                for e in hass.config_entries.async_entries("zwave_js")):
             raise RuntimeError("Z-Wave JS is set up but not loaded")
         return {}, False
+    from homeassistant.components.zwave_js import helpers
     from homeassistant.helpers import device_registry as dr
-    devices = dr.async_get(hass)
+    registry = dr.async_get(hass)
     nodes: dict[str, int | None] = {}
     including = False
     for entry in entries:
-        driver = entry.runtime_data.client.driver
-        if driver is None:
+        ready = False
+        for device in dr.async_entries_for_config_entry(registry, entry.entry_id):
+            try:
+                node = helpers.async_get_node_from_device_id(hass, device.id)
+            except ValueError:   # not a node, or the driver is not ready
+                continue
+            driver = node.client.driver
+            if helpers.get_device_id(driver, node) not in device.identifiers:
+                continue         # an endpoint, or left by a replaced node
+            ready = True
+            if driver.controller.inclusion_state == _INCLUDING:
+                including = True
+            if not node.is_controller_node:
+                level = node.highest_security_class
+                nodes[device.id] = int(level) if level is not None else None
+        if not ready:
             raise RuntimeError("Z-Wave JS driver not ready")
-        controller = driver.controller
-        state = controller.inclusion_state
-        if state is not None and int(state) == _INCLUDING:
-            including = True
-        for node in list(controller.nodes.values()):
-            if node.is_controller_node:
-                continue
-            device = devices.async_get_device_by_identifier(
-                ("zwave_js", f"{controller.home_id}-{node.node_id}"), entry.entry_id)
-            if device is None:
-                continue
-            level = node.highest_security_class
-            nodes[device.id] = int(level) if level is not None else None
     return nodes, including
 
 

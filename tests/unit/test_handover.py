@@ -163,6 +163,12 @@ async def test_a_settled_suggestion_is_not_offered(handover, pending, fake_hass,
     assert out["ok"] is False and why in out["reason"]
 
 
+async def test_a_camera_trigger_from_before_event_entities_is_not_offered(handover, pending, fake_hass):
+    old = {"platform": "state", "entity_id": "camera_event.porch", "to": "person"}
+    out = await handover.async_build(fake_hass, pending(trigger=old)["id"])
+    assert out["ok"] is False and "camera event" in out["reason"]
+
+
 async def test_advice_and_unknown_suggestions_say_why(handover, pending, db, fake_hass):
     conn = sqlite3.connect(db)
     row = pending()

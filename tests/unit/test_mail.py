@@ -6,6 +6,8 @@ from fakes; no real server is touched."""
 import imaplib
 import json
 import pathlib
+import sys
+import types
 
 import pytest
 
@@ -61,6 +63,16 @@ class Server:
         raise OSError("already gone")          # must be ignored
 
 
+CHECKED = object()      # Home Assistant's context that checks certificates
+
+
+@pytest.fixture(autouse=True)
+def ha_ssl(monkeypatch):
+    module = types.ModuleType("homeassistant.util.ssl")
+    module.client_context = lambda: CHECKED
+    monkeypatch.setitem(sys.modules, "homeassistant.util.ssl", module)
+
+
 @pytest.fixture
 def server(monkeypatch):
     Server.last, Server.store = None, {}
@@ -70,6 +82,7 @@ def server(monkeypatch):
     class SSL(Server):
         def __init__(self, *a, **k):
             ssl_used.append(True)
+            Server.ssl_context = k.pop("ssl_context", None)
             super().__init__(*a, **k)
 
     monkeypatch.setattr(imaplib, "IMAP4_SSL", SSL)
@@ -80,6 +93,12 @@ def server(monkeypatch):
 
 def run(mail, limit=5, unread=False, ssl=True, folder="INBOX"):
     return mail._fetch_blocking("imap.example.org", "993", "me", "pw", folder, ssl, limit, unread)
+
+
+def test_tls_checks_the_mail_servers_certificate(mail, server):
+    """imaplib checks neither certificate nor hostname unless given a context."""
+    run(mail)
+    assert server.ssl_context is CHECKED
 
 
 def test_constants(mail):

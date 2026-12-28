@@ -135,7 +135,10 @@ def _fetch_blocking(host: str, port: Any, user: str, password: str, folder: str,
     conn: Any = None
     try:
         if use_ssl:
-            conn = imaplib.IMAP4_SSL(host, int(port), timeout=_TIMEOUT)
+            # Without a context, imaplib checks neither certificate nor hostname.
+            from homeassistant.util.ssl import client_context
+            conn = imaplib.IMAP4_SSL(host, int(port), ssl_context=client_context(),
+                                     timeout=_TIMEOUT)
         else:
             conn = imaplib.IMAP4(host, int(port), timeout=_TIMEOUT)
         conn.login(user, password)

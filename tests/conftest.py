@@ -15,6 +15,7 @@ import enum
 import importlib.util
 import os
 import pathlib
+import re
 import sys
 import types
 
@@ -122,7 +123,9 @@ def _ha_modules() -> dict[str, types.ModuleType]:
     const = _module("homeassistant.const", __getattr__=lambda name: name)
 
     core = _ha_core()
-    util = _module("homeassistant.util", dt=dt)
+    # Plain English names only; the integration tests use the real one.
+    util = _module("homeassistant.util", dt=dt, slugify=lambda text: re.sub(
+        r"[^a-z0-9]+", "_", (text or "").lower()).strip("_"))
     root = _module("homeassistant", core=core, util=util, helpers=helpers,
                    config_entries=config_entries, const=const)
 

@@ -372,7 +372,7 @@
       .nav-dot{margin-left:auto;width:8px;height:8px;border-radius:50%;background:var(--bad);flex:none}
       .nav-badge[hidden],.nav-dot[hidden]{display:none}
       .nav-tab[aria-current="page"] .nav-dot{box-shadow:0 0 0 2px var(--on-accent)}
-      #needsSuggestions .mode-chip,#newPendingList .mode-chip,#newRelationsPending .mode-chip{min-height:44px}
+      #needsRepairs .mode-chip,#needsUpdates .mode-chip,#needsSuggestions .mode-chip,#newPendingList .mode-chip,#newRelationsPending .mode-chip{min-height:44px}
       .nav-tab-apart{margin-top:auto;border-top:1px solid color-mix(in srgb,var(--glass) 22%,transparent);padding-top:12px}
       .place-bar{display:none}
       .menu-list .nav-tab{min-height:48px}
@@ -444,13 +444,14 @@ ${this._phoneBarCss(".wrap.narrow ")}
         padding:6px 12px;border-radius:var(--r-ctl);border:1px solid var(--line-soft);background:var(--surface-2);color:var(--ink-dim);cursor:pointer}
       .mode-chip[data-mode]{text-transform:capitalize}
       #energyDevices .mode-chip,#energyBattery .mode-chip{min-height:44px}
-      #energyBattery .mode-grid{margin-top:8px}
+      #energyBattery .mode-grid,#needsRepairs .mode-grid,#needsUpdates .mode-grid{margin-top:8px}
       .sun-order-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
       .sun-order-moves{display:flex;gap:8px}
       .sun-order-moves .btn{min-width:44px;min-height:44px}
       .energy-device + .energy-device{margin-top:12px;padding-top:12px;border-top:1px solid var(--line-soft)}
       .mode-chip:hover{border-color:var(--gold)}
       a.mode-chip{text-decoration:none;display:inline-block}
+      #needsRepairs a.mode-chip,#needsUpdates a.mode-chip{display:inline-flex;align-items:center}
       .mode-chip-on{background:var(--ember);border-color:var(--ember);color:var(--on-accent)}
       .mode-bindings>summary{cursor:pointer;list-style:none}
       .mode-bindings>summary::-webkit-details-marker{display:none}

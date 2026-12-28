@@ -8,9 +8,10 @@ repaired. That part runs once per Nova version, guarded by a marker file, and
 every step is best effort: a failure is logged and reported through a Repair
 notice, never raised.
 
-Wherever Nova runs, each start also points any Nova pipeline at Nova's own
-conversation entity, since a pipeline answered by another agent never reaches
-Nova's reply routing. The pipeline keeps Home Assistant's default voice.
+Each start also points the pipeline Nova created (its id is in the marker file)
+at Nova's own conversation entity, since a pipeline answered by another agent
+never reaches Nova's reply routing. Nova never changes a pipeline it did not
+create: the setup check (setup_health.py) says what to change instead.
 """
 from __future__ import annotations
 
@@ -251,16 +252,10 @@ def _all_pipelines(component: Any, hass: HomeAssistant) -> list:
         return []
 
 
-def _named_nova_pipeline(component: Any, hass: HomeAssistant) -> Any:
-    """The first pipeline with "nova" in its name, or None."""
-    try:
-        for candidate in component.async_get_pipelines(hass):
-            title = getattr(candidate, "name", "") or ""
-            if "nova" in title.lower():
-                return candidate
-    except Exception:
-        return None
-    return None
+def _created_pipeline(component: Any, hass: HomeAssistant, pipeline_id: Any) -> Any:
+    """The pipeline Nova created, by the id the marker holds, or None."""
+    return next((p for p in _all_pipelines(component, hass)
+                 if pipeline_id and getattr(p, "id", None) == pipeline_id), None)
 
 
 async def _repair_existing(hass: HomeAssistant, component: Any, pipeline: Any,
@@ -290,13 +285,14 @@ async def _repair_existing(hass: HomeAssistant, component: Any, pipeline: Any,
 
 
 async def _build_new(hass: HomeAssistant, component: Any, agent: str,
-                     stt: str, tts: str) -> bool:
+                     stt: str, tts: str, status: dict) -> bool:
     made = await component.async_create_default_pipeline(
         hass, stt_engine_id=stt, tts_engine_id=tts, pipeline_name="Nova")
     if made is None:
         _LOGGER.warning("%s default pipeline creation returned nothing", _PREFIX)
         _log_manual_steps()
         return False
+    status["pipeline_id"] = getattr(made, "id", None)
     # The default pipeline takes Home Assistant's default agent, which may
     # not be Nova, so the agent is set straight afterwards.
     try:
@@ -309,8 +305,11 @@ async def _build_new(hass: HomeAssistant, component: Any, agent: str,
     return True
 
 
-async def _create_pipeline(hass: HomeAssistant) -> bool:
-    """Create the Nova Assist pipeline, or repair the one already there.
+async def _create_pipeline(hass: HomeAssistant, status: dict) -> bool:
+    """Create the Nova Assist pipeline, or repair the one Nova created before.
+    ``status["pipeline_id"]`` is that one's id, and is set for a new one. A
+    pipeline somebody else made is left alone: enough when it uses Nova, and
+    reported when it is named Nova and does not.
     The assist_pipeline API shifts between Home Assistant versions, so any
     failure logs the manual steps and returns False rather than raising."""
     assist_pipeline = _assist_component()
@@ -328,11 +327,20 @@ async def _create_pipeline(hass: HomeAssistant) -> bool:
         return False
 
     try:
-        current = _named_nova_pipeline(assist_pipeline, hass)
+        current = _created_pipeline(assist_pipeline, hass, status.get("pipeline_id"))
         if current is not None:
             await _repair_existing(hass, assist_pipeline, current, agent)
             return True
-        return await _build_new(hass, assist_pipeline, agent, stt, tts)
+        others = _all_pipelines(assist_pipeline, hass)
+        if any(getattr(p, "conversation_engine", None) == agent for p in others):
+            return True
+        named = next((p for p in others if "nova" in _name_of(p).lower()), None)
+        if named is not None:
+            _LOGGER.warning("%s pipeline '%s' does not use Nova; select Nova as its "
+                            "conversation agent under Settings → Voice Assistants",
+                            _PREFIX, _name_of(named))
+            return False
+        return await _build_new(hass, assist_pipeline, agent, stt, tts, status)
     except Exception as exc:
         _LOGGER.warning("%s pipeline creation failed (%s)", _PREFIX, exc)
         _log_manual_steps()
@@ -434,6 +442,8 @@ async def async_run_bootstrap(hass: HomeAssistant, *, force: bool = False) -> di
         _refresh_skip_notice(hass, marker)
         return status
 
+    if marker.get("pipeline_id"):
+        status["pipeline_id"] = marker["pipeline_id"]
     with_pipeline = bool(nova_config.get("auto_pipeline", True))
     status["pipeline_tried"] = with_pipeline
     steps = 3 if with_pipeline else 2
@@ -463,7 +473,7 @@ async def async_run_bootstrap(hass: HomeAssistant, *, force: bool = False) -> di
     if with_pipeline:
         _step("pipeline", 3)
         if await _wait_for_agent(hass):
-            status["pipeline_ok"] = await _create_pipeline(hass)
+            status["pipeline_ok"] = await _create_pipeline(hass, status)
         else:
             _LOGGER.warning("%s conversation agent didn't register in time", _PREFIX)
             _log_manual_steps()
@@ -479,36 +489,33 @@ async def async_run_bootstrap(hass: HomeAssistant, *, force: bool = False) -> di
 
 
 async def async_ensure_pipeline_agent(hass: HomeAssistant) -> None:
-    """Point every Nova pipeline at Nova's own conversation entity.
+    """Point the pipeline Nova created at Nova's own conversation entity.
 
-    A default or hand-made pipeline keeps Home Assistant's default agent (or
-    an LLM integration's), and then a different agent answers the turn: Nova
-    logs nothing and its reply never reaches the paired room or Cast speaker.
-    A pipeline counts as Nova's when its name or its voice mentions nova.
-    Runs on every start, outside the Supervisor and marker gates; does nothing
-    when all is already right, and never raises.
+    With another agent, that agent answers the turn: Nova logs nothing and its
+    reply never reaches the paired room or Cast speaker. A pipeline Nova did
+    not create is never changed, whatever its name or voice (OpenAI has a
+    voice called nova). Runs on every start, outside the Supervisor and marker
+    gates; does nothing when all is already right, and never raises.
     """
     assist_pipeline = _assist_component()
-    agent = None
-    if assist_pipeline is not None:
-        agent = await _wait_for_agent(hass, tries=20, delay=3.0)
-    if not agent:
+    if assist_pipeline is None:
         return
-    for pipe in _all_pipelines(assist_pipeline, hass):
-        labels = (getattr(pipe, "name", "") or "", getattr(pipe, "tts_voice", "") or "")
-        if not any("nova" in label.lower() for label in labels):
-            continue
-        if getattr(pipe, "conversation_engine", None) == agent:
-            continue
-        title = _name_of(pipe)
-        was = getattr(pipe, "conversation_engine", None)
-        try:
-            await assist_pipeline.async_update_pipeline(hass, pipe, conversation_engine=agent)
-            _LOGGER.info("Nova: set pipeline '%s' conversation agent -> %s (was %s)",
-                         title, agent, was)
-        except Exception as exc:
-            _LOGGER.warning("Nova: couldn't set pipeline '%s' conversation agent: %s",
-                            title, exc)
+    marker = await hass.async_add_executor_job(_read_marker)
+    if not marker.get("pipeline_id"):
+        return
+    agent = await _wait_for_agent(hass, tries=20, delay=3.0)
+    pipe = _created_pipeline(assist_pipeline, hass, marker["pipeline_id"])
+    was = getattr(pipe, "conversation_engine", None)
+    if not agent or pipe is None or was == agent:
+        return
+    title = _name_of(pipe)
+    try:
+        await assist_pipeline.async_update_pipeline(hass, pipe, conversation_engine=agent)
+        _LOGGER.info("Nova: set pipeline '%s' conversation agent -> %s (was %s)",
+                     title, agent, was)
+    except Exception as exc:
+        _LOGGER.warning("Nova: couldn't set pipeline '%s' conversation agent: %s",
+                        title, exc)
 
 
 # ── Scheduling ──────────────────────────────────────────────────────────────

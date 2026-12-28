@@ -476,7 +476,7 @@ def _tick(world, name):
 # ── Module surface ──────────────────────────────────────────────────────────
 
 def test_module_constants(env):
-    assert env.nova.PLATFORMS == ["binary_sensor", "conversation", "sensor", "stt"]
+    assert env.nova.PLATFORMS == ["binary_sensor", "conversation", "event", "sensor", "stt"]
     assert env.nova.CONFIG_SCHEMA == ("entry_only", "nova")
 
 
@@ -589,7 +589,7 @@ async def test_setup_builds_the_runtime_and_wires_everything(env, caplog):
     assert "bootstrap-handle" in w.resources.closeables
     assert rt.automation_inventory is not None
     assert rt.automation_contexts.inventory is rt.automation_inventory
-    assert w.calls("forward") == [((["binary_sensor", "conversation", "sensor", "stt"],), {})]
+    assert w.calls("forward") == [((["binary_sensor", "conversation", "event", "sensor", "stt"],), {})]
     assert env.entry.update_listener is env.nova._async_update_listener
     # 8.85.x: HA itself also stops these on unload, even with no runtime.
     assert env.entry.on_unload == ["update-unsub", rt.reminder_watcher.async_stop,

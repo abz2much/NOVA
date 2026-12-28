@@ -15,7 +15,7 @@ import pathlib
 import sys
 
 COMPONENTS = ("conversation", "assist_pipeline", "stt", "tts", "wake_word", "camera", "frontend",
-              "ffmpeg", "hassio")
+              "ffmpeg", "hassio", "nest", "zwave_js", "cloud")
 
 
 def requirements(components=COMPONENTS) -> list[str]:

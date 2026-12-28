@@ -109,7 +109,10 @@ async def test_public_webhook_and_discovered_flows(hass, monkeypatch):
 def _zwave_client(home_id, nodes, inclusion=1):
     controller = SimpleNamespace(home_id=home_id, inclusion_state=inclusion, nodes={
         n.node_id: n for n in nodes})
-    return SimpleNamespace(client=SimpleNamespace(driver=SimpleNamespace(controller=controller)))
+    client = SimpleNamespace(driver=SimpleNamespace(controller=controller))
+    for node in nodes:
+        node.client = client   # as zwave-js-server's Node has
+    return SimpleNamespace(client=client)
 
 
 async def test_zwave_nodes_bridges_and_coordinator_updates(hass):

@@ -12,8 +12,8 @@ pattern only when it was seen on enough separate days. Identity comes from
 recognition.py alone.
 
 The log helpers use the standard library only and never raise into the
-caller. The backlog scan reaches into the Nest integration's objects, so
-every step of it is guarded and reported rather than raised.
+caller. Every step of the backlog scan is guarded and reported rather than
+raised.
 """
 from __future__ import annotations
 
@@ -243,119 +243,9 @@ def find_patterns(
 
 # ── the Nest backlog ────────────────────────────────────────────────────────
 
-def _field(holder: Any, name: str) -> Any:
-    """``holder.name``, or ``holder[name]`` when holder is a dict."""
-    value = getattr(holder, name, None)
-    if value is None and isinstance(holder, dict):
-        value = holder.get(name)
-    return value
-
-
-def _loaded_nest_entries(hass) -> list:
-    entries = hass.config_entries
-    try:
-        return list(entries.async_loaded_entries("nest"))
-    except AttributeError:
-        pass
-    try:
-        return [entry for entry in entries.async_entries("nest")
-                if "LOADED" in str(getattr(entry, "state", "")).upper()]
-    except Exception as err:  # noqa: BLE001
-        _LOGGER.debug("Doorbell backlog: listing Nest entries failed: %s", err)
-        return []
-
-
-def _iter_nest_doorbell_devices(hass) -> list[tuple[str, Any]]:
-    """(device id, device) for each Nest device with recorded event media.
-
-    The device manager is read the way Home Assistant itself reads it, from
-    the loaded entry's runtime data, with the Nest integration's hass.data
-    as the fallback on older cores."""
-    devices: list[tuple[str, Any]] = []
-    for entry in _loaded_nest_entries(hass):
-        manager = _field(getattr(entry, "runtime_data", None), "device_manager")
-        if manager is None:
-            nest = hass.data.get("nest") or {}
-            manager = _field(nest.get(getattr(entry, "entry_id", "")), "device_manager")
-        known = getattr(manager, "devices", None)
-        if not known or not hasattr(known, "items"):
-            continue
-        devices.extend((device_id, device) for device_id, device in known.items()
-                       if getattr(device, "event_media_manager", None) is not None)
-    return devices
-
-
-_SESSION_LISTS = (("clip", "async_clip_preview_sessions"),
-                  ("image", "async_image_sessions"))
-
-
-async def _events_for_device(dev) -> list[tuple[str, Any]]:
-    """The device's recorded sessions as (kind, event): battery models keep
-    clip previews, wired ones keep images."""
-    media = getattr(dev, "event_media_manager", None)
-    if media is None:
-        return []
-    sessions: list[tuple[str, Any]] = []
-    for kind, name in _SESSION_LISTS:
-        lister = getattr(media, name, None)
-        if lister is None:
-            continue
-        try:
-            listed = lister()
-            if hasattr(listed, "__aiter__"):
-                items = [item async for item in listed]
-            else:
-                items = list(await listed or [])
-        except Exception as err:  # noqa: BLE001
-            _LOGGER.debug("Doorbell backlog: %s failed: %s", name, err)
-            continue
-        sessions.extend((kind, item) for item in items)
-    return sessions
-
-
-def _looks_like_image(data: Optional[bytes]) -> bool:
-    """A real still: not tiny, and not an MP4 (whose box type is "ftyp")."""
-    if not data:
-        return False
-    return len(data) > 2000 and not data[4:12].startswith(b"ftyp")
-
-
-async def _event_image_bytes(dev, kind: str, event_obj) -> Optional[bytes]:
-    """A still for one event, or None. A clip tries its thumbnail first, an
-    image session its media first."""
-    media = getattr(dev, "event_media_manager", None)
-    token = getattr(event_obj, "event_token", None)
-    if media is None or not token:
-        return None
-    order = ["get_media_from_token", "get_clip_thumbnail_from_token"]
-    if kind == "clip":
-        order.reverse()
-    for name in order:
-        fetch = getattr(media, name, None)
-        if fetch is None:
-            continue
-        try:
-            got = await fetch(token)
-        except Exception as err:  # noqa: BLE001
-            _LOGGER.debug("Doorbell backlog: %s failed: %s", name, err)
-            continue
-        data = getattr(got, "contents", None) if got is not None else None
-        if _looks_like_image(data):
-            return data
-    return None
-
-
-def _event_label(event_obj) -> str:
-    kinds = getattr(event_obj, "event_types", None) or [getattr(event_obj, "event_type", None)]
-    names = [str(kind).rsplit(".", 1)[-1] for kind in kinds if kind]
-    return ", ".join(names) or "doorbell event"
-
-
 _NO_DEVICES = (
-    "No loaded Nest config entry exposed a device manager with event "
-    "media. Discovery mirrors HA core's own enumeration "
-    "(entry.runtime_data.device_manager), so if the Media browser shows "
-    "events, check that the Nest entry is fully loaded."
+    "Home Assistant lists no Nest camera with recorded events. If the Media "
+    "browser shows Nest events, check that the Nest integration is fully loaded."
 )
 
 
@@ -377,31 +267,33 @@ async def scan_backlog(hass, analyze_image: Callable, honorific: str,
     and never raises; ``reason`` explains a scan that analysed nothing."""
     report: dict[str, Any] = {"ok": False, "devices": 0, "found": 0, "analyzed": 0,
                               "no_image": 0, "errors": [], "reason": ""}
-    devices = _iter_nest_doorbell_devices(hass)
+    from . import nest_media
+    devices = await nest_media.async_devices(hass)
     report["devices"] = len(devices)
     if not devices:
         report["reason"] = _NO_DEVICES
         return report
 
     budget = max(1, int(limit))
-    for device_id, device in devices:
+    for device in devices:
+        device_id = device.rsplit("/", 1)[-1]
         if report["analyzed"] >= budget:
             break
         try:
-            sessions = await _events_for_device(device)
+            events = await nest_media.async_events(hass, device)
         except Exception as err:  # noqa: BLE001
             report["errors"].append(f"events:{err}")
             continue
-        report["found"] += len(sessions)
-        for kind, event_obj in sessions:
+        report["found"] += len(events)
+        for content_id, label in events:
             if report["analyzed"] >= budget:
                 break
             try:
-                image = await _event_image_bytes(device, kind, event_obj)
+                image = await nest_media.async_picture(hass, content_id)
                 if not image:
                     report["no_image"] += 1
                     continue
-                result = await analyze_image(image, _event_label(event_obj))
+                result = await analyze_image(image, label)
                 if result and result.get("success"):
                     await hass.async_add_executor_job(
                         log_event, result.get("camera", device_id),

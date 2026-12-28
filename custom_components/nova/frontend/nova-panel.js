@@ -2,7 +2,7 @@
  * frontend/src/. Edit the sources there, then run the build. */
 /*
  * Nova Command Center Panel.
- * v10.1.0
+ * v11.0.0
  *
  * Started life as "Command Center" — a genuinely separate implementation
  * from the original Classic UI, built with full creative freedom over
@@ -85,7 +85,7 @@ class NovaPanel extends HTMLElement {
   connectedCallback() {
     if (!window.__novaBannerLogged) {
       window.__novaBannerLogged = true;
-      console.log("%c Nova Panel %c v10.1.0 ",
+      console.log("%c Nova Panel %c v11.0.0 ",
         "color: #f4b860; background: #1e0d06; padding: 2px 6px;",   // colour-ok: the browser console banner, not the panel
         "color: #e2542f; background: #050403; padding: 2px 6px;");   // colour-ok: the browser console banner, not the panel
     }
@@ -839,9 +839,7 @@ class NovaPanel extends HTMLElement {
     const facts = this._knowledgeLoaded ? n(this._knowledge?.pending?.length) : n(live.knowledge?.pending);
     const links = this._relationsLoaded ? n(this._relations?.pending?.length) : n(live.knowledge?.relations?.pending);
     const repairs = this._repairsAdmin() ? n(this._repairs?.length) : 0;
-    // A waiting restart is one more thing to say yes to.
-    const updates = this._repairsAdmin()
-      ? n(this._updates?.updates?.length) + (this._updates?.restart?.length ? 1 : 0) : 0;
+    const updates = this._repairsAdmin() ? n(this._updates?.updates?.length) : 0;
     return { suggestions, repairs, updates, facts, links, all: suggestions + repairs + updates + facts + links };
   }
 
@@ -4521,8 +4519,8 @@ class NovaPanel extends HTMLElement {
   }
   // ── Needs you: store updates waiting for an administrator (9.15.0) ──
   // Administrators only: for anyone else the box is not drawn and the list
-  // is never asked for. Install and Restart run as the signed-in
-  // administrator; Restart asks first.
+  // is never asked for. Open update shows Home Assistant's own dialog, which
+  // installs it.
   _htmlUpdates() {
     if (!this._repairsAdmin()) return "";
     return `<div class="needs-kind" data-needs-kind="updates" id="needsUpdates"><div class="panel" id="updatesPanel" hidden></div></div>`;
@@ -4533,9 +4531,9 @@ class NovaPanel extends HTMLElement {
     this._updatesPending = true;
     try {
       const res = await this._hass.callWS({ type: "nova/updates_list" });
-      this._updates = { updates: res?.updates || [], restart: res?.restart || [] };
+      this._updates = { updates: res?.updates || [] };
     } catch (_) {
-      this._updates = { updates: [], restart: [] };   // quiet: a background fetch; the box stays hidden
+      this._updates = { updates: [] };   // quiet: a background fetch; the box stays hidden
     } finally {
       this._updatesPending = false;
     }
@@ -4548,58 +4546,26 @@ class NovaPanel extends HTMLElement {
     const panel = this.shadowRoot?.getElementById("updatesPanel");
     if (!panel) return;
     const list = this._updates?.updates || [];
-    const restart = this._updates?.restart || [];
-    panel.hidden = !list.length && !restart.length;
+    panel.hidden = !list.length;
     if (panel.hidden) return;
+    const named = (label, u) => `aria-label="${this._esc(`${this._tx(label)}: ${u.name || ""}`)}"`;   // i18n-ok: built with _tx
     const rows = list.map(u => {
       const url = typeof u.release_url === "string" && /^https?:\/\//i.test(u.release_url.trim()) ? u.release_url.trim() : "";
       const notes = url
-        ? `<a class="mode-chip" href="${this._esc(url)}" target="_blank" rel="noopener">${this._esc(this._tx("Release notes"))}</a>` : "";
+        ? `<a class="mode-chip" href="${this._esc(url)}" target="_blank" rel="noopener" ${named("Release notes", u)}>${this._esc(this._tx("Release notes"))}</a>` : "";
       return `
           <div class="update-row">
             <div class="stub-body"><b>${this._esc(u.name || "")}</b> ${this._esc(u.installed || "")} → ${this._esc(u.latest || "")}: ${this._esc(u.summary || "")}</div>
-            <div class="mode-grid"><button class="mode-chip" data-update-install="${this._esc(u.entity_id)}" data-update-latest="${this._esc(u.latest)}">${this._esc(this._tx("Install"))}</button>${notes}</div>
+            <div class="mode-grid"><button class="mode-chip" data-update-open="${this._esc(u.entity_id)}" ${named("Open update", u)}>${this._esc(this._tx("Open update"))}</button>${notes}</div>
           </div>`;
     }).join("");
-    const waiting = restart.length ? `
-          <div class="update-row">
-            <div class="stub-body">${this._esc(this._t("Restart Home Assistant to finish {names}", { names: restart.join(", ") }))}</div>
-            <div class="mode-grid"><button class="mode-chip danger" data-update-restart="1">${this._esc(this._tx("Restart"))}</button></div>
-          </div>` : "";
     this._setHtml(panel, `
           <div class="panel-head"><div class="panel-title">Updates</div><div class="panel-meta">${this._esc(String(list.length))}</div></div>
-          ${rows}${waiting}`);
-    panel.querySelectorAll("[data-update-install]").forEach(btn => btn.addEventListener("click", async () => {
-      btn.disabled = true;
-      try {
-        const res = await this._hass.callWS({ type: "nova/updates_install",
-          entity_id: btn.getAttribute("data-update-install"), latest: btn.getAttribute("data-update-latest") });
-        const outcome = res?.outcome;
-        if (outcome === "installed") this._notice(this._tx("Installed."));
-        else if (outcome === "changed") this._notice(this._tx("That update changed; the list is refreshed."));
-        else if (outcome === "running") this._notice(this._tx("Still installing."));
-        else this._fail({ message: outcome }, "nova/updates_install");
-        await this._fetchUpdates();
-      } catch (err) {
-        this._fail(err, "nova/updates_install");
-        btn.disabled = false;
-      }
+          ${rows}`);
+    panel.querySelectorAll("[data-update-open]").forEach(btn => btn.addEventListener("click", () => {
+      this.dispatchEvent(new CustomEvent("hass-more-info", {
+        detail: { entityId: btn.getAttribute("data-update-open") }, bubbles: true, composed: true }));
     }));
-    panel.querySelector("[data-update-restart]")?.addEventListener("click", async (e) => {
-      if (!window.confirm(this._tx("Restart Home Assistant now?"))) return;
-      const btn = e.currentTarget;
-      btn.disabled = true;
-      try {
-        const outcome = (await this._hass.callWS({ type: "nova/updates_restart" }))?.outcome || "";
-        if (outcome === "restarting") this._notice(this._tx("Restarting Home Assistant."));
-        else if (outcome === "stale") this._notice(this._tx("Nothing waits for a restart."));
-        else this._fail({ message: outcome }, "nova/updates_restart");
-        await this._fetchUpdates();
-      } catch (err) {
-        this._fail(err, "nova/updates_restart");
-        btn.disabled = false;
-      }
-    });
   }
   // ─── Settings ─────────────────────────────────────────────────────────
   // Reorganized around what you're trying to do rather than which Nova
@@ -6989,7 +6955,7 @@ class NovaPanel extends HTMLElement {
       ${onOff("routine_alerts_enabled", false, { label: "Routine alerts" })}
       ${onOff("suggestion_review_enabled", false, { label: "Review suggestions with AI", sub: "checks each new learned suggestion with the Suggestion Review model (AI Models card) before showing it; sends device and room names to that provider, or keeps them at home with Ollama" })}
       ${onOff("repairs_watch_enabled", false, { label: "Repairs watcher", sub: "administrators get new Home Assistant repairs explained, with Approve only for fixes on Nova's safe list" })}
-      ${onOff("update_approvals_enabled", false, { label: "Update approvals", sub: "administrators get Marketplace and HACS updates explained, with Install now; a restart only after a second yes" })}
+      ${onOff("update_approvals_enabled", false, { label: "Update approvals", sub: "administrators get Marketplace and HACS updates explained; you install them in Home Assistant" })}
       ${onOff("suggestions_to_phone", true, { label: "Suggestion notifications", sub: "administrators get new suggestions with Open and Reject buttons" })}
       ${onOff("memory_threading_enabled", false, { label: "Memory threading" })}
       ${onOff("pattern_learn_motion", false, { label: "Learn motion/presence triggers" })}
@@ -12124,7 +12090,7 @@ class NovaPanel extends HTMLElement {
       .nav-dot{margin-left:auto;width:8px;height:8px;border-radius:50%;background:var(--bad);flex:none}
       .nav-badge[hidden],.nav-dot[hidden]{display:none}
       .nav-tab[aria-current="page"] .nav-dot{box-shadow:0 0 0 2px var(--on-accent)}
-      #needsSuggestions .mode-chip,#newPendingList .mode-chip,#newRelationsPending .mode-chip{min-height:44px}
+      #needsRepairs .mode-chip,#needsUpdates .mode-chip,#needsSuggestions .mode-chip,#newPendingList .mode-chip,#newRelationsPending .mode-chip{min-height:44px}
       .nav-tab-apart{margin-top:auto;border-top:1px solid color-mix(in srgb,var(--glass) 22%,transparent);padding-top:12px}
       .place-bar{display:none}
       .menu-list .nav-tab{min-height:48px}
@@ -12196,13 +12162,14 @@ ${this._phoneBarCss(".wrap.narrow ")}
         padding:6px 12px;border-radius:var(--r-ctl);border:1px solid var(--line-soft);background:var(--surface-2);color:var(--ink-dim);cursor:pointer}
       .mode-chip[data-mode]{text-transform:capitalize}
       #energyDevices .mode-chip,#energyBattery .mode-chip{min-height:44px}
-      #energyBattery .mode-grid{margin-top:8px}
+      #energyBattery .mode-grid,#needsRepairs .mode-grid,#needsUpdates .mode-grid{margin-top:8px}
       .sun-order-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
       .sun-order-moves{display:flex;gap:8px}
       .sun-order-moves .btn{min-width:44px;min-height:44px}
       .energy-device + .energy-device{margin-top:12px;padding-top:12px;border-top:1px solid var(--line-soft)}
       .mode-chip:hover{border-color:var(--gold)}
       a.mode-chip{text-decoration:none;display:inline-block}
+      #needsRepairs a.mode-chip,#needsUpdates a.mode-chip{display:inline-flex;align-items:center}
       .mode-chip-on{background:var(--ember);border-color:var(--ember);color:var(--on-accent)}
       .mode-bindings>summary{cursor:pointer;list-style:none}
       .mode-bindings>summary::-webkit-details-marker{display:none}

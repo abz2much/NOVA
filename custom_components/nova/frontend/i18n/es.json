@@ -1527,19 +1527,11 @@
   "Run this fix? Home Assistant changes the item it names.": "¿Ejecutar esta corrección? Home Assistant cambia el elemento que nombra.",
   "That repair was already handled.": "Esa reparación ya se resolvió.",
   "administrators get new Home Assistant repairs explained, with Approve only for fixes on Nova's safe list": "los administradores reciben las nuevas reparaciones de Home Assistant explicadas, con Aprobar solo para correcciones de la lista segura de Nova",
-  "Install": "Instalar",
-  "Installed.": "Instalado.",
-  "Nothing waits for a restart.": "Nada espera un reinicio.",
   "Release notes": "Notas de la versión",
-  "Restart": "Reiniciar",
-  "Restart Home Assistant now?": "¿Reiniciar Home Assistant ahora?",
-  "Restart Home Assistant to finish {names}": "Reinicia Home Assistant para terminar {names}",
-  "Restarting Home Assistant.": "Reiniciando Home Assistant.",
-  "That update changed; the list is refreshed.": "Esa actualización cambió; la lista se ha actualizado.",
-  "Still installing.": "Aún se está instalando.",
   "Update approvals": "Aprobación de actualizaciones",
   "Updates": "Actualizaciones",
   "Updates {count}": "Actualizaciones {count}",
-  "administrators get Marketplace and HACS updates explained, with Install now; a restart only after a second yes": "los administradores reciben las actualizaciones de Marketplace y HACS explicadas, con Instalar ahora; un reinicio solo tras un segundo sí",
-  "These are the suggestions you added in the automation editor. Adding one isn't proof it works. This shows what's actually been observed running. \"Working\" and \"Needs adjustment\" are your own call, not Nova's.": "Estas son las sugerencias que has añadido en el editor de automatizaciones. Añadir una no demuestra que funcione. Aquí se muestra lo que realmente se ha visto ejecutarse. «Funciona» y «Necesita ajustes» son tu propia valoración, no la de Nova."
+  "These are the suggestions you added in the automation editor. Adding one isn't proof it works. This shows what's actually been observed running. \"Working\" and \"Needs adjustment\" are your own call, not Nova's.": "Estas son las sugerencias que has añadido en el editor de automatizaciones. Añadir una no demuestra que funcione. Aquí se muestra lo que realmente se ha visto ejecutarse. «Funciona» y «Necesita ajustes» son tu propia valoración, no la de Nova.",
+  "Open update": "Abrir actualización",
+  "administrators get Marketplace and HACS updates explained; you install them in Home Assistant": "los administradores reciben las actualizaciones de Marketplace y HACS explicadas; se instalan en Home Assistant"
 }

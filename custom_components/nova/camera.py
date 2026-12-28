@@ -28,7 +28,7 @@ from typing import Optional
 
 from homeassistant.core import HomeAssistant, ServiceCall, Event, callback
 from homeassistant.components.camera import async_get_image as camera_get_image
-from homeassistant.helpers import entity_registry as er, device_registry as dr
+from homeassistant.helpers import entity_registry as er
 
 from .safe_errors import safe_error_message
 from .speech_text import first_sentence, whole_sentences
@@ -37,7 +37,7 @@ from .const import DEFAULT_VISION_MODEL, DOMAIN
 from .database import save_message
 from .directive_helper import build_system_prompt
 from .tts_helper import async_announce
-from . import vision_budget
+from . import nest_media, vision_budget
 
 try:
     from .recognition import last_seen_at
@@ -59,7 +59,6 @@ SMALL_SUSPECT_SIZE = 12_000
 # Latest Nest or Frigate event per camera entity, for fetching its media:
 # {"event_id", "device_id", "ts" (naive UTC), "source": "nest" | "frigate"}.
 _EVENT_CACHE: dict[str, dict] = {}
-EVENT_FRESH_SECONDS = 120
 
 _QUIET_CONTEXT = "quiet — no notable recent activity"
 _DEFAULT_PROMPT = "Describe what you see. Note anything unusual or worth attention."
@@ -436,7 +435,7 @@ async def _fetch_event_media_image(hass: HomeAssistant, entity_id: str) -> Optio
     have nothing here."""
     kind = _camera_integration(hass, entity_id)
     if kind == "nest":
-        return await _fetch_nest_event_image(hass, entity_id)
+        return await nest_media.async_event_image(hass, _EVENT_CACHE.get(entity_id))
     if kind != "eufy":
         return None
     from . import eufy
@@ -474,44 +473,6 @@ def camera_place(hass: HomeAssistant, entity_id: str) -> str:
 def _frigate_camera_name(entity_id: str) -> str:
     """Frigate's name for a camera: the entity id without its domain."""
     return entity_id.split(".", 1)[-1]
-
-
-async def _fetch_nest_event_image(
-    hass: HomeAssistant, entity_id: str
-) -> Optional[bytes]:
-    """The recorded media of the camera's cached Nest event, through the Nest
-    integration's own media store. None when there is no fresh Nest event or
-    the media cannot be read; the caller then falls back to a live frame."""
-    event = _EVENT_CACHE.get(entity_id)
-    if not event or event.get("source") != "nest":
-        return None
-    age = (_utcnow() - event["ts"]).total_seconds()
-    if age >= EVENT_FRESH_SECONDS:
-        _LOGGER.debug("Nova: Nest event for %s is %ds old, too old", entity_id, int(age))
-        return None
-    device_id, event_id = event.get("device_id"), event.get("event_id")
-    if not (device_id and event_id):
-        return None
-    try:
-        nest = hass.data.get("nest")
-        for subscriber in (getattr(nest, "subscribers", []) if nest else []):
-            try:
-                if not subscriber.device_manager.devices.get(device_id):
-                    continue
-                store = getattr(subscriber, "media_store", None)
-                if not store:
-                    continue
-                media = await store.async_get_media(device_id, event_id)
-                body = media.contents if media and hasattr(media, "contents") else None
-                if body and len(body) > MIN_IMAGE_SIZE:
-                    _LOGGER.debug("Nova: Nest event media, %d bytes", len(body))
-                    return body
-            except Exception as exc:  # noqa: BLE001
-                _LOGGER.debug("Nova: Nest media store error: %s", exc)
-    except Exception as exc:  # noqa: BLE001
-        _LOGGER.debug("Nova: could not read the Nest integration's data: %s", exc)
-    _LOGGER.debug("Nova: no Nest event media for %s, a live frame comes next", entity_id)
-    return None
 
 
 # ─── Frame quality ───────────────────────────────────────────────────────────
@@ -1166,24 +1127,10 @@ async def _record_scene(hass: HomeAssistant, call, entity_id: str, camera_name: 
 
 # ─── Camera events on the bus ────────────────────────────────────────────────
 
-def _nest_device_to_camera(hass: HomeAssistant, nest_device_id: str) -> Optional[str]:
-    """The camera entity of the Home Assistant device whose Nest identifier
-    contains ``nest_device_id``."""
-    try:
-        owner = next(
-            (device.id for device in dr.async_get(hass).devices
-             if any(len(ident) >= 2 and ident[0] == "nest"
-                    and nest_device_id in str(ident[1])
-                    for ident in device.identifiers)),
-            None)
-        if owner is None:
-            return None
-        for entity in er.async_get(hass).entities.values():
-            if entity.device_id == owner and entity.domain == "camera":
-                return entity.entity_id
-    except Exception as exc:  # noqa: BLE001
-        _LOGGER.debug("Nova: Nest device lookup failed: %s", exc)
-    return None
+def _nest_device_to_camera(hass: HomeAssistant, device_id: str) -> Optional[str]:
+    """The camera entity of the Home Assistant device a nest_event names."""
+    return next((entity.entity_id for entity in er.async_get(hass).entities.values()
+                 if entity.device_id == device_id and entity.domain == "camera"), None)
 
 
 def _fire_camera_event(hass: HomeAssistant, entity_id: str, source: str, label: str,

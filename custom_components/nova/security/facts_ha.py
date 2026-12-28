@@ -183,24 +183,23 @@ def _read_assist_agents(hass) -> list:
     return sorted(str(e) for e in engines if e not in nova)
 
 
-def _read_cloud(hass) -> bool | None:
+def _read_cloud(hass) -> bool:
     """Whether Home Assistant Cloud's remote access is on and logged in."""
     if "cloud" not in hass.config.components:
         return False
-    cloud = hass.data.get("cloud")
-    if cloud is None:
-        return None
-    return bool(cloud.client.prefs.remote_enabled and cloud.is_logged_in)
+    from homeassistant.components import cloud
+    try:
+        return bool(cloud.async_remote_ui_url(hass))
+    except cloud.CloudNotAvailable:
+        return False
 
 
-def _read_cloud_login(hass) -> bool | None:
-    """Whether Home Assistant Cloud is logged in. None when it cannot be read."""
+def _read_cloud_login(hass) -> bool:
+    """Whether Home Assistant Cloud is logged in."""
     if "cloud" not in hass.config.components:
         return False
-    cloud = hass.data.get("cloud")
-    if cloud is None:
-        return None
-    return bool(cloud.is_logged_in)
+    from homeassistant.components import cloud
+    return cloud.async_is_logged_in(hass)
 
 
 def _read_http(hass) -> dict | None:

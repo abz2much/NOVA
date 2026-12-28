@@ -1527,19 +1527,11 @@
   "Run this fix? Home Assistant changes the item it names.": "Suoritetaanko tämä korjaus? Home Assistant muuttaa nimeämäänsä kohdetta.",
   "That repair was already handled.": "Korjaus on jo käsitelty.",
   "administrators get new Home Assistant repairs explained, with Approve only for fixes on Nova's safe list": "ylläpitäjät saavat uudet Home Assistantin korjaukset selitettyinä, ja Hyväksy-painikkeen vain Novan turvallisen listan korjauksille",
-  "Install": "Asenna",
-  "Installed.": "Asennettu.",
-  "Nothing waits for a restart.": "Mikään ei odota uudelleenkäynnistystä.",
   "Release notes": "Julkaisutiedot",
-  "Restart": "Käynnistä uudelleen",
-  "Restart Home Assistant now?": "Käynnistetäänkö Home Assistant uudelleen nyt?",
-  "Restart Home Assistant to finish {names}": "Käynnistä Home Assistant uudelleen viimeistelläksesi {names}",
-  "Restarting Home Assistant.": "Home Assistant käynnistyy uudelleen.",
-  "That update changed; the list is refreshed.": "Päivitys muuttui; lista on päivitetty.",
-  "Still installing.": "Asennus on yhä käynnissä.",
   "Update approvals": "Päivitysten hyväksyntä",
   "Updates": "Päivitykset",
   "Updates {count}": "Päivitykset {count}",
-  "administrators get Marketplace and HACS updates explained, with Install now; a restart only after a second yes": "ylläpitäjät saavat Marketplacen ja HACSin päivitykset selitettyinä, Asenna nyt -painikkeella; uudelleenkäynnistys vasta toisen kyllä-vastauksen jälkeen",
-  "These are the suggestions you added in the automation editor. Adding one isn't proof it works. This shows what's actually been observed running. \"Working\" and \"Needs adjustment\" are your own call, not Nova's.": "Nämä ovat ehdotukset, jotka olet lisännyt automaatioeditorissa. Lisääminen ei todista, että automaatio toimii. Tässä näkyy, mitä on todella havaittu suoritettavan. \"Toimii\" ja \"Kaipaa säätöä\" ovat oma arviosi, eivät Novan."
+  "These are the suggestions you added in the automation editor. Adding one isn't proof it works. This shows what's actually been observed running. \"Working\" and \"Needs adjustment\" are your own call, not Nova's.": "Nämä ovat ehdotukset, jotka olet lisännyt automaatioeditorissa. Lisääminen ei todista, että automaatio toimii. Tässä näkyy, mitä on todella havaittu suoritettavan. \"Toimii\" ja \"Kaipaa säätöä\" ovat oma arviosi, eivät Novan.",
+  "Open update": "Avaa päivitys",
+  "administrators get Marketplace and HACS updates explained; you install them in Home Assistant": "ylläpitäjät saavat Marketplacen ja HACSin päivitykset selitettyinä; ne asennetaan Home Assistantissa"
 }

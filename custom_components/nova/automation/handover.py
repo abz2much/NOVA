@@ -153,6 +153,9 @@ async def async_build(hass: HomeAssistant, suggestion_id: int) -> dict:
     parts = normalize_suggestion_automation(row["automation_yaml"])
     if not parts["installable"]:
         return refused(parts["reason"])
+    if any(str(t.get("entity_id", "")).startswith("camera_event.") for t in parts["trigger"]):
+        return refused("it uses a camera event from before Nova 11; Nova updates it "
+                       "the next time it checks your routines")
     if opens_a_way_in(hass, parts["action"]):
         return refused(_WAY_IN_REASON)
     config = {

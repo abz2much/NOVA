@@ -666,6 +666,32 @@
           }
         }
       }
+    },
+    "event": {
+      "camera_event": {
+        "name": "{place} camera event",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "person": "Person",
+              "vehicle": "Vehicle",
+              "animal": "Animal",
+              "package": "Package",
+              "activity": "Activity",
+              "package_delivered": "Package delivered",
+              "package_stranded": "Package not picked up",
+              "package_taken": "Package taken",
+              "package_mail": "Post"
+            }
+          },
+          "source": {
+            "name": "Source"
+          },
+          "area": {
+            "name": "Area"
+          }
+        }
+      }
     }
   }
 }
