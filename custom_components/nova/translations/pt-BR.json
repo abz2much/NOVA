@@ -201,18 +201,6 @@
       "title": "Nova: chaves antigas podem ser removidas do secrets.yaml",
       "description": "O Nova agora guarda suas chaves nas próprias configurações no Home Assistant e não usa mais estas linhas do secrets.yaml: {names}.\n\nVocê pode apagá-las, e também o arquivo secrets.yaml.nova.bak, se existir. O Nova não edita o secrets.yaml. Este aviso some na próxima vez que o Nova iniciar depois que as linhas forem apagadas."
     },
-    "voice_setup_step_addons": {
-      "title": "A Nova está configurando a voz",
-      "description": "Etapa {step} de {total}: instalando e iniciando os complementos Piper, Whisper e openWakeWord. Isso pode levar alguns minutos. Este aviso some sozinho quando a configuração de voz terminar."
-    },
-    "voice_setup_step_wyoming": {
-      "title": "A Nova está configurando a voz",
-      "description": "Etapa {step} de {total}: conectando o Home Assistant aos complementos de voz (Wyoming). Este aviso some sozinho quando a configuração de voz terminar."
-    },
-    "voice_setup_step_pipeline": {
-      "title": "A Nova está configurando a voz",
-      "description": "Etapa {step} de {total}: criando o pipeline do Assist da Nova. Este aviso some sozinho quando a configuração de voz terminar."
-    },
     "voice_setup_incomplete": {
       "title": "A configuração de voz da Nova está incompleta",
       "description": "A Nova não conseguiu terminar a configuração de voz. O que falhou: {failed}.\n\nPara terminar manualmente: em Configurações → Complementos, instale e inicie Piper, Whisper e openWakeWord. Depois, em Configurações → Assistentes de voz, crie um pipeline com a Nova como agente de conversação, o Whisper para conversão de fala em texto e o Piper para conversão de texto em fala. A Nova verifica de novo a cada reinicialização, e este aviso some sozinho quando a voz funcionar."

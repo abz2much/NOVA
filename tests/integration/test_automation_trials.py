@@ -110,3 +110,26 @@ async def test_listener_active_after_setup_and_torn_down_on_unload(hass, tmp_pat
     hass.bus.async_fire("automation_triggered", {"entity_id": entity_id})
     await hass.async_block_till_done()
     assert at.list_trials(db_path=db)[0]["run_count"] == 1
+
+
+async def test_only_what_a_real_run_acts_on_is_put_down_to_it(hass, tmp_path, monkeypatch):
+    """Home Assistant lists what an automation checks and what it changes
+    together. Only the actions it sends tell them apart."""
+    _isolate_patterns_db(monkeypatch, tmp_path)
+    entry = await _setup_nova(hass)
+    hass.services.async_register("light", "turn_on", lambda call: None)
+    hass.states.async_set("light.checked", "on")
+    hass.states.async_set("light.hall", "off")
+    assert await async_setup_component(hass, "automation", {"automation": [{
+        "alias": "Dusk", "triggers": [{"trigger": "event", "event_type": "dusk"}],
+        "conditions": [{"condition": "state", "entity_id": "light.checked", "state": "on"}],
+        "actions": [{"action": "light.turn_on", "target": {"entity_id": "light.hall"}}]}]})
+    hass.bus.async_fire("dusk")
+    await hass.async_block_till_done()
+
+    # Each light then reports a change with a context of its own.
+    hass.states.async_set("light.checked", "off")
+    hass.states.async_set("light.hall", "on")
+    found = {entity_id: entry.runtime_data.automation_contexts.resolve_state(
+        hass.states.get(entity_id)).kind for entity_id in ("light.checked", "light.hall")}
+    assert found == {"light.checked": "device_or_integration", "light.hall": "automation"}

@@ -1,6 +1,6 @@
 """The repairs watcher: when it runs, the one message per run, and what an
-administrator's tap may do. Off until switched on; admins only; Approve only
-for allow-listed fixes; no Ignore on a fixable repair; stale taps do nothing."""
+administrator's tap may do. Off until switched on; admins only; a fix is never
+run; no Ignore on a fixable repair; stale taps do nothing."""
 import types
 
 import pytest
@@ -39,26 +39,12 @@ class Deliver:
         return types.SimpleNamespace(pushed=pushed)
 
 
-class Flows:
-    def __init__(self):
-        self.calls = []
-
-    async def options(self, hass, issue_, entry, *, manager=None):
-        self.calls.append(("options", issue_.issue_id))
-        return list(entry.options)
-
-    async def run(self, hass, issue_, entry, option, *, manager=None):
-        self.calls.append(("run", issue_.issue_id, option))
-        return "fixed"
-
-
 @pytest.fixture
 def setup(load, tmp_path):
     w = load("repairs.watch")
-    k = load("repairs.kinds")
     ex = load("repairs.explain")
     rn = load("repairs.renames")
-    registry, deliver, flows, sent, researched, logs = Registry(), Deliver(), Flows(), [], [], []
+    registry, deliver, sent, researched, logs = Registry(), Deliver(), [], [], []
 
     async def send(payload):
         sent.append(payload)
@@ -78,11 +64,10 @@ def setup(load, tmp_path):
         None, deliver=deliver, send=send, is_admin=is_admin, registry=registry,
         research=research, templates=templates, store=ex.ExplanationStore(tmp_path / "r.json"),
         renames=rn.RenameStore(tmp_path / "n.json"), state_path=tmp_path / "s.json",
-        allow={"spook|unused_label": k.AllowEntry("m", "MenuFlow", ("remove", "ignore"))},
-        flows=flows, token="tok00001", log=logs.append, language="en", run_in_executor=None)
+        token="tok00001", log=logs.append, language="en", run_in_executor=None)
     watch.started(T0)
     s = types.SimpleNamespace(w=w, watch=watch, registry=registry, deliver=deliver,
-                              flows=flows, sent=sent, researched=researched, logs=logs)
+                              sent=sent, researched=researched, logs=logs)
     return s
 
 
@@ -111,7 +96,7 @@ async def test_waits_after_start_and_after_change(setup):
 
 
 @pytest.mark.parametrize("item,titles", [
-    (issue(domain="spook", key="unused_label", fixable=True), ["Remove", "Keep it", "Open Repairs"]),
+    (issue(domain="spook", key="unused_labels", fixable=True), ["Open Repairs"]),
     (issue(fixable=False), ["Ignore", "Open Repairs"]),
     (issue(fixable=True), ["Open Repairs"]),
 ])
@@ -177,16 +162,10 @@ async def _sent_ref(setup, item):
     return actions(setup.sent[0])
 
 
-async def test_approve_tap_runs_the_listed_fix(setup):
-    acts = await _sent_ref(setup, issue(domain="spook", key="unused_label", fixable=True))
-    assert await setup.watch.handle_action(acts[0]["action"], ADMIN, READY + 10) is True
-    assert ("run", "i1", "remove") in setup.flows.calls
-
-
 async def test_non_admin_tap_is_ignored(setup):
-    acts = await _sent_ref(setup, issue(domain="spook", key="unused_label", fixable=True))
+    acts = await _sent_ref(setup, issue(fixable=False))
     await setup.watch.handle_action(acts[0]["action"], KID, READY + 10)
-    assert not [c for c in setup.flows.calls if c[0] == "run"]
+    assert setup.registry.issues[("hue", "i1")].dismissed_version is None
 
 
 async def test_expired_button_does_nothing(setup):
@@ -213,22 +192,6 @@ async def test_ignore_refused_on_fixable(setup):
     setup.registry.issues = Registry(issue(fixable=True)).issues
     assert await setup.watch.ignore("hue", "i1", ADMIN) == "refused"
     assert setup.registry.issues[("hue", "i1")].dismissed_version is None
-
-
-async def test_unlisted_flow_is_never_opened(setup):
-    setup.registry.issues = Registry(issue(fixable=True)).issues
-    await setup.watch.run_once(ON, READY)
-    assert await setup.watch.approve("hue", "i1", "remove", ADMIN) == "refused"
-    assert setup.flows.calls == []
-
-
-async def test_restart_is_never_run(setup, load):
-    k = load("repairs.kinds")
-    setup.watch._allow["spook|restart_required"] = k.AllowEntry(
-        "custom_components.spook.repairs", "RestartRequiredFixFlow", ("confirm",))
-    setup.registry.issues = Registry(issue(domain="spook", key="restart_required", fixable=True)).issues
-    assert await setup.watch.approve("spook", "i1", "confirm", ADMIN) == "refused"
-    assert setup.flows.calls == []
 
 
 async def test_log_has_no_names(setup):
@@ -295,14 +258,6 @@ def test_watch_fits_on_the_real_runtime(load):
     w = load("repairs.watch")
     watch = w.ensure_watch(None, runtime)
     assert watch is not None and w.ensure_watch(None, runtime) is watch
-
-
-async def test_fixed_repair_leaves_the_list_at_once(setup):
-    setup.registry.issues = Registry(issue(domain="spook", key="unused_label", fixable=True),
-                                     issue(issue_id="i2")).issues
-    await setup.watch.run_once(ON, READY)
-    assert await setup.watch.approve("spook", "i1", "remove", ADMIN) == "fixed"
-    assert [r["issue_id"] for r in setup.watch.rows] == ["i2"]
 
 
 async def test_ignored_repair_leaves_the_list_at_once(setup):

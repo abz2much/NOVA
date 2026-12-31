@@ -199,12 +199,11 @@ def _pick_language(wanted: Optional[str], supported: Optional[Sequence[str]]) ->
 
 def _engine_languages(hass: HomeAssistant, entity_id: str) -> Optional[list]:
     """The languages a TTS entity says it speaks, or None when that cannot be
-    read (an engine that is not an entity, or Home Assistant's tts internals
-    changing)."""
+    read (no such engine, or text to speech is not loaded)."""
     try:
         from homeassistant.components import tts
-        entity = hass.data[tts.DATA_COMPONENT].get_entity(entity_id)
-        languages = getattr(entity, "supported_languages", None)
+        languages = getattr(tts.get_engine_instance(hass, entity_id),
+                            "supported_languages", None)
         return list(languages) if languages else None
     except Exception:
         return None

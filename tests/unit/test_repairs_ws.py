@@ -38,10 +38,6 @@ class _Watch:
         self.rows = [{"issue_id": "a"}]
         self.calls = []
 
-    async def approve(self, *args):
-        self.calls.append(("approve",) + args)
-        return "fixed"
-
     async def ignore(self, *args):
         self.calls.append(("ignore",) + args)
         return "ignored"
@@ -76,14 +72,6 @@ async def test_repairs_list_returns_the_watch_rows(ws):
     conn = _Conn()
     await ws.ws_repairs_list(None, conn, {"id": 2})
     assert conn.results == [(2, {"repairs": [{"issue_id": "a"}]})]
-
-
-async def test_approve_passes_through_to_the_watch(ws):
-    conn = _Conn()
-    await ws.ws_repairs_approve(None, conn, {"id": 3, "domain": "spook", "issue_id": "x",
-                                             "option": "remove", "hash": "h"})
-    assert ws._fake.calls == [("approve", "spook", "x", "remove", "user-1", "h")]
-    assert conn.results == [(3, {"outcome": "fixed"})]
 
 
 async def test_ignore_passes_through_to_the_watch(ws):

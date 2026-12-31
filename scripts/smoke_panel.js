@@ -576,9 +576,9 @@ const hass = {
       refreshed_at: 1789948800,
       automations: [
         { entity_id: "automation.porch_evening", name: "Porch evening", enabled: true,
-          last_triggered: "2026-09-23T18:00:00+00:00", origin: "existing", understanding: "full" },
+          last_triggered: "2026-09-23T18:00:00+00:00", origin: "existing" },
         { entity_id: "automation.nova_hall", name: "Nova · hall light", enabled: false,
-          last_triggered: null, origin: "nova", understanding: "partial" },
+          last_triggered: null, origin: "nova" },
       ],
     };
     if (m.type === "nova/camera_location") {
@@ -3776,6 +3776,9 @@ if (require.main === module) setTimeout(async () => {
     /calendar\.birthdays/.test(sRoot.getElementById("newDepCalChips")?.textContent || "")
     && /calendar\.family/.test(sRoot.getElementById("newDepCalList")?.innerHTML || "")
     && !/light\./.test(sRoot.getElementById("newDepCalList")?.innerHTML || "")]);
+  const voiceApps = Array.from(sRoot.querySelectorAll('a[href*="redirect/supervisor_app/"]')).map(a => a.href.split("app=")[1]);
+  checks.push([`settings: the voice apps are links to Home Assistant, not an installer (${voiceApps.join(",")})`,
+    voiceApps.join(",") === "core_piper,core_whisper,core_openwakeword"]);
   sRoot.getElementById("newDepCalInput").value = "light.spare_bedroom";
   sRoot.getElementById("newDepCalAdd").click();
   await new Promise(r => setTimeout(r, 20));
@@ -4902,7 +4905,7 @@ if (require.main === module) setTimeout(async () => {
   checks.push(["suggestions tab: existing HA automations are visible with bounded status metadata",
     /Existing Home Assistant Automations/.test(sRoot.textContent)
     && /Porch evening/.test(sRoot.getElementById("fold-automations-existing")?.textContent || "")
-    && /enabled · existing · fully understood/.test(sRoot.textContent)]);
+    && /enabled · existing · last triggered/.test(sRoot.textContent)]);
 
   // v7.126.0: suggestions the AI review rejected are listed with the reason,
   // escaped, and can be brought back.
@@ -7733,14 +7736,14 @@ if (require.main === module) setTimeout(async () => {
     const repairCalls = [];
     const rows = [
       { domain: "spook", issue_id: "unknown_entity_x", hash: "h1", title: "Unknown entity in a script",
-        explanation: "A script points at light.old, renamed to light.new on 3 Dec.", offers: ["approve", "open"],
-        options: ["remove", "ignore"], fixable: true },
+        explanation: "A script points at light.old, renamed to light.new on 3 Dec.", offers: ["open"],
+        fixable: true },
       { domain: "zha", issue_id: "old_firmware", hash: "h2", title: "Old radio firmware",
-        explanation: "The Zigbee radio runs old firmware.", offers: ["ignore", "open"], options: [], fixable: false }];
+        explanation: "The Zigbee radio runs old firmware.", offers: ["ignore", "open"], fixable: false }];
     hass.callWS = async (m) => {
       if (m.type && m.type.startsWith("nova/repairs_")) {
         repairCalls.push(m);
-        return m.type === "nova/repairs_list" ? { repairs: rows } : { outcome: "fixed" };
+        return m.type === "nova/repairs_list" ? { repairs: rows } : { outcome: "ignored" };
       }
       return realWS(m);
     };
@@ -7769,29 +7772,15 @@ if (require.main === module) setTimeout(async () => {
       const found = box?.querySelectorAll(".repair-row") || [];
       checks.push([`repairs: an administrator sees the Repairs box with two rows (${found.length})`,
         found.length === 2 && /renamed to light\.new/.test(box.textContent)]);
-      checks.push(["repairs: the fixable row has Remove, the other has Ignore, both link to Repairs",
-        !!box?.querySelector('[data-repair-approve="remove"]') && box.querySelectorAll("[data-repair-ignore]").length === 1
+      checks.push(["repairs: a repair with a fix only links to Repairs, the other also has Ignore",
+        found[0]?.querySelectorAll("button").length === 0 && box.querySelectorAll("[data-repair-ignore]").length === 1
         && box.querySelectorAll('a[href="/config/repairs"]').length === 2]);
       checks.push(["repairs: the summary has a Repairs 2 chip",
         Array.from(A.shadowRoot.querySelectorAll("#needsFilters [data-needs-filter]")).some(c => /Repairs 2/.test(c.textContent))]);
-      // 9.13.2: only Remove asks first and is red; Keep it only ignores.
-      const keep = box?.querySelector('[data-repair-approve="ignore"]');
-      const remove = box?.querySelector('[data-repair-approve="remove"]');
-      const asked = [];
-      const realConfirm = window.confirm;
-      window.confirm = (m) => { asked.push(m); return true; };
-      keep?.click();
+      box?.querySelector("[data-repair-ignore]")?.click();
       await new Promise(r => setTimeout(r, 30));
-      checks.push(["repairs: Keep it is a plain button that never asks first",
-        !!keep && /Keep it/.test(keep.textContent) && !keep.classList.contains("danger") && !asked.length
-        && repairCalls.some(c => c.type === "nova/repairs_approve" && c.option === "ignore")]);
-      checks.push(["repairs: Remove is red", !!remove && remove.classList.contains("danger")]);
-      window.confirm = realConfirm;
-      box?.querySelector('[data-repair-approve="remove"]')?.click();
-      await new Promise(r => setTimeout(r, 30));
-      checks.push(["repairs: Remove calls nova/repairs_approve with the option and hash",
-        repairCalls.some(c => c.type === "nova/repairs_approve" && c.issue_id === "unknown_entity_x"
-          && c.option === "remove" && c.hash === "h1")]);
+      checks.push(["repairs: Ignore calls nova/repairs_ignore with the hash",
+        repairCalls.some(c => c.type === "nova/repairs_ignore" && c.issue_id === "old_firmware" && c.hash === "h2")]);
       A.remove();
       repairCalls.length = 0;
       const K = await mount(false);

@@ -140,7 +140,10 @@ def env(cc, fake_hass, clock, monkeypatch):
     cog.predict = lambda hass, now: list(e.cog.cycle)
     cog.predict_overdue = lambda hass, now: []
     cog.predict_proximity = lambda hass, now: []
-    cog.predict_routine_start = lambda hass, now: []
+
+    async def no_routines(hass, now):
+        return []
+    cog.predict_routine_start = no_routines
 
     async def departure(hass, now):
         return list(e.cog.departure)

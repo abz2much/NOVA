@@ -28,6 +28,15 @@ import pytest
 DOMAIN = "nova"
 
 
+@pytest.fixture(autouse=True)
+def _settings_loaded(hass):
+    """These tests skip setup, which loads saved state off the loop."""
+    from custom_components.nova import _prewarm_persisted_state, nova_config
+    nova_config.configure(hass)
+    nova_config.load()
+    _prewarm_persisted_state()
+
+
 class FakeChatClient:
     """Same scripted-response client as the unit-level dispatch tests --
     each entry in `script` is what client.chat() returns for that call."""

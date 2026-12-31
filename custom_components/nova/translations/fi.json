@@ -201,18 +201,6 @@
       "title": "Nova: vanhat avaimet voi poistaa secrets.yaml-tiedostosta",
       "description": "Nova säilyttää avaimensa nyt omissa asetuksissaan Home Assistantissa eikä enää käytä näitä secrets.yaml-tiedoston rivejä: {names}.\n\nVoit poistaa ne sekä tiedoston secrets.yaml.nova.bak, jos se on olemassa. Nova ei muokkaa secrets.yaml-tiedostoa. Tämä ilmoitus poistuu, kun Nova käynnistyy seuraavan kerran rivien poistamisen jälkeen."
     },
-    "voice_setup_step_addons": {
-      "title": "Nova määrittää puhetta",
-      "description": "Vaihe {step}/{total}: asennetaan ja käynnistetään lisäosat Piper, Whisper ja openWakeWord. Tämä voi kestää muutaman minuutin. Tämä ilmoitus poistuu itsestään, kun puheen määritys on valmis."
-    },
-    "voice_setup_step_wyoming": {
-      "title": "Nova määrittää puhetta",
-      "description": "Vaihe {step}/{total}: yhdistetään Home Assistant puhelisäosiin (Wyoming). Tämä ilmoitus poistuu itsestään, kun puheen määritys on valmis."
-    },
-    "voice_setup_step_pipeline": {
-      "title": "Nova määrittää puhetta",
-      "description": "Vaihe {step}/{total}: luodaan Novan Assist-linja. Tämä ilmoitus poistuu itsestään, kun puheen määritys on valmis."
-    },
     "voice_setup_incomplete": {
       "title": "Novan puheen määritys on kesken",
       "description": "Nova ei pystynyt viimeistelemään puheen määritystä. Mikä epäonnistui: {failed}.\n\nNäin viimeistelet sen itse: avaa Asetukset → Lisäosat ja asenna ja käynnistä Piper, Whisper ja openWakeWord. Luo sitten kohdassa Asetukset → Ääniavustajat linja, jossa keskusteluagenttina on Nova, puhe tekstiksi -toimintona Whisper ja teksti puheeksi -toimintona Piper. Nova tarkistaa tilanteen uudelleen jokaisen uudelleenkäynnistyksen yhteydessä, ja tämä ilmoitus poistuu itsestään, kun puhe toimii."

@@ -9,6 +9,7 @@ the suite happens to run at.
 """
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
 import json
 
@@ -48,7 +49,11 @@ class Household:
         self.decisions: list = []
 
     def predict(self, when: dt.datetime = NOON_PAST_FIVE) -> list:
-        return self.cognition.predict_routine_start(self.hass, _ts(when))
+        async def said():
+            found = await self.cognition.predict_routine_start(self.hass, _ts(when))
+            await self.cognition.async_record_decisions(self.hass, found)
+            return found
+        return asyncio.run(said())
 
 
 @pytest.fixture

@@ -176,6 +176,9 @@ def _install(monkeypatch, load, world: World):
         def record_trigger(self, event):
             world.log.append(("record_trigger", (event,), {}))
 
+        def record_call(self, event):
+            world.log.append(("record_call", (event,), {}))
+
     class Inventory:
         def __init__(self, hass):
             world._check("AutomationInventory")
@@ -220,7 +223,7 @@ def _install(monkeypatch, load, world: World):
                             async_watch_expiry=lambda hass: (lambda: None)),
         "face_roster": _mod("face_roster", load=sync("face_roster.load")),
         "nova_config": _mod(
-            "nova_config", configure=sync("nova_config.configure"),
+            "nova_config", load=sync("nova_config.load"),
             effective_config=sync("effective_config", lambda e: dict(world.eff)),
             effective_config_with_runtime=sync(
                 "effective_config_with_runtime", lambda e, rc: {"rc": rc}),
@@ -521,6 +524,9 @@ async def test_older_schema_is_migrated_and_saved(env, caplog):
         await _setup(env)
     (args, _k), = env.world.calls("migrate_config")
     assert args[2] == 2
+    # It looks at the saved settings, which a worker thread has read by then.
+    names = env.world.names()
+    assert names.index("nova_config.load") < names.index("migrate_config")
     (_a, saved), = env.world.calls("async_update_entry")
     assert saved["data"]["schema_version"] == 5 and saved["options"] == {"x": 1}
     assert "Nova: migrated config from schema v2 to v5" in caplog.text
@@ -595,7 +601,7 @@ async def test_setup_builds_the_runtime_and_wires_everything(env, caplog):
     assert env.entry.on_unload == ["update-unsub", rt.reminder_watcher.async_stop,
                                    rt.sentinel.async_stop, rt.resources.async_close_all]
     assert set(env.hass.listeners) == {"nest_event", "frigate_event", "automation_triggered",
-                                       "automation_reloaded"}
+                                       "automation_reloaded", "call_service"}
     # Energy control: the Yes listener, and the restart restore in the background.
     assert w.calls("energy.listen") and [n for n, _t in env.hass.background] == ["nova_energy_restore"]
     assert "Nova online. Good day, sir." in caplog.text
@@ -605,7 +611,7 @@ async def test_setup_builds_the_runtime_and_wires_everything(env, caplog):
 
 async def test_setup_order(env):
     await _setup(env)
-    order = ["paths.configure", "nova_config.configure", "credentials.fill",
+    order = ["paths.configure", "nova_config.load", "credentials.fill",
              "add_update_listener", "effective_config",
              "ha_secrets._read_secrets", "upgrade_existing",
              "spoken_history.configure", "spoken_history.hydrate",
@@ -864,7 +870,7 @@ async def test_unload_closes_every_listener(env):
     assert sorted(unsubs) == sorted([
         "unsub.camera", "unsub.nest_event", "unsub.frigate_event", "unsub.state",
         "unsub.state", "unsub.time", "unsub.recognition",
-        "unsub.automation_triggered", "unsub.automation_reloaded", "unsub.adaptive", "unsub.energy"])
+        "unsub.automation_triggered", "unsub.call_service", "unsub.automation_reloaded", "unsub.adaptive", "unsub.energy"])
     assert "energy.stop" in env.world.names()
 
 

@@ -201,18 +201,6 @@
       "title": "Nova: oude sleutels kunnen uit secrets.yaml worden verwijderd",
       "description": "Nova bewaart zijn sleutels nu in de eigen instellingen in Home Assistant en gebruikt deze regels in secrets.yaml niet meer: {names}.\n\nJe kunt ze verwijderen, net als het bestand secrets.yaml.nova.bak als dat er is. Nova bewerkt secrets.yaml niet. Deze melding verdwijnt de volgende keer dat Nova start nadat de regels weg zijn."
     },
-    "voice_setup_step_addons": {
-      "title": "Nova stelt spraak in",
-      "description": "Stap {step} van {total}: de add-ons Piper, Whisper en openWakeWord worden geïnstalleerd en gestart. Dit kan een paar minuten duren. Deze melding verdwijnt vanzelf zodra de spraakinstelling klaar is."
-    },
-    "voice_setup_step_wyoming": {
-      "title": "Nova stelt spraak in",
-      "description": "Stap {step} van {total}: Home Assistant wordt verbonden met de spraak-add-ons (Wyoming). Deze melding verdwijnt vanzelf zodra de spraakinstelling klaar is."
-    },
-    "voice_setup_step_pipeline": {
-      "title": "Nova stelt spraak in",
-      "description": "Stap {step} van {total}: de Nova Assist-pipeline wordt aangemaakt. Deze melding verdwijnt vanzelf zodra de spraakinstelling klaar is."
-    },
     "voice_setup_incomplete": {
       "title": "De spraakinstelling van Nova is onvolledig",
       "description": "Nova kon de spraakinstelling niet afronden. Wat mislukte: {failed}.\n\nZo rond je het zelf af: installeer en start Piper, Whisper en openWakeWord via Instellingen → Add-ons. Maak daarna via Instellingen → Spraakassistenten een pipeline met Nova als gespreksagent, Whisper voor spraak naar tekst en Piper voor tekst naar spraak. Nova controleert het opnieuw bij elke herstart, en deze melding verdwijnt vanzelf zodra spraak werkt."

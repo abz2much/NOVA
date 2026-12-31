@@ -117,12 +117,12 @@
   },
   {
     "category": "suggestions",
-    "description": "A suggestion equal to a loaded automation (different alias, old key names) is already automated.",
+    "description": "A suggestion equal to a loaded automation is an overlap: Nova sees what the automation uses, not what it does.",
     "expected": {
       "announcement_allowed": null,
       "clarification_required": null,
       "confirmation_required": null,
-      "decision": "already_automated",
+      "decision": "possible_overlap",
       "entities": [
         "automation.porch_evening"
       ],
@@ -150,26 +150,11 @@
       "duplicate_risk": true,
       "existing": [
         {
-          "config": {
-            "actions": [
-              {
-                "action": "light.turn_on",
-                "target": {
-                  "entity_id": "light.porch"
-                }
-              }
-            ],
-            "alias": "Porch evening",
-            "mode": "single",
-            "triggers": [
-              {
-                "at": "18:00:00",
-                "trigger": "time"
-              }
-            ]
-          },
           "entity_id": "automation.porch_evening",
-          "name": "Porch evening"
+          "name": "Porch evening",
+          "referenced_entities": [
+            "light.porch"
+          ]
         }
       ]
     },
@@ -215,25 +200,12 @@
       "duplicate_risk": true,
       "existing": [
         {
-          "config": {
-            "actions": [
-              {
-                "action": "light.turn_on",
-                "target": {
-                  "entity_id": "light.porch"
-                }
-              }
-            ],
-            "triggers": [
-              {
-                "entity_id": "binary_sensor.porch_motion",
-                "to": "on",
-                "trigger": "state"
-              }
-            ]
-          },
           "entity_id": "automation.porch_motion",
-          "name": "Porch motion"
+          "name": "Porch motion",
+          "referenced_entities": [
+            "binary_sensor.porch_motion",
+            "light.porch"
+          ]
         }
       ]
     },
@@ -246,12 +218,12 @@
   },
   {
     "category": "suggestions",
-    "description": "A blueprint automation Nova can't read, referencing the same light, is an unknown overlap.",
+    "description": "A blueprint automation using the same light is an overlap.",
     "expected": {
       "announcement_allowed": null,
       "clarification_required": null,
       "confirmation_required": null,
-      "decision": "unknown_overlap",
+      "decision": "possible_overlap",
       "entities": [
         "automation.porch_blueprint"
       ],
@@ -279,11 +251,6 @@
       "duplicate_risk": true,
       "existing": [
         {
-          "config": {
-            "use_blueprint": {
-              "path": "motion_light.yaml"
-            }
-          },
           "entity_id": "automation.porch_blueprint",
           "name": "Porch blueprint",
           "referenced_entities": [
@@ -331,24 +298,11 @@
       },
       "existing": [
         {
-          "config": {
-            "actions": [
-              {
-                "action": "light.turn_on",
-                "target": {
-                  "entity_id": "light.garden"
-                }
-              }
-            ],
-            "triggers": [
-              {
-                "event": "sunset",
-                "trigger": "sun"
-              }
-            ]
-          },
           "entity_id": "automation.garden_lights",
-          "name": "Garden lights"
+          "name": "Garden lights",
+          "referenced_entities": [
+            "light.garden"
+          ]
         }
       ]
     },

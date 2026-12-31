@@ -201,18 +201,6 @@
       "title": "Nova：可以从 secrets.yaml 中删除旧密钥",
       "description": "Nova 现在将密钥保存在 Home Assistant 中自己的设置里，不再使用 secrets.yaml 中的这些行：{names}。\n\n您可以删除它们，如果存在 secrets.yaml.nova.bak 文件，也可以一并删除。Nova 不会修改 secrets.yaml。删除这些行后，此通知会在 Nova 下次启动时消失。"
     },
-    "voice_setup_step_addons": {
-      "title": "Nova 正在设置语音",
-      "description": "第 {step} 步，共 {total} 步：正在安装并启动 Piper、Whisper 和 openWakeWord 加载项。这可能需要几分钟。语音设置完成后，此通知会自行清除。"
-    },
-    "voice_setup_step_wyoming": {
-      "title": "Nova 正在设置语音",
-      "description": "第 {step} 步，共 {total} 步：正在将 Home Assistant 连接到语音加载项（Wyoming）。语音设置完成后，此通知会自行清除。"
-    },
-    "voice_setup_step_pipeline": {
-      "title": "Nova 正在设置语音",
-      "description": "第 {step} 步，共 {total} 步：正在创建 Nova 语音助手管道。语音设置完成后，此通知会自行清除。"
-    },
     "voice_setup_incomplete": {
       "title": "Nova 语音设置未完成",
       "description": "Nova 未能完成语音设置。失败的部分：{failed}。\n\n手动完成方法：在 设置 → 应用 中，安装并启动 Piper、Whisper 和 openWakeWord。然后在 设置 → 语音助手 中，创建一个管道，以 Nova 作为对话代理、Whisper 用于语音转文字、Piper 用于文字转语音。Nova 每次重启都会再次检查，语音可用后，此通知会自行清除。"

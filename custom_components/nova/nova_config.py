@@ -65,8 +65,7 @@ def _forget() -> None:
 def configure(hass) -> None:
     """Point at this Home Assistant's config folder and forget the cache.
 
-    Setup calls this first. A Nova reload reuses this module, so the cache
-    is dropped here to pick up a file restored or edited since."""
+    The config flow calls this, off the main loop, before Nova is set up."""
     paths.configure(hass)
     _forget()
 

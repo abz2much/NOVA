@@ -201,18 +201,6 @@
       "title": "Nova: staré klíče lze odstranit ze secrets.yaml",
       "description": "Nova nyní uchovává své klíče ve vlastním nastavení v Home Assistant a tyto řádky v secrets.yaml už nepoužívá: {names}.\n\nMůžete je smazat, stejně jako soubor secrets.yaml.nova.bak, pokud existuje. Nova soubor secrets.yaml neupravuje. Toto upozornění zmizí při dalším spuštění Nova po odstranění řádků."
     },
-    "voice_setup_step_addons": {
-      "title": "Nova nastavuje hlas",
-      "description": "Krok {step} z {total}: instalace a spuštění doplňků Piper, Whisper a openWakeWord. Může to trvat několik minut. Toto upozornění zmizí samo, až bude nastavení hlasu dokončeno."
-    },
-    "voice_setup_step_wyoming": {
-      "title": "Nova nastavuje hlas",
-      "description": "Krok {step} z {total}: připojení Home Assistant k hlasovým doplňkům (Wyoming). Toto upozornění zmizí samo, až bude nastavení hlasu dokončeno."
-    },
-    "voice_setup_step_pipeline": {
-      "title": "Nova nastavuje hlas",
-      "description": "Krok {step} z {total}: vytvoření pipeline Assist pro Novu. Toto upozornění zmizí samo, až bude nastavení hlasu dokončeno."
-    },
     "voice_setup_incomplete": {
       "title": "Nastavení hlasu Nova není dokončeno",
       "description": "Nova nemohla dokončit nastavení hlasu. Co selhalo: {failed}.\n\nDokončení ručně: v Nastavení → Doplňky nainstalujte a spusťte Piper, Whisper a openWakeWord. Potom v Nastavení → Hlasoví asistenti vytvořte pipeline s Novou jako agentem pro konverzaci, Whisper pro převod řeči na text a Piper pro převod textu na řeč. Nova to při každém restartu znovu zkontroluje a toto upozornění zmizí samo, jakmile hlas funguje."

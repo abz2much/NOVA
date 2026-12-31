@@ -620,12 +620,12 @@
   },
   {
     "category": "pattern_quality",
-    "description": "A routine that an unreadable blueprint automation may already cover stays uncertain, never new.",
+    "description": "A routine on a light a blueprint automation uses is an overlap, never new.",
     "expected": {
       "announcement_allowed": null,
       "clarification_required": null,
       "confirmation_required": null,
-      "decision": "unknown_overlap",
+      "decision": "possible_overlap",
       "entities": ["light.porch"],
       "tool": null
     },
@@ -633,14 +633,6 @@
     "input": {
       "existing": [
         {
-          "config": {
-            "use_blueprint": {
-              "input": {
-                "light": "light.porch"
-              },
-              "path": "porch_light.yaml"
-            }
-          },
           "entity_id": "automation.porch_blueprint",
           "name": "Porch blueprint",
           "referenced_entities": ["light.porch"]

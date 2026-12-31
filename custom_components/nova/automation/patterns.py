@@ -43,7 +43,6 @@ from .area_presence import (
 )
 from .models import (
     MATCH_EXACT,
-    MATCH_OVERLAP,
     SUGGESTION_PENDING,
     SUGGESTION_REJECTED,
     DetectedPattern,
@@ -500,6 +499,8 @@ class PatternAnalyzer:
         self._noise_dropped: dict = {}
         self._noise_patterns: list = []
         self._noise_ctx: dict = {}
+        # (entity, state) -> the automations seen making that change.
+        self._done_by: dict = {}
         self._last_result: dict = {}
         self._last_patterns: list[DetectedPattern] = []
         self._db = _db_path()
@@ -711,32 +712,22 @@ class PatternAnalyzer:
 
     @staticmethod
     def _noise_context(hass) -> dict:
-        """What learning leaves out (9.4.0), read on the event loop:
-        Home Assistant's housekeeping entities, and the clock times each
-        entity is acted on by an automation (directly or through another
-        entity of its device)."""
+        """What learning leaves out (9.4.0), read on the event loop: Home
+        Assistant's housekeeping entities, each entity's device and the
+        enabled automations, whose set times come from the change log."""
         from homeassistant.helpers import entity_registry as er
         from . import noise
         reg = er.async_get(hass)
         housekeeping = {e.entity_id for e in reg.entities.values()
                         if noise.is_housekeeping(e.entity_id, e.platform)}
         housekeeping |= {s.entity_id for s in hass.states.async_all("update")}
-        device_entities: dict = {}
-        for entry in reg.entities.values():
-            if entry.device_id:
-                device_entities.setdefault(entry.device_id, []).append(entry.entity_id)
-
-        def device_of(entity_id):
-            entry = reg.async_get(entity_id)
-            return entry.device_id if entry is not None else None
-        configs = []
         from .inventory import get_inventory
         inventory = get_inventory(hass)
-        for record in (inventory.records() if inventory is not None else []):
-            if record.enabled and record.raw_config:
-                configs.append(record.raw_config)
         return {"housekeeping": housekeeping,
-                "schedule": noise.schedules(configs, device_of, device_entities),
+                "devices": {e.entity_id: e.device_id for e in reg.entities.values()
+                            if e.device_id},
+                "automations": {r.entity_id for r in (inventory.records() if inventory else [])
+                                if r.enabled},
                 # As zone.home counts them: only people with a tracker.
                 "people": sorted(s.entity_id for s in hass.states.async_all("person")
                                  if (s.attributes or {}).get("device_trackers")),
@@ -768,14 +759,15 @@ class PatternAnalyzer:
             # person's routine is still kept.
             await self._keep_person_routine(hass, pattern, tally)
             return
-        kept.append(pattern)
         match = self._automation_match(hass, pattern)
         pattern.details["automation_match"] = match
-        if match.get("status") == "already_automated":
+        if match["status"] == MATCH_EXACT:
+            # Not kept, so a suggestion already waiting is retired.
             tally["automated"] += 1
             # Still happening, so a routine already kept stays fresh.
             await self._keep_person_routine(hass, pattern, tally, only_existing=True)
             return
+        kept.append(pattern)
         if reviewer is not None and not await self._passes_review(hass, pattern, reviewer, tally):
             await self._keep_person_routine(hass, pattern, tally, only_existing=True)
             return
@@ -946,8 +938,8 @@ class PatternAnalyzer:
         return len(dropped)
 
     def _classify(self, conn, found: list, noise_ctx: dict) -> tuple[list, dict]:
-        """(kept, counts): noise.drop_noise with the device timers read from
-        history."""
+        """(kept, counts): noise.drop_noise with the device timers and what
+        automations do read from history."""
         from ..cognitive import routines
         from . import noise
         targets = sorted({t for t in (noise.acted_on(p) for p in found) if t})
@@ -963,9 +955,17 @@ class PatternAnalyzer:
                     spells.append((str(state), moment.timestamp()))
             if noise.self_timed(noise.on_durations(spells)):
                 timed.add(entity_id)
+        seen = conn.execute(
+            f"SELECT source_entity_id, entity_id, new_state, timestamp, source_confidence "
+            f"FROM state_changes WHERE triggered_by IN {_AUTOMATED_SOURCE_SQL} "
+            f"AND {_LOOKBACK_SQL}").fetchall()
+        self._done_by = noise.done_by_automations(seen)
+        enabled = noise_ctx.get("automations") or ()
         return noise.drop_noise(
             found, housekeeping=set(noise_ctx.get("housekeeping") or ()),
-            self_timed_ids=timed, schedule=noise_ctx.get("schedule") or {},
+            self_timed_ids=timed,
+            schedule=noise.set_times([row for row in seen if row[0] in enabled],
+                                     noise_ctx.get("devices") or {}),
             is_person=routines.is_person_routine)
 
     def _drop_noise(self, conn, found: list, noise_ctx: dict) -> list:
@@ -1013,7 +1013,8 @@ class PatternAnalyzer:
 
     def _automation_match(self, hass, pattern: DetectedPattern) -> dict:
         """How the automation this pattern would become compares with the
-        automations Home Assistant already has (its cached inventory)."""
+        automations Home Assistant already has: whether one was seen making
+        the same change, whatever set it off, or only uses the device."""
         try:
             norm = normalize_suggestion_automation(self._generate_automation(pattern))
             if not norm.get("installable"):
@@ -1024,21 +1025,37 @@ class PatternAnalyzer:
             if inventory is None:
                 return {"status": "inventory_unavailable", "matches": [],
                         "reason": "automation inventory unavailable"}
-            from .matching import classify_result
-            candidate = {"triggers": norm["trigger"], "conditions": norm.get("condition") or [],
-                         "actions": norm["action"], "mode": norm.get("mode", "single")}
-            result = classify_result(candidate, inventory.records())
-            if result.status == MATCH_OVERLAP and result.same_effect:
-                # Another automation already does this to the same device,
-                # just from a different trigger: nothing new to suggest.
-                return {"status": MATCH_EXACT,
-                        "matches": [m.to_dict() for m in result.matches],
-                        "reason": "a loaded automation already performs this "
-                                  "action on the same device"}
-            return result.to_dict()
+            from . import noise
+            from .matching import action_targets, classify
+            action = pattern.details.get("action") or pattern.details
+            changes = [(noise.acted_on(pattern), action.get("state"))]
+            if pattern.pattern_type == "away_waste":
+                changes = [(entity_id, "off") for entity_id in pattern.entity_ids]
+            seen = {a for change in changes for a in self._done_by.get(change, ())}
+            doing = [{"entity_id": r.entity_id, "name": r.name}
+                     for r in inventory.records() if r.entity_id in seen]
+            if doing:
+                return {"status": MATCH_EXACT, "matches": doing,
+                        "reason": "a loaded automation already does this to the same device"}
+            return classify({"actions": norm["action"]}, inventory.records(),
+                            self._places(hass, action_targets(norm["action"])))
         except Exception:
             return {"status": "inventory_unavailable", "matches": [],
                     "reason": "automation comparison failed"}
+
+    @staticmethod
+    def _places(hass, entity_ids) -> set:
+        """The ids of these entities' devices and areas."""
+        from homeassistant.helpers import device_registry as dr, entity_registry as er
+        entities, devices = er.async_get(hass), dr.async_get(hass)
+        found = set()
+        for entity_id in entity_ids:
+            entry = entities.async_get(entity_id)
+            if entry is None:
+                continue
+            device = devices.async_get(entry.device_id) if entry.device_id else None
+            found |= {entry.device_id, entry.area_id or (device and device.area_id)}
+        return found - {None}
 
     def _person_entity_map(self, hass) -> dict:
         """Every way a person may be recorded (friendly name, normalised

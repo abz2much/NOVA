@@ -297,30 +297,13 @@ def test_exposure_to_cloud_assistants_needs_home_assistant_cloud(load):
         assert bool(found) is fires, logged_in
 
 
-async def test_the_ip_ban_check_keeps_its_old_state_and_switch(make, load):
-    """The check was named for a proxy but tests IP banning. Its new name
-    keeps what was stored and switched off under the old one."""
-    w = load("security.watch")
-    assert "ip_ban_off" in w.checks_off({"security_checks_off": ["http_proxy_misconfigured"]})
-    deliver = FakeDeliver()
-    facts = {"auth_users": [ADMIN], "auth_tokens": [], "http": {"ip_ban_enabled": False}}
-    watch = make(facts, deliver=deliver)
-    await watch.run_once(SETTINGS, T0)                        # first run: one summary
-    watch.inventory._run("DELETE FROM security_findings")     # as stored before the rename
-    watch.inventory.mark_alerted(["http_proxy_misconfigured:http"], T0)
-    watch = make(facts, deliver=deliver)                      # the restart after the update
-    await watch.run_once(SETTINGS, T0 + 300)
-    assert len(deliver.requests) == 1                         # not alerted again
-    assert "ip_ban_off:http" in watch.inventory.finding_state()
-
-
 async def test_a_snoozed_new_token_comes_back_after_its_day(make):
     """Snoozed before it was sent: the token must not be learned while it
     waits, or it is never mentioned again."""
     deliver = FakeDeliver()
     token = {"id": "t9", "user_id": "u1", "type": "long_lived_access_token",
              "client_name": "Unknown script", "created": T0}
-    facts = {"auth_users": [ADMIN], "auth_tokens": [], "failed_login": False}
+    facts = {"auth_users": [ADMIN], "auth_tokens": []}
     watch = make(facts, deliver=deliver)
     await watch.run_once(SETTINGS, T0)
     facts["auth_tokens"] = [token]

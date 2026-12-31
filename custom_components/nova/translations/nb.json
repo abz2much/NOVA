@@ -201,18 +201,6 @@
       "title": "Nova: gamle nøkler kan fjernes fra secrets.yaml",
       "description": "Nova lagrer nå nøklene sine i egne innstillinger i Home Assistant og bruker ikke lenger disse linjene i secrets.yaml: {names}.\n\nDu kan slette dem, og filen secrets.yaml.nova.bak hvis den finnes. Nova redigerer ikke secrets.yaml. Denne meldingen forsvinner neste gang Nova starter etter at linjene er borte."
     },
-    "voice_setup_step_addons": {
-      "title": "Nova setter opp stemme",
-      "description": "Trinn {step} av {total}: installerer og starter tilleggene Piper, Whisper og openWakeWord. Dette kan ta noen minutter. Denne meldingen forsvinner av seg selv når stemmeoppsettet er ferdig."
-    },
-    "voice_setup_step_wyoming": {
-      "title": "Nova setter opp stemme",
-      "description": "Trinn {step} av {total}: kobler Home Assistant til stemmetilleggene (Wyoming). Denne meldingen forsvinner av seg selv når stemmeoppsettet er ferdig."
-    },
-    "voice_setup_step_pipeline": {
-      "title": "Nova setter opp stemme",
-      "description": "Trinn {step} av {total}: oppretter Assist-pipelinen for Nova. Denne meldingen forsvinner av seg selv når stemmeoppsettet er ferdig."
-    },
     "voice_setup_incomplete": {
       "title": "Novas stemmeoppsett er ikke ferdig",
       "description": "Nova kunne ikke fullføre stemmeoppsettet. Det som mislyktes: {failed}.\n\nSlik fullfører du det selv: under Innstillinger → Tillegg installerer og starter du Piper, Whisper og openWakeWord. Deretter oppretter du under Innstillinger → Taleassistenter en pipeline med Nova som samtaleagent, Whisper for tale-til-tekst og Piper for tekst-til-tale. Nova sjekker igjen ved hver omstart, og denne meldingen forsvinner av seg selv når stemmen virker."

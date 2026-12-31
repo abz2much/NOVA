@@ -500,8 +500,8 @@ async def run_pattern_quality(ctx) -> dict:
                  json.dumps(st["entity_ids"]), json.dumps(st["details"])))
         conn.commit()
         records = [types.SimpleNamespace(entity_id=r["entity_id"], name=r.get("name", ""),
-                                         raw_config=r.get("config"),
-                                         referenced_entities=tuple(r.get("referenced_entities", ())))
+                                         referenced_entities=tuple(r["referenced_entities"]),
+                                         referenced_devices=(), referenced_areas=())
                    for r in ctx.input.get("existing", [])]
         presence_input = ctx.input.get("area_presence") or {}
         presence_context = area_presence.EMPTY_CONTEXT
@@ -534,14 +534,7 @@ async def run_pattern_quality(ctx) -> dict:
                 norm = sugg.normalize_suggestion_automation(sugg.generate_automation(p))
                 status = "advisory"
                 if norm.get("installable"):
-                    status = matching.classify({"triggers": norm["trigger"],
-                                                "conditions": norm.get("condition") or [],
-                                                "actions": norm["action"],
-                                                "mode": norm.get("mode", "single")},
-                                               records)["status"]
-                if status == "already_automated":
-                    decisions.append(status)
-                    continue
+                    status = matching.classify({"actions": norm["action"]}, records)["status"]
                 existing = sugg._find_existing(conn, p)
                 if existing is not None:
                     decisions.append("kept_" + existing[1] if existing[1] != "pending"
@@ -557,8 +550,8 @@ async def run_pattern_quality(ctx) -> dict:
                 decisions.append("suggested" if status == "new" else status)
     finally:
         conn.close()
-    order = ("suggested", "unknown_overlap", "possible_overlap", "advisory",
-             "already_automated", "kept_dismissed", "kept_installed", "refreshed")
+    order = ("suggested", "possible_overlap", "advisory", "kept_dismissed",
+             "kept_installed", "refreshed")
     decision = next((d for d in order if d in decisions), "no_suggestion")
     keys = [sugg.suggestion_identity(p.pattern_type, p.entity_ids, p.details) for p in suggested]
     return {"decision": decision, "new_suggestions": new,
@@ -574,8 +567,8 @@ async def run_pattern_quality(ctx) -> dict:
 async def run_automation_match(ctx) -> dict:
     am = ctx.load("automation_matcher")
     records = [types.SimpleNamespace(entity_id=r["entity_id"], name=r.get("name", ""),
-                                     raw_config=r.get("config"),
-                                     referenced_entities=tuple(r.get("referenced_entities", ())))
+                                     referenced_entities=tuple(r["referenced_entities"]),
+                                     referenced_devices=(), referenced_areas=())
                for r in ctx.input["existing"]]
     out = am.classify(ctx.input["candidate"], records)
     return {"decision": out["status"],

@@ -95,17 +95,6 @@ def _old_tokens(facts, ctx):
         "Delete the ones you no longer use from your profile's Security tab.")]
 
 
-def _failed_logins(facts, ctx):
-    if not facts["failed_login"]:
-        return []
-    return [Finding(
-        "failed_logins", "http-login", "medium",
-        "Someone failed to log in to Home Assistant",
-        "Home Assistant raised its failed-login notice.",
-        "Check the notice for the address. If it was not you, change your password.",
-        standing=False)]
-
-
 def _remote_ui(facts, ctx):
     if not facts["cloud_remote_ui"]:
         return []
@@ -145,17 +134,6 @@ def _addon_unprotected(facts, ctx):
         "Turn Protection mode back on in the app's Info tab.")]
 
 
-def _webhooks(facts, ctx):
-    ids = facts["public_webhooks"]
-    if not ids:
-        return []
-    return [Finding(
-        "webhook_public", "webhooks", "medium",
-        f"{len(ids)} automation webhook(s) accept calls from the internet",
-        _few(ids) + ".",
-        "Set the webhook trigger to local only unless something outside your home needs it.")]
-
-
 def _trusted_networks(facts, ctx):
     if not facts["trusted_networks_bypass"]:
         return []
@@ -164,26 +142,6 @@ def _trusted_networks(facts, ctx):
         "Trusted networks let people in without a password",
         "allow_bypass_login is on for the trusted_networks login provider.",
         "Turn off allow_bypass_login in configuration.yaml.")]
-
-
-def _http(facts, ctx):
-    http = facts["http"]
-    ban, threshold = http.get("ip_ban_enabled"), http.get("threshold")
-    if ban is None:
-        return []
-    if ban and isinstance(threshold, int) and threshold >= 1:
-        return []
-    if not ban:
-        return [Finding(
-            "ip_ban_off", "http", "medium",
-            "Repeated wrong passwords are never blocked",
-            "IP banning after failed logins is off.",
-            "In Settings > System > Network, open IP banning, turn on Enable IP banning, turn off Unlimited login attempts and set Login attempts before ban to 5.")]
-    return [Finding(
-        "ip_ban_off", "http", "low",
-        "No login-attempt limit is set, so IP banning never triggers",
-        "IP banning is on but login_attempts_threshold is not set.",
-        "In Settings > System > Network, open IP banning, turn off Unlimited login attempts and set Login attempts before ban to 5.")]
 
 
 def _discovered(facts, ctx):
@@ -419,13 +377,10 @@ GENERIC_TITLES = {
     "sensitive_entity_exposed": "Locks or doors are exposed to a cloud voice assistant",
     "new_admin_or_token": "A new administrator account or access token",
     "long_lived_token_old": "Old long-lived access tokens",
-    "failed_logins": "Failed logins to Home Assistant",
     "cloud_remote_ui_on": "Remote access through Home Assistant Link is on",
     "addon_exposed_port": "Apps listen on network ports",
     "addon_unprotected": "An app has protection mode off",
-    "webhook_public": "Automation webhooks accept calls from the internet",
     "trusted_networks_bypass_login": "Trusted networks skip the password",
-    "ip_ban_off": "Failed logins are not blocked",
     "discovered_unconfigured_device": "A new device was found on the network",
     "security_update_pending": "Updates waiting for security devices",
     "security_device_offline": "A security device is offline",
@@ -472,13 +427,10 @@ NOT_CHECKED_REASONS = {
     "coordinator_updates": "Nova couldn't read Home Assistant's devices or updates",
     "auth_users": _READ_AUTH,
     "auth_tokens": _READ_AUTH,
-    "failed_login": "Nova couldn't read Home Assistant's login notices",
     "exposed_sensitive": "Nova couldn't read what's exposed to voice assistants",
     "assist_agents_outside_nova": "Nova couldn't read your voice assistant settings",
     "cloud_remote_ui": "Nova couldn't read the remote access settings",
-    "http": "Nova couldn't read Home Assistant's login protection settings",
     "trusted_networks_bypass": "Nova couldn't read Home Assistant's login settings",
-    "public_webhooks": "Nova couldn't read your automations",
     "discovered_flows": "Nova couldn't read newly discovered devices",
     "updates": "Nova couldn't read Home Assistant's updates",
     "security_unavailable": "Nova couldn't read your security devices",
@@ -503,13 +455,10 @@ CHECKS: tuple = (
     _c("sensitive_entity_exposed", {"exposed_sensitive"}, _cloud_exposed),
     _c("new_admin_or_token", {"auth_users", "auth_tokens"}, _new_admin_or_token),
     _c("long_lived_token_old", {"auth_tokens"}, _old_tokens),
-    _c("failed_logins", {"failed_login"}, _failed_logins),
     _c("cloud_remote_ui_on", {"cloud_remote_ui"}, _remote_ui),
     _c("addon_exposed_port", {"addons"}, _addon_ports),
     _c("addon_unprotected", {"addons"}, _addon_unprotected),
-    _c("webhook_public", {"public_webhooks"}, _webhooks),
     _c("trusted_networks_bypass_login", {"trusted_networks_bypass"}, _trusted_networks),
-    _c("ip_ban_off", {"http"}, _http),
     _c("discovered_unconfigured_device", {"discovered_flows"}, _discovered),
     _c("security_update_pending", {"updates"}, _updates),
     _c("security_device_offline", {"security_unavailable"}, _offline),

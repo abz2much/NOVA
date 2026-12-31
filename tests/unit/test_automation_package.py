@@ -29,14 +29,14 @@ ALLOWED_INTERNAL = {
     "models": set(),
     "matching": {"models"},
     "trials": set(),
-    "inventory": {"models", "handover"},
-    "noise": {"matching"},
+    "inventory": {"models"},
+    "noise": set(),
     "waste": set(),
-    "attribution": {"models", "inventory", "noise"},
+    "attribution": {"models", "inventory"},
     "suggestions": {"models", "trials", "matching"},
     "patterns": {"models", "suggestions", "inventory", "matching", "handover",
                  "area_presence", "recorder_time", "noise", "waste"},
-    "handover": {"models", "suggestions", "inventory", "matching"},
+    "handover": {"models", "suggestions", "inventory", "matching", "trials"},
     "api": {"models", "suggestions"},
 }
 # Nova modules outside the package that the package may reach, always
@@ -112,10 +112,7 @@ def test_no_llm_timers_or_nova_hass_data(name):
     for word in ("llm_provider", "llm_client", ".client.", "async_chat",
                  "reasoning_loop", "hass.data[", "hass.data.setdefault"):
         assert word not in src, (name, word)
-    if name == "inventory":
-        assert src.count("hass.data.get(DATA_COMPONENT)") == 1
-    else:
-        assert "hass.data" not in src, name
+    assert "hass.data" not in src, name
 
 
 # ── Root compatibility modules ──────────────────────────────────────────────
@@ -141,14 +138,14 @@ def test_facade_writes_reach_the_package(load, monkeypatch):
     matcher = load("automation_matcher")
     matching = load("automation.matching")
 
-    def _fake(config):
-        return "fake"
+    def _fake(node):
+        return {"fake"}
 
-    monkeypatch.setattr(matcher, "fingerprint", _fake)
-    assert matching.fingerprint is _fake
+    monkeypatch.setattr(matcher, "action_targets", _fake)
+    assert matching.action_targets is _fake
     monkeypatch.undo()
-    assert matching.fingerprint is matcher.fingerprint
-    assert matching.fingerprint is not _fake
+    assert matching.action_targets is matcher.action_targets
+    assert matching.action_targets is not _fake
 
 
 def test_live_thresholds_read_and_write_through(load):

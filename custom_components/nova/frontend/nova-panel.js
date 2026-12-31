@@ -2,7 +2,7 @@
  * frontend/src/. Edit the sources there, then run the build. */
 /*
  * Nova Command Center Panel.
- * v11.0.1
+ * v12.0.0
  *
  * Started life as "Command Center" — a genuinely separate implementation
  * from the original Classic UI, built with full creative freedom over
@@ -85,7 +85,7 @@ class NovaPanel extends HTMLElement {
   connectedCallback() {
     if (!window.__novaBannerLogged) {
       window.__novaBannerLogged = true;
-      console.log("%c Nova Panel %c v11.0.1 ",
+      console.log("%c Nova Panel %c v12.0.0 ",
         "color: #f4b860; background: #1e0d06; padding: 2px 6px;",   // colour-ok: the browser console banner, not the panel
         "color: #e2542f; background: #050403; padding: 2px 6px;");   // colour-ok: the browser console banner, not the panel
     }
@@ -2410,17 +2410,14 @@ class NovaPanel extends HTMLElement {
   // (security/checks.py NOT_CHECKED_REASONS), kept here so they translate;
   // a test keeps the two identical. Anything unknown shows the server's text.
   static SEC_CHECK_NAMES = {
-    ip_ban_off: "IP banning and login attempts threshold",
     trusted_networks_bypass_login: "Trusted networks login bypass",
     cloud_remote_ui_on: "Home Assistant Link remote access",
-    failed_logins: "Failed logins",
     new_admin_or_token: "New administrators and long-lived access tokens",
     long_lived_token_old: "Old long-lived access tokens",
     voice_unlock_without_nova: "Locks and doors reachable by voice assistants that don't use Nova",
     sensitive_entity_exposed: "Locks, alarms and doors exposed to Alexa or Google Assistant",
     addon_exposed_port: "App host ports",
     addon_unprotected: "App protection mode",
-    webhook_public: "Automation webhook triggers that aren't local only",
     discovered_unconfigured_device: "Devices Home Assistant discovered",
     security_update_pending: "Updates for locks, alarms and cameras",
     security_device_offline: "Lock, alarm and camera availability",
@@ -2454,13 +2451,10 @@ class NovaPanel extends HTMLElement {
     coordinator_updates: "Nova couldn't read Home Assistant's devices or updates",
     auth_users: "Nova couldn't read Home Assistant's users and tokens",
     auth_tokens: "Nova couldn't read Home Assistant's users and tokens",
-    failed_login: "Nova couldn't read Home Assistant's login notices",
     exposed_sensitive: "Nova couldn't read what's exposed to voice assistants",
     assist_agents_outside_nova: "Nova couldn't read your voice assistant settings",
     cloud_remote_ui: "Nova couldn't read the remote access settings",
-    http: "Nova couldn't read Home Assistant's login protection settings",
     trusted_networks_bypass: "Nova couldn't read Home Assistant's login settings",
-    public_webhooks: "Nova couldn't read your automations",
     discovered_flows: "Nova couldn't read newly discovered devices",
     updates: "Nova couldn't read Home Assistant's updates",
     security_unavailable: "Nova couldn't read your security devices",
@@ -2517,7 +2511,7 @@ class NovaPanel extends HTMLElement {
               <button class="mode-chip" data-sec-trust="${this._esc(f.device_key)}">Trust</button>
               <button class="mode-chip" data-sec-snooze="${this._esc(f.fid)}">Snooze 1 day</button>` : "";
       // Snooze always (a permanent snooze): asks first.
-      // Not on a one-off event such as a failed login: the next one may be
+      // Not on a one-off event such as a new token: the next one may be
       // an attack, and an event is only sent once anyway.
       const always = f.fid && f.standing !== false ? `
               <button class="mode-chip" data-sec-always="${this._esc(f.fid)}">Snooze always</button>` : "";
@@ -4112,8 +4106,6 @@ class NovaPanel extends HTMLElement {
       let overlap = "";
       if (match.status === "possible_overlap") {
         overlap = `<div class="stub-body" style="color:var(--warn)">⚠ Possible overlap with <b>${this._esc(matchName)}</b>. Review both before creating this automation.</div>`;
-      } else if (match.status === "unknown_overlap") {
-        overlap = `<div class="stub-body" style="color:var(--warn)">⚠ ${(match.matches || []).length ? `<b>${this._esc(matchName)}</b> may control the same device, but Nova cannot fully compare its blueprint or template.` : "Nova cannot fully compare this automation's template or blueprint with existing automations."}</div>`;
       } else if (match.status === "inventory_unavailable") {
         overlap = `<div class="stub-body" style="color:var(--warn)">⚠ Nova could not check existing automations. Review Home Assistant before creating this one.</div>`;
       }
@@ -4235,16 +4227,13 @@ class NovaPanel extends HTMLElement {
     }
     const rows = automations.map(a => {
       const status = a.enabled ? "enabled" : "disabled";
-      const scope = a.understanding === "full" ? "fully understood"
-        : a.understanding === "partial" ? "blueprint · partial comparison"
-        : "metadata only";
       const triggered = a.last_triggered
         ? new Date(a.last_triggered).toLocaleString() : "never";
       const origin = a.origin === "nova" ? "created by Nova" : "existing";
       return `
         <div class="cfg-row">
           <label>${this._esc(a.name || a.entity_id)}</label>
-          <span class="toggle-desc">${this._tHtml("{status} · {origin} · {scope} · last triggered {when}", { status: this._esc(status), origin: this._esc(origin), scope: this._esc(scope), when: this._esc(triggered) })}</span>
+          <span class="toggle-desc">${this._tHtml("{status} · {origin} · last triggered {when}", { status: this._esc(status), origin: this._esc(origin), when: this._esc(triggered) })}</span>
         </div>`;
     }).join("");
     return this._foldHtml("automations-existing", "Existing Home Assistant Automations", automations.length, `
@@ -4451,8 +4440,6 @@ class NovaPanel extends HTMLElement {
   // ── Needs you: Home Assistant repairs, explained (9.13.0) ──
   // Administrators only, as Home Assistant's own Repairs page: for anyone
   // else the box is not drawn and the list is never asked for.
-  static REPAIR_OPTION = { remove: "Remove", ignore: "Keep it" };
-
   _repairsAdmin() { return !!this._hass?.user?.is_admin; }
 
   _htmlRepairs() {
@@ -4483,27 +4470,25 @@ class NovaPanel extends HTMLElement {
     if (!list.length) return;
     const rows = list.map(r => {
       const attrs = `data-repair-domain="${this._esc(r.domain)}" data-repair-issue="${this._esc(r.issue_id)}" data-repair-hash="${this._esc(r.hash)}"`;
-      const approve = (r.offers || []).includes("approve") ? (r.options || []).map(o =>
-        `<button class="mode-chip${o === "remove" ? " danger" : ""}" data-repair-approve="${this._esc(o)}" ${attrs}>${this._esc(this._tx(NovaPanel.REPAIR_OPTION[o] || o))}</button>`).join("") : "";
       const ignore = (r.offers || []).includes("ignore")
         ? `<button class="mode-chip" data-repair-ignore="1" ${attrs}>Ignore</button>` : "";
       return `
           <div class="repair-row">
             <div class="stub-body"><b>${this._esc(r.title || "")}</b>: ${this._esc(r.explanation || "")}</div>
-            <div class="mode-grid">${approve}${ignore}<a class="mode-chip" href="/config/repairs">${this._esc(this._tx("Open Repairs"))}</a></div>
+            <div class="mode-grid">${ignore}<a class="mode-chip" href="/config/repairs">${this._esc(this._tx("Open Repairs"))}</a></div>
           </div>`;
     }).join("");
     this._setHtml(panel, `
           <div class="panel-head"><div class="panel-title">Repairs</div><div class="panel-meta">${this._esc(String(list.length))}</div></div>
           ${rows}`);
-    const act = (btn, type, extra, ask) => btn.addEventListener("click", async () => {
-      if (ask && !window.confirm(this._tx("Run this fix? Home Assistant changes the item it names."))) return;
+    const type = "nova/repairs_ignore";
+    panel.querySelectorAll("[data-repair-ignore]").forEach(btn => btn.addEventListener("click", async () => {
       btn.disabled = true;
       try {
         const res = await this._hass.callWS({ type, domain: btn.getAttribute("data-repair-domain"),
-          issue_id: btn.getAttribute("data-repair-issue"), hash: btn.getAttribute("data-repair-hash"), ...extra });
+          issue_id: btn.getAttribute("data-repair-issue"), hash: btn.getAttribute("data-repair-hash") });
         const outcome = res?.outcome;
-        if (outcome === "fixed" || outcome === "ignored") this._notice(this._tx("Done."));
+        if (outcome === "ignored") this._notice(this._tx("Done."));
         else if (outcome === "stale") this._notice(this._tx("That repair was already handled."));
         else this._fail({ message: outcome }, type);
         await this._fetchRepairs();
@@ -4511,11 +4496,7 @@ class NovaPanel extends HTMLElement {
         this._fail(err, type);
         btn.disabled = false;
       }
-    });
-    panel.querySelectorAll("[data-repair-approve]").forEach(b =>
-      act(b, "nova/repairs_approve", { option: b.getAttribute("data-repair-approve") },
-        b.getAttribute("data-repair-approve") === "remove"));   // Keep it only ignores
-    panel.querySelectorAll("[data-repair-ignore]").forEach(b => act(b, "nova/repairs_ignore", {}, false));
+    }));
   }
   // ── Needs you: store updates waiting for an administrator (9.15.0) ──
   // Administrators only: for anyone else the box is not drawn and the list
@@ -6954,7 +6935,7 @@ class NovaPanel extends HTMLElement {
       ${onOff("departure_use_google", true, { label: "Time journeys with Google Maps Travel Time", sub: "when that integration is set up in Home Assistant" })}
       ${onOff("routine_alerts_enabled", false, { label: "Routine alerts" })}
       ${onOff("suggestion_review_enabled", false, { label: "Review suggestions with AI", sub: "checks each new learned suggestion with the Suggestion Review model (AI Models card) before showing it; sends device and room names to that provider, or keeps them at home with Ollama" })}
-      ${onOff("repairs_watch_enabled", false, { label: "Repairs watcher", sub: "administrators get new Home Assistant repairs explained, with Approve only for fixes on Nova's safe list" })}
+      ${onOff("repairs_watch_enabled", false, { label: "Repairs watcher", sub: "administrators get new Home Assistant repairs explained; you fix them in Home Assistant" })}
       ${onOff("update_approvals_enabled", false, { label: "Update approvals", sub: "administrators get Marketplace and HACS updates explained; you install them in Home Assistant" })}
       ${onOff("suggestions_to_phone", true, { label: "Suggestion notifications", sub: "administrators get new suggestions with Open and Reject buttons" })}
       ${onOff("memory_threading_enabled", false, { label: "Memory threading" })}
@@ -6967,7 +6948,12 @@ class NovaPanel extends HTMLElement {
       ${onOff("continued_conversation_multi_satellite", false, { label: "Follow-me audio", sub: "reopen the mic where you moved to (needs 2+ satellites)" })}
       ${onOff("continued_conversation_speaker_reopen", true, { label: "Follow-up mic reopen (speaker-aware)" })}
       ${onOff("tts_use_ha_voice", false, { label: "Use Home Assistant default voice" })}
-      ${onOff("auto_bootstrap", false, { label: "Install voice add-ons", sub: "installs Piper, Whisper and openWakeWord and builds the voice pipeline at the next restart (Home Assistant OS or Supervised)" })}
+      ${onOff("auto_bootstrap", false, { label: "Create the voice pipeline", sub: "at the next restart, once the voice apps below are installed (Home Assistant OS or Supervised)" })}
+      <div class="cfg-row">
+        <label>Voice apps<span class="toggle-desc"> — <span>install them in Home Assistant</span></span></label>
+        <div class="mode-grid">${[["core_piper", "Piper"], ["core_whisper", "Whisper"], ["core_openwakeword", "openWakeWord"]].map(([app, name]) =>
+          `<a class="mode-chip" href="https://my.home-assistant.io/redirect/supervisor_app/?app=${app}" target="_blank" rel="noopener">${name}</a>`).join("")}</div>
+      </div>
       ${num("departure_lead_minutes", "Departure lead (min)", "30", 0, 240, 5)}
       ${num("routine_departure_lead_minutes", "Leave reminder (min)", "15", 0, 120, 5)}
       ${num("memory_threading_hours", "Memory window (hrs)", "48", 1, 336, 1)}

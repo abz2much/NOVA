@@ -77,9 +77,9 @@ async def test_a_day_snooze_is_listed_with_its_end(setup):
 
 
 # ── 7 Dec 2026, owner approved: Snooze always covers what was there ──────────
-# A one-off event (a failed login) cannot be snoozed for good, and a group
+# A one-off event (a new token) cannot be snoozed for good, and a group
 # finding snoozed for good speaks again when what it covers changes.
-FAILED = "failed_logins:http-login"
+NEW_TOKEN = "new_admin_or_token:token:t3"
 TOKENS = "long_lived_token_old:tokens"
 
 
@@ -92,8 +92,7 @@ def _token(i, age_days=400):
 def group(load, tmp_path):
     w = load("security.watch")
     inv = load("security.inventory").Inventory(tmp_path / "s.db")
-    facts = {"auth_users": [ADMIN], "auth_tokens": [_token(1), _token(2, age_days=1)],
-             "failed_login": True}
+    facts = {"auth_users": [ADMIN], "auth_tokens": [_token(1), _token(2, age_days=1)]}
     deliver = FakeDeliver()
 
     async def collect(hass, salt):
@@ -107,10 +106,12 @@ def group(load, tmp_path):
 async def test_a_one_off_event_cannot_be_snoozed_for_good(group):
     w, watch, deliver, facts, inv = group
     await watch.run_once(SETTINGS, T0)
+    facts["auth_tokens"].append(_token(3, age_days=0))
+    await watch.run_once(SETTINGS, T0 + 300)
     with pytest.raises(ValueError):
-        await watch.snooze_finding(FAILED, T0 + 60, days=None)
-    await watch.snooze_finding(FAILED, T0 + 60)                 # a day is still fine
-    assert [f for f, _ in watch.last_report.snoozed if f.fid == FAILED]
+        await watch.snooze_finding(NEW_TOKEN, T0 + 360, days=None)
+    await watch.snooze_finding(NEW_TOKEN, T0 + 360)             # a day is still fine
+    assert [f for f, _ in watch.last_report.snoozed if f.fid == NEW_TOKEN]
 
 
 async def test_a_group_finding_that_changes_speaks_again(group):

@@ -1,35 +1,25 @@
 """The in-process bootstrap, checked against its spec (7e).
 
-On HA OS / Supervised the bootstrap makes sure the Piper, Whisper and
-openWakeWord add-ons are installed and running, reloads Wyoming and builds or
-repairs the Nova Assist pipeline, once per version. On every start, wherever
-Nova runs, it points any Nova pipeline at Nova's own conversation entity and
-then hands over to the welcome notice. These pin what test_bootstrap.py
-leaves open: the Supervisor REST calls, the add-on install and start polling,
-agent and engine discovery, every pipeline failure path, the marker file, the
-order and gating of the background runner, and the handle's shutdown.
-Everything outward is faked: the Supervisor client, sleeps, the assist_pipeline
-component, the registry, config entries and the notices.
+On HA OS / Supervised the bootstrap builds or repairs the Nova Assist
+pipeline, once per version, from the speech engines already there. It never
+installs or starts an app (12.0.0). On every start, wherever Nova runs, it
+points the pipeline Nova created at Nova's own conversation entity and then
+hands over to the welcome notice. These pin what test_bootstrap.py leaves
+open: agent and engine discovery, every pipeline failure path, the marker
+file, the order and gating of the background runner, and the handle's
+shutdown. Everything outward is faked: sleeps, the assist_pipeline component,
+the registry and the notices.
 """
 import contextlib
 import json
 import logging
 import sys
-import types
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
 from fakes import FakeHass
-
-# Same aiohttp stub as test_bootstrap.py; whichever file runs first installs it.
-if "aiohttp" not in sys.modules:
-    _aiohttp = types.ModuleType("aiohttp")
-    _aiohttp.ClientTimeout = lambda **kw: None
-    _aiohttp.ClientSession = object
-    sys.modules["aiohttp"] = _aiohttp
-
 
 @pytest.fixture
 def bs(load, tmp_path, monkeypatch):
@@ -53,67 +43,12 @@ def sleeps(bs, monkeypatch):
     return taken
 
 
-# ── Supervisor client fake ──────────────────────────────────────────────────
-
-class SupervisorNotFoundError(Exception):
-    """Named as aiohasupervisor names it; the bootstrap matches the name."""
-
-
-class _Info:
-    def __init__(self, version, state):
-        self.version = version
-        self.state = SimpleNamespace(value=state) if state else None
-
-
-class _Client:
-    """Stands in for Home Assistant's Supervisor client. Each (call, slug)
-    answers from a script: a list is consumed in order (its last entry
-    repeats), an Exception raises. Calls are recorded as (call, slug)."""
-
-    def __init__(self):
-        self.script = {}
-        self.calls = []
-        self.addons = SimpleNamespace(addon_info=self._fn("info"),
-                                      start_addon=self._fn("start"))
-        self.store = SimpleNamespace(install_addon=self._fn("install"))
-
-    def _fn(self, name):
-        async def _call(slug):
-            self.calls.append((name, slug))
-            default = SupervisorNotFoundError(slug) if name == "info" else None
-            answer = self.script.get((name, slug), default)
-            if isinstance(answer, list):
-                answer = answer.pop(0) if len(answer) > 1 else answer[0]
-            if isinstance(answer, Exception):
-                raise answer
-            return answer
-        return _call
-
-
-@pytest.fixture
-def client(bs, monkeypatch, sleeps):
-    c = _Client()
-    monkeypatch.setattr(bs, "_client", lambda hass: c)
-    return c
-
-
-def _info(version="1.0", state="started"):
-    return _Info(version, state)
-
-
 def _supervised(hass):
     hass.config.components = {"hassio"}
     return hass
 
 
 # ── constants and names ─────────────────────────────────────────────────────
-
-def test_constants_and_addon_order(bs):
-    assert bs.LEGACY_VOICE_PREFIX == "en_GB-nova-"
-    assert list(bs.REQUIRED_ADDONS.items()) == [
-        ("core_piper", "Piper TTS"), ("core_whisper", "Whisper STT"),
-        ("core_openwakeword", "openWakeWord")]
-
 
 def test_piper_dir_and_marker_override_defaults(load):
     import importlib.util
@@ -135,9 +70,9 @@ def test_marker_defaults_under_nova_folder(bs, load, tmp_path, monkeypatch):
     paths = load("paths")
     monkeypatch.setattr(paths, "_root", str(tmp_path / "cfg"))
     monkeypatch.setattr(bs, "MARKER_PATH", None)
-    bs._write_marker("1.2.3", {"addons_ok": True})
+    bs._write_marker("1.2.3", {"pipeline_ok": True})
     stored = tmp_path / "cfg" / "nova" / ".bootstrap_done"
-    assert json.loads(stored.read_text()) == {"version": "1.2.3", "addons_ok": True}
+    assert json.loads(stored.read_text()) == {"version": "1.2.3", "pipeline_ok": True}
     assert bs._read_marker()["version"] == "1.2.3"
 
 
@@ -160,147 +95,13 @@ def test_with_the_hassio_integration_it_is_supervised(bs, fake_hass, monkeypatch
     assert bs.is_supervised(_supervised(fake_hass)) is True
 
 
-def test_the_supervisor_token_is_never_sent():
-    """Home Assistant 2027.6 drops the token over TCP. Nova goes through Home
-    Assistant's own Supervisor client, which uses the socket."""
+def test_nova_never_installs_or_starts_an_app():
+    """Apps are the user's to install (12.0.0): no Supervisor call remains."""
     src = (Path(__file__).resolve().parents[2] / "custom_components" / "nova"
            / "bootstrap.py").read_text(encoding="utf-8")
-    for gone in ("SUPERVISOR_TOKEN", "http://supervisor", "Authorization"):
+    for gone in ("SUPERVISOR_TOKEN", "http://supervisor", "get_supervisor_client",
+                 "install_addon", "start_addon", "async_reload"):
         assert gone not in src, gone
-    assert "get_supervisor_client" in src
-
-
-# ── Supervisor client ───────────────────────────────────────────────────────
-
-async def test_info_goes_through_the_supervisor_client(bs, client):
-    client.script[("info", "core_piper")] = _info()
-    assert await bs._ensure_addon(None, "core_piper", "Piper TTS") is True
-    assert client.calls == [("info", "core_piper")]
-
-
-@pytest.mark.parametrize("answer", [
-    _Info(None, "unknown"),                  # no version yet
-    _Info("", None),
-])
-async def test_unusable_info_reads_as_not_installed(bs, client, answer):
-    client.script[("info", "a")] = answer
-    client.script[("install", "a")] = RuntimeError("refused")
-    assert await bs._ensure_addon(None, "a", "A") is False
-    assert client.calls == [("info", "a"), ("install", "a")]
-
-
-async def test_not_installed_is_quiet(bs, client, caplog):
-    client.script[("install", "a")] = RuntimeError("refused")
-    with caplog.at_level(logging.WARNING, logger=bs.__name__):
-        assert await bs._ensure_addon(None, "a", "A") is False
-    assert "/addons/a/info" not in caplog.text
-
-
-async def test_request_failure_logs_warning_and_reads_as_missing(bs, client, caplog):
-    client.script[("info", "x")] = OSError("refused")
-    with caplog.at_level(logging.WARNING, logger=bs.__name__):
-        assert await bs._ensure_addon(None, "x", "X") is False
-    assert "Nova bootstrap: supervisor GET /addons/x/info failed: refused" in caplog.text
-    assert ("install", "x") in client.calls
-
-
-async def test_install_goes_through_the_store_only(bs, client, sleeps):
-    client.script[("info", "s1")] = [SupervisorNotFoundError("s1"), _info()]
-    assert await bs._ensure_addon(None, "s1", "S1") is True
-    assert client.calls == [("info", "s1"), ("install", "s1"), ("info", "s1")]
-
-
-async def test_a_refused_install_is_logged_and_false(bs, client, sleeps, caplog):
-    client.script[("install", "s2")] = RuntimeError("no space")
-    with caplog.at_level(logging.WARNING, logger=bs.__name__):
-        assert await bs._ensure_addon(None, "s2", "S2") is False
-    assert client.calls == [("info", "s2"), ("install", "s2")]
-    assert ("Nova bootstrap: supervisor POST /store/addons/s2/install failed: no space"
-            in caplog.text)
-    assert sleeps == []
-
-
-async def test_an_install_request_timing_out_keeps_waiting(bs, client, sleeps, caplog):
-    """Older clients give up on the request after 10 s; Supervisor carries on
-    installing, so Nova keeps polling for the version."""
-    client.script[("info", "s3")] = [SupervisorNotFoundError("s3"),
-                                     SupervisorNotFoundError("s3"), _info()]
-    client.script[("install", "s3")] = TimeoutError()
-    with caplog.at_level(logging.INFO, logger=bs.__name__):
-        assert await bs._ensure_addon(None, "s3", "S3") is True
-    assert sleeps == [5, 5]
-    assert "Nova bootstrap: S3 install still running" in caplog.text
-
-
-# ── ensure add-on ───────────────────────────────────────────────────────────
-
-async def test_running_addon_needs_nothing(bs, client, sleeps):
-    client.script[("info", "p")] = _info(state="started")
-    assert await bs._ensure_addon(None, "p", "Piper") is True
-    assert client.calls == [("info", "p")]
-    assert sleeps == []
-
-
-async def test_stopped_addon_is_started_and_waited_for(bs, client, sleeps, caplog):
-    client.script[("info", "p")] = [
-        _info(state="stopped"), _info(state="stopped"), _info(state="started")]
-    with caplog.at_level(logging.INFO, logger=bs.__name__):
-        assert await bs._ensure_addon(None, "p", "Piper") is True
-    assert ("start", "p") in client.calls
-    assert sleeps == [2.0]
-    assert "Nova bootstrap: starting Piper" in caplog.text
-
-
-async def test_a_start_request_timing_out_keeps_waiting(bs, client, sleeps, caplog):
-    """Older clients give start only 10 s; Supervisor carries on starting,
-    so Nova keeps polling for the started state."""
-    client.script[("info", "p")] = [
-        _info(state="stopped"), _info(state="stopped"), _info(state="started")]
-    client.script[("start", "p")] = TimeoutError()
-    with caplog.at_level(logging.INFO, logger=bs.__name__):
-        assert await bs._ensure_addon(None, "p", "Piper") is True
-    assert sleeps == [2.0]
-    assert "Nova bootstrap: Piper start still running" in caplog.text
-
-
-async def test_start_wait_gives_up_after_thirty_polls(bs, client, sleeps):
-    client.script[("info", "p")] = _info(state="stopped")
-    assert await bs._ensure_addon(None, "p", "Piper") is False
-    assert sleeps == [2.0] * 30
-
-
-async def test_failed_start_is_false(bs, client, sleeps, caplog):
-    client.script[("info", "p")] = _info(state="stopped")
-    client.script[("start", "p")] = RuntimeError("boom")
-    with caplog.at_level(logging.WARNING, logger=bs.__name__):
-        assert await bs._ensure_addon(None, "p", "Piper") is False
-    assert sleeps == []
-    assert "Nova bootstrap: supervisor POST /addons/p/start failed: boom" in caplog.text
-
-
-async def test_missing_addon_installs_polls_then_starts(bs, client, sleeps, caplog):
-    client.script[("info", "w")] = [
-        _Info(None, "unknown"),
-        _Info(None, None),
-        _info(state="stopped"),
-        _info(state="started")]
-    with caplog.at_level(logging.INFO, logger=bs.__name__):
-        assert await bs._ensure_addon(None, "w", "Whisper") is True
-    assert sleeps == [5, 5]
-    assert "Nova bootstrap: installing Whisper" in caplog.text
-
-
-async def test_installed_addon_already_running_skips_start(bs, client, sleeps):
-    client.script[("info", "w")] = [SupervisorNotFoundError("w"), _info(state="started")]
-    assert await bs._ensure_addon(None, "w", "Whisper") is True
-    assert ("start", "w") not in client.calls
-
-
-async def test_install_times_out_after_five_minutes(bs, client, sleeps, caplog):
-    with caplog.at_level(logging.WARNING, logger=bs.__name__):
-        assert await bs._ensure_addon(None, "w", "Whisper") is False
-    assert sleeps == [5] * 60
-    assert "Nova bootstrap: Whisper install timed out" in caplog.text
 
 
 # ── legacy voice ────────────────────────────────────────────────────────────
@@ -310,44 +111,6 @@ def test_legacy_voice_is_a_file_under_piper_dir(bs):
     bs.PIPER_DIR.mkdir(parents=True)
     (bs.PIPER_DIR / "en_GB-nova-high.onnx").write_bytes(b"")
     assert bs._legacy_voice_present("en_GB-nova-high") is True
-
-
-# ── Wyoming reload ──────────────────────────────────────────────────────────
-
-class _Entries:
-    def __init__(self, ids, failing=()):
-        self.ids, self.failing, self.reloaded = list(ids), set(failing), []
-
-    def async_entries(self, domain):
-        assert domain == "wyoming"
-        return [SimpleNamespace(entry_id=i) for i in self.ids]
-
-    async def async_reload(self, entry_id):
-        if entry_id in self.failing:
-            raise RuntimeError("gone")
-        self.reloaded.append(entry_id)
-
-
-async def test_failed_reload_is_skipped_then_raised(bs, caplog):
-    entries = _Entries(["w1", "w2", "w3"], failing={"w2"})
-    with caplog.at_level(logging.INFO, logger=bs.__name__), \
-            pytest.raises(RuntimeError, match="1 Wyoming reload"):
-        await bs._reload_wyoming(SimpleNamespace(config_entries=entries))
-    assert entries.reloaded == ["w1", "w3"]
-    assert "reloaded 2 Wyoming entries" in caplog.text
-
-
-async def test_one_reload_reads_entry(bs, caplog):
-    with caplog.at_level(logging.INFO, logger=bs.__name__):
-        await bs._reload_wyoming(SimpleNamespace(config_entries=_Entries(["w1"])))
-    assert "reloaded 1 Wyoming entry" in caplog.text
-    assert "entries" not in caplog.text
-
-
-async def test_no_wyoming_entries_logs_nothing(bs, caplog):
-    with caplog.at_level(logging.INFO, logger=bs.__name__):
-        assert await bs._reload_wyoming(SimpleNamespace(config_entries=_Entries([]))) == 0
-    assert caplog.text == ""
 
 
 # ── agent and engine discovery ──────────────────────────────────────────────
@@ -601,42 +364,18 @@ def test_version_is_the_manifest_version(bs):
 
 # ── async_run_bootstrap ─────────────────────────────────────────────────────
 
-class _Notices:
-    def __init__(self):
-        self.calls = []
-
-    def note_voice_setup_step(self, hass, step, number, total):
-        self.calls.append(("step", step, number, total))
-
-    def note_voice_setup_incomplete(self, hass, failed):
-        self.calls.append(("incomplete", list(failed)))
-
-    def clear_voice_setup(self, hass):
-        self.calls.append(("clear",))
-
-
 @pytest.fixture
 def run(bs, load, monkeypatch, fake_hass):
     """A supervised run with every phase faked and recorded."""
     _supervised(fake_hass)
-    w = SimpleNamespace(cfg={"auto_bootstrap": True}, ensured=[], addon_ok={},
-                        agent="conversation.nova", pipeline_ok=True, wyoming_error=None,
-                        waits=[], created=0, real_reload=bs._reload_wyoming)
+    w = SimpleNamespace(cfg={"auto_bootstrap": True}, agent="conversation.nova",
+                        pipeline_ok=True, waits=[], created=0, notices=[])
     nc = load("nova_config")
     monkeypatch.setattr(nc, "get", lambda k, d=None: w.cfg.get(k, d))
     rn = load("repair_notices")
-    w.notices = _Notices()
-    for name in ("note_voice_setup_step", "note_voice_setup_incomplete", "clear_voice_setup"):
-        monkeypatch.setattr(rn, name, getattr(w.notices, name))
-
-    async def _ensure(hass, slug, friendly):
-        w.ensured.append((slug, friendly))
-        return w.addon_ok.get(slug, True)
-
-    async def _wyoming(hass):
-        if w.wyoming_error:
-            raise w.wyoming_error
-        return 1
+    monkeypatch.setattr(rn, "note_voice_setup_incomplete",
+                        lambda hass, failed: w.notices.append(("incomplete", list(failed))))
+    monkeypatch.setattr(rn, "clear_voice_setup", lambda hass: w.notices.append(("clear",)))
 
     async def _wait(hass, **kw):
         w.waits.append(kw)
@@ -645,8 +384,6 @@ def run(bs, load, monkeypatch, fake_hass):
     async def _create(hass, status):
         w.created += 1
         return w.pipeline_ok
-    monkeypatch.setattr(bs, "_ensure_addon", _ensure)
-    monkeypatch.setattr(bs, "_reload_wyoming", _wyoming)
     monkeypatch.setattr(bs, "_wait_for_agent", _wait)
     monkeypatch.setattr(bs, "_create_pipeline", _create)
     return w
@@ -654,50 +391,26 @@ def run(bs, load, monkeypatch, fake_hass):
 
 async def test_full_run_status_and_marker(bs, run, fake_hass):
     status = await bs.async_run_bootstrap(fake_hass)
-    assert status == {"supervised": True, "addons_ok": True, "wyoming_ok": True,
-                      "pipeline_ok": True, "skipped": None, "pipeline_tried": True}
-    assert run.ensured == list(bs.REQUIRED_ADDONS.items())
-    assert run.waits == [{}]
+    assert status == {"supervised": True, "pipeline_ok": True, "skipped": None}
+    assert run.waits == [{}] and run.notices == [("clear",)]
     assert bs._read_marker() == {"version": bs._current_version(), **status}
 
 
 async def test_the_created_pipeline_is_remembered_across_versions(bs, run, fake_hass):
-    bs._write_marker("0", {"addons_ok": True, "pipeline_id": "p1"})
+    bs._write_marker("0", {"pipeline_ok": True, "pipeline_id": "p1"})
     await bs.async_run_bootstrap(fake_hass)
     assert bs._read_marker()["pipeline_id"] == "p1"
 
 
-async def test_every_addon_is_tried_after_a_failure(bs, run, fake_hass):
-    run.addon_ok = {"core_piper": False}
-    status = await bs.async_run_bootstrap(fake_hass)
-    assert [slug for slug, _ in run.ensured] == ["core_piper", "core_whisper",
-                                                  "core_openwakeword"]
-    assert status["addons_ok"] is False
-
-
-async def test_failed_addons_rerun_next_start(bs, run, fake_hass):
-    run.addon_ok = {"core_whisper": False}
+async def test_a_failed_pipeline_is_named_and_tried_again_next_start(bs, run, fake_hass):
+    """The voice apps may be installed between two starts."""
+    run.pipeline_ok = False
     await bs.async_run_bootstrap(fake_hass)
-    run.ensured.clear()
+    assert run.notices == [("incomplete", ["Assist pipeline"])]
+    run.pipeline_ok = True
     status = await bs.async_run_bootstrap(fake_hass)
-    assert status["skipped"] is None and len(run.ensured) == 3
-
-
-async def test_wyoming_error_is_named_in_the_notice(bs, run, fake_hass):
-    run.wyoming_error = RuntimeError("down")
-    status = await bs.async_run_bootstrap(fake_hass)
-    assert status["wyoming_ok"] is False
-    assert run.notices.calls[-1] == ("incomplete", ["Wyoming"])
-
-
-async def test_all_failed_parts_in_order(bs, run, fake_hass):
-    run.addon_ok = {"core_piper": False}
-    run.wyoming_error = RuntimeError("down")
-    run.agent = None
-    status = await bs.async_run_bootstrap(fake_hass)
-    assert status["pipeline_ok"] is False and run.created == 0
-    assert run.notices.calls[-1] == (
-        "incomplete", ["Piper, Whisper, openWakeWord", "Wyoming", "Assist pipeline"])
+    assert status["skipped"] is None and status["pipeline_ok"] is True
+    assert run.notices[-1] == ("clear",)
 
 
 async def test_agent_timeout_logs_and_skips_pipeline(bs, run, fake_hass, caplog):
@@ -705,14 +418,14 @@ async def test_agent_timeout_logs_and_skips_pipeline(bs, run, fake_hass, caplog)
     with caplog.at_level(logging.WARNING, logger=bs.__name__):
         await bs.async_run_bootstrap(fake_hass)
     assert "conversation agent didn't register in time" in caplog.text
+    assert run.created == 0 and run.notices == [("incomplete", ["Assist pipeline"])]
 
 
 async def test_pipeline_off_is_not_tried_or_blamed(bs, run, fake_hass):
     run.cfg["auto_pipeline"] = False
     status = await bs.async_run_bootstrap(fake_hass)
-    assert status["pipeline_tried"] is False and status["pipeline_ok"] is False
-    assert run.waits == [] and run.created == 0
-    assert run.notices.calls[-1] == ("clear",)
+    assert status["skipped"] == "auto_pipeline disabled"
+    assert run.waits == [] and run.created == 0 and run.notices == []
 
 
 async def test_no_supervisor_skip_is_logged(bs, run, fake_hass, monkeypatch, caplog):
@@ -720,49 +433,13 @@ async def test_no_supervisor_skip_is_logged(bs, run, fake_hass, monkeypatch, cap
     with caplog.at_level(logging.INFO, logger=bs.__name__):
         status = await bs.async_run_bootstrap(fake_hass)
     assert status["skipped"] == "no Supervisor — voice auto-setup needs HA OS/Supervised"
-    assert "pipeline_tried" not in status
-    assert "skipping voice-stack setup" in caplog.text
+    assert "skipping voice pipeline setup" in caplog.text
 
 
 async def test_marker_of_other_version_reruns(bs, run, fake_hass):
-    bs._write_marker("0.0.0", {"addons_ok": True})
+    bs._write_marker("0.0.0", {"pipeline_ok": True})
     status = await bs.async_run_bootstrap(fake_hass)
     assert status["skipped"] is None
-
-
-async def test_marker_without_addons_ok_reruns(bs, run, fake_hass):
-    bs._write_marker(bs._current_version(), {"addons_ok": False})
-    status = await bs.async_run_bootstrap(fake_hass)
-    assert status["skipped"] is None
-
-
-async def test_skip_with_good_marker_clears_the_notice(bs, run, fake_hass):
-    bs._write_marker(bs._current_version(), {"addons_ok": True, "pipeline_tried": False})
-    status = await bs.async_run_bootstrap(fake_hass)
-    assert status["skipped"] == "already bootstrapped this version"
-    assert run.notices.calls == [("clear",)] and run.ensured == []
-
-
-async def test_skip_recheck_never_raises(bs, run, fake_hass, load, monkeypatch):
-    bs._write_marker(bs._current_version(),
-                     {"addons_ok": True, "pipeline_tried": True, "pipeline_ok": False})
-    sh = load("setup_health")
-
-    def _boom(hass):
-        raise RuntimeError("doctor down")
-    monkeypatch.setattr(sh, "_check_assist_pipeline", _boom)
-    status = await bs.async_run_bootstrap(fake_hass)
-    assert status["skipped"] == "already bootstrapped this version"
-    assert run.notices.calls == []
-
-
-async def test_failed_wyoming_reloads_are_reported(bs, run, fake_hass, monkeypatch):
-    """Fixed (bugs.md #19): a failing reload marks Wyoming as not ok."""
-    monkeypatch.setattr(bs, "_reload_wyoming", run.real_reload)
-    fake_hass.config_entries = _Entries(["w1", "w2"], failing={"w2"})
-    status = await bs.async_run_bootstrap(fake_hass)
-    assert status["wyoming_ok"] is False
-    assert run.notices.calls[-1] != ("clear",)
 
 
 async def test_non_object_marker_reads_as_no_marker(bs, run, fake_hass):
@@ -772,7 +449,7 @@ async def test_non_object_marker_reads_as_no_marker(bs, run, fake_hass):
     bs.MARKER_PATH.write_text("[1, 2]")
     assert bs._read_marker() == {}
     status = await bs.async_run_bootstrap(fake_hass)
-    assert status["addons_ok"] is True and not status.get("skipped")
+    assert status["pipeline_ok"] is True and not status.get("skipped")
 
 
 # ── async_ensure_pipeline_agent ─────────────────────────────────────────────

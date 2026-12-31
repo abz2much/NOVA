@@ -1160,14 +1160,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: NovaConfigEntry) -> bool
     # still never fall back to the default root.
     from . import paths
     paths.configure(hass)
+    # Read before the migration, which looks at the saved settings. On a reload
+    # the old settings answer until the file, perhaps edited since, is read.
+    from . import nova_config
+    await hass.async_add_executor_job(nova_config.load)
     _migrate_schema(hass, entry)
     honorific = entry.options.get(
         CONF_HONORIFIC, entry.data.get(CONF_HONORIFIC, DEFAULT_HONORIFIC))
 
     # The model settings come from one place (saved panel values beat stale
     # entry data), so the boot client, the agent and the tools always agree.
-    from . import nova_config
-    nova_config.configure(hass)
     from . import credentials
     await _attempt("Nova: provider keys could not be filled in: %s",
                    partial(credentials.async_fill, hass, entry))
@@ -1285,10 +1287,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: NovaConfigEntry) -> bool
         automation_contexts.record_trigger(event)
         hass.async_create_task(trials.async_handle_triggered(hass, event))
 
+    @callback
+    def _on_action_sent(event: Any) -> None:
+        automation_contexts.record_call(event)
+
     await _attempt(
         "Nova: automation probation listener registration failed: %s",
         lambda: resources.add_unsub(
             hass.bus.async_listen("automation_triggered", _on_automation_triggered)),
+        level=logging.DEBUG)
+    await _attempt(
+        "Nova: automation action listener registration failed: %s",
+        lambda: resources.add_unsub(hass.bus.async_listen("call_service", _on_action_sent)),
         level=logging.DEBUG)
     await _attempt("Nova: adaptive awareness listener registration failed: %s",
                    partial(_listen_adaptive, hass, resources), level=logging.DEBUG)

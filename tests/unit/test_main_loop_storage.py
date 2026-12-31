@@ -1,4 +1,4 @@
-"""No database call, file write, picture work or time zone load on Home
+"""No database call, file access, picture work or time zone load on Home
 Assistant's main loop.
 
 Another writer can hold a store for seconds. A store call made on the event
@@ -22,7 +22,15 @@ COMP = pathlib.Path(__file__).resolve().parents[2] / "custom_components" / "nova
 
 # These pass the write to a worker thread themselves when called on the loop,
 # or never reach the store from the loop. Each needs its reason here.
+_PRELOADED = "read once, in a worker thread, by _prewarm_persisted_state at setup"
 SAFE = {
+    ("habituation", "_load"): _PRELOADED,
+    ("intrusion", "_load_log"): _PRELOADED,
+    ("modes", "_load"): _PRELOADED,
+    ("reasoning_cache", "load"): _PRELOADED,
+    ("nova_config", "_ensure_loaded"): "async_setup_entry loads it first, in a worker thread",
+    ("ha_secrets", "get_secret_sync"): "called directly only without Home Assistant",
+    ("situations", "start"): "async_start reads the file in a worker thread and passes it in",
     ("cognition", "_log_decision"): "hands back the write for async_record_decisions",
     ("energy_outlook", "_tz"): "Home Assistant's own loaded time zone comes first",
     ("habituation", "_save"): "hands the write to the executor on the loop",
@@ -31,7 +39,7 @@ SAFE = {
     ("output_gate", "_budget_multiplier"): "async_refresh_budget fills its cache first",
     ("ws_panel_stats", "_get_observer_stats"): "the panel passes the counts in",
 }
-_WRITERS = {"write_text", "write_bytes", "write_json_atomic"}
+_WRITERS = {"write_text", "write_bytes", "write_json_atomic", "read_text", "read_bytes"}
 
 
 def _dotted(node):
@@ -44,7 +52,8 @@ def _dotted(node):
 
 def _touches_storage(name):
     return (name in ("sqlite3.connect", "_store.connect", "stores.connect",
-                     "Image.open", "ZoneInfo")
+                     "Image.open", "ZoneInfo", "open", "os.path.isfile", "os.path.isdir",
+                     "os.path.exists", "os.listdir")
             or name.split(".")[-1] in _WRITERS)
 
 
@@ -58,6 +67,11 @@ def _calls(func):
             continue
         if isinstance(node, ast.Call):
             yield node.lineno, _dotted(node.func)
+        # "for check in (one, two): check()" calls each of them.
+        if isinstance(node, (ast.For, ast.AsyncFor)) and isinstance(node.iter, (ast.Tuple, ast.List)):
+            for item in node.iter.elts:
+                if _dotted(item):
+                    yield item.lineno, _dotted(item)
         waiting.extend(ast.iter_child_nodes(node))
 
 

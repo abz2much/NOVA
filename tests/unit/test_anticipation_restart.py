@@ -4,6 +4,7 @@ predict_overdue fails uncertain when Nova has not observed since local midnight,
 and the once-per-day _RECUR_ALERTED ledger is persisted in patterns.db so a
 restart or reload never repeats an anticipation already delivered today.
 """
+import asyncio
 import ast
 import datetime
 import json
@@ -229,12 +230,12 @@ def test_other_anticipation_types_keep_once_per_day_across_restart(
     monkeypatch.setattr(jc, "get", lambda k, d=None: d)
     fake_hass.states.set("light.kitchen_light", "off")
 
-    assert len(cog.predict_routine_start(fake_hass, now)) == 1
+    assert len(asyncio.run(cog.predict_routine_start(fake_hass, now))) == 1
     cog._RECUR_ALERTED["dep:person.username"] = cog._local_day(now)
     cog.save_to_db(db, now)
     cog.reset()
     cog.load_from_db(db, now)
-    assert cog.predict_routine_start(fake_hass, now + 60) == []
+    assert asyncio.run(cog.predict_routine_start(fake_hass, now + 60)) == []
     assert cog._RECUR_ALERTED["dep:person.username"] == cog._local_day(now)
 
 

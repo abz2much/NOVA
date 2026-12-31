@@ -16,12 +16,12 @@ Nova uses where, the language it speaks, and how it addresses people.
 
 ## What it needs
 
-- [ ] **A voice pipeline.** On Home Assistant OS or Supervised, turn on
-  "Install voice add-ons" (Setup → Anticipation & Memory). At the next
-  restart Nova installs and starts the Piper, Whisper and openWakeWord add
-  ons and creates an Assist pipeline with Nova as the conversation agent.
-  Nova never changes a pipeline it did not create. On
-  Container or Core, install them yourself and create the pipeline in
+- [ ] **A voice pipeline.** Install Piper, Whisper and openWakeWord in Home
+  Assistant. On Home Assistant OS or Supervised, Setup → Anticipation &
+  Memory links to them. Turn on "Create the voice pipeline" there, and at
+  the next restart Nova creates an Assist pipeline with itself as the
+  conversation agent. Nova never installs an app or changes a pipeline it did
+  not create. On Container or Core, create the pipeline in
   **Settings → Voice Assistants**.
 - [ ] **Optional: voice satellites**, such as ESP32-S3 boards running Assist
   or Wyoming satellites. Google speakers work for replies and announcements.

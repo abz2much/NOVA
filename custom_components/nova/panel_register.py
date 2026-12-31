@@ -87,7 +87,7 @@ async def _register_one(
 ) -> bool:
     """Register one custom panel whose module is in ``panel_dir``."""
     js_path = os.path.join(panel_dir, js_filename)
-    if not os.path.isfile(js_path):
+    if not await hass.async_add_executor_job(os.path.isfile, js_path):
         _LOGGER.error("Nova panel JS file not found: %s", js_path)
         return False
 
@@ -120,12 +120,12 @@ async def _register_one(
 async def async_register_panel(hass: HomeAssistant) -> bool:
     """Serve the frontend files and register Nova's sidebar panel."""
     panel_dir = os.path.join(os.path.dirname(__file__), "frontend")
-    if not os.path.isdir(panel_dir):
+    if not await hass.async_add_executor_job(os.path.isdir, panel_dir):
         _LOGGER.error("Nova frontend dir not found: %s", panel_dir)
         return False
 
     js_path = os.path.join(panel_dir, PANEL_JS_FILENAME)
-    if not os.path.isfile(js_path):
+    if not await hass.async_add_executor_job(os.path.isfile, js_path):
         _LOGGER.error("Nova panel JS file not found: %s", js_path)
         return False
 

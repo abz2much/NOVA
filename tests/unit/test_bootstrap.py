@@ -1,29 +1,16 @@
 """The in-process voice setup (bootstrap.py, v6.28.0).
 
-No Supervisor and no aiohttp exist here, so the live add-on calls are faked.
 What this file pins: the gates that keep a real Home Assistant safe (switched
 off by default, Supervisor only, once per version unless forced), the run-once
-marker, how the Nova Assist pipeline is built or repaired, the Wyoming reload,
-engine discovery and the Repair notices a run raises. test_bootstrap_spec.py
-covers the Supervisor REST calls and the remaining failure paths.
+marker, how the Nova Assist pipeline is built or repaired, and engine
+discovery. test_bootstrap_spec.py covers the remaining failure paths and the
+Repair notices a run raises.
 """
-import inspect
 import sys
 from pathlib import Path
-from types import ModuleType, SimpleNamespace
 
 import pytest
 
-
-def _aiohttp_stand_in():
-    stand_in = ModuleType("aiohttp")
-    stand_in.ClientTimeout = lambda **kw: None
-    stand_in.ClientSession = object
-    return stand_in
-
-
-# bootstrap imports aiohttp at module level; the real package is not installed.
-sys.modules.setdefault("aiohttp", _aiohttp_stand_in())
 
 AGENT = "conversation.nova"
 OLD_NOVA_VOICE = "en_GB-nova-high"
@@ -58,18 +45,16 @@ def _returning(value):
     return _answer
 
 
-def _fake_phases(boot, monkeypatch, *, addons=True, pipeline=True, agent=AGENT):
-    """Replace every live phase; returns the slugs _ensure_addon was asked for."""
-    asked = []
+def _fake_phases(boot, monkeypatch, *, pipeline=True, agent=AGENT):
+    """Replace every live phase; returns a list that grows with each build."""
+    built = []
 
-    async def _addon(hass, slug, friendly):
-        asked.append(slug)
-        return addons
-    monkeypatch.setattr(boot, "_ensure_addon", _addon)
-    monkeypatch.setattr(boot, "_reload_wyoming", _returning(0))
+    async def _create(hass, status):
+        built.append(status)
+        return pipeline
     monkeypatch.setattr(boot, "_wait_for_agent", _returning(agent))
-    monkeypatch.setattr(boot, "_create_pipeline", _returning(pipeline))
-    return asked
+    monkeypatch.setattr(boot, "_create_pipeline", _create)
+    return built
 
 
 # ── is this a Supervisor install? ───────────────────────────────────────────
@@ -84,8 +69,8 @@ def test_supervised_only_with_the_hassio_integration(boot, fake_hass):
 
 def test_marker_written_then_read_back(boot):
     assert boot._read_marker() == {}
-    boot._write_marker("6.28.0", {"addons_ok": True})
-    assert boot._read_marker() == {"version": "6.28.0", "addons_ok": True}
+    boot._write_marker("6.28.0", {"pipeline_ok": True})
+    assert boot._read_marker() == {"version": "6.28.0", "pipeline_ok": True}
 
 
 @pytest.mark.parametrize("name", ["HF_BASE", "HF_REVISION", "EXPECTED_SHA256",
@@ -101,77 +86,50 @@ def test_no_voice_is_downloaded(boot, name):
 
 @pytest.mark.parametrize("switch", [None, False], ids=["fresh-install", "switched-off"])
 async def test_off_unless_switched_on(boot, settings, supervised, fake_hass, monkeypatch, switch):
-    """A new install leaves the voice add-on setup off until it is set up
+    """A new install leaves the voice setup off until it is set up
     (8.41.0), and switching it off keeps it off."""
     if switch is not None:
         settings["auto_bootstrap"] = switch
-    asked = _fake_phases(boot, monkeypatch)
+    built = _fake_phases(boot, monkeypatch)
     status = await boot.async_run_bootstrap(fake_hass)
     assert status["skipped"] == "auto_bootstrap disabled"
-    assert status["addons_ok"] is False and status["supervised"] is False
-    assert asked == []
+    assert status["pipeline_ok"] is False and status["supervised"] is False
+    assert built == []
     assert boot._read_marker() == {}
 
 
 async def test_needs_the_supervisor(boot, settings, fake_hass, monkeypatch):
     settings["auto_bootstrap"] = True
-    asked = _fake_phases(boot, monkeypatch)
+    built = _fake_phases(boot, monkeypatch)
     status = await boot.async_run_bootstrap(fake_hass)
     assert status["supervised"] is False
     assert "Supervisor" in status["skipped"]
-    assert asked == []
+    assert built == []
 
 
 async def test_same_version_runs_only_once(boot, settings, supervised, fake_hass, monkeypatch):
     settings["auto_bootstrap"] = True
-    boot._write_marker(boot._current_version(), {"addons_ok": True})
-    asked = _fake_phases(boot, monkeypatch)
+    boot._write_marker(boot._current_version(), {"pipeline_ok": True})
+    built = _fake_phases(boot, monkeypatch)
     status = await boot.async_run_bootstrap(fake_hass)
     assert status["skipped"] == "already bootstrapped this version"
     assert status["supervised"] is True
-    assert asked == []
+    assert built == []
 
 
 async def test_force_runs_past_the_marker(boot, settings, supervised, fake_hass, monkeypatch):
     settings["auto_bootstrap"] = True
     version = boot._current_version()
-    boot._write_marker(version, {"addons_ok": True})
-    asked = _fake_phases(boot, monkeypatch, addons=False, agent=None)
+    boot._write_marker(version, {"pipeline_ok": True})
+    built = _fake_phases(boot, monkeypatch, pipeline=False)
     status = await boot.async_run_bootstrap(fake_hass, force=True)
     assert status["skipped"] is None                 # the marker did not stop it
-    assert status["addons_ok"] is False              # phase one really ran
-    assert asked == list(boot.REQUIRED_ADDONS)
+    assert len(built) == 1                           # the build really ran
     rewritten = boot._read_marker()
-    assert rewritten["version"] == version and rewritten["addons_ok"] is False
+    assert rewritten["version"] == version and rewritten["pipeline_ok"] is False
 
 
-async def test_full_run_builds_the_pipeline_and_no_voice(boot, settings, supervised,
-                                                         fake_hass, monkeypatch):
-    settings.update(auto_bootstrap=True, auto_pipeline=True)
-    _fake_phases(boot, monkeypatch)
-    status = await boot.async_run_bootstrap(fake_hass)
-    assert status["addons_ok"] is True
-    assert status["wyoming_ok"] is True
-    assert status["pipeline_ok"] is True
-    assert "voice_ok" not in status
-
-
-# ── Wyoming and engine discovery ────────────────────────────────────────────
-
-async def test_every_wyoming_entry_is_reloaded(boot):
-    reloaded = []
-
-    async def _reload(entry_id):
-        reloaded.append(entry_id)
-
-    def _entries(domain):
-        assert domain == "wyoming"
-        return [SimpleNamespace(entry_id=eid) for eid in ("wy-a", "wy-b")]
-    hass = SimpleNamespace(config_entries=SimpleNamespace(
-        async_entries=_entries, async_reload=_reload))
-    assert await boot._reload_wyoming(hass) == 2
-    assert reloaded == ["wy-a", "wy-b"]
-
+# ── engine discovery ────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("present, domain, hint, expected", [
     (["stt.faster_whisper", "stt.something_else"], "stt", "whisper", "stt.faster_whisper"),
@@ -261,78 +219,3 @@ async def test_existing_pipeline_is_repaired_only_where_needed(
     assert component.updates == updates
     assert existing.tts_voice == voice_after
     assert existing.conversation_engine == AGENT
-
-
-# ── Repair notices for the voice setup (v8.6.0) ─────────────────────────────
-
-@pytest.fixture
-def notices(load, monkeypatch):
-    """Captures the voice setup notices instead of raising Repair issues."""
-    seen = []
-    repairs = load("repair_notices")
-    monkeypatch.setattr(repairs, "note_voice_setup_step",
-                        lambda hass, step, number, total: seen.append(("step", step, number, total)))
-    monkeypatch.setattr(repairs, "note_voice_setup_incomplete",
-                        lambda hass, failed: seen.append(("incomplete", list(failed))))
-    monkeypatch.setattr(repairs, "clear_voice_setup", lambda hass: seen.append(("clear",)))
-    return seen
-
-
-@pytest.fixture
-def switched_on(settings, supervised):
-    settings.update(auto_bootstrap=True, auto_pipeline=True)
-    return settings
-
-
-@pytest.mark.parametrize("with_pipeline, expected", [
-    (True, [("step", "addons", 1, 3), ("step", "wyoming", 2, 3),
-            ("step", "pipeline", 3, 3), ("clear",)]),
-    (False, [("step", "addons", 1, 2), ("step", "wyoming", 2, 2), ("clear",)]),
-], ids=["three-steps", "two-steps"])
-async def test_first_run_shows_progress_then_clears(boot, switched_on, notices, fake_hass,
-                                                    monkeypatch, with_pipeline, expected):
-    switched_on["auto_pipeline"] = with_pipeline
-    _fake_phases(boot, monkeypatch)
-    await boot.async_run_bootstrap(fake_hass)
-    assert notices == expected
-
-
-async def test_failures_are_named_in_the_incomplete_notice(boot, switched_on, notices,
-                                                           fake_hass, monkeypatch):
-    _fake_phases(boot, monkeypatch, addons=False, pipeline=False)
-    await boot.async_run_bootstrap(fake_hass)
-    assert notices[-1] == ("incomplete", ["Piper, Whisper, openWakeWord", "Assist pipeline"])
-
-
-async def test_rerun_after_an_update_is_quiet(boot, switched_on, notices, fake_hass, monkeypatch):
-    boot._write_marker("0.0.1", {"addons_ok": True, "pipeline_ok": True})
-    _fake_phases(boot, monkeypatch)
-    await boot.async_run_bootstrap(fake_hass)
-    assert notices == [("clear",)]
-
-
-async def test_skipped_start_rechecks_a_failed_pipeline(boot, switched_on, notices, fake_hass,
-                                                        monkeypatch, load):
-    boot._write_marker(boot._current_version(),
-                       {"addons_ok": True, "pipeline_tried": True, "pipeline_ok": False})
-    _fake_phases(boot, monkeypatch)
-    health = load("setup_health")
-
-    monkeypatch.setattr(health, "_check_assist_pipeline", lambda hass: {"status": "warn"})
-    status = await boot.async_run_bootstrap(fake_hass)
-    assert status["skipped"] == "already bootstrapped this version"
-    assert notices == [("incomplete", ["Assist pipeline"])]
-
-    # Fixed by hand since: the next start clears the notice.
-    notices.clear()
-    monkeypatch.setattr(health, "_check_assist_pipeline", lambda hass: {"status": "ok"})
-    await boot.async_run_bootstrap(fake_hass)
-    assert notices == [("clear",)]
-
-
-async def test_no_notices_without_the_supervisor(boot, switched_on, notices, fake_hass,
-                                                 monkeypatch):
-    _fake_phases(boot, monkeypatch)
-    fake_hass.config.components = set()
-    await boot.async_run_bootstrap(fake_hass)
-    assert notices == []

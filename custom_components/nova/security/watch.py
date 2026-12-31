@@ -24,15 +24,12 @@ STARTUP_GRACE = 1800.0      # after a start, nothing is marked resolved for this
 RETRY_AFTER = 3600.0
 # Snoozed for good ("Snooze always"): an end no clock reaches. A snooze ending at 0 is no snooze.
 ALWAYS_UNTIL = 1e12
-# Checks renamed since they first shipped: old id -> new id. What was stored
-# or switched off under the old id carries over.
-RENAMED = {"http_proxy_misconfigured": "ip_ban_off"}
 
 
 def fingerprint(finding) -> str:
     """What a finding covers, as a short hash: its severity, title and
-    detail. A snooze for good ends when this changes (a new webhook, one
-    more old token), so only what was accepted stays quiet."""
+    detail. A snooze for good ends when this changes (one more old
+    token), so only what was accepted stays quiet."""
     text = "\x1f".join((finding.severity, finding.title, finding.detail))
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
 
@@ -103,7 +100,7 @@ def checks_off(settings: dict) -> set:
             return set()
     if not isinstance(value, list):
         return set()
-    return {RENAMED.get(v, v) for v in value if isinstance(v, str)}
+    return {v for v in value if isinstance(v, str)}
 
 
 def _source_label(source: str) -> str:
@@ -157,7 +154,6 @@ class SecurityWatch:
                  has_phone: Optional[Callable] = None) -> None:
         self.hass = hass
         self._admin_phones = admin_phones or _default_admin_phones
-        self._renamed = False
         self._has_phone = has_phone or self._phone_configured
         self._notify = notify or _default_notify
         self._is_admin = is_admin or _user_is_admin
@@ -261,7 +257,7 @@ class SecurityWatch:
         if report is not None:
             found = [f for f in report.findings if f.fid == fid]
             found += [f for f, _ in report.snoozed if f.fid == fid]
-        # A one-off event (a failed login) can wait a day, never for good:
+        # A one-off event (a new token) can wait a day, never for good:
         # the next one may be an attack.
         if days is None and found and not found[0].standing:
             raise ValueError("A one-off event can only be snoozed for a day.")
@@ -415,10 +411,6 @@ class SecurityWatch:
         families = {f for f in FAMILIES if settings.get(_FAMILY_SETTING[f], True)
                     and f in self._collectors_now()}
         inv = self.inventory
-        if not self._renamed:
-            for old, new in RENAMED.items():
-                await self._io(inv.rename_check, old, new)
-            self._renamed = True
         salt = await self._io(inv.salt)
         facts = await self._collect(families, salt)
         try:

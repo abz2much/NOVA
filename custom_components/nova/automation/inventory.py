@@ -1,147 +1,50 @@
 """Read-only inventory of Home Assistant automations.
 
-Nova's pattern learner needs to know that an observed device change may already
-be automated.  Home Assistant has already loaded and expanded automations from
-YAML, packages, UI storage, and blueprints, so the runtime automation component
-is the authoritative place to inspect them.  This module deliberately does not
-read ``automations.yaml`` and never writes automation configuration.
-
-The runtime API has changed shape across Home Assistant releases.  Inventory
-therefore degrades in layers: full runtime entities when available, then the
-entity registry/state machine.  A missing private detail means "metadata only",
-never "no automations".
+Nova's pattern learner needs to know that a device may already be automated.
+States say which automations are loaded, and Home Assistant's public
+automation functions say which entities, devices and areas each one uses.
+Neither says what an automation does with them. This module never reads or
+writes automation configuration.
 """
 from __future__ import annotations
 
-import logging
 import time
-from typing import Any, Mapping, Optional
+from typing import Any, Optional
 
-from .handover import parse_marker
 from .models import AutomationRecord
-
-_LOGGER = logging.getLogger(__name__)
 
 EVENT_AUTOMATION_RELOADED = "automation_reloaded"
 _NOVA_ID_PREFIX = "nova_auto_"
-_NOVA_ALIAS_PREFIX = "Nova · "
+_NOVA_NAME_PREFIX = "Nova · "
 
 
-def _safe_set(value: Any) -> tuple[str, ...]:
-    """Return a stable, bounded tuple from a runtime reference collection."""
-    try:
-        return tuple(sorted(str(item) for item in (value or ()) if item))
-    except Exception:
-        return ()
-
-
-def _safe_attr(obj: Any, name: str, default: Any = None) -> Any:
-    try:
-        return getattr(obj, name, default)
-    except Exception:
-        return default
-
-
-def _state_value(state: Any, key: str, default: Any = None) -> Any:
-    try:
-        return (state.attributes or {}).get(key, default)
-    except Exception:
-        return default
-
-
-def _origin(unique_id: str, name: str, raw_config: Any) -> str:
-    """Identify Nova-created automations without relying on the entity slug."""
-    alias = ""
-    if isinstance(raw_config, Mapping):
-        alias = str(raw_config.get("alias") or "")
-    if (str(unique_id or "").startswith(_NOVA_ID_PREFIX)
-            or alias.startswith(_NOVA_ALIAS_PREFIX)
-            or (isinstance(raw_config, Mapping) and parse_marker(raw_config.get("description")))
-            or str(name or "").startswith(_NOVA_ALIAS_PREFIX)):
+def _origin(unique_id: str, name: str) -> str:
+    """"nova" for an automation Nova wrote: one an older release added
+    itself, or a suggestion whose name was kept."""
+    if unique_id.startswith(_NOVA_ID_PREFIX) or name.startswith(_NOVA_NAME_PREFIX):
         return "nova"
     return "existing"
 
 
-def _runtime_entities(hass: Any) -> list[Any]:
-    """Return HA's loaded automation entities, or [] on an incompatible core."""
-    try:
-        from homeassistant.components.automation import DATA_COMPONENT
-        component = hass.data.get(DATA_COMPONENT)
-        return list(component.entities) if component is not None else []
-    except Exception:
-        return []
-
-
-def _registry_unique_id(hass: Any, entity_id: str) -> str:
-    try:
-        from homeassistant.helpers import entity_registry as er
-        entry = er.async_get(hass).async_get(entity_id)
-        return str(entry.unique_id or "") if entry else ""
-    except Exception:
-        return ""
-
-
-def _record_from_runtime(hass: Any, entity: Any) -> Optional[AutomationRecord]:
-    entity_id = str(_safe_attr(entity, "entity_id", "") or "")
-    if not entity_id.startswith("automation."):
-        return None
-    state = None
-    try:
-        state = hass.states.get(entity_id)
-    except Exception:
-        pass
-    unique_id = str(_safe_attr(entity, "unique_id", "") or "")
-    if not unique_id:
-        unique_id = _registry_unique_id(hass, entity_id)
-    raw_config = _safe_attr(entity, "raw_config")
-    blueprint = _safe_attr(entity, "referenced_blueprint")
-    if raw_config is not None:
-        understanding = "partial" if blueprint else "full"
-    else:
-        understanding = "metadata_only"
-    name = str(_safe_attr(entity, "name", "") or _state_value(
-        state, "friendly_name", "") or entity_id)
-    enabled = bool(_safe_attr(entity, "is_on", False))
-    if state is not None:
-        enabled = str(_safe_attr(state, "state", "off")) == "on"
+def _record(hass: Any, registry: Any, state: Any) -> AutomationRecord:
+    from homeassistant.components import automation
+    entity_id = state.entity_id
+    entry = registry.async_get(entity_id)
+    unique_id = str(entry.unique_id) if entry is not None else ""
+    name = str(state.attributes.get("friendly_name") or entity_id)
     return AutomationRecord(
         entity_id=entity_id,
         unique_id=unique_id,
         name=name,
-        enabled=enabled,
-        last_triggered=_state_value(state, "last_triggered"),
-        origin=_origin(unique_id, name, raw_config),
-        understanding=understanding,
-        blueprint=str(blueprint) if blueprint else None,
-        referenced_entities=_safe_set(_safe_attr(entity, "referenced_entities", ())),
-        referenced_devices=_safe_set(_safe_attr(entity, "referenced_devices", ())),
-        referenced_areas=_safe_set(_safe_attr(entity, "referenced_areas", ())),
-        raw_config=raw_config,
+        enabled=state.state == "on",
+        last_triggered=state.attributes.get("last_triggered"),
+        origin=_origin(unique_id, name),
+        blueprint=automation.blueprint_in_automation(hass, entity_id),
+        referenced_entities=tuple(sorted(automation.entities_in_automation(hass, entity_id))),
+        referenced_devices=tuple(sorted(automation.devices_in_automation(hass, entity_id))),
+        referenced_areas=tuple(sorted(automation.areas_in_automation(hass, entity_id))),
+        created=entry.created_at.timestamp() if entry is not None else 0.0,
     )
-
-
-def _metadata_records(hass: Any) -> list[AutomationRecord]:
-    """Compatibility fallback when HA's runtime component cannot be inspected."""
-    try:
-        states = list(hass.states.async_all("automation"))
-    except Exception:
-        states = []
-    records = []
-    for state in states:
-        entity_id = str(_safe_attr(state, "entity_id", "") or "")
-        if not entity_id:
-            continue
-        unique_id = _registry_unique_id(hass, entity_id)
-        name = str(_state_value(state, "friendly_name", "") or entity_id)
-        records.append(AutomationRecord(
-            entity_id=entity_id,
-            unique_id=unique_id,
-            name=name,
-            enabled=str(_safe_attr(state, "state", "off")) == "on",
-            last_triggered=_state_value(state, "last_triggered"),
-            origin=_origin(unique_id, name, None),
-        ))
-    return records
 
 
 class AutomationInventory:
@@ -154,15 +57,10 @@ class AutomationInventory:
         self._unsub = None
 
     def refresh(self) -> list[AutomationRecord]:
-        runtime = _runtime_entities(self.hass)
-        records = []
-        for entity in runtime:
-            record = _record_from_runtime(self.hass, entity)
-            if record is not None:
-                records.append(record)
-        if not records:
-            records = _metadata_records(self.hass)
-        self._records = {record.entity_id: record for record in records}
+        from homeassistant.helpers import entity_registry as er
+        registry = er.async_get(self.hass)
+        self._records = {state.entity_id: _record(self.hass, registry, state)
+                         for state in self.hass.states.async_all("automation")}
         self.refreshed_at = time.time()
         return self.records()
 

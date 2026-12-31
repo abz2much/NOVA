@@ -28,7 +28,7 @@ class FakeDeliver:
 def setup(load, tmp_path):
     w = load("security.watch")
     inv = load("security.inventory").Inventory(tmp_path / "security.db")
-    facts = {"auth_users": [ADMIN], "auth_tokens": [], "failed_login": False}
+    facts = {"auth_users": [ADMIN], "auth_tokens": []}
     deliver = FakeDeliver()
 
     async def collect(hass, salt):
@@ -43,7 +43,7 @@ def setup(load, tmp_path):
 
 async def test_first_run_sends_one_summary_only(setup):
     watch, facts, deliver = setup
-    facts["failed_login"] = True
+    facts["cloud_remote_ui"] = True
     report = await watch.run_once(SETTINGS, T0)
     assert report.quiet is True
     (req,) = deliver.requests
@@ -67,7 +67,6 @@ async def test_new_admin_after_bootstrap_alerts_once(setup):
 async def test_standing_realerts_after_a_day(setup):
     watch, facts, deliver = setup
     await watch.run_once(SETTINGS, T0)
-    facts["failed_login"] = False
     await watch.run_once(SETTINGS, T0 + 300)           # resolved
     facts["cloud_remote_ui"] = True
     await watch.run_once(SETTINGS, T0 + 600)           # new standing finding
@@ -92,7 +91,6 @@ async def test_held_message_is_retried_once(setup):
 async def test_alert_is_phone_only(setup):
     watch, facts, deliver = setup
     await watch.run_once(SETTINGS, T0)
-    facts["failed_login"] = False
     facts["trusted_networks_bypass"] = True
     await watch.run_once(SETTINGS, T0 + 300)
     req = deliver.requests[-1]

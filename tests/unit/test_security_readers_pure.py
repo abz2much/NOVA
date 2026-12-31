@@ -90,28 +90,8 @@ def test_normalize_mac(fr, value, expected):
 
 # ── facts_ha ────────────────────────────────────────────────────────────────
 
-@pytest.mark.parametrize("config,public", [
-    ({"triggers": [{"trigger": "webhook", "webhook_id": "x", "local_only": False}]}, True),
-    ({"trigger": {"platform": "webhook", "webhook_id": "x", "local_only": False}}, True),
-    ({"trigger": [{"platform": "state"}, {"platform": "webhook", "local_only": False}]}, True),
-    ({"triggers": [{"trigger": "webhook", "webhook_id": "x"}]}, False),
-    ({"triggers": [{"trigger": "webhook", "local_only": True}]}, False),
-    ({"triggers": [{"trigger": "webhook", "local_only": 0}]}, False),
-    ({"triggers": [{"trigger": "state", "local_only": False}]}, False),
-    # Home Assistant flattens nested lists of triggers when it sets one up.
-    ({"triggers": [{"triggers": [{"trigger": "webhook", "local_only": False}]}]}, True),
-    ({"triggers": [{"triggers": {"trigger": "webhook", "local_only": False}}]}, True),
-    ({"triggers": [{"triggers": [{"trigger": "webhook"}]}]}, False),
-    ({}, False),
-    ({"triggers": "webhook"}, False),
-])
-def test_has_public_webhook(fh, config, public):
-    assert fh.has_public_webhook(config) is public
-
-
 def test_constants(fh):
     assert fh.NOVA_DOMAIN == "nova"
-    assert fh.LOGIN_NOTIFICATION_ID == "http-login"
     assert set(fh.SENSITIVE_DOMAINS) == {"lock", "alarm_control_panel"}
     assert set(fh.ENTRY_COVER_CLASSES) == {"door", "garage", "gate"}
     assert set(fh.SECURITY_DOMAINS) == {"lock", "alarm_control_panel", "camera"}
@@ -134,10 +114,10 @@ def test_label(fh, raw, expected):
 def test_collect_sync_guards_every_reader(fh, monkeypatch):
     """Against a bare object every reader fails or finds nothing: none raises."""
     facts = fh.collect_sync(object())
-    assert set(facts) >= {
-        "failed_login", "exposed_sensitive", "assist_agents_outside_nova",
-        "cloud_remote_ui", "http", "trusted_networks_bypass", "addons",
-        "public_webhooks", "discovered_flows", "updates", "security_unavailable"}
+    assert set(facts) == {
+        "exposed_sensitive", "assist_agents_outside_nova", "cloud_remote_ui",
+        "cloud_logged_in", "trusted_networks_bypass", "addons",
+        "discovered_flows", "updates", "security_unavailable"}
     assert "auth_users" not in facts
 
 

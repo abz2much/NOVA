@@ -68,6 +68,15 @@ def test_flipping_detection_leaves_one_pending_row(load, store_db):
     assert [row["id"] for row in store.pending()] == [1]
 
 
+def test_what_a_copy_left_survives_a_refresh(load, store_db):
+    store, models = _store(load, store_db)
+    store.store(_sequence(models, release=False, count=11))
+    copy = {"handed_alias": "Hall", "handed_at": 1766400000.0, "handed_uses": ["light.hall"]}
+    store.edit_details(1, lambda details: details | copy)
+    store.store(_sequence(models, release=False, count=12))
+    assert copy.items() <= store.handed_over()[1].items()
+
+
 def test_latest_variant_is_the_pending_one(load, store_db):
     store, models = _store(load, store_db)
     store.store(_sequence(models, release=False, count=11))
@@ -124,7 +133,7 @@ def test_decided_rows_are_never_retired(load, store_db):
     store.store(_sequence(models, release=False, count=11))
     _set_status(store_db, 1, "approved")     # from before 10.0.0
     store.store(_sequence(models, release=True, count=10))
-    store.mark_covered(2)
+    _set_status(store_db, 2, "already_automated")     # from before 12.0.0
     store.store(_sequence(models, release=False, count=12))
     store.store(_sequence(models, release=True, count=13))
     assert [row[1] for row in _rows(store_db)] == ["approved", "already_automated"]

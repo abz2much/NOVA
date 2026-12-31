@@ -72,7 +72,9 @@ change how chatty it is.
   the time. Suggestions only link things in the same area, arrivals and
   departures excepted.
 - Nova compares each suggestion with the automations Home Assistant already
-  has. Exact duplicates are hidden, and likely overlaps are flagged.
+  has. It hides one that repeats what it has seen an automation do in the last
+  30 days. If an automation only uses the same device, or Nova hasn't seen it
+  run yet, the suggestion names it, so look at both before you add one.
 - Since 9.4.0 Nova only learns what people do. It leaves out:
   - a device acting on its own timer, such as a camera spotlight that motion
     turns on and that turns itself off the same few seconds later every time;
@@ -80,8 +82,11 @@ change how chatty it is.
   - a change an automation makes, including one a device reports back up to
     90 seconds later, or on another entity of the same device (an automation
     turns an AC's fan off, and the AC itself shows off a moment later);
-  - a daily routine an enabled automation already carries out at about that
-    time (within 30 minutes) on that device.
+  - a daily routine at about the time (within 30 minutes) an enabled
+    automation changes that device by the clock. Nova works out the time from
+    at least three days, and it must be the usual time for those days of the
+    week. A time used on only one day of the week can be missed. An automation
+    at sunset can look like a set time in the weeks when sunset barely moves.
 
   What Nova learned from these before is removed at the next analysis:
   waiting suggestions, routines and observed facts. Facts you told Nova stay.
@@ -116,11 +121,10 @@ What happens next:
 
 - Nova notices it was added. The suggestion leaves Needs you and appears in
   Knowledge under **Created by Nova**, which shows whether it actually runs.
-  You can edit or rename the automation first.
-- Nova recognises it by a line in the description, such as "Suggested by Nova
-  #12-3fa9c1". Keep that line. "Suggest with AI" in Home Assistant's save
-  dialog replaces it; then Nova recognises the automation only if what it does
-  is unchanged.
+- Nova recognises it by its name, such as "Nova · Hall Light on at 07:30".
+  If you rename it first, save it within an hour of copying it and keep its
+  devices, so Nova can still tell. Once Nova shows it as added you can change
+  anything. If Nova doesn't notice it, dismiss the suggestion yourself.
 - To change or remove it later, use Home Assistant's automation editor.
 - **Dismiss** removes a suggestion, and Nova won't suggest it again. One you
   have added can't be dismissed.
@@ -174,7 +178,7 @@ New suggestions also reach your phone, so you don't have to look in the panel.
 | "I couldn't work out the travel time" | A route lookup failed | Nova used the departure lead instead. Check the Google integration. |
 | No suggestions yet | Not enough history | Wait a few days, or opt in more signals in **Setup → Routine Learning**. |
 | "Copy this, then add it in the automation editor" | The browser didn't let Nova copy, for example on a plain http address | Copy the selected text, then paste it into a new automation. |
-| A suggestion is still waiting after you added it | Its description was replaced, and the automation was changed too | Dismiss the suggestion. Your automation stays. |
+| A suggestion is still waiting after you added it | It was renamed and saved more than an hour after you copied it, or its devices were changed | Dismiss the suggestion. Your automation stays. |
 
 ### Why didn't an automation run?
 

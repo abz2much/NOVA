@@ -201,18 +201,6 @@
       "title": "Nova: old keys can be removed from secrets.yaml",
       "description": "Nova now keeps its keys in its own settings in Home Assistant and no longer uses these lines in secrets.yaml: {names}.\n\nYou can delete them, and the file secrets.yaml.nova.bak if it is there. Nova does not edit secrets.yaml. This notice clears the next time Nova starts after the lines are gone."
     },
-    "voice_setup_step_addons": {
-      "title": "Nova is setting up voice",
-      "description": "Step {step} of {total}: installing and starting the Piper, Whisper and openWakeWord add-ons. This can take a few minutes. This notice clears itself when voice setup finishes."
-    },
-    "voice_setup_step_wyoming": {
-      "title": "Nova is setting up voice",
-      "description": "Step {step} of {total}: connecting Home Assistant to the voice add-ons (Wyoming). This notice clears itself when voice setup finishes."
-    },
-    "voice_setup_step_pipeline": {
-      "title": "Nova is setting up voice",
-      "description": "Step {step} of {total}: creating the Nova Assist pipeline. This notice clears itself when voice setup finishes."
-    },
     "voice_setup_incomplete": {
       "title": "Nova voice setup is incomplete",
       "description": "Nova couldn't finish setting up voice. What failed: {failed}.\n\nTo finish it by hand: in Settings → Apps, install and start Piper, Whisper and openWakeWord. Then in Settings → Voice assistants, create a pipeline with Nova as the conversation agent, Whisper for speech to text and Piper for text to speech. Nova checks again on each restart, and this notice clears itself once voice works."

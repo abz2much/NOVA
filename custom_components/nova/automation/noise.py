@@ -10,20 +10,27 @@ habits and are not:
   another entity of the same device (an automation turns an AC's fan off and
   the AC's climate entity follows).
 
+Home Assistant doesn't say what an automation does, so that is read from what
+Nova saw each one do (the change log, attribution.py).
+
 These functions are pure; the analyzer gathers their inputs.
 """
 from __future__ import annotations
 
 import statistics
+from datetime import date
 from typing import Any, Callable, Iterable, Optional
 
 # A device timer: at least this many on spells, all short, nearly all alike.
 MIN_SPELLS = 5
 MAX_TIMER_S = 300.0
 SAME_SHARE = 0.8
-# A routine within this many minutes of an automation's clock time is
-# carried out by that automation.
+# A routine within this many minutes of an automation's set time is carried
+# out by that automation.
 SCHEDULE_WINDOW_MIN = 30
+# On how many days a change must be seen before it counts as a set time, or
+# before a change only put down to an automation counts as its doing.
+MIN_SCHEDULE_DAYS = 3
 
 _HOUSEKEEPING_PLATFORMS = frozenset({"backup"})
 _HOUSEKEEPING_DOMAINS = frozenset({"update"})
@@ -63,61 +70,65 @@ def is_housekeeping(entity_id: str, platform: str = "") -> bool:
     return domain in _HOUSEKEEPING_DOMAINS or str(platform or "") in _HOUSEKEEPING_PLATFORMS
 
 
-def _minutes(value: Any) -> Optional[int]:
-    if not isinstance(value, str):
-        return None
-    parts = value.strip().split(":")
-    try:
-        hour, minute = int(parts[0]), int(parts[1]) if len(parts) > 1 else 0
-    except (ValueError, IndexError):
-        return None       # an input_datetime or sensor, not a fixed time
-    if not (0 <= hour < 24 and 0 <= minute < 60):
-        return None
-    return hour * 60 + minute
+def done_by_automations(rows: Iterable[tuple]) -> dict[tuple[str, str], set[str]]:
+    """(entity, state) -> the automations seen making that change, from
+    (automation, entity, state, timestamp, confidence) rows. One change made
+    in the run's own context is proof. One only put down to a run because it
+    came soon after may be a person's: it counts on MIN_SCHEDULE_DAYS days and
+    at least half the days the automation changed the entity."""
+    out: dict[tuple[str, str], set[str]] = {}
+    guessed: dict[tuple, dict[str, set[str]]] = {}
+    changed: dict[tuple, set[str]] = {}
+    for automation, entity, state, stamp, confidence in rows:
+        day = str(stamp)[:10]
+        changed.setdefault((automation, entity), set()).add(day)
+        if confidence >= 1.0:
+            out.setdefault((entity, state), set()).add(automation)
+        else:
+            guessed.setdefault((automation, entity), {}).setdefault(state, set()).add(day)
+    for (automation, entity), states in guessed.items():
+        needed = max(MIN_SCHEDULE_DAYS, len(changed[automation, entity]) / 2)
+        for state, days in states.items():
+            if len(days) >= needed:
+                out.setdefault((entity, state), set()).add(automation)
+    return out
 
 
-def clock_minutes(config: Any) -> list[int]:
-    """The fixed clock times (minutes after midnight) an automation's time
-    triggers fire at."""
-    if not isinstance(config, dict):
-        return []
-    triggers = config.get("triggers", config.get("trigger")) or []
-    if isinstance(triggers, dict):
-        triggers = [triggers]
-    found: set[int] = set()
-    for trig in triggers:
-        if not isinstance(trig, dict):
-            continue
-        if (trig.get("trigger") or trig.get("platform")) != "time":
-            continue
-        at = trig.get("at")
-        for value in at if isinstance(at, list) else [at]:
-            minute = _minutes(value)
-            if minute is not None:
-                found.add(minute)
-    return sorted(found)
+def _by_the_clock(days: set[str], every: set[str]) -> bool:
+    """Whether a change seen at one time on ``days`` is a set time, of
+    ``every`` day the automation changed the entity: half of them, or three
+    quarters of those on the same days of the week, as with a weekend time.
+    One day of the week is too few to tell from chance."""
+    if len(days) < MIN_SCHEDULE_DAYS:
+        return False
+    if len(days) >= len(every) / 2:
+        return True
+    week = {date.fromisoformat(day).weekday() for day in days}
+    alike = [day for day in every if date.fromisoformat(day).weekday() in week]
+    return len(week) > 1 and len(days) >= len(alike) * 0.75
 
 
-def targets(config: Any) -> set[str]:
-    """The entities an automation's actions call a service on."""
-    from .matching import action_effects
-    return {entity for service, entity in action_effects(config) if service}
-
-
-def schedules(configs: Iterable[Any], device_of: Callable[[str], Optional[str]],
-              device_entities: dict) -> dict[str, list[int]]:
-    """Entity -> the clock times an automation acts on it, or on another
-    entity of its device."""
+def set_times(rows: Iterable[tuple], device_of: dict) -> dict[str, list[int]]:
+    """Entity -> the minutes after midnight an automation changes it, or
+    another entity of its device, by the clock: at the same minute, or the
+    next, on enough days."""
+    seen: dict[tuple, dict[int, set[str]]] = {}
+    for automation, entity, _state, stamp, _confidence in rows:
+        when = _clock(str(stamp)[11:16])
+        if when:
+            minutes = seen.setdefault((automation, entity), {})
+            minutes.setdefault(when[0] * 60 + when[1], set()).add(str(stamp)[:10])
     out: dict[str, set[int]] = {}
-    for config in configs:
-        times = clock_minutes(config)
+    for (_automation, entity), minutes in seen.items():
+        every = set().union(*minutes.values())
+        times = {minute for minute, days in minutes.items()
+                 if _by_the_clock(days | minutes.get((minute + 1) % 1440, set()), every)}
         if not times:
             continue
-        for target in targets(config):
-            device = device_of(target)
-            reached = device_entities.get(device, [target]) if device else [target]
-            for entity in set(reached) | {target}:
-                out.setdefault(entity, set()).update(times)
+        device = device_of.get(entity)
+        reached = {e for e, d in device_of.items() if d == device} if device else set()
+        for other in reached | {entity}:
+            out.setdefault(other, set()).update(times)
     return {entity: sorted(times) for entity, times in out.items()}
 
 

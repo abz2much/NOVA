@@ -25,7 +25,8 @@ _HISTORY_COLUMNS = (
     ("domain", "TEXT NOT NULL"), ("old_state", "TEXT"),
     ("new_state", "TEXT NOT NULL"), ("area_id", "TEXT"), ("hour", "INTEGER"),
     ("day_of_week", "INTEGER"), ("triggered_by", "TEXT DEFAULT 'system'"),
-    ("person", "TEXT DEFAULT 'unknown'"),
+    ("person", "TEXT DEFAULT 'unknown'"), ("source_entity_id", "TEXT DEFAULT ''"),
+    ("source_confidence", "REAL DEFAULT 0.0"),
 )
 _SPOKEN_COLUMNS = (
     ("timestamp", "TEXT NOT NULL"), ("text", "TEXT NOT NULL"),
@@ -506,7 +507,8 @@ CREATE TABLE state_changes (
     id INTEGER PRIMARY KEY AUTOINCREMENT, timestamp TEXT NOT NULL,
     entity_id TEXT NOT NULL, domain TEXT NOT NULL, old_state TEXT,
     new_state TEXT NOT NULL, area_id TEXT, hour INTEGER, day_of_week INTEGER,
-    triggered_by TEXT DEFAULT 'system', person TEXT DEFAULT 'unknown');
+    triggered_by TEXT DEFAULT 'system', person TEXT DEFAULT 'unknown',
+    source_entity_id TEXT DEFAULT '', source_confidence REAL DEFAULT 0.0);
 CREATE TABLE commands (
     id INTEGER PRIMARY KEY AUTOINCREMENT, timestamp TEXT NOT NULL, text TEXT NOT NULL,
     handled_by TEXT DEFAULT 'agent', entity_ids TEXT DEFAULT '[]',
@@ -603,7 +605,7 @@ CREATE TABLE state_changes (
     timestamp TEXT NOT NULL, entity_id TEXT NOT NULL, domain TEXT NOT NULL,
     old_state TEXT, new_state TEXT NOT NULL, area_id TEXT,
     hour INTEGER, day_of_week INTEGER, triggered_by TEXT DEFAULT 'system',
-    person TEXT DEFAULT 'unknown'
+    person TEXT DEFAULT 'unknown', source_entity_id TEXT DEFAULT '', source_confidence REAL DEFAULT 0.0
 );
 CREATE TABLE commands (
     id INTEGER PRIMARY KEY AUTOINCREMENT, timestamp TEXT NOT NULL, text TEXT NOT NULL,

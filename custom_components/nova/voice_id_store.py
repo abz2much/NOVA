@@ -82,6 +82,8 @@ async def async_apply_discovery(hass, entry, uri: str, token: str | None) -> dic
     Returns {"uri": filled?, "token": filled?}. Never logs the token."""
     from . import nova_config
     out = {"uri": False, "token": False}
+    # Discovery can come before Nova's setup has read the settings.
+    await hass.async_add_executor_job(nova_config.get_all)
 
     current_uri = get_uri(hass, entry)
     last_uri = str(nova_config.get(URI_DISCOVERED_KEY, "") or "")

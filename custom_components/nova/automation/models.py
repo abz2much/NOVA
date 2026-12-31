@@ -15,7 +15,6 @@ from typing import Any, Optional
 MATCH_NEW = "new"
 MATCH_EXACT = "already_automated"
 MATCH_OVERLAP = "possible_overlap"
-MATCH_OPAQUE = "unknown_overlap"
 MATCH_ADVISORY = "advisory"
 
 # ── Suggestion statuses (suggestions.status) ────────────────────────────────
@@ -23,7 +22,6 @@ SUGGESTION_PENDING = "pending"
 SUGGESTION_APPROVED = "approved"
 SUGGESTION_DISMISSED = "dismissed"
 SUGGESTION_INSTALLED = "installed"
-SUGGESTION_COVERED = "already_automated"
 # Retired because another variant of the same behaviour (for example the
 # same sequence with "off when presence clears") was detected later.
 SUGGESTION_SUPERSEDED = "superseded"
@@ -48,7 +46,7 @@ AUTOMATED_SOURCES = (SOURCE_AUTOMATION, SOURCE_NOVA_AUTOMATION)
 
 @dataclass(slots=True)
 class AutomationRecord:
-    """One loaded automation. ``raw_config`` never leaves the backend."""
+    """One loaded automation."""
 
     entity_id: str
     unique_id: str = ""
@@ -56,15 +54,14 @@ class AutomationRecord:
     enabled: bool = False
     last_triggered: Any = None
     origin: str = "existing"
-    understanding: str = "metadata_only"
     blueprint: Optional[str] = None
     referenced_entities: tuple[str, ...] = ()
     referenced_devices: tuple[str, ...] = ()
     referenced_areas: tuple[str, ...] = ()
-    raw_config: Any = field(default=None, repr=False, compare=False)
+    created: float = 0.0        # when Home Assistant first loaded it
 
     def public_dict(self) -> dict[str, Any]:
-        """A bounded panel-safe representation; never expose raw automation data."""
+        """The record as the panel gets it."""
         return {
             "entity_id": self.entity_id,
             "unique_id": self.unique_id,
@@ -72,7 +69,6 @@ class AutomationRecord:
             "enabled": bool(self.enabled),
             "last_triggered": self.last_triggered,
             "origin": self.origin,
-            "understanding": self.understanding,
             "blueprint": self.blueprint,
             "referenced_entities": list(self.referenced_entities),
             "referenced_devices": list(self.referenced_devices),
@@ -121,13 +117,6 @@ class MatchResult:
     status: str
     matches: tuple[MatchRef, ...] = ()
     reason: str = ""
-    # An overlapping automation already performs the same action on the same
-    # entity (not merely references it). v7.126.0.
-    same_effect: bool = False
-
-    @property
-    def is_exact(self) -> bool:
-        return self.status == MATCH_EXACT
 
     def to_dict(self) -> dict[str, Any]:
         return {"status": self.status,

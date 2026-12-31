@@ -314,10 +314,9 @@ setting, a device or your router.
 **What it checks**
 
 - **Home Assistant:** a new administrator or long-lived token, tokens older
-  than 90 days, failed logins, remote access through Home Assistant Link,
-  apps that listen on network ports or have protection mode off,
-  automation webhooks open to the internet, trusted networks that skip the
-  password, failed logins that are not blocked, new devices Home Assistant
+  than 90 days, remote access through Home Assistant Link,
+  apps that listen on network ports or have protection mode off, trusted
+  networks that skip the password, new devices Home Assistant
   found but nobody set up, updates waiting for a lock, alarm or camera, and
   a lock, alarm or camera offline for 30 minutes. It also warns when a
   voice assistant other than Nova can unlock things, and when a lock, door
@@ -368,9 +367,9 @@ addresses themselves.
 most serious first, with how to fix it, and Trust and Snooze for a new
 device. **Snooze always** (it asks first) stops a finding being reported
 for good, for something you have chosen to keep, such as remote access.
-It covers what the finding held when you snoozed it: if that changes (a
-new public webhook, another port forward, one more old token), Nova
-reports it again. A one-off event, such as a failed login, has no Snooze
+It covers what the finding held when you snoozed it: if that changes
+(another port forward, one more old token), Nova
+reports it again. A one-off event, such as a new token, has no Snooze
 always, because the next one may be an attack.
 Snoozed findings are listed under **Snoozed**, each with **Unsnooze** to
 turn it back on.
@@ -409,18 +408,10 @@ What each repair offers:
 
 | Repair | Buttons |
 |---|---|
-| A fix on Nova's safe list | Remove, Keep it, Open Repairs |
-| Any other fix | Open Repairs |
+| Has a fix | Open Repairs |
 | No fix | Ignore, Open Repairs |
 
-The safe list is 12 of Spook's fixes, each checked against Spook's code:
-an empty area, an empty floor, an unused label, a dashboard resource listed
-twice, and references to deleted entities in a person, a group, a min/max
-helper, an area's temperature or humidity sensor, and the energy settings.
-Each of them looks again before it removes anything. Fixes that delete a
-helper, a blueprint, integration code or statistics are not on it. The
-repairs watcher never restarts Home Assistant and never opens a fix that is
-not on the list.
+Nova never runs a fix. You run it on Home Assistant's own Repairs page.
 
 A tap counts only from an administrator, within 24 hours, and only while
 the repair is unchanged. Otherwise Nova replies "That repair was already

@@ -1,12 +1,11 @@
 """Nova's voice setup, run inside Home Assistant after install.
 
-Under the Supervisor (HA OS or Supervised) this brings up the local voice
-stack with no separate container: the Piper, Whisper and openWakeWord add-ons
-are installed and started, the Wyoming entries are reloaded so Home Assistant
-reconnects to them, and an Assist pipeline named "Nova" is created or
-repaired. That part runs once per Nova version, guarded by a marker file, and
-every step is best effort: a failure is logged and reported through a Repair
-notice, never raised.
+Once the user has a speech-to-text and a text-to-speech engine, this creates
+or repairs an Assist pipeline named "Nova" on HA OS or Supervised. Nova never
+installs or starts an app (12.0.0): the panel and the Repair notice link to
+them instead. It runs once per Nova version, guarded by a marker file, and
+again on each start until the pipeline works. A failure is logged and reported
+through a Repair notice, never raised.
 
 Each start also points the pipeline Nova created (its id is in the marker file)
 at Nova's own conversation entity, since a pipeline answered by another agent
@@ -31,13 +30,6 @@ PIPER_DIR = Path("/share/piper")
 # Tests point this elsewhere; left as None it resolves under Nova's folder.
 MARKER_PATH: Optional[Path] = None
 
-# Slug -> the name used in log lines, in the order they are brought up.
-REQUIRED_ADDONS = {
-    "core_piper": "Piper TTS",
-    "core_whisper": "Whisper STT",
-    "core_openwakeword": "openWakeWord",
-}
-
 # Older releases shipped their own Piper voice under this name.
 LEGACY_VOICE_PREFIX = "en_GB-nova-"
 
@@ -51,103 +43,9 @@ def _marker_file() -> Path:
 
 
 def is_supervised(hass: HomeAssistant) -> bool:
-    """Whether Home Assistant runs under the Supervisor, which is the only
-    place add-ons can be installed from. Home Assistant loads its hassio
-    integration there, in its first setup stage."""
+    """Whether Home Assistant runs under the Supervisor. Home Assistant loads
+    its hassio integration there, in its first setup stage."""
     return "hassio" in getattr(hass.config, "components", ())
-
-
-# ── Supervisor add-ons ──────────────────────────────────────────────────────
-# Through Home Assistant's own Supervisor client, never the token over TCP
-# (Home Assistant 2027.6 removes that). From 2026.12 the client talks to the
-# Supervisor over its Unix socket.
-
-def _client(hass: HomeAssistant) -> Any:
-    from homeassistant.components.hassio import get_supervisor_client
-    return get_supervisor_client(hass)
-
-
-def _not_found(exc: Exception) -> bool:
-    return type(exc).__name__ == "SupervisorNotFoundError"
-
-
-def _enum_value(value: Any) -> Any:
-    return getattr(value, "value", value)
-
-
-async def _fetch_addon(hass: HomeAssistant, slug: str) -> Optional[dict]:
-    """The add-on's version and state, or None when it is not installed or
-    the Supervisor could not be asked."""
-    try:
-        info = await _client(hass).addons.addon_info(slug)
-    except Exception as exc:
-        if not _not_found(exc):
-            _LOGGER.warning("%s supervisor GET /addons/%s/info failed: %s",
-                            _PREFIX, slug, exc)
-        return None
-    return {"version": getattr(info, "version", None),
-            "state": _enum_value(getattr(info, "state", None))}
-
-
-async def _post_addon(hass: HomeAssistant, slug: str, verb: str,
-                      friendly: str = "") -> bool:
-    """Ask the Supervisor to install (through the store) or start an add-on.
-    A request that times out (older clients give up after 10 s) is still
-    running in the Supervisor, so it counts as accepted and the caller keeps
-    polling."""
-    client = _client(hass)
-    if verb == "install":
-        call, path = client.store.install_addon, f"/store/addons/{slug}/install"
-    else:
-        call, path = client.addons.start_addon, f"/addons/{slug}/{verb}"
-    try:
-        await call(slug)
-    except TimeoutError:
-        _LOGGER.info("%s %s %s still running; waiting for it", _PREFIX,
-                     friendly or slug, verb)
-    except Exception as exc:
-        _LOGGER.warning("%s supervisor POST %s failed: %s", _PREFIX, path, exc)
-        return False
-    return True
-
-
-async def _install_and_wait(hass: HomeAssistant, slug: str, friendly: str) -> Optional[dict]:
-    """Install an add-on and give its image up to five minutes to land.
-    Returns its info once it reports a version, or None."""
-    _LOGGER.info("%s installing %s", _PREFIX, friendly)
-    if not await _post_addon(hass, slug, "install", friendly):
-        return None
-    for _ in range(60):
-        await asyncio.sleep(5)
-        details = await _fetch_addon(hass, slug) or {}
-        if details.get("version"):
-            return details
-    _LOGGER.warning("%s %s install timed out", _PREFIX, friendly)
-    return None
-
-
-async def _reaches_state(hass: HomeAssistant, slug: str, wanted: str,
-                         attempts: int = 30, pause: float = 2.0) -> bool:
-    for _ in range(attempts):
-        details = await _fetch_addon(hass, slug) or {}
-        if details.get("state") == wanted:
-            return True
-        await asyncio.sleep(pause)
-    return False
-
-
-async def _ensure_addon(hass: HomeAssistant, slug: str, friendly: str) -> bool:
-    """Make sure one add-on is installed and running."""
-    details = await _fetch_addon(hass, slug)
-    if not (details or {}).get("version"):
-        details = await _install_and_wait(hass, slug, friendly)
-        if details is None:
-            return False
-    if details is not None and details.get("state") == "started":
-        return True
-    _LOGGER.info("%s starting %s", _PREFIX, friendly)
-    started = await _post_addon(hass, slug, "start", friendly)
-    return started and await _reaches_state(hass, slug, "started")
 
 
 def _legacy_voice_present(voice: str) -> bool:
@@ -156,30 +54,6 @@ def _legacy_voice_present(voice: str) -> bool:
 
 
 # ── Home Assistant side ─────────────────────────────────────────────────────
-
-async def _reload_wyoming(hass: HomeAssistant) -> int:
-    """Reload every Wyoming entry so Home Assistant reconnects to the voice
-    add-ons. An entry that fails to reload is skipped, and once the rest are
-    done any failure is raised so the run reports Wyoming. Returns how many
-    reloaded."""
-    entries = hass.config_entries
-    done = 0
-    failed = 0
-    for entry in entries.async_entries("wyoming"):
-        try:
-            await entries.async_reload(entry.entry_id)
-        except Exception as exc:
-            _LOGGER.debug("%s wyoming reload %s failed: %s", _PREFIX, entry.entry_id, exc)
-            failed += 1
-            continue
-        done += 1
-    if done > 0:
-        noun = "entry" if done == 1 else "entries"
-        _LOGGER.info("%s reloaded %d Wyoming %s", _PREFIX, done, noun)
-    if failed:
-        raise RuntimeError(f"{failed} Wyoming reload(s) failed")
-    return done
-
 
 def _registered_agent(hass: HomeAssistant) -> Optional[str]:
     try:
@@ -382,108 +256,45 @@ def _current_version() -> str:
 
 # ── The run ─────────────────────────────────────────────────────────────────
 
-def _broken_parts(status: dict) -> list[str]:
-    """What a run left unfinished, as the Repair notice names it."""
-    parts = []
-    if not status.get("addons_ok"):
-        parts.append("Piper, Whisper, openWakeWord")
-    if not status.get("wyoming_ok"):
-        parts.append("Wyoming")
-    if status.get("pipeline_tried") and not status.get("pipeline_ok"):
-        parts.append("Assist pipeline")
-    return parts
-
-
-def _refresh_skip_notice(hass: HomeAssistant, marker: dict) -> None:
-    """A start that skips the run still has to restore or clear the
-    incomplete notice, since Home Assistant forgets non-persistent Repair
-    issues on restart. Failed add-ons never get here (they rerun the
-    bootstrap), so only the pipeline is checked, live, in case someone fixed
-    it by hand. Never raises."""
-    try:
-        from . import repair_notices
-        pipeline_failed = marker.get("pipeline_tried") and not marker.get("pipeline_ok")
-        if pipeline_failed:
-            from . import setup_health
-            verdict = setup_health._check_assist_pipeline(hass).get("status")
-            if verdict != "ok":
-                repair_notices.note_voice_setup_incomplete(hass, ["Assist pipeline"])
-                return
-        repair_notices.clear_voice_setup(hass)
-    except Exception as exc:
-        _LOGGER.debug("%s voice notice recheck failed: %s", _PREFIX, exc)
-
-
 async def async_run_bootstrap(hass: HomeAssistant, *, force: bool = False) -> dict:
-    """Bring up the voice stack. Safe to call on every setup: it does nothing
+    """Build the Nova pipeline. Safe to call on every setup: it does nothing
     unless switched on, under the Supervisor, and not yet done for this
     version (force ignores the last condition). Returns the run's status."""
     from . import nova_config, repair_notices
 
-    status: dict[str, Any] = {
-        "supervised": False, "addons_ok": False, "wyoming_ok": False,
-        "pipeline_ok": False, "skipped": None,
-    }
-    # A fresh install leaves this off (8.41.0) until the voice add-ons are
-    # switched on in Settings.
-    if not nova_config.get("auto_bootstrap", False):
-        status["skipped"] = "auto_bootstrap disabled"
-        return status
+    status: dict[str, Any] = {"supervised": False, "pipeline_ok": False, "skipped": None}
+    # A fresh install leaves this off (8.41.0) until it is switched on in
+    # Settings.
+    for key, default in (("auto_bootstrap", False), ("auto_pipeline", True)):
+        if not nova_config.get(key, default):
+            status["skipped"] = f"{key} disabled"
+            return status
     if not is_supervised(hass):
         status["skipped"] = "no Supervisor — voice auto-setup needs HA OS/Supervised"
-        _LOGGER.info("%s %s; skipping voice-stack setup", _PREFIX, status["skipped"])
+        _LOGGER.info("%s %s; skipping voice pipeline setup", _PREFIX, status["skipped"])
         return status
     status["supervised"] = True
 
     version = await hass.async_add_executor_job(_current_version)
     marker = await hass.async_add_executor_job(_read_marker)
-    if not force and marker.get("version") == version and marker.get("addons_ok"):
+    if not force and marker.get("version") == version and marker.get("pipeline_ok"):
         status["skipped"] = "already bootstrapped this version"
-        _refresh_skip_notice(hass, marker)
         return status
 
     if marker.get("pipeline_id"):
         status["pipeline_id"] = marker["pipeline_id"]
-    with_pipeline = bool(nova_config.get("auto_pipeline", True))
-    status["pipeline_tried"] = with_pipeline
-    steps = 3 if with_pipeline else 2
-    # Progress is shown on the very first setup only, so later version
-    # updates run quietly.
-    first_setup = not marker
-
-    def _step(name: str, index: int) -> None:
-        if first_setup:
-            repair_notices.note_voice_setup_step(hass, name, index, steps)
-
     _LOGGER.info("%s starting (version=%s)", _PREFIX, version)
-
-    _step("addons", 1)
-    results = [await _ensure_addon(hass, slug, friendly)
-               for slug, friendly in REQUIRED_ADDONS.items()]
-    status["addons_ok"] = all(results)
-
-    _step("wyoming", 2)
-    try:
-        await _reload_wyoming(hass)
-    except Exception as exc:
-        _LOGGER.debug("%s wyoming reload error: %s", _PREFIX, exc)
+    if await _wait_for_agent(hass):
+        status["pipeline_ok"] = await _create_pipeline(hass, status)
     else:
-        status["wyoming_ok"] = True
-
-    if with_pipeline:
-        _step("pipeline", 3)
-        if await _wait_for_agent(hass):
-            status["pipeline_ok"] = await _create_pipeline(hass, status)
-        else:
-            _LOGGER.warning("%s conversation agent didn't register in time", _PREFIX)
-            _log_manual_steps()
+        _LOGGER.warning("%s conversation agent didn't register in time", _PREFIX)
+        _log_manual_steps()
 
     await hass.async_add_executor_job(_write_marker, version, status)
-    broken = _broken_parts(status)
-    if broken:
-        repair_notices.note_voice_setup_incomplete(hass, broken)
-    else:
+    if status["pipeline_ok"]:
         repair_notices.clear_voice_setup(hass)
+    else:
+        repair_notices.note_voice_setup_incomplete(hass, ["Assist pipeline"])
     _LOGGER.info("%s complete — %s", _PREFIX, status)
     return status
 

@@ -420,8 +420,9 @@ async def _gather_anticipation(hass, config) -> list:
     found = cognition.predict_presence(hass, now)
     if full_cycle:
         for predictor in (cognition.predict, cognition.predict_overdue,
-                          cognition.predict_proximity, cognition.predict_routine_start):
+                          cognition.predict_proximity):
             found += predictor(hass, now)
+        found += await cognition.predict_routine_start(hass, now)
     found += await cognition.predict_departure(hass, now)
     await cognition.async_record_decisions(hass, found)
     for prediction in found:

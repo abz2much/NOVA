@@ -142,13 +142,6 @@ class Inventory:
         self._many("UPDATE security_findings SET resolved=? WHERE fid=? AND resolved IS NULL",
                    ((now, f) for f in fids))
 
-    def rename_check(self, old: str, new: str) -> None:
-        """Carry a renamed check's stored state to its new id. A row the new
-        id already has is kept."""
-        self._run("UPDATE OR IGNORE security_findings SET fid = ? || substr(fid, ?) "
-                  "WHERE fid LIKE ?", (new, len(old) + 1, old + ":%"))
-        self._run("DELETE FROM security_findings WHERE fid LIKE ?", (old + ":%",))
-
     def snooze(self, fid: str, until: float, fingerprint: str = "") -> None:
         """Snooze a finding until a time. fingerprint: what a snooze for
         good covers, a hash with no names in it."""

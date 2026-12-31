@@ -1,6 +1,5 @@
 """Security watch readers against a REAL Home Assistant: reading exposure
-must write nothing (Home Assistant's own helper saves a default), and the
-auth inventory never carries a token value."""
+must write nothing, and the auth inventory never carries a token value."""
 import copy
 from types import SimpleNamespace
 
@@ -39,15 +38,17 @@ async def test_exposure_read_writes_nothing(hass):
 
     assert {e: dict(registry.async_get(e).options) for e in (lock, garage)} == before
     assert dict(store.entities) == before_legacy
-    # Covers are exposed to Assist by default, locks are not; Alexa's
-    # expose-new switch is off.
-    assert exposed["conversation"] == [garage]
-    assert exposed["cloud.alexa"] == []
-    # Home Assistant's own answer (which writes) agrees with ours.
+    # No assistant has been offered them yet.
+    assert exposed["conversation"] == exposed["cloud.alexa"] == []
+    # Once one asks, Home Assistant saves its answer: covers are exposed to
+    # Assist by default, locks are not, and nothing is to Alexa.
     from homeassistant.components.homeassistant.exposed_entities import async_should_expose
     for assistant in ("conversation", "cloud.alexa"):
         for eid in (lock, garage):
-            assert async_should_expose(hass, assistant, eid) == (eid in exposed[assistant])
+            async_should_expose(hass, assistant, eid)
+    exposed = facts_ha.collect_sync(hass, only=("exposed_sensitive",))["exposed_sensitive"]
+    assert exposed["conversation"] == [garage]
+    assert exposed["cloud.alexa"] == []
 
 
 async def test_stored_setting_wins(hass):
@@ -132,3 +133,23 @@ async def test_cloud_login_and_remote_access(hass, logged_in, remote, remote_ui)
 async def test_without_cloud_there_is_no_remote_access(hass):
     assert facts_ha.collect_sync(hass, only=("cloud_remote_ui", "cloud_logged_in")) == {
         "cloud_remote_ui": False, "cloud_logged_in": False}
+
+
+async def test_a_garage_door_nobody_asked_about_is_reported_after_startup(hass):
+    """Home Assistant saves its answer for every entity when it starts, and
+    for each one added later, so the watch misses none."""
+    registry = er.async_get(hass)
+
+    def garage(name):
+        eid = registry.async_get_or_create("cover", "demo", name, suggested_object_id=name,
+                                           original_device_class="garage").entity_id
+        hass.states.async_set(eid, "closed", {"device_class": "garage"})
+        return eid
+    first = garage("garage")
+    assert await async_setup_component(hass, "homeassistant", {})
+    assert await async_setup_component(hass, "conversation", {})
+    await hass.async_block_till_done()
+    later = garage("side_garage")
+    await hass.async_block_till_done()
+    exposed = facts_ha.collect_sync(hass, only=("exposed_sensitive",))["exposed_sensitive"]
+    assert exposed["conversation"] == [first, later]

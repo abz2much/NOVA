@@ -10,17 +10,14 @@
   // (security/checks.py NOT_CHECKED_REASONS), kept here so they translate;
   // a test keeps the two identical. Anything unknown shows the server's text.
   static SEC_CHECK_NAMES = {
-    ip_ban_off: "IP banning and login attempts threshold",
     trusted_networks_bypass_login: "Trusted networks login bypass",
     cloud_remote_ui_on: "Home Assistant Link remote access",
-    failed_logins: "Failed logins",
     new_admin_or_token: "New administrators and long-lived access tokens",
     long_lived_token_old: "Old long-lived access tokens",
     voice_unlock_without_nova: "Locks and doors reachable by voice assistants that don't use Nova",
     sensitive_entity_exposed: "Locks, alarms and doors exposed to Alexa or Google Assistant",
     addon_exposed_port: "App host ports",
     addon_unprotected: "App protection mode",
-    webhook_public: "Automation webhook triggers that aren't local only",
     discovered_unconfigured_device: "Devices Home Assistant discovered",
     security_update_pending: "Updates for locks, alarms and cameras",
     security_device_offline: "Lock, alarm and camera availability",
@@ -54,13 +51,10 @@
     coordinator_updates: "Nova couldn't read Home Assistant's devices or updates",
     auth_users: "Nova couldn't read Home Assistant's users and tokens",
     auth_tokens: "Nova couldn't read Home Assistant's users and tokens",
-    failed_login: "Nova couldn't read Home Assistant's login notices",
     exposed_sensitive: "Nova couldn't read what's exposed to voice assistants",
     assist_agents_outside_nova: "Nova couldn't read your voice assistant settings",
     cloud_remote_ui: "Nova couldn't read the remote access settings",
-    http: "Nova couldn't read Home Assistant's login protection settings",
     trusted_networks_bypass: "Nova couldn't read Home Assistant's login settings",
-    public_webhooks: "Nova couldn't read your automations",
     discovered_flows: "Nova couldn't read newly discovered devices",
     updates: "Nova couldn't read Home Assistant's updates",
     security_unavailable: "Nova couldn't read your security devices",
@@ -117,7 +111,7 @@
               <button class="mode-chip" data-sec-trust="${this._esc(f.device_key)}">Trust</button>
               <button class="mode-chip" data-sec-snooze="${this._esc(f.fid)}">Snooze 1 day</button>` : "";
       // Snooze always (a permanent snooze): asks first.
-      // Not on a one-off event such as a failed login: the next one may be
+      // Not on a one-off event such as a new token: the next one may be
       // an attack, and an event is only sent once anyway.
       const always = f.fid && f.standing !== false ? `
               <button class="mode-chip" data-sec-always="${this._esc(f.fid)}">Snooze always</button>` : "";

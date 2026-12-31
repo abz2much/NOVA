@@ -38,11 +38,9 @@ SIGNATURES = {
         "get_inventory": [("hass", "POSITIONAL_OR_KEYWORD", None)],
     },
     "automation_matcher": {
-        "canonical_config": [("config", "POSITIONAL_OR_KEYWORD", None)],
-        "fingerprint": [("config", "POSITIONAL_OR_KEYWORD", None)],
-        "action_effects": [("config", "POSITIONAL_OR_KEYWORD", None)],
         "classify": [("candidate", "POSITIONAL_OR_KEYWORD", None),
-                     ("records", "POSITIONAL_OR_KEYWORD", None)],
+                     ("records", "POSITIONAL_OR_KEYWORD", None),
+                     ("places", "POSITIONAL_OR_KEYWORD", "()")],
     },
     "automation_trials": {
         "create": [("suggestion_id", "POSITIONAL_OR_KEYWORD", None),
@@ -86,8 +84,7 @@ ROOT_SYMBOLS = {
                              "get_inventory", "SourceAttribution",
                              "AutomationContextTracker",
                              "EVENT_AUTOMATION_RELOADED"},
-    "automation_matcher": {"canonical_config", "fingerprint", "action_effects",
-                           "classify"},
+    "automation_matcher": {"classify"},
     "automation_trials": {"create", "record_run", "list_trials",
                           "set_manual_outcome", "async_handle_triggered",
                           "_DEFAULT_DB"},
@@ -117,12 +114,11 @@ def test_root_call_signatures_are_unchanged(load, module):
 
 def test_inventory_public_dict_shape(load):
     inv = load("automation_inventory")
-    record = inv.AutomationRecord(entity_id="automation.a", raw_config={"x": 1})
+    record = inv.AutomationRecord(entity_id="automation.a")
     assert list(record.public_dict()) == [
         "entity_id", "unique_id", "name", "enabled", "last_triggered", "origin",
-        "understanding", "blueprint", "referenced_entities",
-        "referenced_devices", "referenced_areas"]
-    assert "raw_config" not in record.public_dict()
+        "blueprint", "referenced_entities", "referenced_devices",
+        "referenced_areas"]
 
 
 def test_source_attribution_defaults(load):
@@ -135,12 +131,12 @@ def test_classify_result_shape_and_statuses(load):
     config = {"triggers": [{"trigger": "time", "at": "18:00:00"}],
               "actions": [{"action": "light.turn_on", "entity_id": "light.porch"}]}
     record = types.SimpleNamespace(entity_id="automation.porch", name="Porch",
-                                   raw_config=config,
-                                   referenced_entities=("light.porch",))
-    exact = matcher.classify(config, [record])
-    assert set(exact) == {"status", "matches", "reason"}
-    assert exact["status"] == "already_automated"
-    assert exact["matches"] == [{"entity_id": "automation.porch", "name": "Porch"}]
+                                   referenced_entities=("light.porch",),
+                                   referenced_devices=(), referenced_areas=())
+    shared = matcher.classify(config, [record])
+    assert set(shared) == {"status", "matches", "reason"}
+    assert shared["status"] == "possible_overlap"
+    assert shared["matches"] == [{"entity_id": "automation.porch", "name": "Porch"}]
     assert matcher.classify(config, [])["status"] == "new"
     assert matcher.classify(config, [])["matches"] == []
 
@@ -224,8 +220,6 @@ def test_store_and_status_vocabulary(load, tmp_path, side_effects, monkeypatch):
     assert json.loads(pending[0]["entity_ids"]) == ["light.porch"]
 
     store = an._suggestions()
-    store.mark_covered(1)
-    assert _statuses(db) == {1: "already_automated"}
     assert an.dismiss_suggestion(1) is True
     assert _statuses(db) == {1: "dismissed"}
     assert ("suggestion:1", "unnecessary", "dismiss_suggestion") in side_effects["outcomes"]

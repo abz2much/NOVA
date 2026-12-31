@@ -30,23 +30,9 @@ NOVA_OWNED_HASS_DATA: dict[tuple[str, str, str], str] = {}
 
 # Other integrations' data, which is not Nova's.
 FOREIGN_ALLOWLIST = {
-    ("automation/inventory.py", "_runtime_entities",
-     "component = hass.data.get(DATA_COMPONENT)"):
-        "the automation integration's entity component",
-    ("tts_helper.py", "_engine_languages",
-     "entity = hass.data[tts.DATA_COMPONENT].get_entity(entity_id)"):
-        "the tts integration's entity component, to read one voice's languages",
-    ("security/facts_ha.py", "_read_failed_login",
-     'notices = hass.data.get("persistent_notification")'):
-        "persistent_notification's notices, read only for the failed-login notice",
-    ("exposure.py", "reader",
-     "store = hass.data.get(DATA_EXPOSED_ENTITIES)"):
-        "the homeassistant integration's exposed-entities store, read without writing",
     ("indirect_guard.py", "_entity",
      'component = getattr(hass, "data", {}).get(domain)'):
         "the script, scene and automation entity components, read for what one would do",
-    ("security/facts_ha.py", "_read_webhooks", 'component = hass.data.get("automation")'):
-        "the automation integration's entity component, read for webhook triggers",
     ("updates/review.py", "release_notes",
      "entity = hass.data[_component_key()].get_entity(entity_id)"):
         "the update integration's entity component, to read one update's release notes",
@@ -136,7 +122,7 @@ def test_each_foreign_use_appears_exactly_once():
 
 
 def test_every_foreign_entry_has_a_reason():
-    assert len(FOREIGN_ALLOWLIST) == 7
+    assert len(FOREIGN_ALLOWLIST) == 2
     for key, reason in FOREIGN_ALLOWLIST.items():
         assert isinstance(reason, str) and len(reason) > 10, key
 
