@@ -1,3 +1,21 @@
+## [12.0.0] - 2026-12-31
+
+Nova no longer installs apps or runs repair fixes, and it reads your automations, exposed devices and voices only through what Home Assistant offers other integrations. Some checks it did before are gone (see below).
+
+### Removed
+- **Nova no longer installs the voice apps.** Setup links to Piper, Whisper and openWakeWord instead, and you install them in Home Assistant. Nova can still create the voice pipeline for you.
+- **Nova no longer runs a repair fix.** Remove and Keep it are gone. You still get each repair explained, and **Open Repairs** takes you to it.
+- **The security watch no longer reports failed logins, whether failed logins are blocked, or automation webhooks open to the internet.** Home Assistant doesn't share these with integrations. Its own notification still tells you about a failed login.
+
+### Changed
+- **Suggestions are compared by device, not by what your automations do.** Nova can see which devices, areas and entities an automation uses, but not its triggers. It names an automation that uses the same device, so look at both before you add one. It may suggest something an automation already does.
+- **Nova recognises a suggestion you added by its name.** Keep the name when you first save it; you can rename it once Nova shows it as added.
+- **A device is reported as exposed to a voice assistant only once Home Assistant has saved that choice.**
+- **The diagnostics download shows only settings that can't identify anyone.** People, trackers, calendars, zones and users appear as `person_1`, `user_1` and so on. Camera names stay.
+
+### Fixed
+- **Nova reads its saved settings, your routines and its panel files in the background**, also while it reloads, so Home Assistant no longer waits for them.
+
 ## [11.0.1] - 2026-12-31
 
 ### Fixed

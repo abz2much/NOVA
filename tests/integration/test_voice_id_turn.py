@@ -256,6 +256,17 @@ async def test_a_recording_turn_never_reaches_dedup_phrases_engine_or_ai(
     assert voice_enrol.status()["committed"] == 1
 
 
+async def test_discovery_before_nova_has_started_reads_settings_off_the_loop(hass, isolated):
+    """conftest's guard fails this if the settings file is read on the loop."""
+    from custom_components.nova import nova_config, voice_id_store
+    from .test_wiring_smoke import _make_entry
+    entry = _make_entry()
+    entry.add_to_hass(hass)
+    nova_config.configure(hass)
+    filled = await voice_id_store.async_apply_discovery(hass, entry, "tcp://a:10350", None)
+    assert filled["uri"]
+
+
 async def test_discovery_fills_empty_keeps_typed_and_never_adds_an_entry(hass, isolated):
     from custom_components.nova import voice_id_store
     await _setup_nova(hass)

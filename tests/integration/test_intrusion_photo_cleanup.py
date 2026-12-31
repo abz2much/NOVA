@@ -10,12 +10,13 @@ import pytest
 
 from homeassistant.util import dt as dt_util
 
-from custom_components.nova import intrusion
+from custom_components.nova import intrusion, nova_config
 from .ha_test_common import async_fire_time_changed
 
 
 @pytest.fixture
 def folder(hass, tmp_path, monkeypatch):
+    nova_config.load()                  # as Nova's setup does
     monkeypatch.setattr(hass.config, "media_dirs", {"local": str(tmp_path)})
     monkeypatch.setattr("homeassistant.components.http.auth.async_sign_path",
                         lambda hass, path, expiry: path + "?authSig=test")

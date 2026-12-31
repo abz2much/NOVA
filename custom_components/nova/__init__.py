@@ -1160,10 +1160,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: NovaConfigEntry) -> bool
     # still never fall back to the default root.
     from . import paths
     paths.configure(hass)
-    # Read before the migration, which looks at the saved settings.
+    # Read before the migration, which looks at the saved settings. On a reload
+    # the old settings answer until the file, perhaps edited since, is read.
     from . import nova_config
-    nova_config.configure(hass)
-    await hass.async_add_executor_job(nova_config.get_all)
+    await hass.async_add_executor_job(nova_config.load)
     _migrate_schema(hass, entry)
     honorific = entry.options.get(
         CONF_HONORIFIC, entry.data.get(CONF_HONORIFIC, DEFAULT_HONORIFIC))

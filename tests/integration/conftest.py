@@ -42,6 +42,7 @@ if not any(importlib.util.find_spec(name) for name in
                 allow_module_level=True)
 
 from .ha_test_common import MockConfigEntry  # noqa: E402,F401  (re-exported for test modules)
+from .loop_guard import watch  # noqa: E402
 
 
 def _enable_custom_components() -> None:
@@ -152,3 +153,11 @@ def _no_cognitive_loop(monkeypatch):
         return None
     monkeypatch.setattr(core_runtime, "_loop", _no_loop)
     yield
+
+
+@pytest.fixture(autouse=True)
+def slow_work_on_the_loop(monkeypatch):
+    """Fails a test in which Nova did slow work on the main loop."""
+    seen = watch(monkeypatch)
+    yield seen
+    assert not seen, "slow work on Home Assistant's main loop:\n" + "\n".join(sorted(set(seen)))
