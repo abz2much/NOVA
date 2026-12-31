@@ -8,9 +8,8 @@ Nova no longer installs apps or runs repair fixes, and it reads your automations
 - **The security watch no longer reports failed logins, whether failed logins are blocked, or automation webhooks open to the internet.** Home Assistant doesn't share these with integrations. Its own notification still tells you about a failed login.
 
 ### Changed
-- **Suggestions are compared by device, not by what your automations do.** Nova can see which devices, areas and entities an automation uses, but not its triggers. It names an automation that uses the same device, so look at both before you add one. It may suggest something an automation already does.
-- **Nova recognises a suggestion you added by its name.** Keep the name when you first save it; you can rename it once Nova shows it as added.
-- **A device is reported as exposed to a voice assistant only once Home Assistant has saved that choice.**
+- **Nova learns what your automations do by watching them run.** It no longer reads their settings. It still hides a suggestion an automation already covers, and still ignores what an automation does at a set time, once it has seen that happen in the last 30 days. Until then, it names the automations that use the same device.
+- **Nova recognises a suggestion you added by its name**, or, if you renamed it first, by the devices it uses when you save it within an hour of copying it.
 - **The diagnostics download shows only settings that can't identify anyone.** People, trackers, calendars, zones and users appear as `person_1`, `user_1` and so on. Camera names stay.
 
 ### Fixed

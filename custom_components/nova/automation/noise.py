@@ -1,13 +1,17 @@
 """What pattern learning leaves out (9.4.0).
 
-A habit is something people do. Two kinds of repeated change look like
+A habit is something people do. Three kinds of repeated change look like
 habits and are not:
 
 - a device acting on its own timer, such as a camera spotlight that motion
   turns on and that turns itself off the same few seconds later every time;
-- Home Assistant's own housekeeping, such as the nightly backup or updates.
+- Home Assistant's own housekeeping, such as the nightly backup or updates;
+- a change an automation already makes, including one it makes through
+  another entity of the same device (an automation turns an AC's fan off and
+  the AC's climate entity follows).
 
-A change an automation makes never gets this far (attribution.py).
+Home Assistant doesn't say what an automation does, so that is read from what
+Nova saw each one do (the change log, attribution.py).
 
 These functions are pure; the analyzer gathers their inputs.
 """
@@ -20,6 +24,12 @@ from typing import Any, Callable, Iterable, Optional
 MIN_SPELLS = 5
 MAX_TIMER_S = 300.0
 SAME_SHARE = 0.8
+# A routine within this many minutes of an automation's set time is carried
+# out by that automation.
+SCHEDULE_WINDOW_MIN = 30
+# On how many days a change must be seen before it counts as a set time, or
+# before a change only put down to an automation counts as its doing.
+MIN_SCHEDULE_DAYS = 3
 
 _HOUSEKEEPING_PLATFORMS = frozenset({"backup"})
 _HOUSEKEEPING_DOMAINS = frozenset({"update"})
@@ -59,6 +69,57 @@ def is_housekeeping(entity_id: str, platform: str = "") -> bool:
     return domain in _HOUSEKEEPING_DOMAINS or str(platform or "") in _HOUSEKEEPING_PLATFORMS
 
 
+def done_by_automations(rows: Iterable[tuple]) -> dict[tuple[str, str], set[str]]:
+    """(entity, state) -> the automations seen making that change, from
+    (automation, entity, state, timestamp, confidence) rows. One change made
+    in the run's own context is proof; one only put down to a run because it
+    came soon after needs to happen on MIN_SCHEDULE_DAYS days."""
+    out: dict[tuple[str, str], set[str]] = {}
+    guessed: dict[tuple, set[str]] = {}
+    for automation, entity, state, stamp, confidence in rows:
+        days = guessed.setdefault((automation, entity, state), set())
+        days.add(str(stamp)[:10])
+        if confidence >= 1.0 or len(days) >= MIN_SCHEDULE_DAYS:
+            out.setdefault((entity, state), set()).add(automation)
+    return out
+
+
+def set_times(rows: Iterable[tuple], device_of: dict) -> dict[str, list[int]]:
+    """Entity -> the minutes after midnight an automation changes it, or
+    another entity of its device, by the clock: the same minute, or the next,
+    on MIN_SCHEDULE_DAYS days and at least half the days it changed it."""
+    seen: dict[tuple, dict[int, set[str]]] = {}
+    for automation, entity, _state, stamp, _confidence in rows:
+        when = _clock(str(stamp)[11:16])
+        if when:
+            minutes = seen.setdefault((automation, entity), {})
+            minutes.setdefault(when[0] * 60 + when[1], set()).add(str(stamp)[:10])
+    out: dict[str, set[int]] = {}
+    for (_automation, entity), minutes in seen.items():
+        needed = max(MIN_SCHEDULE_DAYS, len(set().union(*minutes.values())) / 2)
+        times = {minute for minute, days in minutes.items()
+                 if len(days | minutes.get((minute + 1) % 1440, set())) >= needed}
+        if not times:
+            continue
+        device = device_of.get(entity)
+        reached = {e for e, d in device_of.items() if d == device} if device else set()
+        for other in reached | {entity}:
+            out.setdefault(other, set()).update(times)
+    return {entity: sorted(times) for entity, times in out.items()}
+
+
+def scheduled(entity_id: str, hour: int, minute: int, schedule: dict,
+              window: int = SCHEDULE_WINDOW_MIN) -> bool:
+    """Whether a routine at hour:minute on this entity is one an automation
+    already carries out."""
+    at = int(hour) * 60 + int(minute or 0)
+    for when in schedule.get(entity_id, ()):
+        gap = abs(when - at)
+        if min(gap, 1440 - gap) <= window:
+            return True
+    return False
+
+
 def acted_on(pattern: Any) -> Optional[str]:
     """The entity a pattern changes: a routine's device, or what a sequence
     or threshold turns on or off."""
@@ -72,14 +133,14 @@ def acted_on(pattern: Any) -> Optional[str]:
 
 
 def drop_noise(patterns: list, *, housekeeping: set, self_timed_ids: set,
-               is_person: Optional[Callable[[str, str], bool]] = None,
+               schedule: dict, is_person: Optional[Callable[[str, str], bool]] = None,
                ) -> tuple[list, dict]:
     """The patterns that are people's habits, and how many of each kind of
     noise were left out. ``is_person(entity_id, state)`` says whether a daily
     change is one a person makes (a light, a lock), not a sensor seeing
     people or an alarm mode."""
     kept: list = []
-    dropped = {"self_timed": 0, "housekeeping": 0, "not_a_person": 0}
+    dropped = {"self_timed": 0, "housekeeping": 0, "automated": 0, "not_a_person": 0}
     for pattern in patterns:
         target = acted_on(pattern)
         reason = None
@@ -90,6 +151,11 @@ def drop_noise(patterns: list, *, housekeeping: set, self_timed_ids: set,
             reason = "not_a_person"
         elif target and target in self_timed_ids:
             reason = "self_timed"
+        elif (target and pattern.pattern_type == "time_routine"
+              and pattern.details.get("hour") is not None
+              and scheduled(target, pattern.details["hour"],
+                            pattern.details.get("minute") or 0, schedule)):
+            reason = "automated"
         if reason is None:
             kept.append(pattern)
             continue

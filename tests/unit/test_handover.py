@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import sqlite3
 import sys
+import time
 import types
 
 import pytest
@@ -75,7 +76,9 @@ async def test_yaml_is_one_pasteable_automation(handover, pending, store, fake_h
         "triggers": [{"trigger": "time", "at": "07:30:00"}],
         "actions": [{"action": "light.turn_on", "entity_id": "light.hall"}]}
     after = store.get(row["id"])
-    assert json.loads(after.pop("details")) == {"handed_alias": config["alias"]}
+    details = json.loads(after.pop("details"))
+    assert abs(details.pop("handed_at") - time.time()) < 60
+    assert details == {"handed_alias": config["alias"], "handed_uses": ["light.hall"]}
     row.pop("details")
     assert after == row                                  # copying settles nothing
 
@@ -194,9 +197,9 @@ def copied(handover, pending, store, fake_hass):
 @pytest.fixture
 def loaded(load):
     """One automation Home Assistant has loaded."""
-    def make(name=ALIAS, *, unique_id="1766400000000", entity_id="automation.hall_light"):
+    def make(name=ALIAS, *, unique_id="1766400000000", entity_id="automation.hall_light", **more):
         return load("automation.models").AutomationRecord(
-            entity_id=entity_id, unique_id=unique_id, name=name)
+            entity_id=entity_id, unique_id=unique_id, name=name, **more)
     return make
 
 
@@ -228,6 +231,21 @@ async def test_another_name_is_not_the_suggestion(handover, store, copied, loade
     row = await copied()
     assert handover.match_added([loaded(name)], store) == []
     assert store.get(row["id"])["status"] == "pending"
+
+
+@pytest.mark.parametrize("minutes, uses, copies, settled", [
+    (5, ("light.hall", "person.alex"), 1, True),      # renamed, with a condition added
+    (90, ("light.hall",), 1, False),                  # made too long after the copy
+    (-5, ("light.hall",), 1, False),                  # there before it
+    (5, ("light.porch",), 1, False),                  # another device
+    (5, ("light.hall",), 2, False),                   # could be either of two
+])
+async def test_a_renamed_one_is_recognised_as_new_and_using_the_same_devices(
+        handover, store, copied, loaded, minutes, uses, copies, settled):
+    rows = [await copied() for _ in range(copies)]
+    record = loaded("Evening lamp", referenced_entities=uses,
+                    created=time.time() + minutes * 60)
+    assert handover.match_added([record], store) == ([rows[0]["id"]] if settled else [])
 
 
 def test_a_suggestion_nobody_copied_is_never_settled(handover, store, pending, loaded):

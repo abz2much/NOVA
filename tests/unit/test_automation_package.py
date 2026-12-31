@@ -36,7 +36,7 @@ ALLOWED_INTERNAL = {
     "suggestions": {"models", "trials", "matching"},
     "patterns": {"models", "suggestions", "inventory", "matching", "handover",
                  "area_presence", "recorder_time", "noise", "waste"},
-    "handover": {"models", "suggestions", "inventory", "trials"},
+    "handover": {"models", "suggestions", "inventory", "matching", "trials"},
     "api": {"models", "suggestions"},
 }
 # Nova modules outside the package that the package may reach, always

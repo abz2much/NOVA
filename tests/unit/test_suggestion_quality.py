@@ -173,8 +173,18 @@ def test_an_automation_using_the_device_is_an_overlap(pa, load, monkeypatch, use
         0.8, 12, details={"trigger_sensor": "sensor.kitchen_illuminance", "op": "below",
                           "threshold": 37, "action": {"entity": "switch.kitchen_light",
                                                       "state": "on"}})
-    match = pa.PatternAnalyzer()._automation_match(object(), p)
+    analyzer = pa.PatternAnalyzer()
+    # Seen turning it off, and a deleted one that turned it on: neither covers it.
+    analyzer._done_by = {("switch.kitchen_light", "off"): {"automation.kitchen_dusk"},
+                         ("switch.kitchen_light", "on"): {"automation.deleted"}}
+    match = analyzer._automation_match(object(), p)
     assert match["status"] == "possible_overlap"
+    assert match["matches"][0]["name"] == "Kitchen dusk"
+
+    # Seen turning it on, whatever set it off: there is nothing new to suggest.
+    analyzer._done_by = {("switch.kitchen_light", "on"): {"automation.kitchen_dusk"}}
+    match = analyzer._automation_match(object(), p)
+    assert match["status"] == "already_automated"
     assert match["matches"][0]["name"] == "Kitchen dusk"
 
 
@@ -742,7 +752,7 @@ def test_noise_already_learned_is_removed(pa, load, monkeypatch):
     monkeypatch.setattr(knowledge, "forget_observed",
                         lambda key, subject=None: facts.append((subject, key)) or 1)
     monkeypatch.setattr(people, "remove_noise",
-                        lambda entities, db_path=None: routines.append(entities) or 1)
+                        lambda entities, keys, db_path=None: routines.append((entities, keys)) or 1)
 
     def routine(entity, hour, state, reason, name):
         return models.DetectedPattern("time_routine", entity, [entity], 0.9, 20, details={
@@ -750,14 +760,17 @@ def test_noise_already_learned_is_removed(pa, load, monkeypatch):
             "names": {entity: name}})
     analyzer = pa.PatternAnalyzer()
     analyzer._forget_noise([
-        routine("light.driveway", 18, "on", "self_timed", "Driveway Light")])
+        routine("light.driveway", 18, "on", "self_timed", "Driveway Light"),
+        routine("climate.room_ac", 7, "off", "automated", "Room AC")])
     assert ("household", "Driveway Light turns on") in facts
-    assert routines == [{"light.driveway"}]
+    assert ("household", "Room AC turns off") in facts
+    assert routines == [({"light.driveway"}, {"climate.room_ac|off|7"})]
 
 
-def test_noise_context_is_built_from_the_registry(pa, monkeypatch):
-    """9.4.0 wiring: housekeeping comes from the real registry shapes, so a
-    quiet failure can't switch the rule off."""
+def test_noise_context_is_built_from_the_registry_and_automations(pa, load, monkeypatch):
+    """9.4.0 wiring: housekeeping, devices and enabled automations come from
+    the real registry and inventory shapes, so a quiet failure can't switch
+    the rules off."""
     from fakes import FakeEntityRegistry, FakeHass, FakeRegistryEntry
     reg = FakeEntityRegistry()
     reg.add(FakeRegistryEntry("event.backup_automatic_backup", "backup"))
@@ -766,8 +779,15 @@ def test_noise_context_is_built_from_the_registry(pa, monkeypatch):
     monkeypatch.setattr(er_mod, "async_get", lambda hass: reg)
     hass = FakeHass()
     hass.states.set("update.router_firmware", "off")
+    record = load("automation.models").AutomationRecord
+    monkeypatch.setattr(load("automation.inventory"), "get_inventory",
+                        lambda hass: types.SimpleNamespace(records=lambda: [
+                            record("automation.room_ac", enabled=True),
+                            record("automation.paused", enabled=False)]))
     ctx = pa.PatternAnalyzer._noise_context(hass)
     assert ctx["housekeeping"] == {"event.backup_automatic_backup", "update.router_firmware"}
+    assert ctx["devices"] == {"fan.room_ac": "dev-ac"}
+    assert ctx["automations"] == {"automation.room_ac"}
 
 
 def test_lights_left_on_while_away_are_read_from_history(pa, load, tmp_path):

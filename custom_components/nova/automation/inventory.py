@@ -43,6 +43,7 @@ def _record(hass: Any, registry: Any, state: Any) -> AutomationRecord:
         referenced_entities=tuple(sorted(automation.entities_in_automation(hass, entity_id))),
         referenced_devices=tuple(sorted(automation.devices_in_automation(hass, entity_id))),
         referenced_areas=tuple(sorted(automation.areas_in_automation(hass, entity_id))),
+        created=entry.created_at.timestamp() if entry is not None else 0.0,
     )
 
 

@@ -771,7 +771,7 @@ class SuggestionStore:
         details = dict(pattern.details or {})
         if "review" not in details and isinstance(before.get("review"), dict):
             details["review"] = before["review"]
-        for kept in ("phoned", "handed_alias"):
+        for kept in ("phoned", "handed_alias", "handed_at", "handed_uses"):
             if before.get(kept):
                 details[kept] = before[kept]
         conn.execute(
@@ -886,13 +886,13 @@ class SuggestionStore:
         return self._rows("SELECT * FROM suggestions WHERE status = 'pending' "
                           "ORDER BY confidence DESC LIMIT ?", (limit,))
 
-    def handed_over(self) -> dict[str, int]:
-        """The names suggestions were copied under and are not added yet, each
-        with its suggestion's id (the latest, when a name was used twice)."""
+    def handed_over(self) -> dict[int, dict]:
+        """The suggestions copied and not added yet: id -> details, which
+        hold the copy's name, when it was made and the entities it uses."""
         rows = self._rows("SELECT id, details FROM suggestions "
                           "WHERE status != 'installed' ORDER BY id")
-        named = ((loads_json(r["details"], {}) or {}).get("handed_alias") for r in rows)
-        return {str(alias): r["id"] for alias, r in zip(named, rows, strict=True) if alias}
+        found = {r["id"]: loads_json(r["details"], {}) or {} for r in rows}
+        return {sid: details for sid, details in found.items() if details.get("handed_alias")}
 
     def get(self, suggestion_id: int) -> Optional[dict]:
         """One suggestion row by id, or None."""

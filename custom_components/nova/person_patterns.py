@@ -182,10 +182,11 @@ def forget(routine_id: int, db_path: Optional[str] = None) -> bool:
         return False
 
 
-def remove_noise(*, entities: set, db_path: Optional[str] = None) -> int:
+def remove_noise(*, entities: set, keys: set, db_path: Optional[str] = None) -> int:
     """Delete routines that were never a person's habit (9.4.0): every
-    routine of these entities (a device's own timer, housekeeping). Gives the
-    number removed. Never raises."""
+    routine of these entities (a device's own timer, housekeeping), and the
+    routines with these exact keys (one an automation carries out). Gives
+    the number removed. Never raises."""
     path = db_path or _db_path()
     removed = 0
     try:
@@ -196,6 +197,9 @@ def remove_noise(*, entities: set, db_path: Optional[str] = None) -> int:
                     "DELETE FROM person_patterns WHERE routine_key LIKE ? ESCAPE '\\'",
                     (entity.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
                      + "|%",)).rowcount
+            for key in sorted(keys):
+                removed += conn.execute(
+                    "DELETE FROM person_patterns WHERE routine_key = ?", (key,)).rowcount
     except Exception as exc:
         _LOGGER.debug("person_patterns remove_noise failed: %s", exc)
     return removed

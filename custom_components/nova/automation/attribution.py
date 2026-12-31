@@ -83,16 +83,27 @@ class AutomationContextTracker:
 
     def _remember_run(self, record: Any, kind: str, entity_id: str, stamp: float,
                       set_off_by: list[str]) -> None:
-        """Keep what this run may have changed: the devices the automation
-        uses, without the one that set it off."""
+        """Keep what this run may have changed: the entities and devices the
+        automation uses, without the one that set it off."""
         entities = frozenset(
             e for e in getattr(record, "referenced_entities", ())
             if e.split(".", 1)[0] in _CHANGED_BY_AUTOMATIONS and e not in set_off_by)
-        if not entities:
-            return
         devices = frozenset(d for d in (self._device(e) for e in entities) if d)
+        devices |= (frozenset(getattr(record, "referenced_devices", ()))
+                    - {self._device(e) for e in set_off_by})
+        if not entities and not devices:
+            return
         self._recent.append((stamp, SourceAttribution(kind, entity_id, 0.8),
                              entities, devices))
+
+    def _remember_change(self, state: Any, source: SourceAttribution, stamp: float) -> None:
+        """A run was seen changing this entity, so its device may report back
+        too. This covers automations that target an area or run a script."""
+        entity_id = str(_safe_attr(state, "entity_id", "") or "")
+        device = self._device(entity_id)
+        if device:
+            self._recent.append((stamp, SourceAttribution(source.kind, source.entity_id, 0.8),
+                                 frozenset({entity_id}), frozenset({device})))
 
     def _recent_run_for(self, entity_id: str, now: float) -> Optional[SourceAttribution]:
         if not entity_id or not self._recent:
@@ -118,6 +129,7 @@ class AutomationContextTracker:
                            self._context_id(context, "parent_id")):
             found = self._contexts.get(context_id)
             if found is not None:
+                self._remember_change(state, found[1], stamp)
                 return found[1]
         # Reported back by the device moments after a run acted on it, or on
         # another entity of the same device.

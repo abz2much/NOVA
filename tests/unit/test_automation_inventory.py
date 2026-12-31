@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sys
 import types
+from datetime import datetime
 
 import pytest
 
@@ -34,7 +35,8 @@ def hass(monkeypatch):
 
     def entry(entity_id):
         unique_id = hass.automations[entity_id][0]
-        return types.SimpleNamespace(unique_id=unique_id) if unique_id else None
+        return types.SimpleNamespace(
+            unique_id=unique_id, created_at=datetime.fromtimestamp(1766400000)) if unique_id else None
     monkeypatch.setattr(er, "async_get", lambda hass: types.SimpleNamespace(async_get=entry))
     return hass
 
@@ -50,6 +52,7 @@ def test_the_inventory_reads_states_and_public_references(load, hass):
         "enabled": True, "last_triggered": "2026-09-24T18:00:00+00:00", "origin": "existing",
         "blueprint": None, "referenced_entities": ["light.kitchen", "sensor.outdoor"],
         "referenced_devices": ["device-1"], "referenced_areas": ["kitchen"]}
+    assert (evening.created, porch.created) == (1766400000, 0)
     assert (porch.origin, porch.enabled, porch.unique_id, porch.blueprint) == (
         "nova", False, "", "motion_light.yaml")
 
@@ -125,12 +128,14 @@ def _ac_tracker(inv_mod):
     """An automation that turns an AC's fan off; the AC's climate entity is
     on the same device and follows a moment later with its own context."""
     record = types.SimpleNamespace(origin="existing", referenced_entities=(
-        "fan.room_ac", "switch.wall", "binary_sensor.window", "person.alex"))
+        "fan.room_ac", "switch.wall", "binary_sensor.window", "person.alex"),
+        referenced_devices=("dev-lamp",))
     inventory = types.SimpleNamespace(get=lambda entity_id: record)
     tracker = inv_mod.AutomationContextTracker(inventory, ttl=60, max_entries=64)
     tracker.device_of = {"fan.room_ac": "dev-ac", "climate.room_ac": "dev-ac",
                          "light.hall": "dev-hall", "binary_sensor.window": "dev-window",
-                         "switch.window_heater": "dev-window"}.get
+                         "switch.window_heater": "dev-window", "light.lamp": "dev-lamp",
+                         "light.landing": "dev-landing", "switch.landing": "dev-landing"}.get
     tracker.record_trigger(types.SimpleNamespace(
         data={"entity_id": "automation.room_ac", "source": "state of switch.wall"},
         context=types.SimpleNamespace(id="ctx-run")), now=100)
@@ -146,6 +151,7 @@ def _change(entity_id):
     ("climate.room_ac", 1, "automation"),           # same device, moments later
     ("fan.room_ac", 30, "automation"),              # the target, reported late
     ("climate.room_ac", 120, "device_or_integration"),   # too late to be the run
+    ("light.lamp", 30, "automation"),               # a device the automation targets
     ("light.hall", 1, "device_or_integration"),     # another device
     ("switch.wall", 1, "device_or_integration"),    # what set it off, pressed again
     ("person.alex", 1, "device_or_integration"),    # used, but no automation moves a person
@@ -157,3 +163,13 @@ def test_a_change_soon_after_a_run_on_its_device_is_the_run(load, entity_id, sec
     assert found.kind == kind
     if kind == "automation":
         assert found.entity_id == "automation.room_ac"
+
+
+def test_a_device_a_run_was_seen_changing_may_report_back_late(load):
+    """The automation targets an area, so its own list names no device."""
+    tracker = _ac_tracker(_module(load))
+    by_run = types.SimpleNamespace(entity_id="light.landing", context=types.SimpleNamespace(
+        id="ctx-run", parent_id=None, user_id=None))
+    assert tracker.resolve_state(_change("switch.landing"), now=101).kind == "device_or_integration"
+    assert tracker.resolve_state(by_run, now=102).kind == "automation"
+    assert tracker.resolve_state(_change("switch.landing"), now=150).kind == "automation"

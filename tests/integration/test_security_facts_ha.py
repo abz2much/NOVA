@@ -133,3 +133,23 @@ async def test_cloud_login_and_remote_access(hass, logged_in, remote, remote_ui)
 async def test_without_cloud_there_is_no_remote_access(hass):
     assert facts_ha.collect_sync(hass, only=("cloud_remote_ui", "cloud_logged_in")) == {
         "cloud_remote_ui": False, "cloud_logged_in": False}
+
+
+async def test_a_garage_door_nobody_asked_about_is_reported_after_startup(hass):
+    """Home Assistant saves its answer for every entity when it starts, and
+    for each one added later, so the watch misses none."""
+    registry = er.async_get(hass)
+
+    def garage(name):
+        eid = registry.async_get_or_create("cover", "demo", name, suggested_object_id=name,
+                                           original_device_class="garage").entity_id
+        hass.states.async_set(eid, "closed", {"device_class": "garage"})
+        return eid
+    first = garage("garage")
+    assert await async_setup_component(hass, "homeassistant", {})
+    assert await async_setup_component(hass, "conversation", {})
+    await hass.async_block_till_done()
+    later = garage("side_garage")
+    await hass.async_block_till_done()
+    exposed = facts_ha.collect_sync(hass, only=("exposed_sensitive",))["exposed_sensitive"]
+    assert exposed["conversation"] == [first, later]

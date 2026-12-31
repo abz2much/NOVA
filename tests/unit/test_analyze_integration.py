@@ -9,15 +9,19 @@ lists, so the checks are on what the pass produces, not on persistence.
 from __future__ import annotations
 
 import sqlite3
+import types
 from datetime import date, datetime, time as clock, timedelta
 
 import pytest
+
+from fakes import FakeEntityRegistry, FakeRegistryEntry
 
 _SCHEMA = {
     "state_changes": ("timestamp TEXT NOT NULL", "entity_id TEXT NOT NULL",
                       "domain TEXT NOT NULL", "old_state TEXT", "new_state TEXT NOT NULL",
                       "area_id TEXT", "hour INTEGER", "day_of_week INTEGER",
-                      "triggered_by TEXT DEFAULT 'system'", "person TEXT DEFAULT 'unknown'"),
+                      "triggered_by TEXT DEFAULT 'system'", "source_entity_id TEXT DEFAULT ''",
+                      "source_confidence REAL DEFAULT 0.0", "person TEXT DEFAULT 'unknown'"),
     "commands": ("timestamp TEXT", "command TEXT", "entity_id TEXT", "hour INTEGER",
                  "day_of_week INTEGER", "person TEXT DEFAULT 'unknown'"),
     "person_patterns": ("person TEXT", "pattern_type TEXT", "description TEXT",
@@ -43,15 +47,18 @@ def _evening(back: int, hour: int, minute: int = 0, second: int = 0) -> datetime
 
 
 def _write(path, changes) -> str:
-    """A store holding `changes`, each (entity_id, state, when)."""
+    """A store holding `changes`, each (entity_id, state, when), with the
+    automation that made it as a fourth item."""
     with sqlite3.connect(str(path)) as conn:
         for table, columns in _SCHEMA.items():
             conn.execute(f"CREATE TABLE {table} (id INTEGER PRIMARY KEY, {', '.join(columns)})")
         conn.executemany(
             "INSERT INTO state_changes (timestamp, entity_id, domain, old_state, new_state, "
-            "area_id, hour, day_of_week) VALUES (?, ?, ?, 'off', ?, '', ?, ?)",
-            [(when.isoformat(), eid, eid.split(".")[0], state, when.hour, when.weekday())
-             for eid, state, when in changes])
+            "area_id, hour, day_of_week, triggered_by, source_entity_id, source_confidence) "
+            "VALUES (?, ?, ?, 'off', ?, '', ?, ?, ?, ?, 1.0)",
+            [(when.isoformat(), eid, eid.split(".")[0], state, when.hour, when.weekday(),
+              "automation" if by else "user", "".join(by))
+             for eid, state, when, *by in changes])
     return str(path)
 
 
@@ -219,3 +226,32 @@ async def test_a_pass_removes_the_routines_it_no_longer_finds(
     monkeypatch.setattr(run.analyzer, "_find_sequence_patterns", broken)
     await run.go(fake_hass)
     assert [r["pattern_type"] for r in pp.read(db_path=db)] == ["sequence"]
+
+
+@pytest.mark.parametrize("changed, by_automation_at, count", [
+    ("light.porch", 22, "already_automated"),    # the same change, at another time
+    ("switch.porch_relay", 18, "not_habits"),    # its set time, on the same device
+])
+async def test_what_an_automation_was_seen_doing_is_not_suggested(
+        patterns, load, tmp_path, monkeypatch, fake_hass, changed, by_automation_at, count):
+    """The whole path: from the change log to nothing filed."""
+    inventory = load("automation.inventory")
+    record = load("automation.models").AutomationRecord(
+        "automation.porch", name="Porch", enabled=True)
+    monkeypatch.setattr(inventory, "get_inventory",
+                        lambda hass: types.SimpleNamespace(records=lambda: [record]))
+    import homeassistant.helpers.entity_registry as er_mod
+    registry = FakeEntityRegistry()
+    for entity_id in ("light.porch", "switch.porch_relay"):
+        registry.add(FakeRegistryEntry(entity_id, "demo", device_id="porch"))
+    monkeypatch.setattr(er_mod, "async_get", lambda hass: registry)
+    by_automation = [(changed, "on", _evening(back, by_automation_at, 1), "automation.porch")
+                     for back in range(_DAYS + 2, 2, -1)]
+    db = _write(tmp_path / "covered.db", _porch_each_evening() + by_automation)
+    run = _Run(patterns, db, monkeypatch)
+    await run.go(fake_hass)
+    assert run.filed == []
+    result = run.analyzer._last_result
+    assert result["new_suggestions"] == 0
+    found = result[count]
+    assert (found["automated"] if count == "not_habits" else found) >= 1

@@ -88,6 +88,16 @@ async def test_saving_in_the_editor_settles_the_suggestion(hass, hass_ws_client)
     await _finish(hass)
 
 
+async def test_a_suggestion_renamed_before_it_is_saved_is_settled(hass):
+    await _setup(hass, [])
+    sid = _suggest()
+    item = await _pasted(hass, sid)
+    item |= {"alias": "My porch", "description": "Mine"}
+    await _save(hass, item)
+    assert _status(sid) == "installed"
+    await _finish(hass)
+
+
 async def test_an_automation_added_while_nova_was_off_is_found_at_startup(hass):
     entry = await _setup(hass, [])
     sid = _suggest()

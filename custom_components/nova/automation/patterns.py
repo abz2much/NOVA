@@ -42,6 +42,7 @@ from .area_presence import (
     presence_release,
 )
 from .models import (
+    MATCH_EXACT,
     SUGGESTION_PENDING,
     SUGGESTION_REJECTED,
     DetectedPattern,
@@ -498,6 +499,8 @@ class PatternAnalyzer:
         self._noise_dropped: dict = {}
         self._noise_patterns: list = []
         self._noise_ctx: dict = {}
+        # (entity, state) -> the automations seen making that change.
+        self._done_by: dict = {}
         self._last_result: dict = {}
         self._last_patterns: list[DetectedPattern] = []
         self._db = _db_path()
@@ -657,6 +660,7 @@ class PatternAnalyzer:
             "ts": time.time(),
             "patterns_found": len(patterns),
             "new_suggestions": tally["new"],
+            "already_automated": tally["automated"],
             "reviewed": tally["reviewed"],
             "rejected_by_review": tally["rejected"],
             "review_deferred": tally["deferred"],
@@ -709,14 +713,21 @@ class PatternAnalyzer:
     @staticmethod
     def _noise_context(hass) -> dict:
         """What learning leaves out (9.4.0), read on the event loop: Home
-        Assistant's housekeeping entities."""
+        Assistant's housekeeping entities, each entity's device and the
+        enabled automations, whose set times come from the change log."""
         from homeassistant.helpers import entity_registry as er
         from . import noise
         reg = er.async_get(hass)
         housekeeping = {e.entity_id for e in reg.entities.values()
                         if noise.is_housekeeping(e.entity_id, e.platform)}
         housekeeping |= {s.entity_id for s in hass.states.async_all("update")}
+        from .inventory import get_inventory
+        inventory = get_inventory(hass)
         return {"housekeeping": housekeeping,
+                "devices": {e.entity_id: e.device_id for e in reg.entities.values()
+                            if e.device_id},
+                "automations": {r.entity_id for r in (inventory.records() if inventory else [])
+                                if r.enabled},
                 # As zone.home counts them: only people with a tracker.
                 "people": sorted(s.entity_id for s in hass.states.async_all("person")
                                  if (s.attributes or {}).get("device_trackers")),
@@ -748,8 +759,15 @@ class PatternAnalyzer:
             # person's routine is still kept.
             await self._keep_person_routine(hass, pattern, tally)
             return
+        match = self._automation_match(hass, pattern)
+        pattern.details["automation_match"] = match
+        if match["status"] == MATCH_EXACT:
+            # Not kept, so a suggestion already waiting is retired.
+            tally["automated"] += 1
+            # Still happening, so a routine already kept stays fresh.
+            await self._keep_person_routine(hass, pattern, tally, only_existing=True)
+            return
         kept.append(pattern)
-        pattern.details["automation_match"] = self._automation_match(hass, pattern)
         if reviewer is not None and not await self._passes_review(hass, pattern, reviewer, tally):
             await self._keep_person_routine(hass, pattern, tally, only_existing=True)
             return
@@ -920,8 +938,8 @@ class PatternAnalyzer:
         return len(dropped)
 
     def _classify(self, conn, found: list, noise_ctx: dict) -> tuple[list, dict]:
-        """(kept, counts): noise.drop_noise with the device timers read from
-        history."""
+        """(kept, counts): noise.drop_noise with the device timers and what
+        automations do read from history."""
         from ..cognitive import routines
         from . import noise
         targets = sorted({t for t in (noise.acted_on(p) for p in found) if t})
@@ -937,13 +955,23 @@ class PatternAnalyzer:
                     spells.append((str(state), moment.timestamp()))
             if noise.self_timed(noise.on_durations(spells)):
                 timed.add(entity_id)
+        seen = conn.execute(
+            f"SELECT source_entity_id, entity_id, new_state, timestamp, source_confidence "
+            f"FROM state_changes WHERE triggered_by IN {_AUTOMATED_SOURCE_SQL} "
+            f"AND {_LOOKBACK_SQL}").fetchall()
+        self._done_by = noise.done_by_automations(seen)
+        enabled = noise_ctx.get("automations") or ()
         return noise.drop_noise(
             found, housekeeping=set(noise_ctx.get("housekeeping") or ()),
-            self_timed_ids=timed, is_person=routines.is_person_routine)
+            self_timed_ids=timed,
+            schedule=noise.set_times([row for row in seen if row[0] in enabled],
+                                     noise_ctx.get("devices") or {}),
+            is_person=routines.is_person_routine)
 
     def _drop_noise(self, conn, found: list, noise_ctx: dict) -> list:
         """Leave out what is not a person's habit (noise.py): a device's own
-        timer, housekeeping, a sensor or alarm mode as a daily habit."""
+        timer, housekeeping, a routine an automation already carries out, a
+        sensor or alarm mode as a daily habit."""
         self._noise_ctx = noise_ctx
         kept, dropped = self._classify(conn, found, noise_ctx)
         self._noise_dropped = dropped
@@ -952,11 +980,14 @@ class PatternAnalyzer:
 
     def _forget_noise(self, dropped: list) -> None:
         """Remove the observed facts and person routines that noise left
-        before 9.4.0, and every person routine of that entity. Stated facts
-        are never touched. Synchronous: executor only."""
+        before 9.4.0. A device's own timer or housekeeping loses every routine
+        of that entity; a routine an automation carries out loses only that
+        one. Stated facts are never touched. Synchronous: executor only."""
         from .. import knowledge, person_patterns
+        from ..cognitive import routines
         from . import noise
         entities: set = set()
+        keys: set = set()
         for pattern in dropped:
             stored_fact = pattern.details.get("fact")
             if stored_fact:
@@ -969,14 +1000,21 @@ class PatternAnalyzer:
                 if fact:
                     knowledge.forget_observed(fact[2], subject=fact[0])
             target = noise.acted_on(pattern)
-            if target:
+            if not target:
+                continue
+            if pattern.details.get("not_habit") == "automated":
+                key = routines.routine_key(pattern.pattern_type, target, pattern.details)
+                if key:
+                    keys.add(key)
+            else:
                 entities.add(target)
-        if entities:
-            person_patterns.remove_noise(entities=entities, db_path=self._db)
+        if entities or keys:
+            person_patterns.remove_noise(entities=entities, keys=keys, db_path=self._db)
 
     def _automation_match(self, hass, pattern: DetectedPattern) -> dict:
         """How the automation this pattern would become compares with the
-        automations Home Assistant already has (its cached inventory)."""
+        automations Home Assistant already has: whether one was seen making
+        the same change, whatever set it off, or only uses the device."""
         try:
             norm = normalize_suggestion_automation(self._generate_automation(pattern))
             if not norm.get("installable"):
@@ -987,7 +1025,15 @@ class PatternAnalyzer:
             if inventory is None:
                 return {"status": "inventory_unavailable", "matches": [],
                         "reason": "automation inventory unavailable"}
+            from . import noise
             from .matching import action_targets, classify
+            action = pattern.details.get("action") or pattern.details
+            seen = self._done_by.get((noise.acted_on(pattern), action.get("state")), ())
+            doing = [{"entity_id": r.entity_id, "name": r.name}
+                     for r in inventory.records() if r.entity_id in seen]
+            if doing:
+                return {"status": MATCH_EXACT, "matches": doing,
+                        "reason": "a loaded automation already does this to the same device"}
             return classify({"actions": norm["action"]}, inventory.records(),
                             self._places(hass, action_targets(norm["action"])))
         except Exception:

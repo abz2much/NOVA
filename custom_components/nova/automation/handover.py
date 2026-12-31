@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import copy
 import threading
+import time
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
@@ -22,6 +23,8 @@ if TYPE_CHECKING:
 
 # Two reloads close together must not both record the same automation.
 _MATCHING = threading.Lock()
+# How long after the copy a new automation can still be the one it was for.
+_PASTED_WITHIN_S = 3600
 
 
 class InvalidAutomationError(Exception):
@@ -119,7 +122,9 @@ def opens_a_way_in(hass, steps) -> bool:
 async def async_build(hass: HomeAssistant, suggestion_id: int) -> dict:
     """One suggestion as an automation to paste into Home Assistant's editor:
     {"ok": True, "yaml", "alias"}, or {"ok": False, "reason"}. The name it goes
-    under is kept with the suggestion, to recognise it once added."""
+    under, the entities it uses and the time are kept with the suggestion, to
+    recognise it once added."""
+    from .matching import action_targets
     from .suggestions import SuggestionStore, normalize_suggestion_automation
 
     def refused(reason: str) -> dict:
@@ -151,29 +156,47 @@ async def async_build(hass: HomeAssistant, suggestion_id: int) -> dict:
             hass, f"nova_suggestion_{suggestion_id}", copy.deepcopy(config))
     except Exception as exc:
         return refused(f"Home Assistant did not accept it: {exc}")
+    copy_made = {"handed_alias": config["alias"], "handed_at": time.time(),
+                 "handed_uses": sorted(action_targets(
+                     [config["triggers"], config.get("conditions"), config["actions"]]))}
     await hass.async_add_executor_job(
         lambda: SuggestionStore().edit_details(
-            suggestion_id, lambda details: dict(details, handed_alias=config["alias"])))
+            suggestion_id, lambda details: details | copy_made))
     return {"ok": True, "alias": config["alias"],
             "yaml": yaml.safe_dump(config, sort_keys=False, allow_unicode=True)}
 
 
 def match_added(records: list[AutomationRecord], store: SuggestionStore) -> list[int]:
     """Mark the copied suggestions the user has added as installed, and return
-    their ids. An added one is an automation with the name it was copied
-    under, that no other suggestion has settled on. Blocking."""
+    their ids. An added one is an automation no other suggestion has settled
+    on, with the name it was copied under or, renamed before it was saved, one
+    made soon after the copy that uses the same entities. Blocking."""
     from . import trials
     settled = []
+
+    def named(record, sid) -> bool:
+        return record.name == waiting[sid]["handed_alias"]
+
+    def renamed(record, sid) -> bool:
+        return (0 <= record.created - waiting[sid]["handed_at"] <= _PASTED_WITHIN_S
+                and set(waiting[sid]["handed_uses"]) <= set(record.referenced_entities))
+
     with _MATCHING:
         waiting = store.handed_over()
         taken = {trial[key] for trial in (trials.list_trials() if waiting else [])
                  for key in ("automation_id", "automation_entity_id")}
-        for record in records:
-            if record.name not in waiting or (record.unique_id or record.entity_id) in taken:
-                continue
-            suggestion_id = waiting.pop(record.name)
-            store.mark_installed(suggestion_id, record.unique_id, record.entity_id)
-            settled.append(suggestion_id)
+        free = [r for r in records if (r.unique_id or r.entity_id) not in taken]
+        for same in (named, renamed):
+            for record in list(free):
+                found = [sid for sid in waiting if same(record, sid)]
+                # A name used twice is the latest copy's. Which of two a renamed
+                # one came from can't be told, so it settles neither.
+                if not found or (same is renamed and len(found) > 1):
+                    continue
+                waiting.pop(found[-1])
+                free.remove(record)
+                store.mark_installed(found[-1], record.unique_id, record.entity_id)
+                settled.append(found[-1])
     return settled
 
 

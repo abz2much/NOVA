@@ -8127,7 +8127,11 @@ class NovaPanel extends HTMLElement {
           if (res.ran) {
             const nf = res.patterns_found ?? 0;
             const ns = res.new_suggestions ?? 0;
+            const covered = res.already_automated ?? 0;
             let msg = `✓ Found ${nf} pattern${nf === 1 ? "" : "s"}, ${ns} new suggestion${ns === 1 ? "" : "s"}.`;
+            if (covered > 0) {
+              msg += ` ${covered} already handled by Home Assistant.`;
+            }
             if (ns > 0) {
               msg += ` Check Suggestions.`;
             } else {

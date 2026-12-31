@@ -13,6 +13,7 @@ from typing import Any, Optional
 
 # ── Match classifications (automation_match["status"]) ──────────────────────
 MATCH_NEW = "new"
+MATCH_EXACT = "already_automated"
 MATCH_OVERLAP = "possible_overlap"
 MATCH_ADVISORY = "advisory"
 
@@ -57,6 +58,7 @@ class AutomationRecord:
     referenced_entities: tuple[str, ...] = ()
     referenced_devices: tuple[str, ...] = ()
     referenced_areas: tuple[str, ...] = ()
+    created: float = 0.0        # when Home Assistant first loaded it
 
     def public_dict(self) -> dict[str, Any]:
         """The record as the panel gets it."""

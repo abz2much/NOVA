@@ -35,6 +35,45 @@ def test_home_assistant_housekeeping(noise, entity_id, platform, housekeeping):
     assert noise.is_housekeeping(entity_id, platform) is housekeeping
 
 
+def _runs(automation, entity, state, clock, days, confidence=1.0):
+    """What the change log holds for an automation that did this on these days."""
+    return [(automation, entity, state, f"2026-12-{day:02d}T{clock}:00.5", confidence)
+            for day in days]
+
+
+@pytest.mark.parametrize("rows, done", [
+    (_runs("automation.dusk", "light.hall", "on", "18:01", [1]), True),
+    (_runs("automation.dusk", "light.hall", "off", "18:01", [1]), False),       # the opposite
+    (_runs("automation.dusk", "light.hall", "on", "18:01", [1, 1, 2], 0.8), False),   # only guessed
+    (_runs("automation.dusk", "light.hall", "on", "18:01", [1, 2, 3], 0.8), True),    # and again
+])
+def test_what_an_automation_was_seen_doing(noise, rows, done):
+    found = noise.done_by_automations(rows)
+    assert found.get(("light.hall", "on")) == ({"automation.dusk"} if done else None)
+
+
+@pytest.mark.parametrize("rows, minutes", [
+    (_runs("automation.ac", "fan.room_ac", "off", "07:00", [1, 2, 3]), [420]),
+    (_runs("automation.ac", "fan.room_ac", "off", "07:00", [1, 2]), None),      # too few days
+    # A motion light runs all day, so it meets the same minute by chance.
+    ([row for day in range(1, 11) for row in _runs(
+        "automation.ac", "fan.room_ac", "off", "07:00" if day < 4 else f"{day + 8:02d}:00", [day])],
+     None),
+])
+def test_an_automations_set_times_reach_its_whole_device(noise, rows, minutes):
+    devices = {"fan.room_ac": "dev1", "climate.room_ac": "dev1", "light.hall": "dev2"}
+    assert noise.set_times(rows, devices) == (
+        {"fan.room_ac": minutes, "climate.room_ac": minutes} if minutes else {})
+
+
+@pytest.mark.parametrize("hour, minute, carried_out", [
+    (7, 0, True), (7, 25, True), (6, 40, True), (7, 45, False), (12, 0, False)])
+def test_a_routine_an_automation_already_carries_out(noise, hour, minute, carried_out):
+    schedule = {"climate.room_ac": [420]}
+    assert noise.scheduled("climate.room_ac", hour, minute, schedule) is carried_out
+    assert noise.scheduled("light.hall", hour, minute, schedule) is False
+
+
 def _p(models, kind, entities, **details):
     return models.DetectedPattern(kind, f"{kind} {entities}", list(entities), 0.9, 20,
                                   details=details)
@@ -45,6 +84,7 @@ def test_noise_is_dropped_and_real_habits_kept(noise, load):
     spotlight = _p(models, "time_routine", ["light.driveway"], hour=18, minute=50, state="on")
     backup = _p(models, "time_routine", ["event.backup_automatic_backup"], hour=5, minute=0,
                 state="in_progress")
+    ac = _p(models, "time_routine", ["climate.room_ac"], hour=7, minute=0, state="off")
     spot_seq = _p(models, "sequence", ["binary_sensor.drive_motion", "light.driveway"],
                   trigger={"entity": "binary_sensor.drive_motion", "state": "on"},
                   action={"entity": "light.driveway", "state": "on"})
@@ -53,11 +93,12 @@ def test_noise_is_dropped_and_real_habits_kept(noise, load):
               trigger={"entity": "binary_sensor.front_door", "state": "on"},
               action={"entity": "light.hall", "state": "on"})
     kept, dropped = noise.drop_noise(
-        [spotlight, backup, spot_seq, kitchen, hall],
+        [spotlight, backup, ac, spot_seq, kitchen, hall],
         housekeeping={"event.backup_automatic_backup"},
-        self_timed_ids={"light.driveway"})
+        self_timed_ids={"light.driveway"},
+        schedule={"climate.room_ac": [420]})
     assert kept == [kitchen, hall]
-    assert dropped == {"self_timed": 2, "housekeeping": 1, "not_a_person": 0}
+    assert dropped == {"self_timed": 2, "housekeeping": 1, "automated": 1, "not_a_person": 0}
 
 
 def test_only_what_a_person_operates_is_a_daily_habit(noise, load):
@@ -71,7 +112,7 @@ def test_only_what_a_person_operates_is_a_daily_habit(noise, load):
                state="home")
     lamp = _p(models, "time_routine", ["light.lamp"], hour=22, minute=0, state="off")
     kept, dropped = noise.drop_noise([fridge, guard, lamp], housekeeping=set(),
-                                     self_timed_ids=set(),
+                                     self_timed_ids=set(), schedule={},
                                      is_person=routines.is_person_routine)
     assert kept == [lamp]
     assert dropped["not_a_person"] == 2
