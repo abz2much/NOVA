@@ -54,7 +54,7 @@ keeps the value it already had. See [What Nova includes](product-scope.md).
 | `recognition_source` | Setup → Cameras → Face recognition source | Off, Both, Frigate only or Double Take only. Nothing listens for faces while it is off. |
 | `search_backend` | Setup → Nova Character & Research → Web research backend | Off, DuckDuckGo or SearXNG. The AI has no web research tool while it is off. |
 | `departure_alerts_enabled` | Setup → Anticipation & Memory → Departure alerts | Leave alerts for calendar events. See [Routines and suggestions](routines-and-suggestions.md). |
-| `auto_bootstrap` | Setup → Anticipation & Memory → Install voice add-ons | Installs Piper, Whisper and openWakeWord at the next restart, and builds the Assist pipeline. Home Assistant OS or Supervised only. |
+| `auto_bootstrap` | Setup → Anticipation & Memory → Create the voice pipeline | Creates an Assist pipeline that uses Nova at the next restart, once a speech-to-text and a text-to-speech app are installed. Home Assistant OS or Supervised only. |
 
 ## Removed services
 

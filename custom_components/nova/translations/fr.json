@@ -201,18 +201,6 @@
       "title": "Nova : d'anciennes clés peuvent être retirées de secrets.yaml",
       "description": "Nova garde maintenant ses clés dans ses propres réglages dans Home Assistant et n'utilise plus ces lignes de secrets.yaml : {names}.\n\nVous pouvez les supprimer, ainsi que le fichier secrets.yaml.nova.bak s'il existe. Nova ne modifie pas secrets.yaml. Cet avis disparaît au prochain démarrage de Nova une fois les lignes supprimées."
     },
-    "voice_setup_step_addons": {
-      "title": "Nova configure la voix",
-      "description": "Étape {step} sur {total} : installation et démarrage des modules complémentaires Piper, Whisper et openWakeWord. Cela peut prendre quelques minutes. Cet avis disparaît de lui-même une fois la configuration vocale terminée."
-    },
-    "voice_setup_step_wyoming": {
-      "title": "Nova configure la voix",
-      "description": "Étape {step} sur {total} : connexion de Home Assistant aux modules vocaux (Wyoming). Cet avis disparaît de lui-même une fois la configuration vocale terminée."
-    },
-    "voice_setup_step_pipeline": {
-      "title": "Nova configure la voix",
-      "description": "Étape {step} sur {total} : création du pipeline Assist de Nova. Cet avis disparaît de lui-même une fois la configuration vocale terminée."
-    },
     "voice_setup_incomplete": {
       "title": "La configuration vocale de Nova est incomplète",
       "description": "Nova n'a pas pu terminer la configuration vocale. Ce qui a échoué : {failed}.\n\nPour la terminer à la main : dans Paramètres → Modules complémentaires, installez et démarrez Piper, Whisper et openWakeWord. Puis, dans Paramètres → Assistants vocaux, créez un pipeline avec Nova comme agent de conversation, Whisper pour la reconnaissance vocale et Piper pour la synthèse vocale. Nova vérifie à nouveau à chaque redémarrage, et cet avis disparaît de lui-même dès que la voix fonctionne."

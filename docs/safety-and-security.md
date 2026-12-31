@@ -409,18 +409,10 @@ What each repair offers:
 
 | Repair | Buttons |
 |---|---|
-| A fix on Nova's safe list | Remove, Keep it, Open Repairs |
-| Any other fix | Open Repairs |
+| Has a fix | Open Repairs |
 | No fix | Ignore, Open Repairs |
 
-The safe list is 12 of Spook's fixes, each checked against Spook's code:
-an empty area, an empty floor, an unused label, a dashboard resource listed
-twice, and references to deleted entities in a person, a group, a min/max
-helper, an area's temperature or humidity sensor, and the energy settings.
-Each of them looks again before it removes anything. Fixes that delete a
-helper, a blueprint, integration code or statistics are not on it. The
-repairs watcher never restarts Home Assistant and never opens a fix that is
-not on the list.
+Nova never runs a fix. You run it on Home Assistant's own Repairs page.
 
 A tap counts only from an administrator, within 24 hours, and only while
 the repair is unchanged. Otherwise Nova replies "That repair was already

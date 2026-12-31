@@ -2,7 +2,6 @@
 Home Assistant's own Repairs page.
 
 nova/repairs_list      the current repairs, explained, with their buttons
-nova/repairs_approve   run one allow-listed fix option
 nova/repairs_ignore    ignore one repair that has no fix
 """
 from __future__ import annotations
@@ -41,26 +40,6 @@ async def ws_repairs_list(hass: HomeAssistant, connection: websocket_api.ActiveC
     except Exception as exc:
         _LOGGER.exception("repairs_list failed: %s", exc)
         connection.send_error(msg["id"], "repairs_list_failed", safe_error_message(exc))
-
-
-@websocket_api.require_admin
-@websocket_api.websocket_command({
-    vol.Required("type"): "nova/repairs_approve",
-    vol.Required("domain"): _SHORT,
-    vol.Required("issue_id"): _ID,
-    vol.Required("option"): _SHORT,
-    vol.Required("hash"): _SHORT,
-})
-@websocket_api.async_response
-async def ws_repairs_approve(hass: HomeAssistant, connection: websocket_api.ActiveConnection,
-                             msg: dict[str, Any]) -> None:
-    try:
-        outcome = await _watch(hass).approve(msg["domain"], msg["issue_id"], msg["option"],
-                                             connection.user.id, msg["hash"])
-        connection.send_result(msg["id"], {"outcome": outcome})
-    except Exception as exc:
-        _LOGGER.exception("repairs_approve failed: %s", exc)
-        connection.send_error(msg["id"], "repairs_approve_failed", safe_error_message(exc))
 
 
 @websocket_api.require_admin

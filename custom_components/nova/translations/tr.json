@@ -201,18 +201,6 @@
       "title": "Nova: eski anahtarlar secrets.yaml dosyasından silinebilir",
       "description": "Nova artık anahtarlarını Home Assistant'taki kendi ayarlarında saklıyor ve secrets.yaml dosyasındaki şu satırları kullanmıyor: {names}.\n\nBunları ve varsa secrets.yaml.nova.bak dosyasını silebilirsiniz. Nova secrets.yaml dosyasını düzenlemez. Bu bildirim, satırlar silindikten sonra Nova bir sonraki kez başladığında kaybolur."
     },
-    "voice_setup_step_addons": {
-      "title": "Nova sesi kuruyor",
-      "description": "Adım {step}/{total}: Piper, Whisper ve openWakeWord eklentileri kuruluyor ve başlatılıyor. Bu birkaç dakika sürebilir. Ses kurulumu bittiğinde bu bildirim kendiliğinden kalkar."
-    },
-    "voice_setup_step_wyoming": {
-      "title": "Nova sesi kuruyor",
-      "description": "Adım {step}/{total}: Home Assistant ses eklentilerine (Wyoming) bağlanıyor. Ses kurulumu bittiğinde bu bildirim kendiliğinden kalkar."
-    },
-    "voice_setup_step_pipeline": {
-      "title": "Nova sesi kuruyor",
-      "description": "Adım {step}/{total}: Nova Assist işlem hattı oluşturuluyor. Ses kurulumu bittiğinde bu bildirim kendiliğinden kalkar."
-    },
     "voice_setup_incomplete": {
       "title": "Nova ses kurulumu tamamlanmadı",
       "description": "Nova ses kurulumunu tamamlayamadı. Başarısız olan: {failed}.\n\nElle tamamlamak için: Ayarlar → Eklentiler bölümünde Piper, Whisper ve openWakeWord'ü kurun ve başlatın. Ardından Ayarlar → Sesli yardımcılar bölümünde konuşma aracısı olarak Nova, konuşmadan metne için Whisper ve metinden sese için Piper içeren bir işlem hattı oluşturun. Nova her yeniden başlatmada tekrar kontrol eder ve ses çalıştığında bu bildirim kendiliğinden kalkar."

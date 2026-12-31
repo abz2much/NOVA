@@ -501,7 +501,7 @@
       ${onOff("departure_use_google", true, { label: "Time journeys with Google Maps Travel Time", sub: "when that integration is set up in Home Assistant" })}
       ${onOff("routine_alerts_enabled", false, { label: "Routine alerts" })}
       ${onOff("suggestion_review_enabled", false, { label: "Review suggestions with AI", sub: "checks each new learned suggestion with the Suggestion Review model (AI Models card) before showing it; sends device and room names to that provider, or keeps them at home with Ollama" })}
-      ${onOff("repairs_watch_enabled", false, { label: "Repairs watcher", sub: "administrators get new Home Assistant repairs explained, with Approve only for fixes on Nova's safe list" })}
+      ${onOff("repairs_watch_enabled", false, { label: "Repairs watcher", sub: "administrators get new Home Assistant repairs explained; you fix them in Home Assistant" })}
       ${onOff("update_approvals_enabled", false, { label: "Update approvals", sub: "administrators get Marketplace and HACS updates explained; you install them in Home Assistant" })}
       ${onOff("suggestions_to_phone", true, { label: "Suggestion notifications", sub: "administrators get new suggestions with Open and Reject buttons" })}
       ${onOff("memory_threading_enabled", false, { label: "Memory threading" })}
@@ -514,7 +514,12 @@
       ${onOff("continued_conversation_multi_satellite", false, { label: "Follow-me audio", sub: "reopen the mic where you moved to (needs 2+ satellites)" })}
       ${onOff("continued_conversation_speaker_reopen", true, { label: "Follow-up mic reopen (speaker-aware)" })}
       ${onOff("tts_use_ha_voice", false, { label: "Use Home Assistant default voice" })}
-      ${onOff("auto_bootstrap", false, { label: "Install voice add-ons", sub: "installs Piper, Whisper and openWakeWord and builds the voice pipeline at the next restart (Home Assistant OS or Supervised)" })}
+      ${onOff("auto_bootstrap", false, { label: "Create the voice pipeline", sub: "at the next restart, once the voice apps below are installed (Home Assistant OS or Supervised)" })}
+      <div class="cfg-row">
+        <label>Voice apps<span class="toggle-desc"> — <span>install them in Home Assistant</span></span></label>
+        <div class="mode-grid">${[["core_piper", "Piper"], ["core_whisper", "Whisper"], ["core_openwakeword", "openWakeWord"]].map(([app, name]) =>
+          `<a class="mode-chip" href="https://my.home-assistant.io/redirect/supervisor_app/?app=${app}" target="_blank" rel="noopener">${name}</a>`).join("")}</div>
+      </div>
       ${num("departure_lead_minutes", "Departure lead (min)", "30", 0, 240, 5)}
       ${num("routine_departure_lead_minutes", "Leave reminder (min)", "15", 0, 120, 5)}
       ${num("memory_threading_hours", "Memory window (hrs)", "48", 1, 336, 1)}

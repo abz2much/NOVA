@@ -15,10 +15,10 @@ of the panel. Each main feature has its own guide, listed at the end.
 - [ ] **At least one AI provider**: a key for Groq, Anthropic, OpenAI or
   Gemini, the address of an Ollama server on your network, or any
   OpenAI-compatible server. You can use more than one.
-- [ ] **For voice:** on Home Assistant OS or Supervised, turn on "Install
-  voice add-ons" (Setup → Anticipation & Memory) and Nova installs the
-  voice apps (called add-ons before) at the next restart. On Container or Core you add Piper, Whisper and
-  openWakeWord yourself. See [Voice and speakers](voice-and-speakers.md).
+- [ ] **For voice:** install Piper, Whisper and openWakeWord in Home
+  Assistant. On Home Assistant OS or Supervised, Setup → Anticipation &
+  Memory links to them; turn on "Create the voice pipeline" there and
+  restart. See [Voice and speakers](voice-and-speakers.md).
 
 Cameras, faces, energy and the rest are optional. Add them later.
 [What Nova includes](product-scope.md) lists what is core and what is

@@ -136,14 +136,6 @@ def clear_secrets_leftovers(hass: HomeAssistant) -> None:
     _leftover_state["names"] = None
 
 
-# ─── Voice setup (v8.6.0) ────────────────────────────────────────────────────
-# bootstrap.async_run_bootstrap installs the voice add-ons, reconnects Wyoming
-# and builds the Nova pipeline, which can take several minutes and used to be
-# visible only in the log. The progress notice shows on the first run only;
-# the incomplete notice names what failed and clears once a later run (or the
-# live pipeline check) succeeds. Each step has its own translation key so the
-# whole notice is translated, not just its frame.
-
 # Smoke, CO, leak and intrusion monitoring, and the alarm to lockdown link,
 # fail without stopping setup. This notice says which part is down and why,
 # and goes when the last failed part starts cleanly.
@@ -220,33 +212,18 @@ def clear_alarm_choice_needed(hass: HomeAssistant) -> None:
     _alarm_choice["panels"] = ()
 
 
-_VOICE_PROGRESS_ISSUE = "voice_setup_in_progress"
+# ─── Voice setup (v8.6.0) ────────────────────────────────────────────────────
+# bootstrap.async_run_bootstrap builds the Nova pipeline from the voice apps
+# the user installed. This notice says when it could not, links to the apps,
+# and clears once a later run succeeds.
 _VOICE_INCOMPLETE_ISSUE = "voice_setup_incomplete"
-VOICE_STEPS = ("addons", "wyoming", "pipeline")
-
-
-def note_voice_setup_step(hass: HomeAssistant, step: str, number: int, total: int) -> None:
-    """Show (or move on) the 'Nova is setting up voice' notice. ``step`` is
-    one of VOICE_STEPS. Safe to call from the event loop; never raises."""
-    try:
-        ir.async_create_issue(
-            hass,
-            DOMAIN,
-            _VOICE_PROGRESS_ISSUE,
-            is_fixable=False,
-            severity=ir.IssueSeverity.WARNING,
-            translation_key=f"voice_setup_step_{step}",
-            translation_placeholders={"step": str(number), "total": str(total)},
-        )
-    except Exception as exc:
-        _LOGGER.debug("could not create voice setup progress issue: %s", exc)
+_APPS_URL = "https://my.home-assistant.io/redirect/supervisor_apps/"
 
 
 def note_voice_setup_incomplete(hass: HomeAssistant, failed: list[str]) -> None:
-    """Replace the progress notice with 'voice setup is incomplete', naming
-    the parts that failed. Safe to call from the event loop; never raises."""
+    """Show 'voice setup is incomplete', naming the parts that failed. Safe
+    to call from the event loop; never raises."""
     try:
-        ir.async_delete_issue(hass, DOMAIN, _VOICE_PROGRESS_ISSUE)
         ir.async_create_issue(
             hass,
             DOMAIN,
@@ -255,19 +232,19 @@ def note_voice_setup_incomplete(hass: HomeAssistant, failed: list[str]) -> None:
             severity=ir.IssueSeverity.WARNING,
             translation_key=_VOICE_INCOMPLETE_ISSUE,
             translation_placeholders={"failed": ", ".join(failed)},
+            learn_more_url=_APPS_URL,
         )
     except Exception as exc:
         _LOGGER.debug("could not create voice setup incomplete issue: %s", exc)
 
 
 def clear_voice_setup(hass: HomeAssistant) -> None:
-    """Remove both voice setup notices (setup finished and works). Safe to
+    """Remove the voice setup notice (setup finished and works). Safe to
     call unconditionally; never raises."""
-    for issue_id in (_VOICE_PROGRESS_ISSUE, _VOICE_INCOMPLETE_ISSUE):
-        try:
-            ir.async_delete_issue(hass, DOMAIN, issue_id)
-        except Exception as exc:
-            _LOGGER.debug("could not clear %s: %s", issue_id, exc)
+    try:
+        ir.async_delete_issue(hass, DOMAIN, _VOICE_INCOMPLETE_ISSUE)
+    except Exception as exc:
+        _LOGGER.debug("could not clear %s: %s", _VOICE_INCOMPLETE_ISSUE, exc)
 
 
 # ─── Retired services (8.40.0) ───────────────────────────────────────────────

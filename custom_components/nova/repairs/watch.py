@@ -2,8 +2,7 @@
 
 Watches Home Assistant's Repairs and tells administrators about new ones in
 one phone message per run, explained in plain words. An administrator's tap
-may run an allow-listed fix (kinds.py, checked by class in flows.py) or
-ignore a repair that has no fix; anything else is left to the Repairs page.
+may ignore a repair that has no fix; a fix is left to the Repairs page.
 A tap counts only from an administrator, within 24 hours, and only while the
 repair is still exactly what was shown. The Activity log gets no names.
 """
@@ -15,7 +14,7 @@ import logging
 import secrets
 from typing import Any, Callable, Optional
 
-from . import explain, flows as _flows, kinds, renames as _renames
+from . import explain, kinds, renames as _renames
 from ..persistence.files import OK, read_json, write_json_atomic
 
 _LOGGER = logging.getLogger(__name__)
@@ -29,9 +28,8 @@ BUTTON_TTL = 24 * 3600.0
 KEEP_REPORTED = 90 * 86400.0
 SUMMARY_TITLES = 5
 NEEDS_YOU_URI = "/nova/needs-you"
-_OPTION_TITLES = {"remove": "Remove", "ignore": "Keep it"}
 STALE = "That repair was already handled."
-_OUTCOME_TEXT = {"fixed": "Done.", "ignored": "Ignored."}
+_OUTCOME_TEXT = {"ignored": "Ignored."}
 
 
 def _hash(issue) -> str:
@@ -63,7 +61,7 @@ def _default_token(hass) -> str:
 class RepairsWatch:
     def __init__(self, hass, *, deliver=None, send=None, is_admin=None, registry=None,
                  research=None, templates=None, store=None, renames=None, state_path=None,
-                 allow=None, flows=None, token=None, log=None, language=None,
+                 token=None, log=None, language=None,
                  run_in_executor: Any = "hass") -> None:
         self.hass = hass
         self._deliver = deliver
@@ -75,8 +73,6 @@ class RepairsWatch:
         self.store = store or explain.ExplanationStore()
         self.renames = renames or _renames.RenameStore()
         self._state_path = state_path
-        self._allow = kinds.ALLOW_LIST if allow is None else allow
-        self._flows = flows or _flows
         self._token = token
         self._log = log
         self._language = language
@@ -163,9 +159,6 @@ class RepairsWatch:
         except Exception as exc:
             _LOGGER.debug("repairs: state not saved: %s", exc)
 
-    def _entry(self, issue) -> Optional[kinds.AllowEntry]:
-        return kinds.allow_entry(issue.domain, issue.translation_key, self._allow)
-
     # ── timing ─────────────────────────────────────────────────────────
     def started(self, now: float) -> None:
         self._started = now
@@ -209,14 +202,9 @@ class RepairsWatch:
 
     async def _row(self, issue, now: float, researched: dict) -> dict:
         title, text = await self._explain(issue, now, researched)
-        entry = self._entry(issue)
-        options: list[str] = []
-        if issue.is_fixable and entry is not None:
-            options = await self._flows.options(self.hass, issue, entry) or []
-        offers = kinds.offers(issue.is_fixable, entry if options else None)
         return {"domain": issue.domain, "issue_id": issue.issue_id, "hash": _hash(issue),
-                "title": title, "explanation": text, "offers": list(offers),
-                "options": options, "fixable": bool(issue.is_fixable)}
+                "title": title, "explanation": text,
+                "offers": list(kinds.offers(issue.is_fixable)), "fixable": bool(issue.is_fixable)}
 
     async def run_once(self, settings: dict, now: float) -> list[dict]:
         if not settings.get("repairs_watch_enabled", False):
@@ -266,9 +254,6 @@ class RepairsWatch:
         state["refs"][ref] = {"domain": row["domain"], "issue_id": row["issue_id"],
                               "hash": row["hash"], "sent": now}
         acts = []
-        if "approve" in row["offers"]:
-            acts += [{"action": f"{PREFIX}APPROVE_{self.token()}_{ref}_{o}",
-                      "title": _OPTION_TITLES.get(o, o.title())} for o in row["options"][:2]]
         if "ignore" in row["offers"]:
             acts.append({"action": f"{PREFIX}IGNORE_{self.token()}_{ref}", "title": "Ignore"})
         acts.append({"action": "URI", "title": "Open Repairs", "uri": "/config/repairs"})
@@ -308,22 +293,6 @@ class RepairsWatch:
         self.rows = [r for r in self.rows
                      if (r["domain"], r["issue_id"]) != (domain, issue_id)]
 
-    async def approve(self, domain: str, issue_id: str, option: str, user_id: Optional[str],
-                      expect_hash: Optional[str] = None) -> str:
-        if not await self._admin(user_id):
-            return "refused"
-        issue = self._current(domain, issue_id, expect_hash)
-        if issue is None:
-            return "stale"
-        entry = self._entry(issue)
-        if not issue.is_fixable or entry is None or option not in entry.options:
-            return "refused"
-        outcome = await self._flows.run(self.hass, issue, entry, option)
-        self._note(f"{_general(issue)}: {outcome}")
-        if outcome in ("fixed", "ignored"):
-            self._drop(domain, issue_id)
-        return outcome
-
     async def ignore(self, domain: str, issue_id: str, user_id: Optional[str],
                      expect_hash: Optional[str] = None) -> str:
         if not await self._admin(user_id):
@@ -342,9 +311,8 @@ class RepairsWatch:
         if not isinstance(action, str) or not action.startswith(PREFIX):
             return False
         kind, _, rest = action[len(PREFIX):].partition("_")
-        token, _, rest = rest.partition("_")
-        ref, _, option = rest.partition("_")
-        if kind not in ("APPROVE", "IGNORE") or token != self.token():
+        token, _, ref = rest.partition("_")
+        if kind != "IGNORE" or token != self.token():
             return False
         if not await self._admin(user_id):
             return False
@@ -353,11 +321,7 @@ class RepairsWatch:
         if not sent or now - float(sent.get("sent", 0)) > BUTTON_TTL:
             await self._send({"title": TITLE, "message": STALE})
             return True
-        args = (sent["domain"], sent["issue_id"])
-        if kind == "APPROVE":
-            outcome = await self.approve(*args, option, user_id, sent["hash"])
-        else:
-            outcome = await self.ignore(*args, user_id, sent["hash"])
+        outcome = await self.ignore(sent["domain"], sent["issue_id"], user_id, sent["hash"])
         text = STALE if outcome == "stale" else _OUTCOME_TEXT.get(
             outcome, "Not done: open Repairs to finish it.")
         await self._send({"title": TITLE, "message": text})

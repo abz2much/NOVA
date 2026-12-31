@@ -175,24 +175,17 @@ def _created_keys(reg):
             for issue_id, kw in reg.created()]
 
 
-def test_each_voice_step_has_its_own_translation_key(rn, reg):
-    rn.note_voice_setup_step(HASS, "wyoming", 2, 3)
-    assert _created_keys(reg) == [("voice_setup_in_progress", "voice_setup_step_wyoming",
-                                   {"step": "2", "total": "3"})]
-
-
-def test_incomplete_voice_setup_replaces_the_progress_notice(rn, reg):
-    rn.note_voice_setup_incomplete(HASS, ["Wyoming", "Assist pipeline"])
-    assert reg.deleted() == ["voice_setup_in_progress"]
+def test_incomplete_voice_setup_names_what_failed_and_links_to_the_apps(rn, reg):
+    rn.note_voice_setup_incomplete(HASS, ["Assist pipeline"])
     assert _created_keys(reg) == [("voice_setup_incomplete", "voice_setup_incomplete",
-                                   {"failed": "Wyoming, Assist pipeline"})]
-    # The old notice goes before the new one appears.
-    assert [op for op, _, _ in reg.log] == ["delete", "create"]
+                                   {"failed": "Assist pipeline"})]
+    assert reg.created()[0][1]["learn_more_url"] == \
+        "https://my.home-assistant.io/redirect/supervisor_apps/"
 
 
-def test_clearing_voice_setup_removes_both_notices(rn, reg):
+def test_clearing_voice_setup_removes_the_notice(rn, reg):
     rn.clear_voice_setup(HASS)
-    assert reg.deleted() == ["voice_setup_in_progress", "voice_setup_incomplete"]
+    assert reg.deleted() == ["voice_setup_incomplete"]
 
 
 # ── retired services (8.40.0) ────────────────────────────────────────────
@@ -230,11 +223,10 @@ def test_each_retired_service_gets_its_own_notice(rn, reg):
     lambda rn: rn.note_llm_problem(HASS, "down"),
     lambda rn: rn.clear_llm_problem(HASS),
     lambda rn: rn.note_credential_migration_ambiguous(HASS),
-    lambda rn: rn.note_voice_setup_step(HASS, "addons", 1, 3),
-    lambda rn: rn.note_voice_setup_incomplete(HASS, ["Wyoming"]),
+    lambda rn: rn.note_voice_setup_incomplete(HASS, ["Assist pipeline"]),
     lambda rn: rn.clear_voice_setup(HASS),
     lambda rn: rn.note_retired_service(HASS, "speak", "tts.speak"),
-], ids=["llm-note", "llm-clear", "credential", "voice-step", "voice-incomplete",
+], ids=["llm-note", "llm-clear", "credential", "voice-incomplete",
         "voice-clear", "retired"])
 def test_registry_failure_never_reaches_the_caller(rn, reg, call):
     reg.broken = True
@@ -312,21 +304,12 @@ def test_clearing_with_nothing_shown_touches_nothing(rn, reg):
     ("llm_unavailable", "{detail}"),
     ("safety_monitoring_down", "{failed}"),
     ("alarm_choice_needed", "{panels}"),
-    ("voice_setup_step_addons", "{step}"),
-    ("voice_setup_step_wyoming", "{step}"),
-    ("voice_setup_step_pipeline", "{step}"),
     ("voice_setup_incomplete", "{failed}"),
     ("retired_service", "{replacement}"),
     ("retired_service_no_effect", "{service}"),
 ])
 def test_en_json_text_has_the_placeholder_the_code_fills(issue_strings, key, placeholder):
     assert placeholder in issue_strings[key]["description"]
-
-
-def test_every_listed_voice_step_has_notice_text(rn, issue_strings):
-    assert set(rn.VOICE_STEPS) == {"addons", "wyoming", "pipeline"}
-    for step in rn.VOICE_STEPS:
-        assert "{total}" in issue_strings[f"voice_setup_step_{step}"]["description"]
 
 
 def test_credential_notice_has_text(issue_strings):

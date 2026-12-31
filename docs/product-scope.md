@@ -46,7 +46,7 @@ and Wellbeing Context cards say "Not set up" until their feature is.
 | Energy | Add power or energy sensors to Home Assistant. |
 | Host health | Turn it on in Setup → Host Health. It needs the System Monitor integration. |
 | Web research | Choose DuckDuckGo or your own SearXNG as the web research backend. |
-| Voice add-on install | Turn on "Install voice add-ons" in Setup → Anticipation & Memory (Home Assistant OS or Supervised). Nova installs Piper, Whisper and openWakeWord at the next restart. |
+| Voice pipeline | Install Piper, Whisper and openWakeWord in Home Assistant, then turn on "Create the voice pipeline" in Setup → Anticipation & Memory (Home Assistant OS or Supervised). Nova creates the pipeline at the next restart. |
 | Departure reminders | Turn on departure alerts. Travel times come from Google Maps Travel Time when it is installed, otherwise from public OpenStreetMap routing. |
 | Documents and semantic search | Put files in the library folder. Semantic search also needs Ollama embeddings. |
 | Weather warnings and hazard feeds | Turn on the Hazard Monitor (Setup → Hazard Monitor). It is off by default. Pick Met Éireann, the US National Weather Service or a custom CAP feed, and optionally earthquakes and NASA disasters. |
@@ -58,4 +58,4 @@ and Wellbeing Context cards say "Not set up" until their feature is.
 
 An install from before 8.41.0 keeps everything it was already running. Package
 Watch, face recognition, departure reminders, web research and the voice
-add-on install are saved as they were, so nothing turns off on upgrade.
+pipeline are saved as they were, so nothing turns off on upgrade.
