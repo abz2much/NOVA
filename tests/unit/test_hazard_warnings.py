@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import json
 import pathlib
+import sys
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -11,8 +13,14 @@ FIX = pathlib.Path(__file__).resolve().parents[1] / "fixtures" / "met_eireann"
 NOW = datetime(2026, 9, 9, 6, 0, tzinfo=timezone.utc)
 
 
+def _live_in(monkeypatch, zone):
+    monkeypatch.setattr(sys.modules["homeassistant.util.dt"], "as_local",
+                        lambda when: when.astimezone(ZoneInfo(zone)))
+
+
 @pytest.fixture
-def hw(load):
+def hw(load, monkeypatch):
+    _live_in(monkeypatch, "Europe/Dublin")
     return load("hazard_warnings")
 
 
@@ -178,7 +186,7 @@ def test_the_description_text_keeps_every_word(hw):
 
 def test_spoken_is_novas_sentence_and_the_unaltered_headline(hw):
     w = _w(areas=("Clare", "Galway"), headline="Status Orange - Wind and Rain warning for Clare, Galway, Mayo")
-    said = hw.spoken("new", w, "sir", "Europe/Dublin")
+    said = hw.spoken("new", w, "sir")
     assert said == ("Met Éireann Orange wind warning for Clare and Galway, from Wed 9 Sep 12:00 "
                     "to Thu 10 Sep 12:00, sir. Status Orange - Wind and Rain warning for Clare, "
                     "Galway, Mayo")
@@ -186,36 +194,37 @@ def test_spoken_is_novas_sentence_and_the_unaltered_headline(hw):
 
 
 def test_no_honorific_leaves_no_dangling_comma(hw):
-    said = hw.spoken("new", _w(), "", "Europe/Dublin")
+    said = hw.spoken("new", _w(), "")
     assert ", ." not in said and said.startswith("Met Éireann Orange wind warning for Clare, from ")
-    assert hw.spoken("cancelled", _w(), "", "Europe/Dublin").startswith(
+    assert hw.spoken("cancelled", _w(), "").startswith(
         "Met Éireann has cancelled the Orange wind warning for Clare. ")
 
 
 def test_level_change_wording(hw):
-    up = hw.spoken("upgraded", _w(level="red"), "sir", "Europe/Dublin", "orange")
+    up = hw.spoken("upgraded", _w(level="red"), "sir", "orange")
     assert up.startswith("Met Éireann has upgraded the wind warning for Clare from Orange to Red, ")
-    down = hw.spoken("lowered", _w(level="yellow"), "", "Europe/Dublin", "orange")
+    down = hw.spoken("lowered", _w(level="yellow"), "", "orange")
     assert down.startswith("Met Éireann has lowered the wind warning for Clare from Orange to Yellow, ")
 
 
 def test_the_push_has_the_full_description_and_the_credit(hw):
     w = _w(description="<p>Line one.</p><ul><li>Two</li></ul>")
-    pushed = hw.pushed("new", w, "sir", "Europe/Dublin")
-    assert pushed == "\n\n".join([hw.spoken("new", w, "sir", "Europe/Dublin"),
+    pushed = hw.pushed("new", w, "sir")
+    assert pushed == "\n\n".join([hw.spoken("new", w, "sir"),
                                    "Line one.\n\n• Two", "Source: Met Éireann"])
-    assert hw.pushed("cancelled", w, "", None).endswith("Source: Met Éireann")
-    assert "Line one" not in hw.pushed("cancelled", w, "", None)
+    assert hw.pushed("cancelled", w, "").endswith("Source: Met Éireann")
+    assert "Line one" not in hw.pushed("cancelled", w, "")
 
 
-def test_times_are_shown_in_home_assistants_time_zone(hw):
-    assert hw.local_time("2026-09-09T12:00:00+01:00", "Europe/Dublin") == "Wed 9 Sep 12:00"
-    assert hw.local_time("2026-09-09T12:00:00+01:00", "America/New_York") == "Wed 9 Sep 07:00"
-    assert hw.local_time("not a time", "Europe/Dublin") == ""
+def test_times_are_shown_in_home_assistants_time_zone(hw, monkeypatch):
+    assert hw.local_time("2026-09-09T12:00:00+01:00") == "Wed 9 Sep 12:00"
+    _live_in(monkeypatch, "America/New_York")
+    assert hw.local_time("2026-09-09T12:00:00+01:00") == "Wed 9 Sep 07:00"
+    assert hw.local_time("not a time") == ""
 
 
 def test_for_panel_keeps_old_keys_and_adds_the_text(hw):
-    p = hw.for_panel(_w(), "Europe/Dublin")
+    p = hw.for_panel(_w())
     assert p["headline"] == "Status Orange - Wind" and p["description"] == "<p>Prepare.</p>"
     assert p["description_text"] == "Prepare." and p["counties"] == ["Clare"]
     assert p["from"] == "Wed 9 Sep 12:00" and p["to"] == "Thu 10 Sep 12:00"

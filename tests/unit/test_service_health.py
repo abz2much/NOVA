@@ -445,6 +445,19 @@ async def test_a_broken_check_becomes_a_down_row_not_a_crash(health, monkeypatch
     assert report["overall"] == "down"
 
 
+async def test_the_database_check_runs_off_the_main_loop(health, monkeypatch, fake_hass):
+    canned(monkeypatch, health, database="ok")
+    handed_over = []
+
+    async def executor(func, *args):
+        handed_over.append(func)
+        return func(*args)
+    monkeypatch.setattr(fake_hass, "async_add_executor_job", executor)
+    report = await health.run_service_health(fake_hass)
+    assert handed_over == [health._check_database]
+    assert {row["key"]: row["status"] for row in report["services"]}["database"] == "ok"
+
+
 async def test_rollup_runs_the_real_camera_check(health, monkeypatch):
     canned(monkeypatch, health, keep=("cameras",))
     report = await health.run_service_health(home_with(camera=[("camera.front", "idle")]))

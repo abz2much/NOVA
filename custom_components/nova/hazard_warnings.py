@@ -26,6 +26,8 @@ from datetime import datetime, timezone
 from html.parser import HTMLParser
 from typing import Optional
 
+from homeassistant.util import dt as dt_util
+
 from . import hazard_cap
 
 _LOGGER = logging.getLogger(__name__)
@@ -272,21 +274,17 @@ def _and(items: list[str]) -> str:
     return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
 
 
-def local_time(text: str, tz_name: Optional[str]) -> str:
+def local_time(text: str) -> str:
     """An ISO time as 'Tue 9 Sep 12:00' in Home Assistant's time zone."""
     dt = hazard_cap.parse_time(text)
     if dt is None:
         return ""
-    try:
-        from zoneinfo import ZoneInfo
-        dt = dt.astimezone(ZoneInfo(tz_name)) if tz_name else dt
-    except Exception:
-        pass
+    dt = dt_util.as_local(dt)
     return f"{dt:%a} {dt.day} {dt:%b %H:%M}"
 
 
-def window(w: dict, tz_name: Optional[str]) -> str:
-    start, end = local_time(w.get("onset", ""), tz_name), local_time(w.get("expiry", ""), tz_name)
+def window(w: dict) -> str:
+    start, end = local_time(w.get("onset", "")), local_time(w.get("expiry", ""))
     if start and end:
         return f"from {start} to {end}"
     return f"until {end}" if end else ""
@@ -296,8 +294,7 @@ def _addr(honorific: str) -> str:
     return f", {honorific}" if honorific else ""
 
 
-def spoken(kind: str, w: dict, honorific: str, tz_name: Optional[str],
-           old_level: str = "") -> str:
+def spoken(kind: str, w: dict, honorific: str, old_level: str = "") -> str:
     """Nova's own sentence (source, level, type, areas, time window) and
     then the headline exactly as published. The description is never
     spoken, so it is never shortened."""
@@ -305,7 +302,7 @@ def spoken(kind: str, w: dict, honorific: str, tz_name: Optional[str],
     level = str(w.get("level", "")).capitalize()
     what = type_words(w.get("type", ""))
     where = _and(list(w.get("areas", [])))
-    when = window(w, tz_name)
+    when = window(w)
     when = f", {when}" if when else ""
     if kind == "new":
         lead = f"{label} {level} {what} warning for {where}{when}{_addr(honorific)}."
@@ -319,11 +316,10 @@ def spoken(kind: str, w: dict, honorific: str, tz_name: Optional[str],
     return f"{lead} {headline}" if headline else lead
 
 
-def pushed(kind: str, w: dict, honorific: str, tz_name: Optional[str],
-           old_level: str = "") -> str:
+def pushed(kind: str, w: dict, honorific: str, old_level: str = "") -> str:
     """The phone notification: the spoken text, the full description as
     published (as plain text) and the source credit."""
-    parts = [spoken(kind, w, honorific, tz_name, old_level)]
+    parts = [spoken(kind, w, honorific, old_level)]
     desc = text_of(w.get("description", ""))
     if desc and kind != "cancelled":
         parts.append(desc)
@@ -331,7 +327,7 @@ def pushed(kind: str, w: dict, honorific: str, tz_name: Optional[str],
     return "\n\n".join(parts)
 
 
-def for_panel(w: dict, tz_name: Optional[str]) -> dict:
+def for_panel(w: dict) -> dict:
     """A warning as the panel, the agent and the briefing read it. The
     headline and description are as published; *_text are the same words
     as plain text."""
@@ -340,8 +336,8 @@ def for_panel(w: dict, tz_name: Optional[str]) -> dict:
         "type": w.get("type"), "level": w.get("level"),
         "counties": list(w.get("areas", [])), "area_keys": list(w.get("area_keys", [])),
         "onset": w.get("onset"), "expiry": w.get("expiry"),
-        "from": local_time(w.get("onset", ""), tz_name),
-        "to": local_time(w.get("expiry", ""), tz_name),
+        "from": local_time(w.get("onset", "")),
+        "to": local_time(w.get("expiry", "")),
         "headline": w.get("headline", ""), "description": w.get("description", ""),
         "headline_text": text_of(w.get("headline", "")),
         "description_text": text_of(w.get("description", "")),

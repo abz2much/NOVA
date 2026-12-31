@@ -1,3 +1,10 @@
+## [11.0.1] - 2026-12-31
+
+### Fixed
+- **Nova no longer holds up Home Assistant while it works on camera pictures.** Checking, shrinking and tiling pictures now runs in the background.
+- **The health check reads Nova's conversation store in the background**, for the same reason.
+- **Weather warning times use the time zone Home Assistant has already loaded**, instead of reading it from disk again.
+
 ## [11.0.0] - 2026-12-28
 
 Nova no longer installs updates or restarts Home Assistant, and camera events are now real Home Assistant entities. If an automation of yours uses a `camera_event.` entity, it needs a small change (see below).

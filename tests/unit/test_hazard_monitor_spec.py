@@ -120,11 +120,11 @@ def test_runtime_reads_the_live_config(hm, load, monkeypatch):
     assert hm._runtime(None, "a", 1) is None and hm._runtime(None, "b", 2) == 2
 
 
-def test_timezone_and_language_fail_soft(hm):
-    assert hm._tz(object()) is None and hm._lang(object()) == ""
+def test_language_fails_soft(hm):
+    assert hm._lang(object()) == ""
     hass = _hass()
     hass.config.language = None
-    assert hm._tz(hass) == "America/New_York" and hm._lang(hass) == ""
+    assert hm._lang(hass) == ""
 
 
 def test_zone_home_wins_over_the_config_point(hm):

@@ -631,11 +631,11 @@ async def probe_camera(hass: HomeAssistant, entity_id: str) -> dict:
     placeholder = None
     try:
         body = _content(await camera_get_image(hass, entity_id, timeout=8))
-        note = _luma_note(body)
+        note = await hass.async_add_executor_job(_luma_note, body)
         size_kb = _kb(len(body))
         if len(body) <= MIN_IMAGE_SIZE:
             tiers.append(["snapshot", f"too small ({len(body)}B)"])
-        elif _looks_blank(body):
+        elif await hass.async_add_executor_job(_looks_blank, body):
             tiers.append(["snapshot",
                           f"BLANK frame ({size_kb}KB{note}) — camera idle, black filler"])
         elif len(body) <= SMALL_SUSPECT_SIZE:
@@ -652,9 +652,10 @@ async def probe_camera(hass: HomeAssistant, entity_id: str) -> dict:
     try:
         await _prewarm_stream(hass, entity_id)
         body = _content(await camera_get_image(hass, entity_id, timeout=10))
-        note = _luma_note(body)
+        note = await hass.async_add_executor_job(_luma_note, body)
         better = not placeholder or len(body) > len(placeholder)
-        if len(body) > MIN_IMAGE_SIZE and not _looks_blank(body) and better:
+        if (len(body) > MIN_IMAGE_SIZE and better
+                and not await hass.async_add_executor_job(_looks_blank, body)):
             tiers.append(["wake-retry", f"OK {_kb(len(body))}KB{note}"])
             report["verdict"] = "frames available after stream wake (slow path)"
         elif placeholder:
@@ -742,10 +743,10 @@ async def _get_best_image(hass: HomeAssistant, entity_id: str) -> Optional[bytes
     except Exception as exc:  # noqa: BLE001
         _LOGGER.debug("Nova: first snapshot of %s failed: %s", entity_id, exc)
     if first:
-        full = _usable(first, min_size=SMALL_SUSPECT_SIZE)
+        full = await hass.async_add_executor_job(_usable, first, SMALL_SUSPECT_SIZE)
         if full:
             return full
-        placeholder = _usable(first)
+        placeholder = await hass.async_add_executor_job(_usable, first)
     else:
         placeholder = None
 
@@ -753,7 +754,7 @@ async def _get_best_image(hass: HomeAssistant, entity_id: str) -> Optional[bytes
     await _prewarm_stream(hass, entity_id)
     try:
         second = await camera_get_image(hass, entity_id, timeout=15)
-        body = _usable(second) if second else None
+        body = await hass.async_add_executor_job(_usable, second) if second else None
         if body and (placeholder is None or len(body) > len(placeholder)):
             return body
         if placeholder:
@@ -806,8 +807,9 @@ async def _capture_frame_sequence(hass: HomeAssistant, entity_id: str, count: in
         try:
             body = _content(await camera_get_image(hass, source, timeout=10))
             if (len(body) > MIN_IMAGE_SIZE and _is_image(body)
-                    and not _looks_blank(body)):
-                frames.append(_downscale_jpeg(body, max_dim))
+                    and not await hass.async_add_executor_job(_looks_blank, body)):
+                frames.append(await hass.async_add_executor_job(
+                    _downscale_jpeg, body, max_dim))
         except Exception as exc:  # noqa: BLE001
             _LOGGER.debug("Nova: frame %d of %s failed: %s", index, entity_id, exc)
         if index + 1 < total:
@@ -815,7 +817,7 @@ async def _capture_frame_sequence(hass: HomeAssistant, entity_id: str, count: in
     if not frames:
         best = await _get_best_image(hass, entity_id)
         if best:
-            frames.append(_downscale_jpeg(best, max_dim))
+            frames.append(await hass.async_add_executor_job(_downscale_jpeg, best, max_dim))
     _LOGGER.debug("Nova: %d frame(s) from %s", len(frames), entity_id)
     return frames
 
@@ -937,7 +939,7 @@ async def _frames_for(hass: HomeAssistant, entity_id: str, data: dict,
     best = await _get_best_image(hass, entity_id)
     # Shrunk like a clip's frames and the doorbell's image, to save vision
     # tokens and upload time (unchanged when small or without Pillow).
-    return ([_downscale_jpeg(best)] if best else []), interval
+    return ([await hass.async_add_executor_job(_downscale_jpeg, best)] if best else []), interval
 
 
 async def async_analyze_camera(hass: HomeAssistant, call: ServiceCall, groq_client,
@@ -981,7 +983,7 @@ async def async_analyze_camera(hass: HomeAssistant, call: ServiceCall, groq_clie
         return {"success": False, "error": "no_image", "camera": camera_name}
 
     clip = len(frames) > 1
-    sheet = _make_contact_sheet(frames) if clip else None
+    sheet = await hass.async_add_executor_job(_make_contact_sheet, frames) if clip else None
     payload = [sheet] if sheet is not None else frames
     encoded = [base64.b64encode(frame).decode() for frame in payload]
 
