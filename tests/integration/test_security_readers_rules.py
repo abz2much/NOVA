@@ -60,11 +60,7 @@ async def test_sensitive_ids_covers_words_switches_and_groups(hass):
         "group.inner", "group.outer", "lock.front", relay])
 
 
-async def test_failed_login_security_unavailable_and_updates(hass):
-    from homeassistant.components import persistent_notification
-    assert await async_setup_component(hass, "persistent_notification", {})
-    assert facts_ha.collect_sync(hass, only=("failed_login",)) == {"failed_login": False}
-    persistent_notification.async_create(hass, "Login attempt failed", notification_id="http-login")
+async def test_security_unavailable_and_updates(hass):
     demo = _entry(hass, "demo")
     dev = dr.async_get(hass).async_get_or_create(config_entry_id=demo.entry_id,
                                                  identifiers={("demo", "cam")})
@@ -75,30 +71,20 @@ async def test_failed_login_security_unavailable_and_updates(hass):
     hass.states.async_set("camera.porch", "unavailable")
     hass.states.async_set("lock.front", "locked")
 
-    facts = facts_ha.collect_sync(hass, only=("failed_login", "security_unavailable",
-                                              "updates", "http", "cloud_remote_ui"))
-    assert facts["failed_login"] is True
+    facts = facts_ha.collect_sync(hass, only=("security_unavailable", "updates", "cloud_remote_ui"))
     since = facts["security_unavailable"]
     assert set(since) == {"camera.porch"} and abs(since["camera.porch"] - time.time()) < 60
     assert facts["updates"] == [{"entity_id": upd, "on": True, "router": False, "security": True}]
-    assert facts["http"] is None and facts["cloud_remote_ui"] is False
+    assert facts["cloud_remote_ui"] is False
 
 
-async def test_public_webhook_and_discovered_flows(hass, monkeypatch):
-    assert await async_setup_component(hass, "automation", {"automation": [
-        {"id": "a1", "alias": "Open hook",
-         "triggers": [{"trigger": "webhook", "webhook_id": "abc", "local_only": False}],
-         "actions": []},
-        {"id": "a2", "alias": "Local hook",
-         "triggers": [{"trigger": "webhook", "webhook_id": "def"}], "actions": []}]})
-    await hass.async_block_till_done()
+async def test_discovered_flows(hass, monkeypatch):
     monkeypatch.setattr(hass.config_entries.flow, "async_progress", lambda *a, **k: [
         {"handler": "shelly", "context": {"source": "zeroconf",
                                           "title_placeholders": {"name": "  Plug \n 2 "}}},
         {"handler": "hue", "context": {"source": "user"}},
         {"handler": "cast", "context": {"source": "dhcp"}}])
-    facts = facts_ha.collect_sync(hass, only=("public_webhooks", "discovered_flows"))
-    assert facts["public_webhooks"] == ["automation.open_hook"]
+    facts = facts_ha.collect_sync(hass, only=("discovered_flows",))
     assert facts["discovered_flows"] == [
         {"handler": "cast", "source": "dhcp", "title": ""},
         {"handler": "shelly", "source": "zeroconf", "title": "Plug 2"}]

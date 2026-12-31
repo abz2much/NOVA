@@ -120,24 +120,6 @@ async def test_with_no_recorder_the_sequence_detector_still_works(
     assert {"time_routine", "repeated_command", "sequence"} <= run.analyzer._completed_types
 
 
-async def test_a_pattern_an_automation_already_covers_is_counted_not_filed(
-        patterns, tmp_path, monkeypatch, fake_hass):
-    db = _write(tmp_path / "covered.db", _porch_each_evening())
-    run = _Run(patterns, db, monkeypatch)
-    verdict = {"status": "already_automated",
-               "matches": [{"entity_id": "automation.porch", "name": "Porch"}],
-               "reason": "equivalent"}
-    monkeypatch.setattr(run.analyzer, "_automation_match", lambda hass, pattern: verdict)
-    found = await run.go(fake_hass)
-
-    assert run.filed == []
-    result = run.analyzer._last_result
-    assert result["already_automated"] >= 1
-    assert result["already_automated"] == len(found)
-    assert result["new_suggestions"] == 0
-    assert found[0].details["automation_match"] is verdict
-
-
 async def test_a_failing_detector_keeps_what_the_earlier_ones_found(
         patterns, tmp_path, monkeypatch, fake_hass):
     db = _write(tmp_path / "broken.db", _porch_each_evening() + _hall_then_kitchen())
@@ -216,24 +198,6 @@ async def test_the_numeric_detector_ignores_a_sensor_in_another_room(
         "switch.space_heater": "bedroom"})
     await run.go(fake_hass)
     assert run.of_type("numeric_trigger") == []
-
-
-async def test_a_covered_routine_is_still_seen_but_not_newly_kept(
-        patterns, tmp_path, monkeypatch, fake_hass):
-    """An automation already doing it (often the user's own installed
-    suggestion) must not make the person's routine look gone."""
-    db = _write(tmp_path / "covered_person.db", _porch_each_evening())
-    run = _Run(patterns, db, monkeypatch)
-
-    def covered(hass, pattern):
-        pattern.details["person"] = "abi"
-        return {"status": "already_automated", "matches": [], "reason": "equivalent"}
-    monkeypatch.setattr(run.analyzer, "_automation_match", covered)
-    refreshed = []
-    monkeypatch.setattr(run.analyzer, "_store_person_pattern",
-                        lambda pattern, only_existing=False: refreshed.append(only_existing))
-    await run.go(fake_hass)
-    assert refreshed and all(refreshed)
 
 
 async def test_a_pass_removes_the_routines_it_no_longer_finds(

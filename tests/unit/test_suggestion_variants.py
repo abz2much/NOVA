@@ -124,7 +124,7 @@ def test_decided_rows_are_never_retired(load, store_db):
     store.store(_sequence(models, release=False, count=11))
     _set_status(store_db, 1, "approved")     # from before 10.0.0
     store.store(_sequence(models, release=True, count=10))
-    store.mark_covered(2)
+    _set_status(store_db, 2, "already_automated")     # from before 12.0.0
     store.store(_sequence(models, release=False, count=12))
     store.store(_sequence(models, release=True, count=13))
     assert [row[1] for row in _rows(store_db)] == ["approved", "already_automated"]

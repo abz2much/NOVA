@@ -215,11 +215,12 @@ your own device or a medical professional.
   files. An archive with anything else in it is refused whole, and nothing
   is written.
 - Errors shown to the AI and the panel carry only the type of error, not
-  file paths or library details. Diagnostics downloads remove passwords,
-  tokens and webhook addresses from every value, including error lines, the
-  log tails and service health. They also leave out your hazard location and
-  areas, the titles you gave people, the people hidden from Voice ID, and
-  the words people said to Nova or typed as a reason, a goal or a search.
+  file paths or library details. Diagnostics downloads show only settings
+  that can't identify anyone, such as switches and numbers. People, trackers,
+  calendars, zones and Home Assistant users appear as `person_1`, `user_1` and
+  so on. Passwords, tokens and web addresses are removed from every value,
+  including error lines and the log tails, and so are the words people said
+  to Nova or typed. Camera names stay.
 
 ## What leaves your network
 

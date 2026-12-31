@@ -766,13 +766,14 @@ class SuggestionStore:
             return
         # Still open, or retired only because another variant came later:
         # bring in the latest evidence and payload, keep any AI review it
-        # already had and whether it was sent to a phone, and make it the
-        # one pending variant.
+        # already had, whether it was sent to a phone and the name it was
+        # copied under, and make it the one pending variant.
         details = dict(pattern.details or {})
         if "review" not in details and isinstance(before.get("review"), dict):
             details["review"] = before["review"]
-        if before.get("phoned"):
-            details["phoned"] = before["phoned"]
+        for kept in ("phoned", "handed_alias"):
+            if before.get(kept):
+                details[kept] = before[kept]
         conn.execute(
             "UPDATE suggestions SET confidence = ?, pattern_count = ?, description = ?, "
             "details = ?, automation_yaml = ?, status = ? WHERE id = ?",
@@ -885,6 +886,15 @@ class SuggestionStore:
         return self._rows("SELECT * FROM suggestions WHERE status = 'pending' "
                           "ORDER BY confidence DESC LIMIT ?", (limit,))
 
+    def handed_over(self) -> dict[str, int]:
+        """The names suggestions were copied under and are not added yet, each
+        with its suggestion's id (the latest, when a name was used twice)."""
+        rows = self._rows("SELECT id, details FROM suggestions "
+                          "WHERE status != 'installed' ORDER BY id")
+        named = {(loads_json(r["details"], {}) or {}).get("handed_alias"): r["id"] for r in rows}
+        named.pop(None, None)
+        return named
+
     def get(self, suggestion_id: int) -> Optional[dict]:
         """One suggestion row by id, or None."""
         found = self._rows("SELECT * FROM suggestions WHERE id = ?", (suggestion_id,))
@@ -927,11 +937,6 @@ class SuggestionStore:
             from . import trials
             trials.create(suggestion_id, automation_id, db_path=self._db,
                           automation_entity_id=entity_id)
-
-    def mark_covered(self, suggestion_id: int) -> None:
-        """Retire a suggestion Home Assistant now has an equal automation for."""
-        self._update("UPDATE suggestions SET status = 'already_automated' WHERE id = ?",
-                     (suggestion_id,))
 
     def dismiss(self, suggestion_id: int) -> bool:
         """Mark a suggestion dismissed, and record it as unnecessary. False

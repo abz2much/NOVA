@@ -32,8 +32,6 @@
       let overlap = "";
       if (match.status === "possible_overlap") {
         overlap = `<div class="stub-body" style="color:var(--warn)">⚠ Possible overlap with <b>${this._esc(matchName)}</b>. Review both before creating this automation.</div>`;
-      } else if (match.status === "unknown_overlap") {
-        overlap = `<div class="stub-body" style="color:var(--warn)">⚠ ${(match.matches || []).length ? `<b>${this._esc(matchName)}</b> may control the same device, but Nova cannot fully compare its blueprint or template.` : "Nova cannot fully compare this automation's template or blueprint with existing automations."}</div>`;
       } else if (match.status === "inventory_unavailable") {
         overlap = `<div class="stub-body" style="color:var(--warn)">⚠ Nova could not check existing automations. Review Home Assistant before creating this one.</div>`;
       }
@@ -155,16 +153,13 @@
     }
     const rows = automations.map(a => {
       const status = a.enabled ? "enabled" : "disabled";
-      const scope = a.understanding === "full" ? "fully understood"
-        : a.understanding === "partial" ? "blueprint · partial comparison"
-        : "metadata only";
       const triggered = a.last_triggered
         ? new Date(a.last_triggered).toLocaleString() : "never";
       const origin = a.origin === "nova" ? "created by Nova" : "existing";
       return `
         <div class="cfg-row">
           <label>${this._esc(a.name || a.entity_id)}</label>
-          <span class="toggle-desc">${this._tHtml("{status} · {origin} · {scope} · last triggered {when}", { status: this._esc(status), origin: this._esc(origin), scope: this._esc(scope), when: this._esc(triggered) })}</span>
+          <span class="toggle-desc">${this._tHtml("{status} · {origin} · last triggered {when}", { status: this._esc(status), origin: this._esc(origin), when: this._esc(triggered) })}</span>
         </div>`;
     }).join("");
     return this._foldHtml("automations-existing", "Existing Home Assistant Automations", automations.length, `

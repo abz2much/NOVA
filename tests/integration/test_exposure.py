@@ -1,10 +1,6 @@
 """Following Assist's exposed entities (9.10.0) against a REAL Home
-Assistant: Nova's reader gives Home Assistant's own answer for every entity,
-saves nothing while reading, and the assistant's view leaves out exactly
-what Assist may not see."""
-import copy
-
-from homeassistant.components.homeassistant.exposed_entities import async_should_expose
+Assistant: the assistant's view leaves out exactly what Assist may not see,
+and can be read from a worker thread."""
 from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 
@@ -34,19 +30,6 @@ async def _home(hass):
     }
 
 
-async def test_the_reader_matches_home_assistant_and_saves_nothing(hass):
-    ids = await _home(hass)
-    registry = er.async_get(hass)
-    before = {e: copy.deepcopy(dict(registry.async_get(e).options)) for e in ids.values()}
-    exposed = exposure.reader(hass)
-    ours = {e: exposed(e) for e in ids.values()}
-    assert {e: copy.deepcopy(dict(registry.async_get(e).options)) for e in ids.values()} == before
-    for eid, shown in ours.items():
-        assert async_should_expose(hass, "conversation", eid) == shown
-    assert ours == {ids["light"]: True, ids["lock"]: False,
-                    ids["chosen_lock"]: True, ids["hidden_light"]: False}
-
-
 async def test_the_assistant_view_leaves_out_the_unexposed(hass, monkeypatch):
     ids = await _home(hass)
     monkeypatch.setattr(exposure, "following", lambda hass: True)
@@ -55,3 +38,20 @@ async def test_the_assistant_view_leaves_out_the_unexposed(hass, monkeypatch):
         [ids["light"], ids["chosen_lock"]])
     assert seen.states.get(ids["lock"]) is None
     assert seen.states.get(ids["light"]) is hass.states.get(ids["light"])
+
+
+async def test_the_view_can_be_read_from_a_worker_thread(hass, monkeypatch):
+    """The prompt is built in the executor, where Home Assistant's exposure
+    must not be asked: it saves a new entity's default."""
+    ids = await _home(hass)
+    monkeypatch.setattr(exposure, "following", lambda hass: True)
+    seen = exposure.assistant_view(hass)
+    lights = await hass.async_add_executor_job(seen.states.async_entity_ids, "light")
+    assert lights == [ids["light"]]
+
+
+async def test_an_unloaded_exposure_store_shows_everything(hass, monkeypatch):
+    monkeypatch.setattr(exposure, "following", lambda hass: True)
+    from homeassistant.components.homeassistant.const import DATA_EXPOSED_ENTITIES
+    hass.data.pop(DATA_EXPOSED_ENTITIES, None)
+    assert exposure.assistant_view(hass) is hass

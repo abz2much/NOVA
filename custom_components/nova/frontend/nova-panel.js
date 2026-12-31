@@ -2410,17 +2410,14 @@ class NovaPanel extends HTMLElement {
   // (security/checks.py NOT_CHECKED_REASONS), kept here so they translate;
   // a test keeps the two identical. Anything unknown shows the server's text.
   static SEC_CHECK_NAMES = {
-    ip_ban_off: "IP banning and login attempts threshold",
     trusted_networks_bypass_login: "Trusted networks login bypass",
     cloud_remote_ui_on: "Home Assistant Link remote access",
-    failed_logins: "Failed logins",
     new_admin_or_token: "New administrators and long-lived access tokens",
     long_lived_token_old: "Old long-lived access tokens",
     voice_unlock_without_nova: "Locks and doors reachable by voice assistants that don't use Nova",
     sensitive_entity_exposed: "Locks, alarms and doors exposed to Alexa or Google Assistant",
     addon_exposed_port: "App host ports",
     addon_unprotected: "App protection mode",
-    webhook_public: "Automation webhook triggers that aren't local only",
     discovered_unconfigured_device: "Devices Home Assistant discovered",
     security_update_pending: "Updates for locks, alarms and cameras",
     security_device_offline: "Lock, alarm and camera availability",
@@ -2454,13 +2451,10 @@ class NovaPanel extends HTMLElement {
     coordinator_updates: "Nova couldn't read Home Assistant's devices or updates",
     auth_users: "Nova couldn't read Home Assistant's users and tokens",
     auth_tokens: "Nova couldn't read Home Assistant's users and tokens",
-    failed_login: "Nova couldn't read Home Assistant's login notices",
     exposed_sensitive: "Nova couldn't read what's exposed to voice assistants",
     assist_agents_outside_nova: "Nova couldn't read your voice assistant settings",
     cloud_remote_ui: "Nova couldn't read the remote access settings",
-    http: "Nova couldn't read Home Assistant's login protection settings",
     trusted_networks_bypass: "Nova couldn't read Home Assistant's login settings",
-    public_webhooks: "Nova couldn't read your automations",
     discovered_flows: "Nova couldn't read newly discovered devices",
     updates: "Nova couldn't read Home Assistant's updates",
     security_unavailable: "Nova couldn't read your security devices",
@@ -2517,7 +2511,7 @@ class NovaPanel extends HTMLElement {
               <button class="mode-chip" data-sec-trust="${this._esc(f.device_key)}">Trust</button>
               <button class="mode-chip" data-sec-snooze="${this._esc(f.fid)}">Snooze 1 day</button>` : "";
       // Snooze always (a permanent snooze): asks first.
-      // Not on a one-off event such as a failed login: the next one may be
+      // Not on a one-off event such as a new token: the next one may be
       // an attack, and an event is only sent once anyway.
       const always = f.fid && f.standing !== false ? `
               <button class="mode-chip" data-sec-always="${this._esc(f.fid)}">Snooze always</button>` : "";
@@ -4112,8 +4106,6 @@ class NovaPanel extends HTMLElement {
       let overlap = "";
       if (match.status === "possible_overlap") {
         overlap = `<div class="stub-body" style="color:var(--warn)">⚠ Possible overlap with <b>${this._esc(matchName)}</b>. Review both before creating this automation.</div>`;
-      } else if (match.status === "unknown_overlap") {
-        overlap = `<div class="stub-body" style="color:var(--warn)">⚠ ${(match.matches || []).length ? `<b>${this._esc(matchName)}</b> may control the same device, but Nova cannot fully compare its blueprint or template.` : "Nova cannot fully compare this automation's template or blueprint with existing automations."}</div>`;
       } else if (match.status === "inventory_unavailable") {
         overlap = `<div class="stub-body" style="color:var(--warn)">⚠ Nova could not check existing automations. Review Home Assistant before creating this one.</div>`;
       }
@@ -4235,16 +4227,13 @@ class NovaPanel extends HTMLElement {
     }
     const rows = automations.map(a => {
       const status = a.enabled ? "enabled" : "disabled";
-      const scope = a.understanding === "full" ? "fully understood"
-        : a.understanding === "partial" ? "blueprint · partial comparison"
-        : "metadata only";
       const triggered = a.last_triggered
         ? new Date(a.last_triggered).toLocaleString() : "never";
       const origin = a.origin === "nova" ? "created by Nova" : "existing";
       return `
         <div class="cfg-row">
           <label>${this._esc(a.name || a.entity_id)}</label>
-          <span class="toggle-desc">${this._tHtml("{status} · {origin} · {scope} · last triggered {when}", { status: this._esc(status), origin: this._esc(origin), scope: this._esc(scope), when: this._esc(triggered) })}</span>
+          <span class="toggle-desc">${this._tHtml("{status} · {origin} · last triggered {when}", { status: this._esc(status), origin: this._esc(origin), when: this._esc(triggered) })}</span>
         </div>`;
     }).join("");
     return this._foldHtml("automations-existing", "Existing Home Assistant Automations", automations.length, `
@@ -8138,11 +8127,7 @@ class NovaPanel extends HTMLElement {
           if (res.ran) {
             const nf = res.patterns_found ?? 0;
             const ns = res.new_suggestions ?? 0;
-            const covered = res.already_automated ?? 0;
             let msg = `✓ Found ${nf} pattern${nf === 1 ? "" : "s"}, ${ns} new suggestion${ns === 1 ? "" : "s"}.`;
-            if (covered > 0) {
-              msg += ` ${covered} already handled by Home Assistant.`;
-            }
             if (ns > 0) {
               msg += ` Check Suggestions.`;
             } else {

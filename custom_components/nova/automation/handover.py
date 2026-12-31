@@ -1,24 +1,19 @@
 """Suggested automations, handed to the user as YAML to paste.
 
 Nova never adds an automation itself. It builds one, checks it with Home
-Assistant's own validator and marks its description, so the suggestion can be
+Assistant's own validator and remembers its name, so the suggestion can be
 linked to the automation once the user has saved it.
 """
 from __future__ import annotations
 
 import copy
-import hashlib
-import re
 import threading
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
 import yaml
 
-from .models import (
-    MATCH_EXACT, SUGGESTION_APPROVED, SUGGESTION_INSTALLED, SUGGESTION_PENDING,
-    AutomationRecord,
-)
+from .models import SUGGESTION_APPROVED, SUGGESTION_PENDING, AutomationRecord
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -27,21 +22,6 @@ if TYPE_CHECKING:
 
 # Two reloads close together must not both record the same automation.
 _MATCHING = threading.Lock()
-_MARKER = re.compile(r"Suggested by Nova #(\d+)-([0-9a-f]{6})\b")
-
-
-def marker_for(row: dict) -> str:
-    """The text that links an automation to this suggestion. The six
-    characters come from its creation time, so a marker from a rebuilt
-    database never matches another suggestion."""
-    made = hashlib.sha256(str(row["created"]).encode("utf-8")).hexdigest()[:6]
-    return f"Suggested by Nova #{row['id']}-{made}"
-
-
-def parse_marker(description: Any) -> tuple[int, str] | None:
-    """(suggestion id, its six characters), or None without a marker."""
-    found = _MARKER.search(description) if isinstance(description, str) else None
-    return (int(found[1]), found[2]) if found else None
 
 
 class InvalidAutomationError(Exception):
@@ -138,8 +118,8 @@ def opens_a_way_in(hass, steps) -> bool:
 
 async def async_build(hass: HomeAssistant, suggestion_id: int) -> dict:
     """One suggestion as an automation to paste into Home Assistant's editor:
-    {"ok": True, "yaml", "alias"}, or {"ok": False, "reason"}. The suggestion
-    itself is never changed."""
+    {"ok": True, "yaml", "alias"}, or {"ok": False, "reason"}. The name it goes
+    under is kept with the suggestion, to recognise it once added."""
     from .suggestions import SuggestionStore, normalize_suggestion_automation
 
     def refused(reason: str) -> dict:
@@ -160,7 +140,7 @@ async def async_build(hass: HomeAssistant, suggestion_id: int) -> dict:
         return refused(_WAY_IN_REASON)
     config = {
         "alias": f"Nova · {_named_alias(hass, parts['alias'], row.get('details'))}",
-        "description": f"{row['description'].rstrip('.')}. {marker_for(row)}",
+        "description": row["description"],
         "mode": parts.get("mode", "single"),
         "triggers": parts["trigger"],
         **({"conditions": parts["condition"]} if parts.get("condition") else {}),
@@ -171,38 +151,29 @@ async def async_build(hass: HomeAssistant, suggestion_id: int) -> dict:
             hass, f"nova_suggestion_{suggestion_id}", copy.deepcopy(config))
     except Exception as exc:
         return refused(f"Home Assistant did not accept it: {exc}")
+    await hass.async_add_executor_job(
+        lambda: SuggestionStore().edit_details(
+            suggestion_id, lambda details: dict(details, handed_alias=config["alias"])))
     return {"ok": True, "alias": config["alias"],
             "yaml": yaml.safe_dump(config, sort_keys=False, allow_unicode=True)}
 
 
 def match_added(records: list[AutomationRecord], store: SuggestionStore) -> list[int]:
-    """Settle the suggestions the user has added, and return their ids. An
-    automation with a suggestion's marker makes it installed, however much was
-    edited; a pending one whose exact behaviour is loaded without the marker
-    is already automated. Blocking."""
-    from .matching import classify
-    from .suggestions import normalize_suggestion_automation
+    """Mark the copied suggestions the user has added as installed, and return
+    their ids. An added one is an automation with the name it was copied
+    under, that no other suggestion has settled on. Blocking."""
+    from . import trials
     settled = []
     with _MATCHING:
+        waiting = store.handed_over()
+        taken = {trial[key] for trial in (trials.list_trials() if waiting else [])
+                 for key in ("automation_id", "automation_entity_id")}
         for record in records:
-            raw = record.raw_config
-            marker = parse_marker(raw.get("description")) if isinstance(raw, Mapping) else None
-            row = store.get(marker[0]) if marker else None
-            if (not row or row["status"] == SUGGESTION_INSTALLED
-                    or parse_marker(marker_for(row)) != marker):
+            if record.name not in waiting or (record.unique_id or record.entity_id) in taken:
                 continue
-            store.mark_installed(row["id"], record.unique_id, record.entity_id)
-            settled.append(row["id"])
-        for row in store.pending(limit=-1):      # every one of them
-            parts = normalize_suggestion_automation(row["automation_yaml"])
-            if not parts["installable"]:
-                continue
-            match = classify({"triggers": parts["trigger"], "actions": parts["action"],
-                              "conditions": parts.get("condition") or [],
-                              "mode": parts.get("mode", "single")}, records)
-            if match["status"] == MATCH_EXACT:
-                store.mark_covered(row["id"])
-                settled.append(row["id"])
+            suggestion_id = waiting.pop(record.name)
+            store.mark_installed(suggestion_id, record.unique_id, record.entity_id)
+            settled.append(suggestion_id)
     return settled
 
 

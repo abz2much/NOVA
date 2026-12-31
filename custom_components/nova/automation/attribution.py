@@ -18,6 +18,12 @@ from .models import SourceAttribution
 # another entity of its device is that run's doing (9.4.0): a device or cloud
 # integration reports it back with a context of its own.
 RECENT_RUN_S = 90.0
+# What an automation's actions change. Home Assistant lists everything an
+# automation uses, sensors and people in its conditions included.
+_CHANGED_BY_AUTOMATIONS = frozenset({
+    "alarm_control_panel", "climate", "cover", "fan", "humidifier", "input_boolean",
+    "input_number", "input_select", "light", "lock", "media_player", "number",
+    "select", "siren", "switch", "vacuum", "valve", "water_heater"})
 
 if TYPE_CHECKING:
     from .inventory import AutomationInventory
@@ -66,7 +72,8 @@ class AutomationContextTracker:
             stamp, SourceAttribution(kind, entity_id, 1.0))
         self._contexts.move_to_end(context_id)
         self._prune(stamp)
-        self._remember_run(record, kind, entity_id, stamp)
+        source = str(event.data.get("source") or "")      # "state of switch.wall"
+        self._remember_run(record, kind, entity_id, stamp, source.split())
 
     def _device(self, entity_id: str) -> Optional[str]:
         try:
@@ -74,15 +81,13 @@ class AutomationContextTracker:
         except Exception:
             return None
 
-    def _remember_run(self, record: Any, kind: str, entity_id: str, stamp: float) -> None:
-        config = getattr(record, "raw_config", None) if record is not None else None
-        if not config:
-            return
-        try:
-            from .noise import targets
-            entities = frozenset(targets(config))
-        except Exception:
-            return
+    def _remember_run(self, record: Any, kind: str, entity_id: str, stamp: float,
+                      set_off_by: list[str]) -> None:
+        """Keep what this run may have changed: the devices the automation
+        uses, without the one that set it off."""
+        entities = frozenset(
+            e for e in getattr(record, "referenced_entities", ())
+            if e.split(".", 1)[0] in _CHANGED_BY_AUTOMATIONS and e not in set_off_by)
         if not entities:
             return
         devices = frozenset(d for d in (self._device(e) for e in entities) if d)

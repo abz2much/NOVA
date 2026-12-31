@@ -576,9 +576,9 @@ const hass = {
       refreshed_at: 1789948800,
       automations: [
         { entity_id: "automation.porch_evening", name: "Porch evening", enabled: true,
-          last_triggered: "2026-09-23T18:00:00+00:00", origin: "existing", understanding: "full" },
+          last_triggered: "2026-09-23T18:00:00+00:00", origin: "existing" },
         { entity_id: "automation.nova_hall", name: "Nova · hall light", enabled: false,
-          last_triggered: null, origin: "nova", understanding: "partial" },
+          last_triggered: null, origin: "nova" },
       ],
     };
     if (m.type === "nova/camera_location") {
@@ -4905,7 +4905,7 @@ if (require.main === module) setTimeout(async () => {
   checks.push(["suggestions tab: existing HA automations are visible with bounded status metadata",
     /Existing Home Assistant Automations/.test(sRoot.textContent)
     && /Porch evening/.test(sRoot.getElementById("fold-automations-existing")?.textContent || "")
-    && /enabled · existing · fully understood/.test(sRoot.textContent)]);
+    && /enabled · existing · last triggered/.test(sRoot.textContent)]);
 
   // v7.126.0: suggestions the AI review rejected are listed with the reason,
   // escaped, and can be brought back.

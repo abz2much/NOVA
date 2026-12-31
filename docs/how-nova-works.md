@@ -354,9 +354,8 @@ each message goes to the activity log. A few of the rules:
   packages and blueprints) at startup and when automations reload. It
   matches automation triggers to the changes they cause, so an existing
   automation can't teach Nova its own output as a routine. New suggestions
-  are compared with what you already have: exact duplicates are hidden, and
-  blueprints, templates and rules on the same device are shown as warnings.
-  This needs no AI call.
+  are compared with what you already have, and one on a device your
+  automations already use shows a warning. This needs no AI call.
 - Suggestions are scored on plain evidence: distinct days, coverage, how
   tightly the timing clusters, how recent it is, and for "after A, B" how
   often A is really followed by B. Repeats on one day, routines that have

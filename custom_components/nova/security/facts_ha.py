@@ -20,7 +20,6 @@ SECURITY_DOMAINS = ("lock", "alarm_control_panel", "camera")
 ROUTER_PLATFORMS = ("fritz", "unifi", "eero", "asuswrt", "tplink_omada",
                     "keenetic_ndms2", "mikrotik", "netgear", "freebox", "upnp")
 DISCOVERY_SOURCES = ("ssdp", "zeroconf", "dhcp", "homekit")
-LOGIN_NOTIFICATION_ID = "http-login"
 
 LABEL_LIMIT = 64
 _ENTRY_WORDS = re.compile(r"\b(?:door|garage|gate)s?\b")
@@ -149,24 +148,19 @@ async def read_auth(hass) -> tuple[list | None, list | None]:
 
 # ── synchronous readers ─────────────────────────────────────────────────────
 
-def _read_failed_login(hass) -> bool:
-    notices = hass.data.get("persistent_notification")
-    return bool(notices) and LOGIN_NOTIFICATION_ID in notices
-
-
-def _read_exposed(hass) -> dict | None:
-    """Sensitive entities each voice assistant can reach.
-
-    Never calls Home Assistant's should-expose helper: it saves a default
-    into the entity's options.
+def _read_exposed(hass) -> dict:
+    """Sensitive entities each voice assistant can reach, by the answers
+    Home Assistant has saved. An entity gets its answer the first time an
+    assistant asks, so one without a saved answer has not been offered to it.
     """
-    from homeassistant.components.homeassistant.exposed_entities import KNOWN_ASSISTANTS
-    from ..exposure import reader
-    exposed = reader(hass)
-    if exposed is None:
-        return None
-    targets = sensitive_ids(hass)
-    return {assistant: sorted(e for e in targets if exposed(e, assistant))
+    from homeassistant.components.homeassistant.exposed_entities import (
+        KNOWN_ASSISTANTS,
+        async_get_assistant_settings,
+    )
+    targets = set(sensitive_ids(hass))
+    return {assistant: sorted(
+                eid for eid, options in async_get_assistant_settings(hass, assistant).items()
+                if eid in targets and options.get("should_expose"))
             for assistant in KNOWN_ASSISTANTS}
 
 
@@ -200,17 +194,6 @@ def _read_cloud_login(hass) -> bool:
         return False
     from homeassistant.components import cloud
     return cloud.async_is_logged_in(hass)
-
-
-def _read_http(hass) -> dict | None:
-    """IP banning as the running HTTP server has it."""
-    app = getattr(getattr(hass, "http", None), "app", None)
-    if app is None:
-        return None
-    from homeassistant.components.http.ban import KEY_BAN_MANAGER, KEY_LOGIN_THRESHOLD
-    threshold = app.get(KEY_LOGIN_THRESHOLD, -1)
-    return {"ip_ban_enabled": KEY_BAN_MANAGER in app,
-            "threshold": int(threshold) if threshold is not None else -1}
 
 
 def _read_trusted_networks(hass) -> bool:
@@ -262,40 +245,6 @@ def _read_addons(hass) -> list | None:
     return rows
 
 
-def has_public_webhook(config) -> bool:
-    """True when an automation config has a webhook trigger that is not local only."""
-    if not isinstance(config, dict):
-        return False
-    triggers = config["triggers"] if "triggers" in config else config.get("trigger")
-    if isinstance(triggers, dict):
-        triggers = [triggers]
-    if not isinstance(triggers, list):
-        return False
-    for trigger in triggers:
-        if not isinstance(trigger, dict):
-            continue
-        # A nested list of triggers, which Home Assistant flattens itself.
-        if "triggers" in trigger and has_public_webhook(trigger):
-            return True
-        kind = trigger.get("trigger", trigger.get("platform"))
-        if kind == "webhook" and trigger.get("local_only") is False:
-            return True
-    return False
-
-
-def _read_webhooks(hass) -> list | None:
-    if "automation" not in hass.config.components:
-        return []
-    component = hass.data.get("automation")
-    if component is None:
-        return None
-    found = []
-    for entity in list(component.entities):
-        if has_public_webhook(getattr(entity, "raw_config", None)):
-            found.append(entity.entity_id)
-    return sorted(found)
-
-
 def _read_discovered(hass) -> list:
     rows = []
     for flow in hass.config_entries.flow.async_progress():
@@ -341,15 +290,12 @@ def _read_unavailable(hass) -> dict:
 # Fact key and the name of its reader. Names are looked up when
 # collect_sync runs, so a replaced reader is the one used.
 _SYNC_READERS: tuple[tuple[str, str], ...] = (
-    ("failed_login", "_read_failed_login"),
     ("exposed_sensitive", "_read_exposed"),
     ("assist_agents_outside_nova", "_read_assist_agents"),
     ("cloud_remote_ui", "_read_cloud"),
     ("cloud_logged_in", "_read_cloud_login"),
-    ("http", "_read_http"),
     ("trusted_networks_bypass", "_read_trusted_networks"),
     ("addons", "_read_addons"),
-    ("public_webhooks", "_read_webhooks"),
     ("discovered_flows", "_read_discovered"),
     ("updates", "_read_updates"),
     ("security_unavailable", "_read_unavailable"),

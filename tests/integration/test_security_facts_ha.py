@@ -1,6 +1,5 @@
 """Security watch readers against a REAL Home Assistant: reading exposure
-must write nothing (Home Assistant's own helper saves a default), and the
-auth inventory never carries a token value."""
+must write nothing, and the auth inventory never carries a token value."""
 import copy
 from types import SimpleNamespace
 
@@ -39,15 +38,17 @@ async def test_exposure_read_writes_nothing(hass):
 
     assert {e: dict(registry.async_get(e).options) for e in (lock, garage)} == before
     assert dict(store.entities) == before_legacy
-    # Covers are exposed to Assist by default, locks are not; Alexa's
-    # expose-new switch is off.
-    assert exposed["conversation"] == [garage]
-    assert exposed["cloud.alexa"] == []
-    # Home Assistant's own answer (which writes) agrees with ours.
+    # No assistant has been offered them yet.
+    assert exposed["conversation"] == exposed["cloud.alexa"] == []
+    # Once one asks, Home Assistant saves its answer: covers are exposed to
+    # Assist by default, locks are not, and nothing is to Alexa.
     from homeassistant.components.homeassistant.exposed_entities import async_should_expose
     for assistant in ("conversation", "cloud.alexa"):
         for eid in (lock, garage):
-            assert async_should_expose(hass, assistant, eid) == (eid in exposed[assistant])
+            async_should_expose(hass, assistant, eid)
+    exposed = facts_ha.collect_sync(hass, only=("exposed_sensitive",))["exposed_sensitive"]
+    assert exposed["conversation"] == [garage]
+    assert exposed["cloud.alexa"] == []
 
 
 async def test_stored_setting_wins(hass):

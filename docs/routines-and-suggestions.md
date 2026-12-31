@@ -71,17 +71,16 @@ change how chatty it is.
   clusters, recent activity, and for "after A, do B", A followed by B most of
   the time. Suggestions only link things in the same area, arrivals and
   departures excepted.
-- Nova compares each suggestion with the automations Home Assistant already
-  has. Exact duplicates are hidden, and likely overlaps are flagged.
+- Nova checks which of your automations use the same device, and names one on
+  the suggestion. It can't see what an automation does, only what it uses, so
+  look at both before you add one.
 - Since 9.4.0 Nova only learns what people do. It leaves out:
   - a device acting on its own timer, such as a camera spotlight that motion
     turns on and that turns itself off the same few seconds later every time;
   - Home Assistant's own housekeeping, such as backups and updates;
   - a change an automation makes, including one a device reports back up to
     90 seconds later, or on another entity of the same device (an automation
-    turns an AC's fan off, and the AC itself shows off a moment later);
-  - a daily routine an enabled automation already carries out at about that
-    time (within 30 minutes) on that device.
+    turns an AC's fan off, and the AC itself shows off a moment later).
 
   What Nova learned from these before is removed at the next analysis:
   waiting suggestions, routines and observed facts. Facts you told Nova stay.
@@ -116,11 +115,10 @@ What happens next:
 
 - Nova notices it was added. The suggestion leaves Needs you and appears in
   Knowledge under **Created by Nova**, which shows whether it actually runs.
-  You can edit or rename the automation first.
-- Nova recognises it by a line in the description, such as "Suggested by Nova
-  #12-3fa9c1". Keep that line. "Suggest with AI" in Home Assistant's save
-  dialog replaces it; then Nova recognises the automation only if what it does
-  is unchanged.
+- Nova recognises it by its name, such as "Nova · Hall Light on at 07:30".
+  Keep that name when you first save it. You can change anything else, and
+  rename it once Nova shows it as added. If you saved it under another name,
+  dismiss the suggestion yourself.
 - To change or remove it later, use Home Assistant's automation editor.
 - **Dismiss** removes a suggestion, and Nova won't suggest it again. One you
   have added can't be dismissed.

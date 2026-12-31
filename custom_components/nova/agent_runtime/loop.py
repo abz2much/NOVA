@@ -17,6 +17,7 @@ from typing import Any, Optional
 
 from homeassistant.core import HomeAssistant
 
+from .. import exposure as _exposure
 from .. import presentation
 from . import context as _context
 from . import delegation as _delegation
@@ -654,7 +655,9 @@ async def _run_agent_turn(
 ) -> str:
     """One agent turn: Nova's tools plus Home Assistant's LLM API tools, the
     live home context in the prompt, and fallback to the reasoning tier."""
-    home_context = await hass.async_add_executor_job(_context._build_home_context, hass)
+    # Only what Assist may see, when the user chose that (9.10.0).
+    home_context = await hass.async_add_executor_job(
+        _context._build_home_context, _exposure.assistant_view(hass))
     situation_block = await _situation_block(hass, speaker_hint, depth)
     awareness_block = await _awareness_block(hass, config, depth, user_input)
 

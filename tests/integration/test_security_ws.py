@@ -95,11 +95,11 @@ async def test_ws_snooze_always_and_back_on(hass, hass_ws_client, watch):
 
 async def test_ws_refuses_snooze_always_for_a_one_off_event(hass, hass_ws_client, watch):
     watch.last_report.findings.append(Finding(
-        "failed_logins", "http-login", "medium", "Someone failed to log in", standing=False))
+        "new_admin_or_token", "token:t9", "high", "A new access token", standing=False))
     client = await hass_ws_client(hass)
     await client.send_json_auto_id({"type": "nova/security_snooze",
-                                    "fid": "failed_logins:http-login", "mode": "always"})
+                                    "fid": "new_admin_or_token:token:t9", "mode": "always"})
     reply = await client.receive_json()
     assert reply["success"] is False and reply["error"]["code"] == "security_snooze_refused"
     state = await hass.async_add_executor_job(watch.inventory.finding_state)
-    assert "failed_logins:http-login" not in state
+    assert "new_admin_or_token:token:t9" not in state

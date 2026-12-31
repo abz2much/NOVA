@@ -207,18 +207,12 @@ def _setting(hass: HomeAssistant, entry: NovaConfigEntry, key: str, default=None
 
 
 def _doorbell_automations(hass: HomeAssistant) -> list:
-    """Automation entities made from Nova's doorbell blueprint, whatever
-    folder it was imported into."""
-    from .automation.inventory import _runtime_entities
-    found = []
-    for entity in _runtime_entities(hass):
-        try:
-            path = str(getattr(entity, "referenced_blueprint", None) or "")
-        except Exception:
-            continue
-        if path.replace("\\", "/").rsplit("/", 1)[-1] == "nova_doorbell_analyze.yaml":
-            found.append(entity)
-    return found
+    """The states of the automations made from Nova's doorbell blueprint,
+    whatever folder it was imported into."""
+    from homeassistant.components.automation import blueprint_in_automation
+    return [state for state in hass.states.async_all("automation")
+            if (blueprint_in_automation(hass, state.entity_id) or "").replace("\\", "/")
+            .rsplit("/", 1)[-1] == "nova_doorbell_analyze.yaml"]
 
 
 async def _log_action(hass: HomeAssistant, kind: str, call: ServiceCall, job):
@@ -352,14 +346,14 @@ def async_setup_services(hass: HomeAssistant) -> None:
                                "doorbell blueprint")
             hass.bus.async_fire("nova_doorbell_diag", diag)
             return
-        enabled = [e for e in made if getattr(e, "state", None) == "on"]
+        enabled = [e for e in made if e.state == "on"]
         shown = (enabled or made)[0]
         checks.append({"check": "automation exists", "ok": True,
-                       "state": getattr(shown, "state", None),
-                       "entity_id": getattr(shown, "entity_id", None)})
+                       "state": shown.state,
+                       "entity_id": shown.entity_id})
         if not enabled:
             checks.append({"check": "automation enabled", "ok": False,
-                           "state": getattr(shown, "state", None)})
+                           "state": shown.state})
             diag["verdict"] = "Automation exists but is disabled"
             hass.bus.async_fire("nova_doorbell_diag", diag)
             return

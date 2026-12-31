@@ -31,8 +31,9 @@ def _suggest() -> int:
     from custom_components.nova import paths
     from custom_components.nova.persistence import sqlite as stores
     conn = stores.connect(paths.patterns_db())
-    stores.ensure(conn, "pattern_log")
+    stores.ensure(conn, "pattern_log", "automation_trials")
     conn.execute("DELETE FROM suggestions")
+    conn.execute("DELETE FROM automation_trials")
     sid = conn.execute(
         "INSERT INTO suggestions (created, description, automation_yaml) VALUES (?, ?, ?)",
         ("2026-12-01T10:00:00", "Porch light comes on at 18:00", json.dumps({
@@ -56,6 +57,13 @@ async def _pasted(hass, sid: int) -> dict:
     return {"id": "1766400000000", **yaml.safe_load(out["yaml"])}
 
 
+async def _save(hass, item: dict):
+    with open(hass.config.path("automations.yaml"), "w", encoding="utf-8") as fh:
+        yaml.safe_dump([item], fh)
+    await hass.services.async_call("automation", "reload", {"id": item["id"]}, blocking=True)
+    await hass.async_block_till_done()
+
+
 async def _finish(hass):
     # Home Assistant leaves automations running when a test ends; their timers
     # would fail the test.
@@ -66,13 +74,12 @@ async def test_saving_in_the_editor_settles_the_suggestion(hass, hass_ws_client)
     await _setup(hass, [])
     sid = _suggest()
     item = await _pasted(hass, sid)
-    item["alias"] = "My porch"                              # edited before saving
+    item["triggers"][0]["at"] = "18:30:00"                  # edited before saving
     assert _status(sid) == "pending"
-    with open(hass.config.path("automations.yaml"), "w", encoding="utf-8") as fh:
-        yaml.safe_dump([item], fh)
-    await hass.services.async_call("automation", "reload", {"id": item["id"]}, blocking=True)
-    await hass.async_block_till_done()
+    await _save(hass, item)
     assert _status(sid) == "installed"
+    item["alias"] = "My porch"                              # once added, any name will do
+    await _save(hass, item)
 
     ws = await hass_ws_client(hass)
     await ws.send_json({"id": 1, "type": "nova/list_automation_trials"})

@@ -148,44 +148,26 @@ def test_threshold_evidence_explains_the_link(load):
     ]
 
 
-# ── "already automated" by effect ───────────────────────────────────────
+# ── automations that already use the device ─────────────────────────────
 
-class _Record:
-    def __init__(self, name, config, refs=()):
-        self.entity_id = f"automation.{name}"
-        self.name = name
-        self.raw_config = config
-        self.referenced_entities = set(refs)
-
-
-def test_same_action_from_another_trigger_is_already_automated(pa, load, monkeypatch):
-    inv = load("automation.inventory")
-    existing = _Record("kitchen_dusk", {
-        "trigger": [{"trigger": "sun", "event": "sunset"}],
-        "action": [{"action": "switch.turn_on", "entity_id": "switch.kitchen_light"}]})
+@pytest.mark.parametrize("uses", [
+    {"referenced_entities": ("binary_sensor.kitchen_occupancy", "switch.kitchen_light")},
+    {"referenced_devices": ("dev-kitchen",)},
+    {"referenced_areas": ("kitchen",)},
+])
+def test_an_automation_using_the_device_is_an_overlap(pa, load, monkeypatch, uses):
+    from fakes import FakeEntityRegistry, FakeRegistryEntry
+    import homeassistant.helpers.device_registry as dr_mod
+    import homeassistant.helpers.entity_registry as er_mod
+    reg = FakeEntityRegistry()
+    reg.add(FakeRegistryEntry("switch.kitchen_light", "hue", device_id="dev-kitchen"))
+    monkeypatch.setattr(er_mod, "async_get", lambda hass: reg)
+    monkeypatch.setattr(dr_mod, "async_get", lambda hass: types.SimpleNamespace(
+        async_get=lambda device_id: types.SimpleNamespace(area_id="kitchen")))
+    models, inv = load("automation.models"), load("automation.inventory")
+    existing = models.AutomationRecord("automation.kitchen_dusk", name="Kitchen dusk", **uses)
     monkeypatch.setattr(inv, "get_inventory",
-                        lambda hass: type("I", (), {"records": lambda self: [existing]})())
-    models = load("automation.models")
-    p = models.DetectedPattern(
-        "numeric_trigger", "d", ["sensor.kitchen_illuminance", "switch.kitchen_light"],
-        0.8, 12, details={"trigger_sensor": "sensor.kitchen_illuminance", "op": "below",
-                          "threshold": 37, "action": {"entity": "switch.kitchen_light",
-                                                      "state": "on"}})
-    match = pa.PatternAnalyzer()._automation_match(object(), p)
-    assert match["status"] == "already_automated"
-    assert match["matches"][0]["name"] == "kitchen_dusk"
-
-
-def test_an_automation_that_only_references_the_device_stays_an_overlap(pa, load, monkeypatch):
-    inv = load("automation.inventory")
-    existing = _Record("kitchen_off_when_empty", {
-        "trigger": [{"trigger": "state", "entity_id": "binary_sensor.kitchen_occupancy",
-                     "to": "off"}],
-        "action": [{"action": "switch.turn_off", "entity_id": "switch.kitchen_light"}]},
-        refs=("binary_sensor.kitchen_occupancy", "switch.kitchen_light"))
-    monkeypatch.setattr(inv, "get_inventory",
-                        lambda hass: type("I", (), {"records": lambda self: [existing]})())
-    models = load("automation.models")
+                        lambda hass: types.SimpleNamespace(records=lambda: [existing]))
     p = models.DetectedPattern(
         "numeric_trigger", "d", ["sensor.kitchen_illuminance", "switch.kitchen_light"],
         0.8, 12, details={"trigger_sensor": "sensor.kitchen_illuminance", "op": "below",
@@ -193,6 +175,7 @@ def test_an_automation_that_only_references_the_device_stays_an_overlap(pa, load
                                                       "state": "on"}})
     match = pa.PatternAnalyzer()._automation_match(object(), p)
     assert match["status"] == "possible_overlap"
+    assert match["matches"][0]["name"] == "Kitchen dusk"
 
 
 # ── the AI review ───────────────────────────────────────────────────────
@@ -759,7 +742,7 @@ def test_noise_already_learned_is_removed(pa, load, monkeypatch):
     monkeypatch.setattr(knowledge, "forget_observed",
                         lambda key, subject=None: facts.append((subject, key)) or 1)
     monkeypatch.setattr(people, "remove_noise",
-                        lambda entities, keys, db_path=None: routines.append((entities, keys)) or 1)
+                        lambda entities, db_path=None: routines.append(entities) or 1)
 
     def routine(entity, hour, state, reason, name):
         return models.DetectedPattern("time_routine", entity, [entity], 0.9, 20, details={
@@ -767,35 +750,24 @@ def test_noise_already_learned_is_removed(pa, load, monkeypatch):
             "names": {entity: name}})
     analyzer = pa.PatternAnalyzer()
     analyzer._forget_noise([
-        routine("light.driveway", 18, "on", "self_timed", "Driveway Light"),
-        routine("climate.room_ac", 7, "off", "automated", "Room AC")])
+        routine("light.driveway", 18, "on", "self_timed", "Driveway Light")])
     assert ("household", "Driveway Light turns on") in facts
-    assert ("household", "Room AC turns off") in facts
-    assert routines == [({"light.driveway"}, {"climate.room_ac|off|7"})]
+    assert routines == [{"light.driveway"}]
 
 
-def test_noise_context_is_built_from_the_registry_and_automations(pa, load, monkeypatch):
-    """9.4.0 wiring: housekeeping and schedules come from the real registry
-    and inventory shapes, so a quiet failure can't switch the rules off."""
+def test_noise_context_is_built_from_the_registry(pa, monkeypatch):
+    """9.4.0 wiring: housekeeping comes from the real registry shapes, so a
+    quiet failure can't switch the rule off."""
     from fakes import FakeEntityRegistry, FakeHass, FakeRegistryEntry
     reg = FakeEntityRegistry()
     reg.add(FakeRegistryEntry("event.backup_automatic_backup", "backup"))
     reg.add(FakeRegistryEntry("fan.room_ac", "dyson", device_id="dev-ac"))
-    reg.add(FakeRegistryEntry("climate.room_ac", "dyson", device_id="dev-ac"))
     import homeassistant.helpers.entity_registry as er_mod
     monkeypatch.setattr(er_mod, "async_get", lambda hass: reg)
-    models, inventory = load("automation.models"), load("automation.inventory")
-    record = models.AutomationRecord(
-        entity_id="automation.room_ac", enabled=True, raw_config={
-            "triggers": [{"trigger": "time", "at": "07:00:00"}],
-            "actions": [{"action": "fan.turn_off", "target": {"entity_id": "fan.room_ac"}}]})
-    monkeypatch.setattr(inventory, "get_inventory",
-                        lambda hass: types.SimpleNamespace(records=lambda: [record]))
     hass = FakeHass()
     hass.states.set("update.router_firmware", "off")
     ctx = pa.PatternAnalyzer._noise_context(hass)
     assert ctx["housekeeping"] == {"event.backup_automatic_backup", "update.router_firmware"}
-    assert ctx["schedule"] == {"fan.room_ac": [420], "climate.room_ac": [420]}
 
 
 def test_lights_left_on_while_away_are_read_from_history(pa, load, tmp_path):

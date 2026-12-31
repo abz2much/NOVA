@@ -70,24 +70,20 @@ async def test_yaml_is_one_pasteable_automation(handover, pending, store, fake_h
     assert out["ok"] is True and out["alias"] == config["alias"] == "Nova · Hall Light on at 07:30"
     assert config == {
         "alias": config["alias"],
-        "description": f"Hall light comes on at 07:30. {handover.marker_for(row)}",
+        "description": "Hall light comes on at 07:30",
         "mode": "restart",
         "triggers": [{"trigger": "time", "at": "07:30:00"}],
         "actions": [{"action": "light.turn_on", "entity_id": "light.hall"}]}
-    assert handover.parse_marker(config["description"])[0] == row["id"]
-    assert store.get(row["id"]) == row                   # copying settles nothing
+    after = store.get(row["id"])
+    assert json.loads(after.pop("details")) == {"handed_alias": config["alias"]}
+    row.pop("details")
+    assert after == row                                  # copying settles nothing
 
 
 async def test_a_learned_condition_is_kept(handover, pending, fake_hass):
     gate = {"condition": "time", "after": "07:00:00"}
     out = await handover.async_build(fake_hass, pending(condition=gate)["id"])
     assert yaml.safe_load(out["yaml"])["conditions"] == [gate]
-
-
-@pytest.mark.parametrize("text", [
-    None, "", "Suggested by Nova", "Suggested by Nova #x-3fa9c1", "Suggested by Nova #1-3fa9"])
-def test_no_marker(handover, text):
-    assert handover.parse_marker(text) is None
 
 
 @pytest.mark.parametrize("action", [
@@ -181,15 +177,26 @@ async def test_advice_and_unknown_suggestions_say_why(handover, pending, db, fak
 
 # ── noticing that the user added it ─────────────────────────────────────────
 
+ALIAS = "Nova · Hall Light on at 07:30"
+
+
+@pytest.fixture
+def copied(handover, pending, store, fake_hass):
+    """A suggestion whose automation the user has copied."""
+    async def make(**more):
+        fake_hass.states.set("light.hall", "off", friendly_name="Hall Light")
+        row = pending(**more)
+        assert (await handover.async_build(fake_hass, row["id"]))["alias"] == ALIAS
+        return store.get(row["id"])
+    return make
+
+
 @pytest.fixture
 def loaded(load):
     """One automation Home Assistant has loaded."""
-    def make(description="", *, unique_id="1766400000000", at="19:45:00", name="Evening lamp"):
+    def make(name=ALIAS, *, unique_id="1766400000000", entity_id="automation.hall_light"):
         return load("automation.models").AutomationRecord(
-            entity_id=f"automation.{name.lower().replace(' ', '_')}", unique_id=unique_id, name=name,
-            raw_config={"alias": name, "description": description,
-                        "triggers": [{"trigger": "time", "at": at}],
-                        "actions": [{"action": "light.turn_on", "entity_id": "light.hall"}]})
+            entity_id=entity_id, unique_id=unique_id, name=name)
     return make
 
 
@@ -198,78 +205,74 @@ def trials(load, db):
     return load("automation.trials")
 
 
+def _set_status(db, row, status):
+    conn = sqlite3.connect(db)
+    conn.execute("UPDATE suggestions SET status = ? WHERE id = ?", (status, row["id"]))
+    conn.commit()
+    conn.close()
+
+
 @pytest.mark.parametrize("status", ["pending", "dismissed", "retired"])
-def test_the_marker_matches_an_edited_automation(handover, store, pending, loaded, trials, status):
-    row = pending(status=status)
-    record = loaded(f"My words. {handover.marker_for(row)}")
-    assert handover.match_added([record], store) == [row["id"]]
+async def test_a_copied_suggestion_is_recognised_by_its_name(
+        handover, store, db, copied, loaded, trials, status):
+    row = await copied()
+    _set_status(db, row, status)
+    assert handover.match_added([loaded()], store) == [row["id"]]
     assert store.get(row["id"])["status"] == "installed"
     [trial] = trials.list_trials()
     assert (trial["suggestion_id"], trial["automation_id"]) == (row["id"], "1766400000000")
 
 
-def test_a_second_match_adds_no_trial(handover, store, pending, loaded, trials):
-    marker = handover.marker_for(pending())
-    records = [loaded(marker, unique_id="1", name="One"), loaded(marker, unique_id="2", name="Two")]
-    handover.match_added(records, store)
-    handover.match_added(records, store)
-    assert len(trials.list_trials()) == 1
-
-
-def test_an_added_suggestion_cannot_be_dismissed(handover, store, pending, loaded, trials):
-    row = pending()
-    records = [loaded(handover.marker_for(row))]
-    handover.match_added(records, store)
-    assert store.dismiss(row["id"]) is False
-    handover.match_added(records, store)
-    assert store.get(row["id"])["status"] == "installed" and len(trials.list_trials()) == 1
-
-
-def test_a_marker_from_another_database_is_ignored(handover, store, pending, loaded):
-    row = pending()
-    record = loaded(f"Suggested by Nova #{row['id']}-000000")
-    assert handover.match_added([record], store) == []
+@pytest.mark.parametrize("name", ["Evening lamp", "Hall Light on at 07:30"])
+async def test_another_name_is_not_the_suggestion(handover, store, copied, loaded, name):
+    row = await copied()
+    assert handover.match_added([loaded(name)], store) == []
     assert store.get(row["id"])["status"] == "pending"
 
 
-@pytest.mark.parametrize("status,at,after", [
-    ("pending", "07:30:00", "already_automated"),
-    ("pending", "08:00:00", "pending"),
-    ("dismissed", "07:30:00", "dismissed"),        # a decision stands without the marker
-])
-def test_the_same_behaviour_without_a_marker_is_covered(
-        handover, store, pending, loaded, status, at, after):
-    row = pending(status=status)
-    handover.match_added([loaded(at=at)], store)
-    assert store.get(row["id"])["status"] == after
+def test_a_suggestion_nobody_copied_is_never_settled(handover, store, pending, loaded):
+    row = pending()
+    assert handover.match_added([loaded()], store) == []
+    assert store.get(row["id"])["status"] == "pending"
 
 
-def test_every_pending_suggestion_is_compared(handover, store, pending, loaded):
-    rows = [pending(trigger={"platform": "time", "at": f"06:{n:02}:00"}) for n in range(20)]
-    last = pending()
-    assert handover.match_added([loaded(at="07:30:00")], store) == [last["id"]]
-    assert store.get(rows[0]["id"])["status"] == "pending"
+@pytest.mark.parametrize("unique_id", ["1766400000000", ""])
+async def test_one_automation_settles_one_suggestion(handover, store, copied, loaded, trials,
+                                                     unique_id):
+    """A second suggestion can end up with the same name; the automation
+    already added for the first is not taken for it."""
+    first = await copied()
+    records = [loaded(unique_id=unique_id)]
+    handover.match_added(records, store)
+    second = await copied()
+    assert handover.match_added(records, store) == []
+    assert (store.get(first["id"])["status"], store.get(second["id"])["status"]) == (
+        "installed", "pending")
+    assert len(trials.list_trials()) == 1
 
 
-def test_runs_still_count_after_the_entity_is_renamed(handover, store, pending, loaded, trials):
-    handover.match_added([loaded(handover.marker_for(pending()))], store)
+async def test_an_added_suggestion_cannot_be_dismissed(handover, store, copied, loaded, trials):
+    row = await copied()
+    handover.match_added([loaded()], store)
+    assert store.dismiss(row["id"]) is False
+    handover.match_added([loaded()], store)
+    assert store.get(row["id"])["status"] == "installed" and len(trials.list_trials()) == 1
+
+
+async def test_runs_still_count_after_the_entity_is_renamed(handover, store, copied, loaded, trials):
+    await copied()
+    handover.match_added([loaded()], store)
     assert trials.record_run("automation.renamed", "1766400000000") is True
     assert trials.record_run("automation.renamed_again", "1766400000000") is True
     # Another automation that took over the old entity id is not this one.
-    assert trials.record_run("automation.evening_lamp", "42") is False
+    assert trials.record_run("automation.hall_light", "42") is False
     assert trials.record_run("automation.renamed_again", None) is True   # its id can't be read
     assert trials.list_trials()[0]["run_count"] == 3
 
 
-def test_an_automation_without_an_id_counts_runs(handover, store, pending, loaded, trials):
-    handover.match_added([loaded(handover.marker_for(pending()), unique_id="")], store)
-    assert trials.record_run("automation.evening_lamp", None) is True
+async def test_an_automation_without_an_id_counts_runs(handover, store, copied, loaded, trials):
+    await copied()
+    handover.match_added([loaded(unique_id="")], store)
+    assert trials.record_run("automation.hall_light", None) is True
     assert trials.record_run("automation.another", None) is False
     assert trials.list_trials()[0]["run_count"] == 1
-
-
-def test_a_marked_automation_counts_as_novas(load, handover, pending):
-    origin = load("automation.inventory")._origin
-    marked = {"alias": "Evening lamp", "description": handover.marker_for(pending())}
-    assert origin("1766400000000", "Evening lamp", marked) == "nova"
-    assert origin("1766400000000", "Evening lamp", {"alias": "Evening lamp"}) == "existing"

@@ -1,14 +1,13 @@
 """What pattern learning leaves out (9.4.0).
 
-A habit is something people do. Three kinds of repeated change look like
+A habit is something people do. Two kinds of repeated change look like
 habits and are not:
 
 - a device acting on its own timer, such as a camera spotlight that motion
   turns on and that turns itself off the same few seconds later every time;
-- Home Assistant's own housekeeping, such as the nightly backup or updates;
-- a change an automation already makes, including one it makes through
-  another entity of the same device (an automation turns an AC's fan off and
-  the AC's climate entity follows).
+- Home Assistant's own housekeeping, such as the nightly backup or updates.
+
+A change an automation makes never gets this far (attribution.py).
 
 These functions are pure; the analyzer gathers their inputs.
 """
@@ -21,9 +20,6 @@ from typing import Any, Callable, Iterable, Optional
 MIN_SPELLS = 5
 MAX_TIMER_S = 300.0
 SAME_SHARE = 0.8
-# A routine within this many minutes of an automation's clock time is
-# carried out by that automation.
-SCHEDULE_WINDOW_MIN = 30
 
 _HOUSEKEEPING_PLATFORMS = frozenset({"backup"})
 _HOUSEKEEPING_DOMAINS = frozenset({"update"})
@@ -63,76 +59,6 @@ def is_housekeeping(entity_id: str, platform: str = "") -> bool:
     return domain in _HOUSEKEEPING_DOMAINS or str(platform or "") in _HOUSEKEEPING_PLATFORMS
 
 
-def _minutes(value: Any) -> Optional[int]:
-    if not isinstance(value, str):
-        return None
-    parts = value.strip().split(":")
-    try:
-        hour, minute = int(parts[0]), int(parts[1]) if len(parts) > 1 else 0
-    except (ValueError, IndexError):
-        return None       # an input_datetime or sensor, not a fixed time
-    if not (0 <= hour < 24 and 0 <= minute < 60):
-        return None
-    return hour * 60 + minute
-
-
-def clock_minutes(config: Any) -> list[int]:
-    """The fixed clock times (minutes after midnight) an automation's time
-    triggers fire at."""
-    if not isinstance(config, dict):
-        return []
-    triggers = config.get("triggers", config.get("trigger")) or []
-    if isinstance(triggers, dict):
-        triggers = [triggers]
-    found: set[int] = set()
-    for trig in triggers:
-        if not isinstance(trig, dict):
-            continue
-        if (trig.get("trigger") or trig.get("platform")) != "time":
-            continue
-        at = trig.get("at")
-        for value in at if isinstance(at, list) else [at]:
-            minute = _minutes(value)
-            if minute is not None:
-                found.add(minute)
-    return sorted(found)
-
-
-def targets(config: Any) -> set[str]:
-    """The entities an automation's actions call a service on."""
-    from .matching import action_effects
-    return {entity for service, entity in action_effects(config) if service}
-
-
-def schedules(configs: Iterable[Any], device_of: Callable[[str], Optional[str]],
-              device_entities: dict) -> dict[str, list[int]]:
-    """Entity -> the clock times an automation acts on it, or on another
-    entity of its device."""
-    out: dict[str, set[int]] = {}
-    for config in configs:
-        times = clock_minutes(config)
-        if not times:
-            continue
-        for target in targets(config):
-            device = device_of(target)
-            reached = device_entities.get(device, [target]) if device else [target]
-            for entity in set(reached) | {target}:
-                out.setdefault(entity, set()).update(times)
-    return {entity: sorted(times) for entity, times in out.items()}
-
-
-def scheduled(entity_id: str, hour: int, minute: int, schedule: dict,
-              window: int = SCHEDULE_WINDOW_MIN) -> bool:
-    """Whether a routine at hour:minute on this entity is one an automation
-    already carries out."""
-    at = int(hour) * 60 + int(minute or 0)
-    for when in schedule.get(entity_id, ()):
-        gap = abs(when - at)
-        if min(gap, 1440 - gap) <= window:
-            return True
-    return False
-
-
 def acted_on(pattern: Any) -> Optional[str]:
     """The entity a pattern changes: a routine's device, or what a sequence
     or threshold turns on or off."""
@@ -146,14 +72,14 @@ def acted_on(pattern: Any) -> Optional[str]:
 
 
 def drop_noise(patterns: list, *, housekeeping: set, self_timed_ids: set,
-               schedule: dict, is_person: Optional[Callable[[str, str], bool]] = None,
+               is_person: Optional[Callable[[str, str], bool]] = None,
                ) -> tuple[list, dict]:
     """The patterns that are people's habits, and how many of each kind of
     noise were left out. ``is_person(entity_id, state)`` says whether a daily
     change is one a person makes (a light, a lock), not a sensor seeing
     people or an alarm mode."""
     kept: list = []
-    dropped = {"self_timed": 0, "housekeeping": 0, "automated": 0, "not_a_person": 0}
+    dropped = {"self_timed": 0, "housekeeping": 0, "not_a_person": 0}
     for pattern in patterns:
         target = acted_on(pattern)
         reason = None
@@ -164,11 +90,6 @@ def drop_noise(patterns: list, *, housekeeping: set, self_timed_ids: set,
             reason = "not_a_person"
         elif target and target in self_timed_ids:
             reason = "self_timed"
-        elif (target and pattern.pattern_type == "time_routine"
-              and pattern.details.get("hour") is not None
-              and scheduled(target, pattern.details["hour"],
-                            pattern.details.get("minute") or 0, schedule)):
-            reason = "automated"
         if reason is None:
             kept.append(pattern)
             continue

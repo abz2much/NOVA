@@ -27,8 +27,8 @@ FOLLOWING = {
 @pytest.fixture
 def ex(load, monkeypatch):
     ex = load("exposure")
-    monkeypatch.setattr(ex, "reader",
-                        lambda hass: (lambda eid, assistant="conversation": eid != HIDDEN))
+    monkeypatch.setattr(ex, "_shown", lambda hass: {
+        s.entity_id for s in hass.states.async_all() if s.entity_id != HIDDEN})
     return ex
 
 
@@ -67,17 +67,8 @@ def test_the_view_is_home_assistant_itself_when_not_following(ex, follow, monkey
     if why == "setting off":
         follow(False)
     else:
-        monkeypatch.setattr(ex, "reader", lambda hass: None)
+        monkeypatch.setattr(ex, "_shown", lambda hass: None)
     assert ex.assistant_view(hass) is hass
-
-
-def test_an_unreadable_entity_counts_as_hidden(ex, follow, monkeypatch):
-    def broken(hass):
-        def exposed(eid, assistant="conversation"):
-            raise RuntimeError("registry gone")
-        return exposed
-    monkeypatch.setattr(ex, "reader", broken)
-    assert ex.assistant_view(_hass()).states.async_all() == []
 
 
 @pytest.mark.parametrize("live, saved, expected", [
@@ -158,7 +149,7 @@ def test_the_prompt_names_only_what_assist_may_see(ex, follow, load, monkeypatch
     follow(on)
     ctx = load("agent_runtime.context")
     monkeypatch.setattr(ctx._memory, "_load_learned", lambda: {})
-    text = ctx._build_home_context(_hass())
+    text = ctx._build_home_context(ex.assistant_view(_hass()))
     assert "Kitchen light" in text
     assert ("Shed lock" in text) is not on
 

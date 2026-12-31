@@ -7,28 +7,8 @@ from .automation import (
     _compat,
     matching as _matching,
 )
-from .automation.matching import (
-    _TOP_LEVEL_IGNORED,
-    _entity_values,
-    _list,
-    _plain,
-    action_effects,
-    canonical_config,
-    classify,
-    classify_result,
-    fingerprint,
-)
+from .automation.matching import action_targets, classify, classify_result
 
-__all__ = [
-    "_TOP_LEVEL_IGNORED",
-    "_entity_values",
-    "_list",
-    "_plain",
-    "action_effects",
-    "canonical_config",
-    "classify",
-    "classify_result",
-    "fingerprint",
-]
+__all__ = ["action_targets", "classify", "classify_result"]
 
 _compat.install(__name__, (_matching,))
