@@ -1,6 +1,6 @@
 """Print the exact requirements of Home Assistant's own components that
-Nova's integration tests load, read from the installed homeassistant
-package, one per line for `pip install -r /dev/stdin`.
+Nova's integration tests load, and of the components those depend on, read
+from the installed homeassistant package, one per line for `pip install -r /dev/stdin`.
 
 CI installs whatever Home Assistant the test package brings (or a beta on
 top), so these versions follow it instead of being pinned by hand.
@@ -23,12 +23,13 @@ def requirements(components=COMPONENTS) -> list[str]:
 
     root = pathlib.Path(comps.__file__).parent
     found: list[str] = []
-    for name in components:
-        manifest = root / name / "manifest.json"
-        if manifest.exists():
-            for req in json.loads(manifest.read_text(encoding="utf-8")).get("requirements", []):
-                if req not in found:
-                    found.append(req)
+    names = list(components)
+    for name in names:      # grows as dependencies are found
+        path = root / name / "manifest.json"
+        if path.exists():
+            manifest = json.loads(path.read_text(encoding="utf-8"))
+            names += [dep for dep in manifest.get("dependencies", []) if dep not in names]
+            found += [req for req in manifest.get("requirements", []) if req not in found]
     constraints = root.parent / "package_constraints.txt"
     found += [line for line in constraints.read_text(encoding="utf-8").splitlines()
               if line.startswith("habluetooth==")]
