@@ -53,7 +53,7 @@ _SHOWN_SETTINGS = {
     "vision_provider", "vision_model", "camera_reasoning_provider",
     "camera_reasoning_model", "suggestion_review_provider", "suggestion_review_model",
 }
-_UNSET = (None, "", "[]", "{}", [], {})
+_UNSET: tuple = (None, "", "[]", "{}", [], {})
 
 # Domains whose entities say who lives here, where they go or what they do.
 _PRIVATE_DOMAINS = ("person", "device_tracker", "calendar", "zone")
@@ -122,10 +122,10 @@ async def _labels(hass) -> dict:
     count: dict = {}
 
     def add(kind: str, *names) -> None:
-        names = {str(name).strip().lower() for name in names if name} - {"", "home"}
-        if names - set(found):
+        known = {str(name).strip().lower() for name in names if name} - {"", "home"}
+        if known - set(found):
             count[kind] = count.get(kind, 0) + 1
-            for name in names:
+            for name in known:
                 found.setdefault(name, f"{kind}_{count[kind]}")
 
     def person(*names) -> None:

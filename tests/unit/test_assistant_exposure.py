@@ -154,6 +154,28 @@ def test_the_prompt_names_only_what_assist_may_see(ex, follow, load, monkeypatch
     assert ("Shed lock" in text) is not on
 
 
+async def test_a_turn_builds_its_prompt_from_the_assistants_view(ex, follow, load, monkeypatch):
+    agent, loop = load("agent"), load("agent_runtime.loop")
+    given = []
+    monkeypatch.setattr(loop._context, "_build_home_context",
+                        lambda hass: given.append(hass) or "")
+
+    class Client:
+        name, model = "fake", "m"
+
+        def chat(self, messages, **kw):
+            return {"text": "done", "tool_calls": []}
+
+    async def provider(*a, **k):
+        return Client()
+    monkeypatch.setattr(agent, "_create_provider_with_fallback", provider)
+    hass = _hass()
+    await agent.run_agent(hass, messages=[{"role": "user", "content": "go"}], persona="P",
+                          provider_name="fake", api_key="", model="m", config={})
+    hass.close_pending()
+    assert [s.entity_id for s in given[0].states.async_all()] == [SHOWN]
+
+
 @pytest.mark.parametrize("on", [True, False])
 def test_the_local_engine_finds_a_hidden_device_only_when_not_following(ex, follow, load, on):
     follow(on)

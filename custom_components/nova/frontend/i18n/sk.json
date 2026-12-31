@@ -1525,5 +1525,8 @@
   "Updates {count}": "Aktualizácie {count}",
   "These are the suggestions you added in the automation editor. Adding one isn't proof it works. This shows what's actually been observed running. \"Working\" and \"Needs adjustment\" are your own call, not Nova's.": "Toto sú návrhy, ktoré ste pridali v editore automatizácií. Pridanie nie je dôkaz, že automatizácia funguje. Tu je vidieť, čo sa skutočne spustilo. „Funguje“ a „Treba upraviť“ je vaše vlastné hodnotenie, nie hodnotenie Novy.",
   "Open update": "Otvoriť aktualizáciu",
-  "administrators get Marketplace and HACS updates explained; you install them in Home Assistant": "správcovia dostanú vysvetlené aktualizácie z Marketplace a HACS; nainštalujete ich v Home Assistante"
+  "administrators get Marketplace and HACS updates explained; you install them in Home Assistant": "správcovia dostanú vysvetlené aktualizácie z Marketplace a HACS; nainštalujete ich v Home Assistante",
+  "Piper": "Piper",
+  "Whisper": "Whisper",
+  "openWakeWord": "openWakeWord"
 }

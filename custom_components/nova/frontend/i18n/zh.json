@@ -1520,5 +1520,8 @@
   "Updates {count}": "更新 {count}",
   "These are the suggestions you added in the automation editor. Adding one isn't proof it works. This shows what's actually been observed running. \"Working\" and \"Needs adjustment\" are your own call, not Nova's.": "这些是您在自动化编辑器中添加的建议。添加并不代表它能正常工作。这里显示实际观察到的运行情况。“运行正常”和“需要调整”是您自己的判断，不是 Nova 的判断。",
   "Open update": "打开更新",
-  "administrators get Marketplace and HACS updates explained; you install them in Home Assistant": "管理员会收到 Marketplace 和 HACS 更新的说明；请在 Home Assistant 中安装"
+  "administrators get Marketplace and HACS updates explained; you install them in Home Assistant": "管理员会收到 Marketplace 和 HACS 更新的说明；请在 Home Assistant 中安装",
+  "Piper": "Piper",
+  "Whisper": "Whisper",
+  "openWakeWord": "openWakeWord"
 }

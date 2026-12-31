@@ -891,9 +891,8 @@ class SuggestionStore:
         with its suggestion's id (the latest, when a name was used twice)."""
         rows = self._rows("SELECT id, details FROM suggestions "
                           "WHERE status != 'installed' ORDER BY id")
-        named = {(loads_json(r["details"], {}) or {}).get("handed_alias"): r["id"] for r in rows}
-        named.pop(None, None)
-        return named
+        named = ((loads_json(r["details"], {}) or {}).get("handed_alias") for r in rows)
+        return {str(alias): r["id"] for alias, r in zip(named, rows, strict=True) if alias}
 
     def get(self, suggestion_id: int) -> Optional[dict]:
         """One suggestion row by id, or None."""

@@ -1525,5 +1525,8 @@
   "Updates {count}": "Aggiornamenti {count}",
   "These are the suggestions you added in the automation editor. Adding one isn't proof it works. This shows what's actually been observed running. \"Working\" and \"Needs adjustment\" are your own call, not Nova's.": "Questi sono i suggerimenti che hai aggiunto nell'editor delle automazioni. Aggiungerne uno non prova che funzioni. Qui vedi ciò che è stato realmente osservato in esecuzione. \"Funziona\" e \"Da regolare\" sono una tua valutazione, non di Nova.",
   "Open update": "Apri aggiornamento",
-  "administrators get Marketplace and HACS updates explained; you install them in Home Assistant": "gli amministratori ricevono gli aggiornamenti di Marketplace e HACS spiegati; si installano in Home Assistant"
+  "administrators get Marketplace and HACS updates explained; you install them in Home Assistant": "gli amministratori ricevono gli aggiornamenti di Marketplace e HACS spiegati; si installano in Home Assistant",
+  "Piper": "Piper",
+  "Whisper": "Whisper",
+  "openWakeWord": "openWakeWord"
 }

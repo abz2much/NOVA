@@ -1525,5 +1525,8 @@
   "Updates {count}": "Güncellemeler {count}",
   "These are the suggestions you added in the automation editor. Adding one isn't proof it works. This shows what's actually been observed running. \"Working\" and \"Needs adjustment\" are your own call, not Nova's.": "Bunlar otomasyon düzenleyicisinde eklediğiniz öneriler. Bir öneriyi eklemek, çalıştığını kanıtlamaz. Burada gerçekten çalıştığı görülenler gösterilir. \"Çalışıyor\" ve \"Ayar gerekiyor\" Nova'nın değil, sizin değerlendirmenizdir.",
   "Open update": "Güncellemeyi aç",
-  "administrators get Marketplace and HACS updates explained; you install them in Home Assistant": "yöneticiler Marketplace ve HACS güncellemelerini açıklamalı alır; kurulum Home Assistant'ta yapılır"
+  "administrators get Marketplace and HACS updates explained; you install them in Home Assistant": "yöneticiler Marketplace ve HACS güncellemelerini açıklamalı alır; kurulum Home Assistant'ta yapılır",
+  "Piper": "Piper",
+  "Whisper": "Whisper",
+  "openWakeWord": "openWakeWord"
 }
