@@ -563,7 +563,11 @@ async def run_service_health(hass) -> dict:
     rows: list[dict[str, Any]] = []
     for name, key, fn_name in _CHECKS:
         try:
-            outcome: Any = globals()[fn_name](hass)
+            check = globals()[fn_name]
+            if key == "database":   # opens SQLite
+                outcome: Any = await hass.async_add_executor_job(check, hass)
+            else:
+                outcome = check(hass)
             if key in _AWAITED:
                 outcome = await outcome
             rows.append(outcome)

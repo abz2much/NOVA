@@ -1,10 +1,12 @@
-"""No database call and no file write on Home Assistant's main loop.
+"""No database call, file write, picture work or time zone load on Home
+Assistant's main loop.
 
 Another writer can hold a store for seconds. A store call made on the event
 loop then freezes all of Home Assistant for that long, so every one belongs
-in a worker thread. The guard reads the source: it follows each plain
-function that opens a database or writes a file up to its callers, and fails
-when a coroutine or a callback calls it directly."""
+in a worker thread. So does decoding or resizing a picture, and ZoneInfo(),
+which reads the time zone file. The guard reads the source: it follows each
+plain function that does one of these up to its callers, and fails when a
+coroutine or a callback calls it directly."""
 from __future__ import annotations
 
 import ast
@@ -22,6 +24,7 @@ COMP = pathlib.Path(__file__).resolve().parents[2] / "custom_components" / "nova
 # or never reach the store from the loop. Each needs its reason here.
 SAFE = {
     ("cognition", "_log_decision"): "hands back the write for async_record_decisions",
+    ("energy_outlook", "_tz"): "Home Assistant's own loaded time zone comes first",
     ("habituation", "_save"): "hands the write to the executor on the loop",
     ("reasoning_cache", "_save_off_the_loop"): "hands the write to the executor on the loop",
     ("situations", "_save"): "hands the write to the executor on the loop",
@@ -40,7 +43,8 @@ def _dotted(node):
 
 
 def _touches_storage(name):
-    return (name in ("sqlite3.connect", "_store.connect", "stores.connect")
+    return (name in ("sqlite3.connect", "_store.connect", "stores.connect",
+                     "Image.open", "ZoneInfo")
             or name.split(".")[-1] in _WRITERS)
 
 

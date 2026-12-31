@@ -111,7 +111,7 @@ async def ws_camera_snapshot(hass: HomeAssistant, connection: websocket_api.Acti
         from . import camera as cam
         frame = await cam._get_best_image(hass, entity_id)
         if frame:
-            small = cam._downscale_jpeg(frame, 960)
+            small = await hass.async_add_executor_job(cam._downscale_jpeg, frame, 960)
             connection.send_result(msg["id"], {"image": base64.b64encode(small).decode()})
             return
         _snap_log(entity_id, "no frame — backend and proxy paths all empty "

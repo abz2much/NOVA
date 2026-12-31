@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import sys
 import types
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -262,7 +263,9 @@ async def test_deliver_uses_the_existing_push_and_speech_paths(load, monkeypatch
 
 # ── readers: scan_now, status, nova/hazard, the agent tool, the briefing ────
 
-async def test_scan_now_adds_warnings_and_keeps_every_old_key(hm, cfg):
+async def test_scan_now_adds_warnings_and_keeps_every_old_key(hm, cfg, monkeypatch):
+    monkeypatch.setattr(sys.modules["homeassistant.util.dt"], "as_local",
+                        lambda when: when.astimezone(ZoneInfo("Europe/Dublin")))
     hm._st.met = (True, [ORANGE, dict(ORANGE, id="gone", expiry="2000-01-01T00:00:00+00:00")])
     res = await hm.scan_now(_hass())
     assert set(res) >= {"ok", "center", "earthquakes", "weather", "disasters", "counts"}

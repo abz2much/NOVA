@@ -156,13 +156,6 @@ def _config_attr(hass, name: str, default=None):
         return default
 
 
-def _tz(hass) -> Optional[str]:
-    try:
-        return hass.config.time_zone
-    except Exception:
-        return None
-
-
 def _lang(hass) -> str:
     try:
         return str(hass.config.language or "")
@@ -555,7 +548,6 @@ async def _poll_warnings(hass, honorific: str, *, in_quiet: bool) -> dict:
     push_level = _level_setting("hazard_push_level", _DEF_PUSH_LEVEL)
     speak_level = _level_setting("hazard_speak_level", _DEF_SPEAK_LEVEL)
     night_level = _night_level_setting()
-    tz = _tz(hass)
     counts: dict = {}
     dirty = False
     # Deliveries wait until the store is saved: a restart in between must not
@@ -574,7 +566,7 @@ async def _poll_warnings(hass, honorific: str, *, in_quiet: bool) -> dict:
         for event in events:
             kind, warning = event[0], event[1]
             if kind == "cancelled":
-                pending.append((hw.pushed(kind, warning, honorific, tz), "", False))
+                pending.append((hw.pushed(kind, warning, honorific), "", False))
                 continue
             was = event[2] if len(event) > 2 else ""
             # Spoken as well as pushed only at or above the speak level, and at
@@ -582,8 +574,8 @@ async def _poll_warnings(hass, honorific: str, *, in_quiet: bool) -> dict:
             # after it was told, say) goes to the phone.
             say = hw.speak_allowed(warning["level"], in_quiet, speak_level, push_level,
                                    night_level)
-            words = hw.spoken(kind, warning, honorific, tz, was) if say else ""
-            pending.append((hw.pushed(kind, warning, honorific, tz, was), words,
+            words = hw.spoken(kind, warning, honorific, was) if say else ""
+            pending.append((hw.pushed(kind, warning, honorific, was), words,
                             say and in_quiet))
         counts[source] = len(events)
     if dirty:
@@ -651,7 +643,7 @@ async def scan_now(hass, honorific: str = "sir") -> dict:
     warnings: list = []
     try:
         for _complete, found in (await _fetch_warnings(hass)).values():
-            warnings.extend(hw.for_panel(w, _tz(hass)) for w in _active(found, now))
+            warnings.extend(hw.for_panel(w) for w in _active(found, now))
     except Exception as exc:
         _LOGGER.debug("hazard: warnings scan failed: %s", type(exc).__name__)
     if centre is None:
@@ -693,8 +685,7 @@ async def status(hass) -> dict:
     shown: list = []
     if source in ("met_eireann", "custom"):
         last = _LAST_WARNINGS.get(met.SOURCE if source == "met_eireann" else "cap", [])
-        tz = _tz(hass)
-        shown = [hw.for_panel(w, tz) for w in last]
+        shown = [hw.for_panel(w) for w in last]
     return {
         "enabled": _enabled(),
         "center": _rounded(centre) if centre else None,

@@ -187,7 +187,7 @@ async def detect_on_camera(hass, groq_client, entity_id: str) -> Optional[dict]:
     # path has. A black wake up frame or a broken thumbnail is a classic
     # source of imagined parcels, so it is not classified at all.
     try:
-        if cam._looks_blank(frame):
+        if await hass.async_add_executor_job(cam._looks_blank, frame):
             _LOGGER.debug("Nova package: blank frame from %s — skipping", entity_id)
             return None
     except Exception:
@@ -197,7 +197,7 @@ async def detect_on_camera(hass, groq_client, entity_id: str) -> Optional[dict]:
     if not vision_budget.take(cam._vision_limit(hass)):
         cam._over_the_limit(hass, entity_id, cam._vision_limit(hass))
         return None
-    frame = cam._downscale_jpeg(frame)
+    frame = await hass.async_add_executor_job(cam._downscale_jpeg, frame)
     provider = cam._cfg_opt(hass, "vision_provider", "groq") or "groq"
     model = cam._cfg_opt(hass, "vision_model", cam.VISION_MODEL) or cam.VISION_MODEL
     image_url = "data:image/jpeg;base64," + base64.b64encode(frame).decode()

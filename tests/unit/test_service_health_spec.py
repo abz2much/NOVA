@@ -649,7 +649,7 @@ async def test_runtime_lookup_error_reads_idle(sh, monkeypatch):
         sh.mod._check_scheduler(None)
     _runtime(monkeypatch, exc=RuntimeError("entry has no runtime"))
     _quiet_all(sh, monkeypatch, keep=("_check_voice_id", "_check_scheduler"))
-    res = await sh.mod.run_service_health(None)
+    res = await sh.mod.run_service_health(FakeHass())
     rows = {s["key"]: s for s in res["services"]}
     assert rows["voice_id"] == {"name": "Voice ID", "key": "voice_id", "status": "idle",
                                 "detail": "health check could not verify: entry has no runtime"}
@@ -727,7 +727,7 @@ def _quiet_all(sh, monkeypatch, statuses=None, keep=()):
 
 async def test_rollup_order_and_all_off(sh, monkeypatch):
     _quiet_all(sh, monkeypatch)
-    res = await sh.mod.run_service_health(None)
+    res = await sh.mod.run_service_health(FakeHass())
     assert [s["key"] for s in res["services"]] == [k for _, k, _ in _ORDER]
     assert res["overall"] == "off" and res["summary"] == "no core services active"
     assert set(res) == {"overall", "services", "summary"}
@@ -739,7 +739,7 @@ async def test_rollup_failure_names_the_check(sh, monkeypatch):
     def _boom(hass):
         raise KeyError("x")
     monkeypatch.setattr(sh.mod, "_check_cameras", _boom)
-    res = await sh.mod.run_service_health(None)
+    res = await sh.mod.run_service_health(FakeHass())
     assert res["services"][5] == {"name": "Cameras", "key": "cameras", "status": "down",
                                   "detail": "'x'"}
     assert res["overall"] == "down"
@@ -748,14 +748,14 @@ async def test_rollup_failure_names_the_check(sh, monkeypatch):
 
 async def test_rollup_idle_summary(sh, monkeypatch):
     _quiet_all(sh, monkeypatch, {"llm": "ok", "stt": "idle", "tts": "idle"})
-    res = await sh.mod.run_service_health(None)
+    res = await sh.mod.run_service_health(FakeHass())
     assert res["overall"] == "ok"
     assert res["summary"] == "1/3 healthy, 2 idle (not recently used)"
 
 
 async def test_rollup_all_healthy_summary(sh, monkeypatch):
     _quiet_all(sh, monkeypatch, {"llm": "ok", "routines": "ok"})
-    res = await sh.mod.run_service_health(None)
+    res = await sh.mod.run_service_health(FakeHass())
     assert res["summary"] == "all 2 core services healthy"
 
 
@@ -763,7 +763,7 @@ async def test_rollup_warn_rows_are_named_in_the_summary(sh, monkeypatch):
     """Fixed (bugs.md #1): with a WARN row and nothing down, the summary no
     longer says every service is healthy."""
     _quiet_all(sh, monkeypatch, {"llm": "ok", "cameras": "warn", "tts": "idle"})
-    res = await sh.mod.run_service_health(None)
+    res = await sh.mod.run_service_health(FakeHass())
     assert res["overall"] == "warn"
     assert res["summary"] == "1 service(s) need a look — 1/3 healthy"
 
