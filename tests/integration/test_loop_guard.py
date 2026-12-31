@@ -12,6 +12,6 @@ async def test_the_guard_notices_nova_reading_a_file_only_on_the_loop(
     await loop.run_in_executor(None, nova_config._read_file)
     assert not slow_work_on_the_loop
     loop.call_soon(nova_config._read_file)
-    await asyncio.sleep(0.01)
+    await asyncio.sleep(0)
     assert any("nova_config.py" in line for line in slow_work_on_the_loop)
     slow_work_on_the_loop.clear()
