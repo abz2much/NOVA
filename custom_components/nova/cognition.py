@@ -1264,7 +1264,7 @@ def _routine_details(row: dict):
     return details, details.get("hour"), str(details.get("state") or ""), entity
 
 
-def predict_routine_start(hass, now: Optional[float] = None) -> list:
+async def predict_routine_start(hass, now: Optional[float] = None) -> list:
     """"You usually turn the Kitchen Light on around now." From the per person
     routine store: a confident time routine that a person does
     (cognitive.routines), as its usual time arrives and while that person is
@@ -1281,7 +1281,7 @@ def predict_routine_start(hass, now: Optional[float] = None) -> list:
             return found
         from . import person_patterns
         from .cognitive import naming, routines as rt
-        rows = person_patterns.read()
+        rows = await hass.async_add_executor_job(person_patterns.read)
         if not rows:
             return found
         home = _people_in(hass)

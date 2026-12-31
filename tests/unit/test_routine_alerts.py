@@ -5,6 +5,7 @@ _find_repeated_commands over a seeded patterns.db and goes into the real
 person_patterns store, so a test cannot pass on a description Nova never
 produces (the old tests used a hand-written "start the coffee").
 """
+import asyncio
 import datetime
 import sqlite3
 
@@ -71,7 +72,7 @@ def alerts(load, monkeypatch, fake_hass):
         monkeypatch.setattr(idm, "_home_people", lambda hass: list(home))
         now = datetime.datetime.now().replace(
             hour=11, minute=minute, second=0, microsecond=0).timestamp()
-        return cog.predict_routine_start(fake_hass, now)
+        return asyncio.run(cog.predict_routine_start(fake_hass, now))
     return run
 
 

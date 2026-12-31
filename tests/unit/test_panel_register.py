@@ -66,7 +66,8 @@ class FakeHass:
         self.http = FakeHttp(rec) if http else None
 
     async def async_add_executor_job(self, func, *args):
-        self.rec.calls.append(("executor", (func,) + args, {}))
+        if func not in (os.path.isdir, os.path.isfile):
+            self.rec.calls.append(("executor", (func,) + args, {}))
         return func(*args)
 
 

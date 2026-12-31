@@ -1160,14 +1160,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: NovaConfigEntry) -> bool
     # still never fall back to the default root.
     from . import paths
     paths.configure(hass)
+    # Read before the migration, which looks at the saved settings.
+    from . import nova_config
+    nova_config.configure(hass)
+    await hass.async_add_executor_job(nova_config.get_all)
     _migrate_schema(hass, entry)
     honorific = entry.options.get(
         CONF_HONORIFIC, entry.data.get(CONF_HONORIFIC, DEFAULT_HONORIFIC))
 
     # The model settings come from one place (saved panel values beat stale
     # entry data), so the boot client, the agent and the tools always agree.
-    from . import nova_config
-    nova_config.configure(hass)
     from . import credentials
     await _attempt("Nova: provider keys could not be filled in: %s",
                    partial(credentials.async_fill, hass, entry))
