@@ -220,7 +220,7 @@ def _install(monkeypatch, load, world: World):
                             async_watch_expiry=lambda hass: (lambda: None)),
         "face_roster": _mod("face_roster", load=sync("face_roster.load")),
         "nova_config": _mod(
-            "nova_config", configure=sync("nova_config.configure"),
+            "nova_config", load=sync("nova_config.load"),
             effective_config=sync("effective_config", lambda e: dict(world.eff)),
             effective_config_with_runtime=sync(
                 "effective_config_with_runtime", lambda e, rc: {"rc": rc}),
@@ -523,7 +523,7 @@ async def test_older_schema_is_migrated_and_saved(env, caplog):
     assert args[2] == 2
     # It looks at the saved settings, which a worker thread has read by then.
     names = env.world.names()
-    assert names.index("get_all") < names.index("migrate_config")
+    assert names.index("nova_config.load") < names.index("migrate_config")
     (_a, saved), = env.world.calls("async_update_entry")
     assert saved["data"]["schema_version"] == 5 and saved["options"] == {"x": 1}
     assert "Nova: migrated config from schema v2 to v5" in caplog.text
@@ -608,7 +608,7 @@ async def test_setup_builds_the_runtime_and_wires_everything(env, caplog):
 
 async def test_setup_order(env):
     await _setup(env)
-    order = ["paths.configure", "nova_config.configure", "get_all", "credentials.fill",
+    order = ["paths.configure", "nova_config.load", "credentials.fill",
              "add_update_listener", "effective_config",
              "ha_secrets._read_secrets", "upgrade_existing",
              "spoken_history.configure", "spoken_history.hydrate",
