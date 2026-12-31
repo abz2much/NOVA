@@ -149,7 +149,7 @@ async def test_dump_holds_the_entry_redacted(diag, fake_hass):
     assert out["integration"] == "nova"
     assert out["domain"] == "nova"
     assert out["version"] == 1
-    assert out["entry_data"] == {"groq_api_key": HIDDEN, "honorific": "sir"}
+    assert out["entry_data"] == {"groq_api_key": HIDDEN, "honorific": HIDDEN}
     assert out["entry_options"] == {"gemini_api_key": HIDDEN, "banter_level": 2}
     text = json.dumps(out, default=str)
     assert "gsk_leak" not in text and "leak2" not in text
@@ -196,6 +196,12 @@ async def test_unreadable_entry_still_gives_a_file(diag, fake_hass):
     ("Goal created from panel: my secret", f"Goal created from panel: {HIDDEN}"),
     ("accepted offer-1 by unknown on abc: Done, my secret.",
      f"accepted offer-1 by unknown on abc: {HIDDEN}"),
+    ("anticipation: Sam usually leaves about now", f"anticipation: {HIDDEN}"),
+    ("Porch [person]: a man in a red coat", f"Porch [person]: {HIDDEN}"),
+    ("Porch [person] ⚠NOTABLE: a man in a red coat", f"Porch [person] ⚠NOTABLE: {HIDDEN}"),
+    ("camera.porch package-monitor [ai]: arrived []", "camera.porch package-monitor [ai]: arrived []"),
+    ("document uploaded: my secret.pdf (3 chunks)", f"document uploaded: {HIDDEN}"),
+    ("document removed: my secret.pdf", f"document removed: {HIDDEN}"),
     # what the log is there for stays
     ("→ Cast media_player.hall via tts.piper", "→ Cast media_player.hall via tts.piper"),
 ])
@@ -208,6 +214,88 @@ async def test_logs_never_hold_what_people_said(diag, fake_hass, monkeypatch, li
     out = await diag.async_get_config_entry_diagnostics(fake_hass, _entry())
     assert out["recent_log"][0]["msg"] == shown
     assert out["conversation_log"][0]["msg"] == shown
+
+
+# ── settings: only values known to be safe are shown (12.0.0) ───────────────
+
+@pytest.mark.parametrize("key, value", [
+    ("doorbell_enabled", True), ("banter_level", 2), ("banter_level", "2"),
+    ("llm_provider", "groq"), ("vision_model", "some-model"), ("output_language", "de"),
+    ("departure_excluded_calendars", []), ("departure_excluded_calendars", "[]"),
+    ("some_new_key", None),
+])
+async def test_safe_settings_are_shown(diag, fake_hass, key, value):
+    out = await diag.async_get_config_entry_diagnostics(fake_hass, _entry(options={key: value}))
+    assert out["entry_options"] == {key: value}
+
+
+@pytest.mark.parametrize("key, value", [
+    ("departure_excluded_calendars", ["calendar.sam"]),
+    ("departure_origin_entity", "device_tracker.sam_phone"),
+    ("custom_modes", '{"sam asleep": {}}'),
+    ("ollama_base_url", "http://sam-home.example:11434"),
+    ("hazard_lat", 1.5),
+    # a setting nobody has judged yet stays hidden
+    ("some_new_key", "Sam"),
+])
+async def test_settings_that_could_name_somebody_are_hidden(diag, fake_hass, key, value):
+    out = await diag.async_get_config_entry_diagnostics(fake_hass, _entry(options={key: value}))
+    assert out["entry_options"] == {key: HIDDEN}
+
+
+# ── people, trackers, calendars and places become numbered labels (12.0.0) ──
+
+@pytest.fixture
+def named_log(diag, fake_hass, monkeypatch):
+    """The first log line of a download from a home with one of each."""
+    import sys
+
+    async def read(line):
+        for eid, name in (("person.sam_smith", "Sam Smith"), ("device_tracker.pixel_9", "Pixel 9"),
+                          ("calendar.football", "Football"), ("zone.home", "Home"),
+                          ("zone.high_school", "High School")):
+            fake_hass.states.set(eid, "on", friendly_name=name)
+
+        async def users():
+            return [types.SimpleNamespace(name="Alex Jones", system_generated=False),
+                    types.SimpleNamespace(name="Supervisor", system_generated=True)]
+        fake_hass.auth = types.SimpleNamespace(async_get_users=users)
+        log = types.ModuleType("jc.websocket")
+        log.recent_debug_log = log.recent_conversation_log = lambda n: [{"cat": "GATE", "msg": line}]
+        monkeypatch.setitem(sys.modules, "jc.websocket", log)
+        out = await diag.async_get_config_entry_diagnostics(fake_hass, _entry())
+        return out["recent_log"][0]["msg"]
+    return read
+
+
+@pytest.mark.parametrize("line, shown", [
+    ("person.sam_smith came in", "person_1 came in"),
+    ("Sam Smith came in", "person_1 came in"),
+    ("Sam's lamp and SMITH", "person_1's lamp and person_1"),
+    ("light.sam_s_lamp is on", "light.person_1_s_lamp is on"),
+    ("device_tracker.pixel_9 moved, Pixel 9 moved", "device_tracker_1 moved, device_tracker_1 moved"),
+    ("Football at 5", "calendar_1 at 5"),
+    ("left High School", "left zone_2"),   # zone.home is zone_1
+    ("asked by Alex Jones", "asked by user_1"),
+    # ordinary words stay
+    ("nobody is home, same samples, Supervisor up", "nobody is home, same samples, Supervisor up"),
+])
+async def test_names_become_labels(named_log, line, shown):
+    assert await named_log(line) == shown
+
+
+async def test_names_from_the_face_roster_become_labels(diag, named_log, monkeypatch):
+    roster = importlib.import_module("jc.face_roster")
+    monkeypatch.setattr(roster, "_NAMES", {"robin": "Robin"})
+    assert await named_log("Robin at the door") == "person_2 at the door"
+
+
+async def test_entity_ids_used_as_keys_become_labels(diag, fake_hass, monkeypatch):
+    fake_hass.states.set("person.sam", "home", friendly_name="Sam")
+    monkeypatch.setattr(diag, "_audio_routing",
+                        lambda _hass: {"pairings": {"assist_satellite.sam_room": {}}})
+    out = await diag.async_get_config_entry_diagnostics(fake_hass, _entry())
+    assert out["audio_routing"] == {"pairings": {"assist_satellite.person_1_room": {}}}
 
 
 def test_entry_point_is_exported(diag):

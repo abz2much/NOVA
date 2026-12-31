@@ -3,7 +3,9 @@ behind the integration page's "Download diagnostics" button.
 
 async_get_config_entry_diagnostics is what Home Assistant calls for that
 button; without it the download fails with "File wasn't available on
-site". Everything in the file has credentials taken out.
+site". Everything in the file has credentials taken out, settings show only
+values known to be safe, and people, their trackers, calendars and places
+become numbered labels.
 """
 from __future__ import annotations
 
@@ -34,13 +36,38 @@ _REDACT_KEYS = {
     "person_honorifics", "voice_id_hidden_people",                      # who lives there
 }
 
-# Log lines that quote what somebody said or typed, or Nova's answer to it: the
-# part that says what the line is, then the words, then the device it came from.
+# Settings that hold text or a list and are safe to show: fixed choices, provider
+# and model names, engines. Switches and numbers are always shown. Anything else
+# is hidden, so a new setting stays private until it is added here.
+_SHOWN_SETTINGS = {
+    "ui_language", "ui_theme", "output_language", "provider", "embed_model",
+    "energy_agency", "energy_battery_mode", "energy_hot_water_overnight",
+    "energy_heat_pump_overnight", "energy_sun_order", "floor_plan_units",
+    "garage_mode", "basement_mode", "hazard_source", "hazard_push_level",
+    "hazard_speak_level", "hazard_night_speak_level", "recognition_source",
+    "voice_recognition_source", "search_backend", "sleep_override",
+    "voice_confirm_mode", "disabled_sentinel_rules", "security_checks_off",
+    "tts_engine", "tts_premium_engine", "stt_engine",
+    "llm_provider", "model", "classifier_provider", "classifier_model",
+    "reasoning_provider", "reasoning_model", "review_provider", "review_model",
+    "vision_provider", "vision_model", "camera_reasoning_provider",
+    "camera_reasoning_model", "suggestion_review_provider", "suggestion_review_model",
+}
+_UNSET = (None, "", "[]", "{}", [], {})
+
+# Domains whose entities say who lives here, where they go or what they do.
+_PRIVATE_DOMAINS = ("person", "device_tracker", "calendar", "zone")
+
+# Log lines that quote what somebody said or typed, Nova's answer to it, what a
+# camera saw or when people come and go: the part that says what the line is,
+# then the words, then the device it came from.
 _QUOTED = re.compile(
     r"^(ENTRY text=|handled: |LLM down — local salvage: |LLM needed \([^)]*\): "
     r"|ignored ambient input: |web research |visual query on |document search "
     r"|mode → \S+ (?=\()|Intrusion called off by user \(false alarm\): "
-    r"|Goal created from panel: |accepted \S+ by \S+ on [^:]*: )"
+    r"|Goal created from panel: |accepted \S+ by \S+ on [^:]*: |anticipation: "
+    r"|document uploaded: |document removed: "
+    r"|(?!.* package-monitor \[).+? \[[^\]]*\](?: ⚠NOTABLE)?: )"
     r".*?( device=\S*)?$", re.DOTALL)
 
 # Values are scrubbed too, whatever their key, by safe_errors.scrub_secrets.
@@ -74,6 +101,75 @@ def _redact(obj):
         return _scrub_text(obj) if isinstance(obj, str) else obj
     except Exception:
         return "**redaction-error**"
+
+
+def _settings(saved: dict) -> dict:
+    """Saved settings with only the values known to be safe shown."""
+    from ..settings_schema import NUMBER, SETTINGS
+
+    def safe(key, value) -> bool:
+        return (value in _UNSET or isinstance(value, (bool, int, float))
+                or key in _SHOWN_SETTINGS
+                or (key in SETTINGS and SETTINGS[key].kind == NUMBER))
+    return {key: value if safe(key, value) else REDACTED
+            for key, value in _redact(saved).items()}
+
+
+async def _labels(hass) -> dict:
+    """{name or entity id in lower case: label} for everyone and everywhere the
+    file could name, such as "sam" and "person.sam": "person_1"."""
+    found: dict = {}
+    count: dict = {}
+
+    def add(kind: str, *names) -> None:
+        names = {str(name).strip().lower() for name in names if name} - {"", "home"}
+        if names - set(found):
+            count[kind] = count.get(kind, 0) + 1
+            for name in names:
+                found.setdefault(name, f"{kind}_{count[kind]}")
+
+    def person(*names) -> None:
+        # A first name alone is as telling as the whole name.
+        add("person", *names, *(word for name in names if name
+                                for word in str(name).split() if len(word) > 2))
+    try:
+        for domain in _PRIVATE_DOMAINS:
+            for state in hass.states.async_all(domain):
+                names = (state.entity_id, state.entity_id.split(".", 1)[1],
+                         state.attributes.get("friendly_name"))
+                person(*names) if domain == "person" else add(domain, *names)
+        from .. import face_roster
+        for name in face_roster.names():
+            person(name)
+        for user in await hass.auth.async_get_users():
+            if not user.system_generated:
+                add("user", user.name)
+    except Exception as exc:
+        _LOGGER.debug("diagnostics: some names could not be read: %s", exc)
+    return found
+
+
+def _with_labels(obj, labels: dict):
+    """A copy with every name in ``labels`` replaced, in text and in entity ids
+    used as keys. "_" ends a name too, so light.sam_lamp loses the "sam"."""
+    if not labels:
+        return obj
+    names = re.compile(
+        r"(?<![^\W_])(?:" + "|".join(re.escape(name) for name in
+                                    sorted(labels, key=len, reverse=True))
+        + r")(?![^\W_])", re.IGNORECASE)
+
+    def text(value: str) -> str:
+        return names.sub(lambda hit: labels.get(hit.group(0).lower(), REDACTED), value)
+
+    def walk(value):
+        if isinstance(value, dict):
+            return {text(key) if "." in str(key) else key: walk(item)
+                    for key, item in value.items()}
+        if isinstance(value, (list, tuple)):
+            return [walk(item) for item in value]
+        return text(value) if isinstance(value, str) else value
+    return walk(obj)
 
 
 def _redact_log(entries: list) -> list:
@@ -146,7 +242,8 @@ def _audio_routing(hass) -> dict:
 async def async_get_config_entry_diagnostics(hass, entry) -> dict:
     """The "Download diagnostics" file: the entry and Nova's own config,
     service health, the cognitive core and connectivity, entity counts,
-    subsystem stats, audio routing and the recent logs, all redacted.
+    subsystem stats, audio routing and the recent logs, all redacted and with
+    names replaced by labels.
     Never raises: a section that fails is replaced by its error, so a file
     always comes out."""
     diag: dict = {"integration": "nova"}
@@ -160,13 +257,13 @@ async def async_get_config_entry_diagnostics(hass, entry) -> dict:
     try:
         data = dict(getattr(entry, "data", {}) or {})
         options = dict(getattr(entry, "options", {}) or {})
-        diag["entry_data"], diag["entry_options"] = _redact(data), _redact(options)
+        diag["entry_data"], diag["entry_options"] = _settings(data), _settings(options)
     except Exception as exc:
         diag["config_error"] = _err(exc)
 
     def live_config():
         from .. import nova_config
-        return _redact(nova_config.get_all())
+        return _settings(nova_config.get_all())
     _fill(diag, "nova_config", "nova_config_error", live_config)
 
     try:
@@ -207,4 +304,4 @@ async def async_get_config_entry_diagnostics(hass, entry) -> dict:
         from ..websocket import recent_conversation_log
         return _redact_log(recent_conversation_log(80))
     _fill(diag, "conversation_log", "conversation_log_error", conversation_log)
-    return diag
+    return _with_labels(diag, await _labels(hass))
