@@ -255,3 +255,27 @@ async def test_what_an_automation_was_seen_doing_is_not_suggested(
     assert result["new_suggestions"] == 0
     found = result[count]
     assert (found["automated"] if count == "not_habits" else found) >= 1
+
+
+@pytest.mark.parametrize("enabled, changed, at, back", [
+    (False, "switch.porch_relay", 18, 0),      # its set time, but switched off now
+    (True, "light.porch", 22, 32),             # the same change, over 30 days ago
+])
+async def test_an_automation_that_no_longer_does_it_hides_nothing(
+        patterns, load, tmp_path, monkeypatch, fake_hass, enabled, changed, at, back):
+    inventory = load("automation.inventory")
+    record = load("automation.models").AutomationRecord(
+        "automation.porch", name="Porch", enabled=enabled)
+    monkeypatch.setattr(inventory, "get_inventory",
+                        lambda hass: types.SimpleNamespace(records=lambda: [record]))
+    import homeassistant.helpers.entity_registry as er_mod
+    registry = FakeEntityRegistry()
+    for entity_id in ("light.porch", "switch.porch_relay"):
+        registry.add(FakeRegistryEntry(entity_id, "demo", device_id="porch"))
+    monkeypatch.setattr(er_mod, "async_get", lambda hass: registry)
+    db = _write(tmp_path / "past.db", _porch_each_evening() + [
+        (changed, "on", _evening(day + back, at, 1), "automation.porch")
+        for day in range(_DAYS + 2, 2, -1)])
+    run = _Run(patterns, db, monkeypatch)
+    await run.go(fake_hass)
+    assert [p.entity_ids for p in run.filed] == [["light.porch"]]

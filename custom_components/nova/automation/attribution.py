@@ -18,8 +18,7 @@ from .models import SourceAttribution
 # another entity of its device is that run's doing (9.4.0): a device or cloud
 # integration reports it back with a context of its own.
 RECENT_RUN_S = 90.0
-# What an automation's actions change. Home Assistant lists everything an
-# automation uses, sensors and people in its conditions included.
+# What an automation's actions change.
 _CHANGED_BY_AUTOMATIONS = frozenset({
     "alarm_control_panel", "climate", "cover", "fan", "humidifier", "input_boolean",
     "input_number", "input_select", "light", "lock", "media_player", "number",
@@ -36,6 +35,13 @@ def _safe_attr(obj: Any, name: str, default: Any = None) -> Any:
         return default
 
 
+def _ids(value: Any) -> list[str]:
+    """A target's ids, given as one or as a list."""
+    if isinstance(value, str):
+        return [value]
+    return [str(v) for v in value] if isinstance(value, (list, tuple, set)) else []
+
+
 class AutomationContextTracker:
     """Correlate HA automation contexts with the state changes they cause.
 
@@ -50,7 +56,7 @@ class AutomationContextTracker:
         self.ttl = max(60.0, float(ttl))
         self.max_entries = max(64, int(max_entries))
         self._contexts: OrderedDict[str, tuple[float, SourceAttribution]] = OrderedDict()
-        # Recent runs: (stamp, attribution, target entities, target devices).
+        # Recent actions: (stamp, attribution, target entities, target devices).
         self._recent: deque = deque(maxlen=256)
         # entity_id -> device id; set at setup from the entity registry.
         self.device_of: Callable[[str], Optional[str]] = lambda _entity_id: None
@@ -72,8 +78,6 @@ class AutomationContextTracker:
             stamp, SourceAttribution(kind, entity_id, 1.0))
         self._contexts.move_to_end(context_id)
         self._prune(stamp)
-        source = str(event.data.get("source") or "")      # "state of switch.wall"
-        self._remember_run(record, kind, entity_id, stamp, source.split())
 
     def _device(self, entity_id: str) -> Optional[str]:
         try:
@@ -81,24 +85,28 @@ class AutomationContextTracker:
         except Exception:
             return None
 
-    def _remember_run(self, record: Any, kind: str, entity_id: str, stamp: float,
-                      set_off_by: list[str]) -> None:
-        """Keep what this run may have changed: the entities and devices the
-        automation uses, without the one that set it off."""
-        entities = frozenset(
-            e for e in getattr(record, "referenced_entities", ())
-            if e.split(".", 1)[0] in _CHANGED_BY_AUTOMATIONS and e not in set_off_by)
-        devices = frozenset(d for d in (self._device(e) for e in entities) if d)
-        devices |= (frozenset(getattr(record, "referenced_devices", ()))
-                    - {self._device(e) for e in set_off_by})
-        if not entities and not devices:
+    def record_call(self, event: Any, now: Optional[float] = None) -> None:
+        """Keep the entities and devices an automation's run acts on, from the
+        actions it sends (``call_service``). Areas and labels it targets are
+        covered once the run is seen changing something there."""
+        context = getattr(event, "context", None)
+        run = (self._contexts.get(self._context_id(context))
+               or self._contexts.get(self._context_id(context, "parent_id")))
+        if run is None:
             return
-        self._recent.append((stamp, SourceAttribution(kind, entity_id, 0.8),
-                             entities, devices))
+        target = event.data.get("service_data") or {}
+        entities = frozenset(e for e in _ids(target.get("entity_id"))
+                             if e.split(".", 1)[0] in _CHANGED_BY_AUTOMATIONS)
+        devices = frozenset(d for d in (self._device(e) for e in entities) if d)
+        devices |= frozenset(_ids(target.get("device_id")))
+        if entities or devices:
+            stamp = time.monotonic() if now is None else float(now)
+            self._recent.append((stamp, SourceAttribution(run[1].kind, run[1].entity_id, 0.8),
+                                 entities, devices))
 
     def _remember_change(self, state: Any, source: SourceAttribution, stamp: float) -> None:
         """A run was seen changing this entity, so its device may report back
-        too. This covers automations that target an area or run a script."""
+        too. This covers automations that target an area."""
         entity_id = str(_safe_attr(state, "entity_id", "") or "")
         device = self._device(entity_id)
         if device:

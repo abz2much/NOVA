@@ -46,6 +46,9 @@ def _runs(automation, entity, state, clock, days, confidence=1.0):
     (_runs("automation.dusk", "light.hall", "off", "18:01", [1]), False),       # the opposite
     (_runs("automation.dusk", "light.hall", "on", "18:01", [1, 1, 2], 0.8), False),   # only guessed
     (_runs("automation.dusk", "light.hall", "on", "18:01", [1, 2, 3], 0.8), True),    # and again
+    # It turns the light off each evening. Someone switching it on is not its doing.
+    (_runs("automation.dusk", "light.hall", "off", "18:01", range(1, 29))
+     + _runs("automation.dusk", "light.hall", "on", "18:02", [3, 9, 20], 0.8), False),
 ])
 def test_what_an_automation_was_seen_doing(noise, rows, done):
     found = noise.done_by_automations(rows)
@@ -55,6 +58,10 @@ def test_what_an_automation_was_seen_doing(noise, rows, done):
 @pytest.mark.parametrize("rows, minutes", [
     (_runs("automation.ac", "fan.room_ac", "off", "07:00", [1, 2, 3]), [420]),
     (_runs("automation.ac", "fan.room_ac", "off", "07:00", [1, 2]), None),      # too few days
+    # 1 December 2026 is a Tuesday: 09:00 at weekends, another time on workdays.
+    ([row for day in range(1, 31) for row in _runs(
+        "automation.ac", "fan.room_ac", "off", "09:00" if day % 7 in (5, 6) else "06:30", [day])],
+     [390, 540]),
     # A motion light runs all day, so it meets the same minute by chance.
     ([row for day in range(1, 11) for row in _runs(
         "automation.ac", "fan.room_ac", "off", "07:00" if day < 4 else f"{day + 8:02d}:00", [day])],

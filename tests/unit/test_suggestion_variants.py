@@ -68,6 +68,15 @@ def test_flipping_detection_leaves_one_pending_row(load, store_db):
     assert [row["id"] for row in store.pending()] == [1]
 
 
+def test_what_a_copy_left_survives_a_refresh(load, store_db):
+    store, models = _store(load, store_db)
+    store.store(_sequence(models, release=False, count=11))
+    copy = {"handed_alias": "Hall", "handed_at": 1766400000.0, "handed_uses": ["light.hall"]}
+    store.edit_details(1, lambda details: details | copy)
+    store.store(_sequence(models, release=False, count=12))
+    assert copy.items() <= store.handed_over()[1].items()
+
+
 def test_latest_variant_is_the_pending_one(load, store_db):
     store, models = _store(load, store_db)
     store.store(_sequence(models, release=False, count=11))

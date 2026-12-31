@@ -83,8 +83,10 @@ change how chatty it is.
     90 seconds later, or on another entity of the same device (an automation
     turns an AC's fan off, and the AC itself shows off a moment later);
   - a daily routine at about the time (within 30 minutes) an enabled
-    automation changes that device by the clock, once Nova has seen it do so
-    on three days.
+    automation changes that device by the clock. Nova works out the time from
+    at least three days, and it must be the usual time for those days of the
+    week. A time used on only one day of the week can be missed. An automation
+    at sunset can look like a set time in the weeks when sunset barely moves.
 
   What Nova learned from these before is removed at the next analysis:
   waiting suggestions, routines and observed facts. Facts you told Nova stay.

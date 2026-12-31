@@ -18,6 +18,7 @@ These functions are pure; the analyzer gathers their inputs.
 from __future__ import annotations
 
 import statistics
+from datetime import date
 from typing import Any, Callable, Iterable, Optional
 
 # A device timer: at least this many on spells, all short, nearly all alike.
@@ -72,22 +73,45 @@ def is_housekeeping(entity_id: str, platform: str = "") -> bool:
 def done_by_automations(rows: Iterable[tuple]) -> dict[tuple[str, str], set[str]]:
     """(entity, state) -> the automations seen making that change, from
     (automation, entity, state, timestamp, confidence) rows. One change made
-    in the run's own context is proof; one only put down to a run because it
-    came soon after needs to happen on MIN_SCHEDULE_DAYS days."""
+    in the run's own context is proof. One only put down to a run because it
+    came soon after may be a person's: it counts on MIN_SCHEDULE_DAYS days and
+    at least half the days the automation changed the entity."""
     out: dict[tuple[str, str], set[str]] = {}
-    guessed: dict[tuple, set[str]] = {}
+    guessed: dict[tuple, dict[str, set[str]]] = {}
+    changed: dict[tuple, set[str]] = {}
     for automation, entity, state, stamp, confidence in rows:
-        days = guessed.setdefault((automation, entity, state), set())
-        days.add(str(stamp)[:10])
-        if confidence >= 1.0 or len(days) >= MIN_SCHEDULE_DAYS:
+        day = str(stamp)[:10]
+        changed.setdefault((automation, entity), set()).add(day)
+        if confidence >= 1.0:
             out.setdefault((entity, state), set()).add(automation)
+        else:
+            guessed.setdefault((automation, entity), {}).setdefault(state, set()).add(day)
+    for (automation, entity), states in guessed.items():
+        needed = max(MIN_SCHEDULE_DAYS, len(changed[automation, entity]) / 2)
+        for state, days in states.items():
+            if len(days) >= needed:
+                out.setdefault((entity, state), set()).add(automation)
     return out
+
+
+def _by_the_clock(days: set[str], every: set[str]) -> bool:
+    """Whether a change seen at one time on ``days`` is a set time, of
+    ``every`` day the automation changed the entity: half of them, or three
+    quarters of those on the same days of the week, as with a weekend time.
+    One day of the week is too few to tell from chance."""
+    if len(days) < MIN_SCHEDULE_DAYS:
+        return False
+    if len(days) >= len(every) / 2:
+        return True
+    week = {date.fromisoformat(day).weekday() for day in days}
+    alike = [day for day in every if date.fromisoformat(day).weekday() in week]
+    return len(week) > 1 and len(days) >= len(alike) * 0.75
 
 
 def set_times(rows: Iterable[tuple], device_of: dict) -> dict[str, list[int]]:
     """Entity -> the minutes after midnight an automation changes it, or
-    another entity of its device, by the clock: the same minute, or the next,
-    on MIN_SCHEDULE_DAYS days and at least half the days it changed it."""
+    another entity of its device, by the clock: at the same minute, or the
+    next, on enough days."""
     seen: dict[tuple, dict[int, set[str]]] = {}
     for automation, entity, _state, stamp, _confidence in rows:
         when = _clock(str(stamp)[11:16])
@@ -96,9 +120,9 @@ def set_times(rows: Iterable[tuple], device_of: dict) -> dict[str, list[int]]:
             minutes.setdefault(when[0] * 60 + when[1], set()).add(str(stamp)[:10])
     out: dict[str, set[int]] = {}
     for (_automation, entity), minutes in seen.items():
-        needed = max(MIN_SCHEDULE_DAYS, len(set().union(*minutes.values())) / 2)
+        every = set().union(*minutes.values())
         times = {minute for minute, days in minutes.items()
-                 if len(days | minutes.get((minute + 1) % 1440, set())) >= needed}
+                 if _by_the_clock(days | minutes.get((minute + 1) % 1440, set()), every)}
         if not times:
             continue
         device = device_of.get(entity)

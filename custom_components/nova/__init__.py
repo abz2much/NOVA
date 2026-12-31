@@ -1287,10 +1287,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: NovaConfigEntry) -> bool
         automation_contexts.record_trigger(event)
         hass.async_create_task(trials.async_handle_triggered(hass, event))
 
+    @callback
+    def _on_action_sent(event: Any) -> None:
+        automation_contexts.record_call(event)
+
     await _attempt(
         "Nova: automation probation listener registration failed: %s",
         lambda: resources.add_unsub(
             hass.bus.async_listen("automation_triggered", _on_automation_triggered)),
+        level=logging.DEBUG)
+    await _attempt(
+        "Nova: automation action listener registration failed: %s",
+        lambda: resources.add_unsub(hass.bus.async_listen("call_service", _on_action_sent)),
         level=logging.DEBUG)
     await _attempt("Nova: adaptive awareness listener registration failed: %s",
                    partial(_listen_adaptive, hass, resources), level=logging.DEBUG)

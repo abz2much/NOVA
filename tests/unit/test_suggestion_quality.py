@@ -9,6 +9,7 @@ kitchen light, repeated once per sensor at "100% confident".
 """
 from __future__ import annotations
 
+import collections
 import json
 import sqlite3
 import sys
@@ -186,6 +187,28 @@ def test_an_automation_using_the_device_is_an_overlap(pa, load, monkeypatch, use
     match = analyzer._automation_match(object(), p)
     assert match["status"] == "already_automated"
     assert match["matches"][0]["name"] == "Kitchen dusk"
+
+    # The same for lights left on while everyone is out: it turns one off.
+    left_on = models.DetectedPattern("away_waste", "Lights left on", ["switch.kitchen_light"],
+                                     0.8, 12, details={"days": {"switch.kitchen_light": 12}})
+    assert analyzer._automation_match(object(), left_on)["status"] == "possible_overlap"
+    analyzer._done_by = {("switch.kitchen_light", "off"): {"automation.kitchen_dusk"}}
+    assert analyzer._automation_match(object(), left_on)["status"] == "already_automated"
+
+
+async def test_a_covered_pattern_is_retired_and_only_refreshes_a_routine(
+        pa, load, monkeypatch, fake_hass):
+    analyzer, kept, stored = pa.PatternAnalyzer(), [], []
+    monkeypatch.setattr(analyzer, "_installable", lambda hass, pattern: True)
+    monkeypatch.setattr(analyzer, "_automation_match",
+                        lambda hass, pattern: {"status": "already_automated"})
+    monkeypatch.setattr(analyzer, "_store_person_pattern",
+                        lambda pattern, only_existing: stored.append(only_existing))
+    pattern = load("automation.models").DetectedPattern(
+        "time_routine", "Hall", ["light.hall"], 0.9, 12, details={"person": "alex"})
+    await analyzer._file(fake_hass, pattern, None, collections.Counter(), kept)
+    assert kept == []            # what is not kept, retire_missing hides
+    assert stored == [True]
 
 
 # ── the AI review ───────────────────────────────────────────────────────

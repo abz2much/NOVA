@@ -1028,7 +1028,10 @@ class PatternAnalyzer:
             from . import noise
             from .matching import action_targets, classify
             action = pattern.details.get("action") or pattern.details
-            seen = self._done_by.get((noise.acted_on(pattern), action.get("state")), ())
+            changes = [(noise.acted_on(pattern), action.get("state"))]
+            if pattern.pattern_type == "away_waste":
+                changes = [(entity_id, "off") for entity_id in pattern.entity_ids]
+            seen = {a for change in changes for a in self._done_by.get(change, ())}
             doing = [{"entity_id": r.entity_id, "name": r.name}
                      for r in inventory.records() if r.entity_id in seen]
             if doing:

@@ -128,8 +128,8 @@ def _ac_tracker(inv_mod):
     """An automation that turns an AC's fan off; the AC's climate entity is
     on the same device and follows a moment later with its own context."""
     record = types.SimpleNamespace(origin="existing", referenced_entities=(
-        "fan.room_ac", "switch.wall", "binary_sensor.window", "person.alex"),
-        referenced_devices=("dev-lamp",))
+        "fan.room_ac", "switch.wall", "light.checked", "person.alex"),
+        referenced_devices=("dev-lamp", "dev-checked"))
     inventory = types.SimpleNamespace(get=lambda entity_id: record)
     tracker = inv_mod.AutomationContextTracker(inventory, ttl=60, max_entries=64)
     tracker.device_of = {"fan.room_ac": "dev-ac", "climate.room_ac": "dev-ac",
@@ -138,7 +138,14 @@ def _ac_tracker(inv_mod):
                          "light.landing": "dev-landing", "switch.landing": "dev-landing"}.get
     tracker.record_trigger(types.SimpleNamespace(
         data={"entity_id": "automation.room_ac", "source": "state of switch.wall"},
-        context=types.SimpleNamespace(id="ctx-run")), now=100)
+        context=types.SimpleNamespace(id="ctx-run")), now=70)
+    for context_id, target in [
+            ("ctx-run", {"entity_id": ["fan.room_ac", "person.alex"]}),
+            ("ctx-run", {"device_id": "dev-lamp"}),
+            ("ctx-someone", {"entity_id": "light.hall"})]:
+        tracker.record_call(types.SimpleNamespace(
+            data={"domain": "homeassistant", "service": "turn_off", "service_data": target},
+            context=types.SimpleNamespace(id=context_id, parent_id=None)), now=100)
     return tracker
 
 
@@ -152,7 +159,8 @@ def _change(entity_id):
     ("fan.room_ac", 30, "automation"),              # the target, reported late
     ("climate.room_ac", 120, "device_or_integration"),   # too late to be the run
     ("light.lamp", 30, "automation"),               # a device the automation targets
-    ("light.hall", 1, "device_or_integration"),     # another device
+    ("light.hall", 1, "device_or_integration"),     # a call no automation made
+    ("light.checked", 1, "device_or_integration"),  # only in a condition
     ("switch.wall", 1, "device_or_integration"),    # what set it off, pressed again
     ("person.alex", 1, "device_or_integration"),    # used, but no automation moves a person
     ("switch.window_heater", 1, "device_or_integration"),   # on a sensor's device only
