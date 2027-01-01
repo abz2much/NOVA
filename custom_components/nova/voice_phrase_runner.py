@@ -166,7 +166,8 @@ async def _run(hass, entry, *, name, addr, device_id, user_id, honorific, may_as
     # Every target is allowed: one call.
     try:
         await hass.services.async_call(domain, service, {**data, **target},
-                                       blocking=domain not in _NON_BLOCKING,
+                                       blocking=(domain not in _NON_BLOCKING
+                                                 or service == "reload"),
                                        context=asked_by.current())
     except Exception as exc:  # pylint: disable=broad-except
         for k in keys:

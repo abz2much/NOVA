@@ -39,24 +39,26 @@ async def apply_mode_entry(
     source: str = "chat",
     requested_by_user_id: Optional[str] = None,
     requested_by_name: Optional[str] = None,
-) -> None:
+) -> str:
     """Run the mood for a mode that has just switched on.
 
     Both the `set_mode` conversational tool and the panel's mode button call
     this, and each is a real top-level trigger for the Action Audit Log. A
     caller that already holds a request id for the mode change passes it, so
     the light change joins that request. With no id, this call starts its
-    own request."""
+    own request. Returns a sentence naming any lights the person asking may
+    not control, or ""."""
     from . import action_log
     if request_id is None:
         request_id = action_log.new_request_id()
+    refusal = ""
     try:
         if mode != "movie":
-            return
+            return refusal
         from . import asked_by, audio_routing, nova_config
         area = _movie_area(hass, nova_config, audio_routing)
         if not area:
-            return
+            return refusal
         level = _dim_level(nova_config)
         lights = [
             state.entity_id
@@ -64,9 +66,10 @@ async def apply_mode_entry(
             if audio_routing.entity_area(hass, state.entity_id) == area
         ]
         denied = await asked_by.not_allowed(hass, lights)
+        refusal = await asked_by.refusal(hass, lights)
         lights = [eid for eid in lights if eid not in denied]
         if not lights:
-            return
+            return refusal
 
         def _open_row():
             return action_log.start(
@@ -92,3 +95,4 @@ async def apply_mode_entry(
                      len(lights), area, level)
     except Exception as exc:
         _LOGGER.debug("apply_mode_entry(%s) failed: %s", mode, exc)
+    return refusal

@@ -266,3 +266,105 @@ async def test_a_built_in_command_says_what_you_may_not_control(
     assert f"not allowed to control {' or '.join(refused)} in Home Assistant" in result.text
     assert "connectivity" not in result.text
     assert ("Done" in result.text) == (said == "turn off all the lights")
+
+
+async def test_a_refused_reload_phrase_is_not_done(hass, restricted):
+    """Home Assistant keeps this for admins, and only its answer says so."""
+    from custom_components.nova import asked_by, voice_phrase_runner
+    assert await async_setup_component(hass, "automation", {})
+    with asked_by.request(restricted):
+        outcome = await voice_phrase_runner.run_entry(
+            hass, _phrase_entry("automation.reload", None), device_id=None,
+            user_id=restricted.user_id, honorific="", may_ask=False)
+    assert outcome.status == "failed" and not outcome.result.success
+
+
+async def test_anyone_may_start_a_script_by_phrase(hass, restricted):
+    """As in Home Assistant, which checks the steps, not the script."""
+    from custom_components.nova import asked_by, voice_phrase_runner
+    assert await async_setup_component(hass, "script", {"script": {
+        "theirs": {"sequence": [{"event": "theirs_ran"}]}}})
+    ran = []
+    hass.bus.async_listen("theirs_ran", callback(lambda event: ran.append(event)))
+    with asked_by.request(restricted):
+        outcome = await voice_phrase_runner.run_entry(
+            hass, _phrase_entry("script.turn_on", "script.theirs"), device_id=None,
+            user_id=restricted.user_id, honorific="", may_ask=False)
+        await hass.async_block_till_done()
+    assert len(ran) == 1 and outcome.result.success
+
+
+@pytest.fixture
+async def light_group(hass):
+    """light.both holds light.hall and light.office. The switched-off ones."""
+    off = []
+    hass.bus.async_listen("fake_off", callback(lambda e: off.append(e.data["light"])))
+    assert await async_setup_component(hass, "light", {"light": [
+        {"platform": "group", "name": "both", "entities": ["light.hall", "light.office"]}]})
+    assert await async_setup_component(hass, "template", {"template": [{"light": [
+        {"name": name, "state": "{{ true }}", "turn_on": [],
+         "turn_off": [{"event": "fake_off", "event_data": {"light": name}}]}
+        for name in ("hall", "office")]}]})
+    await hass.async_block_till_done()
+    return off
+
+
+async def test_a_group_is_refused_when_one_of_its_lights_is(
+        hass, hass_read_only_user, light_group):
+    """Home Assistant checks a group's members, so Nova has to as well."""
+    from custom_components.nova import asked_by, local_engine
+    from custom_components.nova.agent_runtime.capabilities import control
+    hass_read_only_user.mock_policy({"entities": {"entity_ids": {
+        "light.both": True, "light.hall": True}}})
+    with asked_by.request(Context(user_id=hass_read_only_user.id)):
+        reply = json.loads(await control._exec_bulk_control(
+            hass, {"domain": "light", "action": "turn_off"}))
+        await hass.async_block_till_done()
+        single = await local_engine.try_local(hass, "turn off the both light")
+    assert set(light_group) == {"hall"} and reply["count"] == 1
+    assert {f["entity_id"] for f in reply["failed"]} == {"light.both", "light.office"}
+    assert "not allowed to control both in Home Assistant" in single.text
+
+
+@pytest.mark.parametrize("user_id, allowed", [(None, True), ("deleted", False)])
+async def test_a_request_with_no_account_works_and_a_deleted_one_does_not(
+        hass, light_group, user_id, allowed):
+    """A voice satellite sends no account: it must keep working."""
+    from custom_components.nova import asked_by
+    from custom_components.nova.agent_runtime.capabilities import control
+    with asked_by.request(Context(user_id=user_id)):
+        reply = json.loads(await control._exec_bulk_control(
+            hass, {"domain": "light", "action": "turn_off"}))
+        await hass.async_block_till_done()
+    assert set(light_group) == ({"hall", "office"} if allowed else set())
+    assert reply["count"] == (3 if allowed else 0)
+
+
+async def test_movie_mode_dims_what_you_may_control_and_names_the_rest(
+        hass, hass_read_only_user, monkeypatch):
+    from custom_components.nova import asked_by, audio_routing, mode_scene
+    from custom_components.nova.agent_runtime.capabilities import safety_modes
+    monkeypatch.setattr(mode_scene, "_movie_area", lambda *_a: "den")
+    monkeypatch.setattr(audio_routing, "entity_area", lambda *_a: "den")
+    dimmed = []
+    hass.services.async_register("light", "turn_on", callback(
+        lambda call: dimmed.extend(call.data["entity_id"])))
+    for name in ("hall", "office"):
+        hass.states.async_set(f"light.{name}", "on", {"friendly_name": name})
+    hass_read_only_user.mock_policy({"entities": {"entity_ids": {"light.hall": True}}})
+    with asked_by.request(Context(user_id=hass_read_only_user.id)):
+        reply = json.loads(await safety_modes._exec_set_mode(hass, {"mode": "movie"}))
+        await hass.async_block_till_done()
+    assert dimmed == ["light.hall"]
+    assert reply["ok"] and reply["not_allowed"] == (
+        "You are not allowed to control office in Home Assistant.")
+
+
+async def test_a_long_refusal_names_three_and_counts_the_rest(hass, restricted):
+    from custom_components.nova import asked_by
+    lights = [f"light.n{i}" for i in range(1, 9)]
+    for entity_id in lights:
+        hass.states.async_set(entity_id, "on", {"friendly_name": entity_id[6:]})
+    with asked_by.request(restricted):
+        assert await asked_by.refusal(hass, lights) == (
+            "You are not allowed to control n1, n2, n3 or 5 more in Home Assistant.")

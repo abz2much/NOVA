@@ -1224,17 +1224,9 @@ async def _log_rows(hass, label: str, rows: list) -> dict:
         lambda: action_log.start_many(request_id, label, "chat", rows))
 
 
-async def _refusal(hass, entity_ids) -> str:
-    """Names the devices the person asking may not control, or ""."""
-    denied = await asked_by.not_allowed(hass, entity_ids)
-    names = [_name_of(hass.states.get(eid)) for eid in entity_ids if eid in denied]
-    return (f"You are not allowed to control {' or '.join(names)} in Home Assistant."
-            if names else "")
-
-
 async def _bulk_reply(hass, text: str, done: int, targets: list, success: bool) -> LocalResult:
     """The reply for many devices, naming any the person may not control."""
-    refusal = await _refusal(hass, [target[0] for target in targets])
+    refusal = await asked_by.refusal(hass, [target[0] for target in targets])
     if refusal and not done:
         return LocalResult(text=refusal, success=False)
     return LocalResult(text=f"{text} {refusal}".rstrip(), success=success)
@@ -1450,7 +1442,7 @@ async def _goodnight(hass, addr: str, device_id):
                                success=True)
     from . import action_log
     request_id = action_log.new_request_id()
-    refusal = await _refusal(hass, [
+    refusal = await asked_by.refusal(hass, [
         s.entity_id for s in hass.states.async_all("light") if s.state == "on"
     ] + [s.entity_id for s in _unlocked_locks(hass)])
     lights = await _goodnight_lights(hass, request_id)
@@ -1570,7 +1562,7 @@ async def _single(hass, normalized: str, honorific: str, aliases: dict, device_i
                                                 device_id=device_id)
         ok = status != "error"
         _update_ctx(entity=entity_id, domain=entity_id.split(".")[0], action=action)
-        refusal = "" if ok else await _refusal(hass, [entity_id])
+        refusal = "" if ok else await asked_by.refusal(hass, [entity_id])
         return LocalResult(text=refusal or _resp(action, shown, ok, args, honorific, status=status),
                            success=ok)
     return None if missing is None else _NotFound(missing)
