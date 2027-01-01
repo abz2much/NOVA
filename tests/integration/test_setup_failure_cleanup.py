@@ -20,6 +20,7 @@ re-raising, so the entry still ends up SETUP_ERROR (unchanged from HA's
 point of view) but nothing is left behind. These tests now lock in that
 corrected contract; do not weaken them back to describing the leak.
 """
+import asyncio
 from contextlib import contextmanager
 from unittest.mock import patch
 
@@ -28,6 +29,7 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 
+from .test_runtime_data import _restore_nova_config  # noqa: F401  (autouse fixture)
 from .test_wiring_smoke import DOMAIN, _make_entry
 
 _CLEAN = {
@@ -173,3 +175,42 @@ async def test_reminder_watcher_async_start_failure_leaves_nothing_behind(hass):
 
     # Sentinel, started just before this step, must be stopped too.
     assert sentinels and sentinels[0]._active is False
+
+
+@pytest.mark.parametrize("step", [
+    "custom_components.nova.register_recognition_listener",       # the listeners are on
+    "homeassistant.config_entries.ConfigEntries.async_forward_entry_setups",
+    "custom_components.nova.proactive_briefing.start",            # the observer is listening
+    "custom_components.nova.async_setup_proactive_audio",         # the core is running
+])
+async def test_a_cancelled_setup_leaves_nothing_behind(hass, step, caplog):
+    """Home Assistant cancels a setup it is still waiting for when it stops.
+    Nova has loaded before here, as in a reload."""
+    from custom_components.nova import core_runtime, observer
+    assert await async_setup_component(hass, "homeassistant", {})
+    base = _make_entry()
+    entry = type(base)(domain=base.domain, data=dict(base.data),
+                       options={"observer_enabled": True})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    reached = asyncio.Event()
+
+    async def _hang(*_args, **_kwargs):
+        reached.set()
+        await asyncio.Event().wait()
+
+    with patch(step, _hang), _capture_owners() as owners:
+        setup = hass.async_create_task(hass.config_entries.async_setup(entry.entry_id))
+        await reached.wait()
+        setup.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await setup
+    await hass.async_block_till_done()
+
+    assert _left_behind(hass, entry, owners) == _CLEAN
+    core = core_runtime._core()
+    assert (core.unsub, core.alarm_unsub, core.task) == (None, None, None)
+    assert not observer.is_running()
+    assert "Ignored unload request" not in caplog.text    # only what had loaded is unloaded

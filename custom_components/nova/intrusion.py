@@ -312,11 +312,9 @@ async def get_notification_image_url(hass, snapshot_path: str) -> Optional[str]:
             await hass.async_add_executor_job(_delete_notify_copy, copy)
             return None
         try:
-            from homeassistant.helpers.event import async_call_later
-
-            async def _expire(_now):
+            async def _expire():
                 await hass.async_add_executor_job(_delete_notify_copy, copy)
-            async_call_later(hass, minutes * 60, _expire)
+            _delete_later(hass, minutes * 60, _expire)
         except Exception as exc:
             _LOGGER.debug("intrusion: no cleanup timer for the notification image, "
                           "deleting it now instead: %s", exc)
@@ -326,6 +324,26 @@ async def get_notification_image_url(hass, snapshot_path: str) -> Optional[str]:
     except Exception as exc:
         _LOGGER.debug("intrusion: notification image url failed: %s", exc)
         return None
+
+
+_COPY_TIMERS: set = set()
+
+
+def _delete_later(hass, seconds: float, delete) -> None:
+    from homeassistant.helpers.event import async_call_later
+
+    async def _run(_now) -> None:
+        _COPY_TIMERS.discard(cancel)
+        await delete()
+    cancel = async_call_later(hass, seconds, _run)
+    _COPY_TIMERS.add(cancel)
+
+
+def cancel_copy_timers() -> None:
+    """Home Assistant is closing; the next start clears the copies. Not for a
+    plain unload: a Nova that stays off must still delete them."""
+    while _COPY_TIMERS:
+        _COPY_TIMERS.pop()()
 
 
 def _clear_old_copies(folder: str, max_age: float) -> bool:
@@ -353,12 +371,11 @@ async def async_clear_notify_copies(hass) -> None:
     folder = os.path.join(hass.config.media_dirs[source], "nova_intrusion")
     max_age = _notify_ttl_minutes(hass) * 60
 
-    async def _clear(_now=None) -> bool:
+    async def _clear() -> bool:
         return await hass.async_add_executor_job(_clear_old_copies, folder, max_age)
 
     if await _clear():
-        from homeassistant.helpers.event import async_call_later
-        async_call_later(hass, max_age, _clear)
+        _delete_later(hass, max_age, _clear)
 
 
 def _prune_old() -> None:

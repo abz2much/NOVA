@@ -598,10 +598,12 @@ async def test_setup_builds_the_runtime_and_wires_everything(env, caplog):
     assert w.calls("forward") == [((["binary_sensor", "conversation", "event", "sensor", "stt"],), {})]
     assert env.entry.update_listener is env.nova._async_update_listener
     # 8.85.x: HA itself also stops these on unload, even with no runtime.
-    assert env.entry.on_unload == ["update-unsub", rt.reminder_watcher.async_stop,
-                                   rt.sentinel.async_stop, rt.resources.async_close_all]
+    # The last one drops the listener for Home Assistant closing.
+    assert env.entry.on_unload[:-1] == ["update-unsub", rt.resources.async_close_all,
+                                        rt.reminder_watcher.async_stop, rt.sentinel.async_stop]
     assert set(env.hass.listeners) == {"nest_event", "frigate_event", "automation_triggered",
-                                       "automation_reloaded", "call_service"}
+                                       "automation_reloaded", "call_service",
+                                       "EVENT_HOMEASSISTANT_CLOSE"}
     # Energy control: the Yes listener, and the restart restore in the background.
     assert w.calls("energy.listen") and [n for n, _t in env.hass.background] == ["nova_energy_restore"]
     assert "Nova online. Good day, sir." in caplog.text

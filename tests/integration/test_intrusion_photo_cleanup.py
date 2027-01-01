@@ -12,6 +12,7 @@ from homeassistant.util import dt as dt_util
 
 from custom_components.nova import intrusion, nova_config
 from .ha_test_common import async_fire_time_changed
+from .test_action_log_websocket import _setup_nova
 
 
 @pytest.fixture
@@ -56,6 +57,22 @@ async def test_copies_left_by_a_restart_are_cleared(hass, folder):
     await _pass(hass, 61)
     assert not fresh.exists()
     assert other.exists()                           # never Nova's to delete
+
+
+async def test_no_timer_is_left_once_home_assistant_has_closed(hass, folder, tmp_path):
+    """Deleting a copy needs a worker thread, and those are gone by then. The
+    next start clears what is left."""
+    await _setup_nova(hass)
+    still = tmp_path / "still.jpg"
+    still.write_bytes(b"jpg")
+    assert await intrusion.get_notification_image_url(hass, str(still))
+    await intrusion.async_clear_notify_copies(hass)
+    await hass.async_stop(force=True)
+    for copy in folder.iterdir():
+        os.utime(copy, (0, 0))
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=61), fire_all=True)
+    await hass.async_block_till_done()
+    assert len(list(folder.iterdir())) == 1
 
 
 async def test_no_media_folder_is_fine(hass, monkeypatch):

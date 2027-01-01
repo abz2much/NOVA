@@ -8,6 +8,7 @@ takes all of it down again in a fixed order.
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import time
@@ -20,7 +21,8 @@ from types import SimpleNamespace
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.const import EVENT_HOMEASSISTANT_CLOSE
+from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.event import (
     async_track_state_change_event,
@@ -237,9 +239,9 @@ class _CameraWatch:
         self.hass.async_create_task(camera_semantic.record_event(
             self.hass, camera_entity=camera, source=source, **fields))
 
-    def listen_bus(self, unsubs: list) -> None:
-        unsubs.append(self.hass.bus.async_listen("nest_event", self.on_nest))
-        unsubs.append(self.hass.bus.async_listen("frigate_event", self.on_frigate))
+    def listen_bus(self, resources: Any) -> None:
+        resources.add_unsub(self.hass.bus.async_listen("nest_event", self.on_nest))
+        resources.add_unsub(self.hass.bus.async_listen("frigate_event", self.on_frigate))
         _LOGGER.info("Nova: camera auto-analysis active (doorbell wait, "
                      "person/motion throttled)")
 
@@ -441,7 +443,7 @@ class _CameraWatch:
 
     # Eufy ------------------------------------------------------------------
 
-    def watch_eufy(self, unsubs: list) -> None:
+    def watch_eufy(self, resources: Any) -> None:
         """Map each watched Eufy sensor to its camera and role, and listen.
 
         The map is built once: a camera added later needs a reload, as with
@@ -455,7 +457,7 @@ class _CameraWatch:
                     self._eufy[sensor] = (camera, role)
         if not self._eufy:
             return
-        unsubs.append(async_track_state_change_event(
+        resources.add_unsub(async_track_state_change_event(
             self.hass, list(self._eufy), self.on_eufy))
         _LOGGER.info("Nova: Eufy native-sensor watch active "
                      "(%d camera(s), %d sensor(s))", len(cameras), len(self._eufy))
@@ -594,7 +596,7 @@ class _CameraWatch:
 # ── Package and mail ────────────────────────────────────────────────────────
 
 def _watch_package_sensors(hass: HomeAssistant, entry: NovaConfigEntry,
-                           client: Any, unsubs: list) -> None:
+                           client: Any, resources: Any) -> None:
     """Porch motion and mailbox sensors that bring the package check forward.
 
     Found once at setup, so a sensor added later needs a reload. Motion only
@@ -647,8 +649,8 @@ def _watch_package_sensors(hass: HomeAssistant, entry: NovaConfigEntry,
         for task in list(running):
             task.cancel()
 
-    unsubs.append(async_track_state_change_event(hass, list(sensors), on_change))
-    unsubs.append(cancel_running)
+    resources.add_unsub(async_track_state_change_event(hass, list(sensors), on_change))
+    resources.add_unsub(cancel_running)
     kinds = list(sensors.values())
     _LOGGER.info("Nova: package early-check sensors active (%d motion, %d mailbox)",
                  kinds.count("motion"), kinds.count("mailbox"))
@@ -958,7 +960,7 @@ async def _evening_briefing(hass: HomeAssistant, entry: NovaConfigEntry,
 
 
 def _schedule_briefings(hass: HomeAssistant, entry: NovaConfigEntry,
-                        llm_client: Any, unsubs: list) -> None:
+                        llm_client: Any, resources: Any) -> None:
     """Check the clock each minute against the times set now, so a time saved
     in the panel applies without a restart."""
     def _times() -> tuple[tuple[int, int], tuple[int, int]]:
@@ -970,7 +972,7 @@ def _schedule_briefings(hass: HomeAssistant, entry: NovaConfigEntry,
             if due == (now.hour, now.minute):
                 await job(hass, entry, llm_client, now)
 
-    unsubs.append(async_track_time_change(hass, _on_the_minute, second=0))
+    resources.add_unsub(async_track_time_change(hass, _on_the_minute, second=0))
     morning, evening = _times()
     _LOGGER.info("Nova: briefings scheduled (morning %02d:%02d, evening %02d:%02d)",
                  *morning, *evening)
@@ -1138,14 +1140,21 @@ def _register_voice_recognition(hass: HomeAssistant) -> None:
     voice_recognition.register(hass)
 
 
-def _no_panel_after_a_failure(setup):
+def _nothing_left_after_a_failure(setup):
     """A reload keeps the panel, so a setup that then fails, wherever it
-    stops, must take it away: Home Assistant does not unload that entry."""
+    stops, must take it away: Home Assistant does not unload that entry. A
+    cancelled setup (Home Assistant is stopping) passes every handler in
+    setup, so what it started is stopped here."""
     @wraps(setup)
     async def run(hass: HomeAssistant, entry: NovaConfigEntry) -> bool:
         ready = False
         try:
             ready = await setup(hass, entry)
+        except asyncio.CancelledError:
+            await _attempt("Nova: stopping a cancelled setup failed: %s",
+                           partial(_stop_cancelled, hass, entry))
+            clear_runtime(entry)
+            raise
         finally:
             if not ready:
                 async_unregister_panel(hass)
@@ -1153,7 +1162,7 @@ def _no_panel_after_a_failure(setup):
     return run
 
 
-@_no_panel_after_a_failure
+@_nothing_left_after_a_failure
 async def async_setup_entry(hass: HomeAssistant, entry: NovaConfigEntry) -> bool:
     """Set up one Nova config entry and its NovaRuntime."""
     # async_setup has normally done this; an entry set up on its own must
@@ -1209,6 +1218,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: NovaConfigEntry) -> bool
     resources = NovaResources()
     providers = ProviderManager(hass)
     resources.add_async_closeable(providers)
+    # Home Assistant runs this when setup fails or is cancelled part way.
+    entry.async_on_unload(resources.async_close_all)
     try:
         llm_client = await providers.async_acquire(
             ProviderSpec(provider=provider_name, model=model, api_key=api_key,
@@ -1223,24 +1234,26 @@ async def async_setup_entry(hass: HomeAssistant, entry: NovaConfigEntry) -> bool
     _LOGGER.info("Nova: LLM provider '%s' initialised (model=%s)", provider_name, model)
 
     sentinel = NovaSentinel(hass, llm_client, honorific, entry=entry)
-    # Nest and Frigate event caches; every listener below joins this list.
-    unsubs = register_event_listeners(hass)
+    # Nest and Frigate event caches. Every listener and timer joins
+    # `resources` as it starts.
+    resources.add_unsubs(register_event_listeners(hass))
     sched = NovaScheduler(hass)
+    resources.add_closeable(sched)
     automation_contexts = AutomationContextTracker()
     resources.add_closeable(automation_contexts)
 
     cameras = _CameraWatch(hass, entry, llm_client)
     await _attempt("Nova: auto-analyze listener registration failed: %s",
-                   partial(cameras.listen_bus, unsubs), level=logging.DEBUG)
+                   partial(cameras.listen_bus, resources), level=logging.DEBUG)
     await _attempt("Nova: Eufy listener registration failed: %s",
-                   partial(cameras.watch_eufy, unsubs), level=logging.DEBUG)
+                   partial(cameras.watch_eufy, resources), level=logging.DEBUG)
 
     if sched.add("package", timedelta(minutes=15),
                  partial(_package_tick, hass, entry, llm_client)):
         _LOGGER.info("Nova: package/mail detection active "
                      "(porch sweep every %s min)", 15)
     await _attempt("Nova: package sensor listener registration failed: %s",
-                   partial(_watch_package_sensors, hass, entry, llm_client, unsubs),
+                   partial(_watch_package_sensors, hass, entry, llm_client, resources),
                    level=logging.DEBUG)
     if sched.add("health", timedelta(hours=1), partial(_health_tick, hass)):
         _LOGGER.info("Nova: hourly service-health sweep active")
@@ -1272,11 +1285,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: NovaConfigEntry) -> bool
     if sched.add("db_purge", timedelta(hours=24), partial(_db_purge_tick, hass)):
         _LOGGER.info("Nova: automatic database purge active (daily; conversations up to 30 days, pattern history per data_retention_days, 90 by default)")
     await _attempt("Nova: briefing scheduler registration failed: %s",
-                   partial(_schedule_briefings, hass, entry, llm_client, unsubs),
+                   partial(_schedule_briefings, hass, entry, llm_client, resources),
                    level=logging.DEBUG)
 
     # DoubleTake (MQTT) face recognition.
-    recognition_unsubs = await register_recognition_listener(hass)
+    resources.add_unsubs(await register_recognition_listener(hass))
 
     @callback
     def _on_automation_triggered(event: Any) -> None:
@@ -1313,10 +1326,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: NovaConfigEntry) -> bool
         speakers_getter=lambda: _get_speakers(hass, entry),
     )
 
-    # Unload releases every listener, timer and the scheduler in one call.
-    resources.add_unsubs(unsubs)
-    resources.add_unsubs(recognition_unsubs)
-    resources.add_closeable(sched)
     # Timed shushes end on time, and one that ended while Home Assistant was
     # down ends now.
     from . import output_gate
@@ -1354,7 +1363,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: NovaConfigEntry) -> bool
         # Each is safe to run twice: unload already ran them when it could.
         entry.async_on_unload(reminder_watcher.async_stop)
         entry.async_on_unload(sentinel.async_stop)
-        entry.async_on_unload(resources.async_close_all)
+
+        # Home Assistant shuts down without unloading anything, and its worker
+        # threads end right after this event. Not at the earlier stop event:
+        # smoke, leaks and the alarm are still announced until now.
+        async def _on_close(_event: Event) -> None:
+            from . import intrusion
+            intrusion.cancel_copy_timers()
+            await _stop_running(hass, entry)
+        entry.async_on_unload(
+            hass.bus.async_listen(EVENT_HOMEASSISTANT_CLOSE, _on_close))
     except Exception:
         # Home Assistant does not unload an entry whose setup raised, so
         # every listener and sweep above would outlive it. Unload copes with
@@ -1372,16 +1390,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: NovaConfigEntry) -> bool
     # in the panel survives a restart.
     if bool(effective.get("observer_enabled", False)):
         from . import observer
+        # Marked running first, so a start that fails or is cancelled part
+        # way is stopped too.
+        set_observer_running(entry, True)
         try:
             await observer.start(hass, dict(effective), entry=entry)
         except Exception:
-            # Same as above. Marked running first, so unload's observer.stop()
-            # also clears a partial start.
-            set_observer_running(entry, True)
+            # Same as above.
             await async_unload_entry(hass, entry)
             clear_runtime(entry)
             raise
-        set_observer_running(entry, True)
         _LOGGER.info("Nova Observer mode ENABLED — watching for interesting events")
     else:
         _LOGGER.info("Nova Observer mode disabled. Enable via addon config → "
@@ -1494,15 +1512,35 @@ async def async_unload_entry(hass: HomeAssistant, entry: NovaConfigEntry) -> boo
     Also used to undo a setup that failed part way, so every step tolerates
     a missing runtime. Services stay registered: with no loaded entry they
     fail with a translated error."""
+    # A reload keeps the panel: removing it would send whoever is looking at it
+    # to their default dashboard.
+    if entry.disabled_by:
+        async_unregister_panel(hass)
+    await _stop_running(hass, entry)
+    unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if unloaded:
+        clear_runtime(entry)
+        _forget_voice_sessions()
+    return unloaded
+
+
+async def _stop_cancelled(hass: HomeAssistant, entry: NovaConfigEntry) -> None:
+    """Undo a cancelled setup, which may have loaded only some platforms."""
+    from homeassistant.helpers.entity_platform import async_get_platforms
+    await _stop_running(hass, entry)
+    loaded = {platform.domain for platform in async_get_platforms(hass, DOMAIN)
+              if platform.config_entry is entry}
+    await hass.config_entries.async_unload_platforms(
+        entry, [name for name in PLATFORMS if name in loaded])
+
+
+async def _stop_running(hass: HomeAssistant, entry: NovaConfigEntry) -> None:
+    """Stop every timer, listener and task of the entry."""
     # No runtime is a valid state here: setup failed before building it, or
     # this is a second unload. The domain-level teardown still runs.
     runtime = lifecycle_runtime(entry)
     observer_was_running = runtime is not None and runtime.observer_running
 
-    # A reload keeps the panel: removing it would send whoever is looking at it
-    # to their default dashboard.
-    if entry.disabled_by:
-        async_unregister_panel(hass)
     if runtime is not None:
         if runtime.sentinel:
             await runtime.sentinel.async_stop()
@@ -1538,9 +1576,3 @@ async def async_unload_entry(hass: HomeAssistant, entry: NovaConfigEntry) -> boo
     await _attempt("Proactive-audio unload note: %s",
                    lambda: async_unload_proactive_audio(hass, entry),
                    level=logging.DEBUG)
-
-    unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
-    if unloaded:
-        clear_runtime(entry)
-        _forget_voice_sessions()
-    return unloaded

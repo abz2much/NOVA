@@ -207,7 +207,8 @@ async def test_a_failed_briefing_is_logged_as_a_warning(sched, settings, fake_ha
 def _start(sched, hass) -> tuple:
     """Schedule the briefings; (the per minute job, its unsub list)."""
     unsubs = []
-    sched["_schedule_briefings"](hass, object(), "client", unsubs)
+    resources = types.SimpleNamespace(add_unsub=unsubs.append)
+    sched["_schedule_briefings"](hass, object(), "client", resources)
     ((when, job),) = sched["registered"]
     assert when == {"second": 0}
     return job, unsubs

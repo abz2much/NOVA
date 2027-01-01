@@ -19,8 +19,7 @@ import time
 import uuid
 from typing import Optional
 
-from homeassistant.const import EVENT_HOMEASSISTANT_CLOSE
-from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.core import Event, HomeAssistant
 
 from . import camera_semantic
 from . import core_alarm as _m_alarm
@@ -996,7 +995,6 @@ async def _bring_up(core, hass: HomeAssistant, config: dict) -> None:
         _LOGGER.debug("cognition load on start failed: %s", exc)
 
     core.unsub = hass.bus.async_listen("state_changed", _on_state_changed)
-    core.close_unsub = hass.bus.async_listen_once(EVENT_HOMEASSISTANT_CLOSE, _on_close)
     # The loop never returns, so it must be a background task: Home
     # Assistant's startup waits on ordinary setup tasks and would time out.
     if hasattr(hass, "async_create_background_task"):
@@ -1029,16 +1027,6 @@ def _unsubscribe(core, attr: str) -> None:
     setattr(core, attr, None)
 
 
-@callback
-def _on_close(_event: Event) -> None:
-    """Home Assistant's worker threads stop right after this event, and the
-    state listener needs one. Not at the earlier stop event: the listener
-    also announces smoke, leaks and the alarm."""
-    core = _core()
-    core.close_unsub = None            # fired, so already removed
-    _unsubscribe(core, "unsub")
-
-
 async def stop() -> None:
     """Stop the cognitive core. Safe to call twice."""
     core = _core()
@@ -1055,7 +1043,6 @@ async def stop() -> None:
         core.task = None
     await _stop_ai_work()
     _unsubscribe(core, "unsub")
-    _unsubscribe(core, "close_unsub")
     _unsubscribe(core, "alarm_unsub")
     _LOGGER.info("Nova Cognitive Core stopped — %d ticks, %d actions taken",
                  core.tick_count, core.actions_taken)
