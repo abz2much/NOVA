@@ -126,13 +126,15 @@ def test_list_days_filters_out_days_older_than_window(pa, tmp_path):
 
 
 def test_list_days_orders_most_recent_day_first(pa, tmp_path):
+    import datetime
     db = str(tmp_path / "activity.db")
-    pa.record("groq", "llama3", "llm", "cloud", "text", True, day="2026-01-01", db_path=db)
-    pa.record("groq", "llama3", "llm", "cloud", "text", True, day="2026-01-03", db_path=db)
-    pa.record("groq", "llama3", "llm", "cloud", "text", True, day="2026-01-02", db_path=db)
+    now = datetime.datetime.now()
+    newest, middle, oldest = [(now - datetime.timedelta(days=n)).strftime("%Y-%m-%d") for n in (0, 1, 2)]
+    for day in (oldest, newest, middle):
+        pa.record("groq", "llama3", "llm", "cloud", "text", True, day=day, db_path=db)
 
     days = pa.list_days(days=365, db_path=db)
-    assert [d["day"] for d in days] == ["2026-01-03", "2026-01-02", "2026-01-01"]
+    assert [d["day"] for d in days] == [newest, middle, oldest]
 
 
 def test_record_survives_unwritable_path(pa, tmp_path):
