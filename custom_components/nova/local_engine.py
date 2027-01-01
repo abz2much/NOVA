@@ -1579,7 +1579,7 @@ def _hide_timed_names(hass, text: str) -> tuple[str, dict]:
     """text with each device name that reads like a time, such as "Tonight",
     swapped for a plain word, and what each of those words stands for. Only
     right after the command: "turn off the tree tonight" is still a time."""
-    names = {}
+    names: dict[str, str] = {}
     for state in assistant_view(hass).states.async_all():
         name = _plain_name(state.attributes.get("friendly_name") or "")
         if name in text and LATER_RE.search(name):
