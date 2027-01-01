@@ -259,6 +259,31 @@ _READ_ONLY_RE = re.compile(
     r"\b(?:do\s+not|don'?t|dont|without)\s+(?:" + _CHANGE_VERBS + r")\b"
     r"|\b(?:read[\s-]?only|just\s+(?:list|tell|show))\b")
 
+# A time, a delay or a length of time. Everything here acts at once, and the
+# agent's scheduled runs may only look and report, so a timed command is
+# refused. A bare number counts as a time only up to 12, and not in "50%".
+_HOUR = (r"(?:(?:1[0-2]|0?[1-9])(?!\d|[.:]\d|\s*(?:%|percent|degrees|°))"
+         r"|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|half\s+past|quarter)")
+_LATER_RE = re.compile(
+    r"\b(?:(?:in|for|after|within)\s+(?:\w+\s+){0,3})?(?:\d+\s*)?(?:secs?|seconds?|mins?|minutes?|hrs?|hours?)\b"
+    r"|\b(?:in|for|after|within|every)\s+(?:\d+\s*[smh]|(?:\w+\s+){1,2}(?:days?|weeks?))\b"
+    r"|\b(?:in|for|after)\s+a\s+(?:(?:little|short)\s+)?(?:bit|while|moment)\b"
+    r"|\b(?:at|by|until|till|before|after|from|around)\s+(?:about\s+)?"
+    r"(?:\d{1,2}(?:[:.]\d{2})?\s*(?:[ap]\.?m\b\.?|o'?clock)|\d{1,2}[:.]\d{2}|" + _HOUR
+    + r")(?!\w)"
+    r"|\b(?:in|at|by|for|until|till|before|after|from|every|this|next)\s+(?:the\s+)?"
+    r"(?:midnight|noon|midday|sunset|sunrise|dusk|dawn|day|night|morning|afternoon|evening"
+    r"|week|weekend|bed|bedtime|breakfast|lunch|dinner)\b(?!\s+room)"
+    r"|\b(?:when|whenever|once|as\s+soon\s+as)\b"
+    r"|\bon\s+(?:mon|tues|wednes|thurs|fri|satur|sun)days?\b"
+    r"|\b(?:later|soon|overnight|tonight|tomorrow)\b(?:\s+(?:morning|afternoon|evening|night))?"
+    r"|\bfrom\s+now\b")
+_COMMAND_RE = re.compile(
+    r"^(?:(?:hey|ok|okay|nova|please|also|and|now|just|can\s+you|could\s+you|would\s+you"
+    r"|will\s+you),?\s+)*"
+    r"(?:turn|switch|lock|unlock|open|close|dim|brighten|arm|disarm|activate|pause|mute|unmute"
+    r"|set(?!\s+(?:an?|another|my)\s+(?:.+\s)?(?:timer|alarm|reminder)))\s")
+
 _GOODNIGHT_RE = r"^good\s*night(?:\s+nova)?$"
 _BANTER_RE = (r"^(?:(?:hey\s+)?nova,?\s+)?(plain|dry|full)\s+banter"
               r"(?:\s+please)?(?:,?\s+nova)?$")
@@ -1520,11 +1545,108 @@ def _action_args(action: str, groups: tuple) -> dict:
         return {}
 
 
+# "turn on" and "turn off" with a device's whole name.
+_ON_OFF_RE = r"(?:turn|switch)\s+(?:on|off)\s+(?:(?:the|my)\s+)?(.+)$"
+_ON_OFF_TAIL = r"(?:,?\s+(?:please|now|for\s+me|nova|thanks|thank\s+you))+$"
+_KIND_WORDS = {"light": "light", "lights": "light", "switch": "switch",
+               "plug": "switch", "fan": "fan"}
+_AGENT_KINDS = ("lock", "input_boolean", "humidifier", "scene", "script")   # left to the agent
+_OTHER_KINDS = ("switch", "fan", "media_player", "climate", "cover", *_AGENT_KINDS)
+
+
+def _plain_name(name: str) -> str:
+    return _normalize(name).replace("\u2019", "'").removeprefix("the ")
+
+
+def _named(hass, name: str, kinds, only=None) -> list:
+    """The devices of these kinds with exactly this name, among only if given."""
+    return [{"entity_id": state.entity_id, "friendly_name": _name_of(state)}
+            for kind in kinds for state in hass.states.async_all(kind)
+            if (only is None or state.entity_id in only)
+            and _plain_name(state.attributes.get("friendly_name") or "") == name]
+
+
+def _room(hass, name: str):
+    """The ids of everything in the room with exactly this name, or None."""
+    try:
+        area_reg, ent_reg, dev_reg = _registries(hass)
+        for area in area_reg.async_list_areas():
+            if _plain_name(area.name) == name:
+                return {e.entity_id for e in _area_members(hass, area.id, None, ent_reg, dev_reg)}
+    except Exception:
+        pass
+    return None
+
+
+def _without_timed_names(hass, text: str) -> str:
+    """text less any device name that reads like a time, such as "Tonight"."""
+    for state in assistant_view(hass).states.async_all():
+        name = _plain_name(state.attributes.get("friendly_name") or "")
+        if name in text and _LATER_RE.search(name):
+            text = text.replace(name, "")
+    return text
+
+
+def _in_a_room_name(hass, name: str) -> bool:
+    try:
+        return _first_area(_registries(hass)[0], name) is not None
+    except Exception:
+        return False
+
+
+def _exact_on_off(hass, normalized: str, aliases: dict):
+    """The device whose whole name follows "turn on" or "turn off", an
+    _AmbiguousEntity for several, or None to search as usual. The patterns
+    try a light first and accept part of its name, so without this "turn off
+    christmas tree" picks the Christmas Tree Lights over a plug called
+    Christmas Tree. A light wins a shared name unless another kind was said;
+    a taught alias and a room's own name keep their meaning."""
+    match = re.search(_ON_OFF_RE, normalized)
+    if match is None:
+        return None
+    hass = assistant_view(hass)
+    said = _plain_name(match.group(1))
+    short = re.sub(_ON_OFF_TAIL, "", said)
+    tries = [(said, None), (short, None)]
+    inside, _, room = short.rpartition(" in ")
+    members = _room(hass, _plain_name(room)) if inside else None
+    if members is not None:
+        tries.append((inside, members))
+    for name, only in tries:
+        first, _, last = name.rpartition(" ")
+        if hass.states.get((aliases or {}).get(name, "")):
+            return None
+        kind = _KIND_WORDS.get(last)
+        found = (_named(hass, name, ("light",), only) or _named(hass, name, _OTHER_KINDS, only))
+        if found and only is None and (
+                _room(hass, name) is not None
+                # Often named after their room, so part of its name counts too.
+                or (found[0]["entity_id"].split(".")[0] in ("climate", "media_player")
+                    and _in_a_room_name(hass, name))):
+            return None
+        if not found and kind:
+            if hass.states.get((aliases or {}).get(first, "")):
+                return None
+            found = _named(hass, first, (kind,), only)
+        if len(found) > 1:
+            return _AmbiguousEntity(found)
+        if found:
+            return found[0]["entity_id"], found[0]["friendly_name"]
+    return None
+
+
 async def _single(hass, normalized: str, honorific: str, aliases: dict, device_id):
     """A command or question about one device: a LocalResult, _DEFER, a
     _NotFound for a name no device has, or None when nothing matched."""
     addr = _addr(honorific)
     missing = None
+    exact = _exact_on_off(hass, normalized, aliases)
+    if isinstance(exact, tuple):
+        kind = exact[0].split(".")[0]
+        if kind in _AGENT_KINDS:
+            return _DEFER
+        if kind == "cover":
+            exact = None
     for pattern, action, hint in _DEVICE_PATTERNS:
         match = re.search(pattern, normalized)
         if match is None:
@@ -1537,7 +1659,8 @@ async def _single(hass, normalized: str, honorific: str, aliases: dict, device_i
         name = groups[0] if groups else ""
         if not name:
             continue
-        found = (_find_entity(hass, name, hint, aliases)
+        found = ((exact if action in _OWN_DOMAIN else None)
+                 or _find_entity(hass, name, hint, aliases)
                  or _find_entity(hass, name, None, aliases))
         if isinstance(found, _AmbiguousEntity):
             return LocalResult(text=_build_local_clarification(found.candidates, addr),
@@ -1630,6 +1753,15 @@ async def try_local(hass, text, honorific="sir", force=False, device_id=None):
     if _READ_ONLY_RE.search(normalized):
         _LOGGER.debug("Local: read-only request, no local action")
         return None
+    if _LATER_RE.search(normalized) and _LATER_RE.search(_without_timed_names(hass, normalized)):
+        command = _COMMAND_RE.match(_LATER_RE.sub("", normalized).strip(" ,"))
+        if command and not _contains_word(normalized, "remind"):
+            return LocalResult(
+                text=(f"I can't do timed actions yet{addr}, so I haven't changed anything. "
+                      "Ask me again when you want it done."), success=False)
+        if _any_word(normalized, _COMMAND_WORDS):
+            _LOGGER.debug("Local: a command with a time inside another request — LLM")
+            return None
 
     for step in (_bulk, _scene):
         outcome = await step(hass, normalized, addr, device_id)

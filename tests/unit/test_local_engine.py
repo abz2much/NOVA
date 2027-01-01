@@ -1143,3 +1143,175 @@ def test_the_chaise_word_fix_is_gone(load):
     corrections = load("local_engine")._STT_CORRECTIONS
     assert "chaise" not in corrections and "chase" not in corrections
     assert corrections["lamp"] == "light"                       # the rest is unchanged
+
+
+# ── "turn on" and "turn off" with a device's whole name ─────────────────────
+
+@pytest.fixture
+def picked(le, env, monkeypatch, registries):
+    """Say something in a home with these devices: the entity acted on,
+    "asked" when Nova asks which one, or "agent"."""
+    acted = []
+
+    async def record(hass, action, entity_id, *args, **kwargs):
+        acted.append(entity_id)
+        return "verified"
+
+    monkeypatch.setattr(le, "_execute_action_verified", record)
+
+    async def say(said, devices, aliases=None):
+        monkeypatch.setattr(le, "_read_aliases", lambda: aliases or {})
+        hass = FakeHass()
+        for entity_id, name in devices.items():
+            hass.states.set(entity_id, "on", friendly_name=name)
+        result = await le.try_local(hass, said)
+        if acted:
+            return acted[0]
+        return "agent" if result is None else "asked"
+    return say
+
+
+TREE = {"switch.tree": "Festive Tree", "light.tree_lights": "Festive Tree Lights"}
+
+
+@pytest.mark.parametrize("said,want", [
+    ("turn off Festive tree", "switch.tree"),
+    ("turn on the festive tree", "switch.tree"),
+    ("switch off my festive tree", "switch.tree"),
+    ("turn off festive tree, please", "switch.tree"),
+    ("turn off festive tree thanks nova", "switch.tree"),
+    ("turn off festive tree switch", "switch.tree"),
+    ("turn off the festive tree plug", "switch.tree"),
+    ("turn off festive tree light", "light.tree_lights"),
+    ("turn off festive tree lights", "light.tree_lights"),
+])
+async def test_whole_name_beats_part_of_a_lights_name(picked, said, want):
+    assert await picked(said, TREE) == want
+
+
+@pytest.mark.parametrize("said,devices,want", [
+    ("turn on heater", {"switch.h": "Heater", "fan.h": "Heater"}, "asked"),
+    ("turn off front porch", {"switch.p": "Front Porch", "lock.p": "Front Porch"}, "asked"),
+    ("turn on heater fan", {"switch.h": "Heater", "fan.h": "Heater"}, "fan.h"),
+    ("turn on lantern", {"switch.l": "Lantern", "light.l": "Lantern"}, "light.l"),
+    ("turn on lantern switch", {"switch.l": "Lantern", "light.l": "Lantern"}, "switch.l"),
+    ("turn off the little reader",
+     {"switch.r": "The Little Reader", "light.r": "The Little Reader Glow"}, "switch.r"),
+    ("turn off right now", {"switch.n": "Right Now", "light.n": "Right Now Glow"}, "switch.n"),
+    ("turn off ann\u2019s plug", {"switch.a": "Ann's Plug", "light.a": "Ann's Plug Glow"},
+     "switch.a"),
+    ("turn on guest mode", {"input_boolean.g": "Guest Mode", "light.g": "Guest Mode Glow"},
+     "agent"),
+    # A lock can't be switched; its name must not reach the thermostat.
+    ("turn off landing stat lock", {"lock.s": "Landing Stat Lock", "climate.s": "Landing Stat"},
+     "agent"),
+    # A room's name still means its lights.
+    ("turn off kitchen", {"media_player.k": "Kitchen", "light.g": "Kitchen Glow"}, "light.g"),
+])
+async def test_whole_name_shared_or_unusual(picked, said, devices, want):
+    assert await picked(said, devices) == want
+
+
+async def test_a_taught_name_beats_a_whole_name(picked):
+    assert await picked("turn off festive tree", TREE,
+                        {"festive tree": "light.tree_lights"}) == "light.tree_lights"
+
+
+async def test_a_protected_switch_named_exactly_still_needs_a_yes(picked, env):
+    env.answers["switch.siren"] = False
+    assert await picked("turn off garden siren", {
+        "switch.siren": "Garden Siren", "light.s": "Garden Siren Light"}) == "agent"
+    assert ("switch", "turn_off", "switch.siren", "") in env.asked
+
+
+@pytest.mark.parametrize("said", ["turn off festive tree in the kitchen",
+                                  "turn off festive tree switch in kitchen please"])
+async def test_whole_name_in_a_room(picked, registries, said):
+    """The fakes put k1 in the Kitchen; the same name elsewhere is not it."""
+    registries.entries["switch.k1"] = types.SimpleNamespace(
+        entity_id="switch.k1", domain="switch", area_id="kitchen", device_id=None)
+    assert await picked(said, {"switch.k1": "Festive Tree", "switch.other": "Festive Tree",
+                               "light.tree_lights": "Festive Tree Lights"}) == "switch.k1"
+
+
+async def test_a_room_named_device_is_meant_once_its_room_is_said(picked):
+    assert await picked("turn off hall in the kitchen", {
+        "switch.k": "Hall", "light.h": "Hall Glow"}) == "switch.k"
+
+
+@pytest.mark.parametrize("said", [
+    "turn on hall", "turn on the hall please"])
+async def test_a_thermostat_named_like_part_of_a_room_does_not_take_its_lights(
+        picked, registries, said):
+    registries.areas.append(types.SimpleNamespace(id="up", name="Upstairs Hall"))
+    registries.areas[:] = [a for a in registries.areas if a.name != "Hall"]
+    assert await picked(said, {"climate.h": "Hall", "light.g": "Hall Glow"}) == "light.g"
+
+
+async def test_a_taught_name_with_its_kind_still_counts(picked):
+    assert await picked("turn off tree switch", {**TREE, "switch.t": "Tree"},
+                        {"tree": "switch.tree"}) == "switch.tree"
+
+
+async def test_a_whole_name_beats_a_taught_part_of_it(picked):
+    assert await picked("turn off desk fan", {"fan.d": "Desk Fan", "light.d": "Desk"},
+                        {"desk": "light.d"}) == "fan.d"
+
+
+@pytest.mark.parametrize("said", [
+    f"turn off festive tree {when}" for when in (
+        "in 10 minutes", "in six minutes", "in 10min", "in 1h", "in a bit", "in half an hour",
+        "for an hour", "for a while", "after 20 mins", "at 7", "at seven", "at 7pm",
+        "at 7 p.m.", "at 19:30", "by 7pm", "until midnight", "at dusk", "at night", "soon",
+        "later", "tonight", "tomorrow morning", "this evening", "on monday", "every day",
+        "when i leave", "once the film ends", "in the morning", "after dinner", "until morning",
+        "for the night", "10 minutes from now", "at 19.30", "before bed", "at the weekend",
+        "overnight", "in just 5 minutes", "in 5-10 minutes", "in a quarter of an hour")
+] + ["in 10 minutes turn off festive tree", "in half an hour, turn off festive tree",
+     "turn off filter reminder in 10 minutes", "can you turn off festive tree in 10 minutes?",
+     "hey nova, please turn off festive tree at 7pm", "turn off all the lights in 10 minutes",
+     "unlock the front door in 5 minutes", "open the garage at 6pm", "set hall to 20 at 7pm",
+     "arm the alarm at 10pm"])
+@pytest.mark.parametrize("force", [False, True])
+async def test_a_timed_command_is_refused_and_switches_nothing(le, env, monkeypatch, said, force):
+    async def never(*args, **kwargs):
+        raise AssertionError("acted")
+    monkeypatch.setattr(le, "_execute_action_verified", never)
+    hass = FakeHass()
+    for entity_id, name in TREE.items():
+        hass.states.set(entity_id, "on", friendly_name=name)
+    result = await le.try_local(hass, said, force=force)
+    assert result.handled and not result.success
+    assert result.text == ("I can't do timed actions yet, sir, so I haven't changed anything. "
+                           "Ask me again when you want it done.")
+    assert hass.service_calls == []
+
+
+@pytest.mark.parametrize("said", [
+    "remind me in 10 minutes to turn off festive tree", "set a timer for 10 minutes",
+    "set an alarm for 7am", "create an automation to turn on festive tree at 7pm",
+    "turn off festive tree and remind me in 10 minutes"])
+async def test_other_requests_with_a_time_go_to_the_agent(picked, said):
+    assert await picked(said, TREE) == "agent"
+
+
+@pytest.mark.parametrize("said,devices,want", [
+    ("turn on 10 minute timer", {"switch.t": "10 Minute Timer"}, "switch.t"),
+    ("turn off tonight", {"switch.t": "Tonight"}, "switch.t"),
+    ("turn on later box please", {"switch.t": "Later Box"}, "switch.t"),
+    ("turn on evening lamp", {"light.e": "Evening Lamp", "switch.e": "Lamp"}, "light.e"),
+    ("dim when it rains to 40", {"light.w": "When It Rains"}, "light.w"),
+    ("open at dawn blind", {"cover.b": "At Dawn Blind"}, "cover.b"),
+])
+async def test_a_device_named_like_a_time_still_switches(picked, said, devices, want):
+    assert await picked(said, devices) == want
+
+
+async def test_a_room_named_like_a_time_is_not_a_time(picked, registries):
+    registries.areas.append(types.SimpleNamespace(id="kitchen", name="Morning Room"))
+    assert await picked("turn off kettle in the morning room", {"switch.k": "Kettle"}) == "switch.k"
+
+
+async def test_appliance_request_is_not_a_timed_command(le, env):
+    result = await le.try_local(FakeHass(), "let me know when the laundry is done")
+    assert result is not None and "timed" not in result.text
