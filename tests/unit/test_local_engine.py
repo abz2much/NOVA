@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import sys
 import types
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -1258,33 +1259,173 @@ async def test_a_whole_name_beats_a_taught_part_of_it(picked):
                         {"desk": "light.d"}) == "fan.d"
 
 
-@pytest.mark.parametrize("said", [
-    f"turn off festive tree {when}" for when in (
-        "in 10 minutes", "in six minutes", "in 10min", "in 1h", "in a bit", "in half an hour",
-        "for an hour", "for a while", "after 20 mins", "at 7", "at seven", "at 7pm",
-        "at 7 p.m.", "at 19:30", "by 7pm", "until midnight", "at dusk", "at night", "soon",
-        "later", "tonight", "tomorrow morning", "this evening", "on monday", "every day",
-        "when i leave", "once the film ends", "in the morning", "after dinner", "until morning",
-        "for the night", "10 minutes from now", "at 19.30", "before bed", "at the weekend",
-        "overnight", "in just 5 minutes", "in 5-10 minutes", "in a quarter of an hour")
-] + ["in 10 minutes turn off festive tree", "in half an hour, turn off festive tree",
-     "turn off filter reminder in 10 minutes", "can you turn off festive tree in 10 minutes?",
-     "hey nova, please turn off festive tree at 7pm", "turn off all the lights in 10 minutes",
-     "unlock the front door in 5 minutes", "open the garage at 6pm", "set hall to 20 at 7pm",
-     "arm the alarm at 10pm"])
-@pytest.mark.parametrize("force", [False, True])
-async def test_a_timed_command_is_refused_and_switches_nothing(le, env, monkeypatch, said, force):
+@pytest.fixture
+def timed(le, env, load, monkeypatch, registries):
+    """Say something timed at 18:00 in a small home: what was asked of
+    timed_actions, and the reply."""
+    ta = load("timed_actions")
+    now = datetime(2027, 1, 1, 18, 0, tzinfo=timezone.utc)
+    monkeypatch.setattr(ta, "_now", now.timestamp)
+    monkeypatch.setattr(ta, "local", lambda stamp: datetime.fromtimestamp(stamp, timezone.utc))
+    seen = types.SimpleNamespace(added=[], saved={}, rows=[], cancelled=[])
+
+    async def add(hass, actions, when):
+        seen.added.append(([(a.entity_id, a.service, a.data) for a in actions], when))
+        end = when.end or (when.start or now) + when.lasts if when.end or when.lasts else None
+        return ta.Saved(**{"due": when.start, "end": end, "done": actions, **seen.saved})
+
+    async def waiting(hass):
+        return seen.rows
+
+    async def cancel(hass, ids):
+        seen.cancelled.extend(ids)
+        return len(ids)
+    monkeypatch.setattr(ta, "add", add)
+    monkeypatch.setattr(ta, "waiting", waiting)
+    monkeypatch.setattr(ta, "cancel", cancel)
+
     async def never(*args, **kwargs):
         raise AssertionError("acted")
-    monkeypatch.setattr(le, "_execute_action_verified", never)
-    hass = FakeHass()
-    for entity_id, name in TREE.items():
-        hass.states.set(entity_id, "on", friendly_name=name)
-    result = await le.try_local(hass, said, force=force)
-    assert result.handled and not result.success
-    assert result.text == ("I can't do timed actions yet, sir, so I haven't changed anything. "
-                           "Ask me again when you want it done.")
-    assert hass.service_calls == []
+    monkeypatch.setattr(le, "_execute_action", never)
+
+    async def say(said, force=False, **extra):
+        hass = FakeHass()
+        _home_lights(hass)
+        for entity_id, name in {**TREE, "climate.study": "Study", "switch.t": "Tonight",
+                                "lock.f": "Front Door", "cover.g": "Garage",
+                                "switch.sp": "Salt and Pepper", "fan.f": "Desk Fan",
+                                **extra}.items():
+            hass.states.set(entity_id, "on", friendly_name=name)
+        result = await le.try_local(hass, said, force=force)
+        assert hass.service_calls == []
+        return result.text if result else None
+    seen.say, seen.ta, seen.now = say, ta, now
+    return seen
+
+
+TREE_OFF = [("switch.tree", "turn_off", {})]
+
+
+@pytest.mark.parametrize("said,want,reply", [
+    ("turn off festive tree in 10 minutes", TREE_OFF,
+     "I'll turn off Festive Tree at 18:10 today, sir."),
+    ("in half an hour, turn off the festive tree", TREE_OFF,
+     "I'll turn off Festive Tree at 18:30 today, sir."),
+    ("hey nova, please turn off festive tree at 7", TREE_OFF,
+     "I'll turn off Festive Tree at 19:00 today, sir."),
+    ("can you turn off festive tree in 10 minutes?", TREE_OFF,
+     "I'll turn off Festive Tree at 18:10 today, sir."),
+    ("turn off tonight in 10 minutes", [("switch.t", "turn_off", {})],
+     "I'll turn off Tonight at 18:10 today, sir."),
+    ("turn off salt and pepper in 10 minutes", [("switch.sp", "turn_off", {})],
+     "I'll turn off Salt and Pepper at 18:10 today, sir."),
+    ("dim pendant to 40 at 9pm", [("light.k1", "turn_on", {"brightness_pct": 40})],
+     "I'll set Pendant to 40% at 21:00 today, sir."),
+    ("set study to 20 tomorrow at 7am", [("climate.study", "set_temperature", {"temperature": 20})],
+     "I'll set Study to 20° at 07:00 tomorrow, sir."),
+    ("set the study temperature to 20 at 7pm",
+     [("climate.study", "set_temperature", {"temperature": 20})],
+     "I'll set Study to 20° at 19:00 today, sir."),
+    ("turn off the lights in the kitchen at 11pm",
+     [("light.k1", "turn_off", {}), ("light.k2", "turn_off", {})],
+     "I'll turn off 2 lights in kitchen at 23:00 today, sir."),
+    ("turn off all the fans at 11pm", [("fan.f", "turn_off", {})],
+     "I'll turn off Desk Fan at 23:00 today, sir."),
+    ("turn on festive tree for an hour", [("switch.tree", "turn_on", {})],
+     "I've turned on Festive Tree, sir. I'll turn it off at 19:00 today."),
+    ("turn off the lights in the kitchen until 9pm",
+     [("light.k1", "turn_off", {}), ("light.k2", "turn_off", {})],
+     "I've turned off 2 lights in kitchen, sir. I'll turn them back on at 21:00 today."),
+    ("set study to 20 for an hour", [("climate.study", "set_temperature", {"temperature": 20})],
+     "I've set Study to 20°, sir. I'll put it back at 19:00 today."),
+    ("turn on festive tree at 7pm for an hour", [("switch.tree", "turn_on", {})],
+     "I'll turn on Festive Tree at 19:00 today, sir, and turn it off at 20:00 today."),
+])
+async def test_a_timed_command_is_saved_and_switches_nothing_itself(timed, said, want, reply):
+    assert await timed.say(said) == reply
+    assert timed.added[0][0] == want
+
+
+@pytest.mark.parametrize("saved,reply", [
+    ({"replaced": datetime(2027, 1, 1, 18, 5, tzinfo=timezone.utc)},
+     "I'll turn off Festive Tree at 18:10 today, sir, instead of 18:05 today."),
+    ({"error": "refused"}, "I can't do that one on a timer, sir. I only time lights, plugs, "
+                           "fans and heating. I haven't changed anything."),
+    ({"error": "full"}, "I can only keep 50 timed actions waiting, sir, so I haven't added this."),
+    ({"error": "db"}, "I couldn't save that, sir, so I haven't changed anything."),
+    ({"error": "failed"}, "I tried to turn off Festive Tree, sir, but it didn't work."),
+    ({"error": "denied", "refusal": "You are not allowed to control Festive Tree."},
+     "You are not allowed to control Festive Tree."),
+    ({"due": None, "done": [], "skipped": ["it"]},
+     "Festive Tree is already off, sir, so I haven't set anything."),
+])
+async def test_the_reply_says_what_happened(timed, saved, reply):
+    timed.saved = saved
+    assert await timed.say("turn off festive tree in 10 minutes") == reply
+
+
+_NO_DEVICE = ("I can't do that one on a timer, sir. I only time lights, plugs, fans and "
+              "heating. I haven't changed anything.")
+_NO_TIME = ("I need a set time for that, sir, such as \"in 10 minutes\" or \"at 7pm\". "
+            "I haven't changed anything.")
+
+
+@pytest.mark.parametrize("said,reply", [
+    *((f"turn off festive tree {when}", _NO_TIME) for when in (
+        "in a bit", "for a while", "at dusk", "at night", "soon", "later", "tonight",
+        "tomorrow morning", "this evening", "on monday", "every day", "every day at 7",
+        "when i leave", "once the film ends", "in the morning", "after dinner", "until morning",
+        "for the night", "before bed", "at the weekend", "overnight", "by 7pm",
+        "in 5-10 minutes")),
+    ("turn off festive tree tomorrow at 7",
+     "Is that in the morning or the evening, sir? I haven't set anything."),
+    ("turn off festive tree in 9 days",
+     "I can only set things up to 7 days ahead, sir. I haven't changed anything."),
+    ("unlock the front door in 5 minutes", _NO_DEVICE), ("open the garage at 6pm", _NO_DEVICE),
+    ("arm the alarm at 10pm", _NO_DEVICE), ("turn off everything at 11pm", _NO_DEVICE),
+    ("activate movie at 8pm", _NO_DEVICE), ("lock all the doors at 11pm", _NO_DEVICE),
+    ("turn off front door in 5 minutes", _NO_DEVICE),
+])
+@pytest.mark.parametrize("force", [False, True])
+async def test_a_time_or_device_nova_cannot_do_changes_nothing(timed, said, reply, force):
+    assert await timed.say(said, force=force) == reply
+    assert timed.added == []
+
+
+async def test_a_timed_command_with_an_unclear_name_asks_and_saves_nothing(timed):
+    reply = await timed.say("turn off desk in 10 minutes", **{"light.d1": "Desk Left",
+                                                              "light.d2": "Desk Right"})
+    assert "Desk Left" in reply and "Desk Right" in reply and timed.added == []
+
+
+@pytest.mark.parametrize("said", ["turn off pendant and festive tree in 10 minutes",
+                                  "turn off the purple thing in 10 minutes"])
+async def test_what_the_quick_commands_cannot_read_goes_to_the_agent(timed, said):
+    assert await timed.say(said) is None
+    offline = await timed.say(said, force=True)
+    assert "I haven't changed anything" in offline and timed.added == []
+
+
+async def test_waiting_actions_can_be_listed_and_cancelled(timed):
+    def row(n, entity_id, name, service, hours):
+        return {"id": n, "action": timed.ta.Action(entity_id, name, service, {}),
+                "due": timed.now + timedelta(hours=hours)}
+    assert await timed.say("what timed actions are waiting?") == "No timed actions are waiting, sir."
+    assert await timed.say("cancel all timed actions") == "No timed actions are waiting, sir."
+    timed.rows = [row(1, "light.k1", "Pendant", "turn_off", 1),
+                  row(2, "fan.f", "Desk Fan", "turn_on", 13)]
+    assert await timed.say("list my timed actions") == (
+        "Waiting, sir: turn off Pendant at 19:00 today; turn on Desk Fan at 07:00 tomorrow.")
+    assert await timed.say("cancel the timed action") == (
+        "Which one, sir? Turn off Pendant at 19:00 today; turn on Desk Fan at 07:00 tomorrow.")
+    assert await timed.say("cancel the timed action for the spots") == (
+        "No timed action is waiting for spots, sir.")
+    assert timed.cancelled == []
+    assert await timed.say("cancel the timed action for the desk fan") == (
+        "Cancelled, sir. I won't turn on Desk Fan at 07:00 tomorrow.")
+    assert timed.cancelled == [2]
+    assert await timed.say("cancel all timed actions") == "Cancelled, sir: 2 timed actions."
+    assert timed.cancelled == [2, 1, 2]
 
 
 @pytest.mark.parametrize("said", [

@@ -263,7 +263,7 @@ _READ_ONLY_RE = re.compile(
 _COMMAND_RE = re.compile(
     r"^(?:(?:hey|ok|okay|nova|please|also|and|now|just|can\s+you|could\s+you|would\s+you"
     r"|will\s+you),?\s+)*"
-    r"(?:turn|switch|lock|unlock|open|close|dim|brighten|arm|disarm|activate|pause|mute|unmute"
+    r"(turn|switch|lock|unlock|open|close|dim|brighten|arm|disarm|activate|pause|mute|unmute"
     r"|set(?!\s+(?:an?|another|my)\s+(?:.+\s)?(?:timer|alarm|reminder)))\s")
 
 _GOODNIGHT_RE = r"^good\s*night(?:\s+nova)?$"
@@ -1268,10 +1268,11 @@ def _spoken_room(hass, device_id):
     return None, None
 
 
-async def _bulk(hass, normalized: str, addr: str, device_id):
-    """A command for a whole kind of device. None to carry on (no pattern,
-    or nothing of that kind); _DEFER when policy wants a
-    confirmation for the kind."""
+def _bulk_targets(hass, normalized: str, device_id):
+    """Which devices a command for a whole kind means: (action, domain,
+    [(entity_id, name)], room name or None). None to carry on (no pattern, or
+    nothing of that kind); _DEFER when policy wants a confirmation for the
+    kind."""
     for pattern, action, domain, scope in _BULK_PATTERNS:
         match = re.search(pattern, normalized)
         if not match:
@@ -1283,14 +1284,8 @@ async def _bulk(hass, normalized: str, addr: str, device_id):
         # Locking and closing cover every device, exposed or not (9.10.0).
         seen = (hass if action in SECURING_ACTIONS else assistant_view(hass)).states
         if domain == "all":
-            targets = [(s.entity_id, kind) for kind in ("light", "switch", "fan")
-                       for s in seen.async_all(kind) if s.state == "on"]
-            row_ids = await _log_rows(hass, "bulk_control", [
-                {"key": eid, "domain": kind, "service": "turn_off", "entity_id": eid}
-                for eid, kind in targets])
-            done = await _act_on_each(hass, "turn_off", targets, row_ids, device_id)
-            return await _bulk_reply(
-                hass, f"Done{addr}. {_plural(done, 'device')} turned off.", done, targets, True)
+            return action, domain, [(s.entity_id, kind) for kind in ("light", "switch", "fan")
+                                    for s in seen.async_all(kind) if s.state == "on"], None
         if area:
             targets = _find_entities_in_area(hass, area, domain)
         else:
@@ -1302,16 +1297,32 @@ async def _bulk(hass, normalized: str, addr: str, device_id):
                 nearby = _find_entities_in_area_id(hass, room_id, domain) if room_id else []
                 if nearby:
                     targets, area = nearby, room
-        if not targets:
-            continue
-        row_ids = await _log_rows(hass, "bulk_control", [
-            {"key": eid, "domain": domain, "entity_id": eid} for eid, _name in targets])
-        done = await _act_on_each(hass, action, targets, row_ids, device_id)
-        where = f" in {area}" if area else ""
-        return await _bulk_reply(
-            hass, f"Done{addr}. {_plural(done, domain)}{where} {action.replace('_', ' ')}.",
-            done, targets, done > 0)
+        if targets:
+            return action, domain, targets, area
     return None
+
+
+async def _bulk(hass, normalized: str, addr: str, device_id):
+    """A command for a whole kind of device. None to carry on; _DEFER when
+    policy wants a confirmation for the kind."""
+    chosen = _bulk_targets(hass, normalized, device_id)
+    if chosen is None or chosen is _DEFER:
+        return chosen
+    action, domain, targets, area = chosen
+    if domain == "all":
+        row_ids = await _log_rows(hass, "bulk_control", [
+            {"key": eid, "domain": kind, "service": "turn_off", "entity_id": eid}
+            for eid, kind in targets])
+        done = await _act_on_each(hass, "turn_off", targets, row_ids, device_id)
+        return await _bulk_reply(
+            hass, f"Done{addr}. {_plural(done, 'device')} turned off.", done, targets, True)
+    row_ids = await _log_rows(hass, "bulk_control", [
+        {"key": eid, "domain": domain, "entity_id": eid} for eid, _name in targets])
+    done = await _act_on_each(hass, action, targets, row_ids, device_id)
+    where = f" in {area}" if area else ""
+    return await _bulk_reply(
+        hass, f"Done{addr}. {_plural(done, domain)}{where} {action.replace('_', ' ')}.",
+        done, targets, done > 0)
 
 
 async def _start_scene(hass, entity_id: str, kind: str, action_name: str, device_id):
@@ -1560,13 +1571,24 @@ def _room(hass, name: str):
     return None
 
 
-def _without_timed_names(hass, text: str) -> str:
-    """text less any device name that reads like a time, such as "Tonight"."""
+_AFTER_VERB = (r"(\b(?:on|off|dim|brighten|set|open|close|lock|unlock|activate|run|trigger"
+               r"|start|execute|pause|play|mute|unmute)\s+(?:(?:the|my)\s+)?)")
+
+
+def _hide_timed_names(hass, text: str) -> tuple[str, dict]:
+    """text with each device name that reads like a time, such as "Tonight",
+    swapped for a plain word, and what each of those words stands for. Only
+    right after the command: "turn off the tree tonight" is still a time."""
+    names = {}
     for state in assistant_view(hass).states.async_all():
         name = _plain_name(state.attributes.get("friendly_name") or "")
         if name in text and LATER_RE.search(name):
-            text = text.replace(name, "")
-    return text
+            token = f"device{len(names)}name"
+            swapped = re.sub(_AFTER_VERB + re.escape(name) + r"(?!\w)",
+                             lambda m: m.group(1) + token, text)
+            if swapped != text:
+                names[token], text = name, swapped
+    return text, names
 
 
 def _in_a_room_name(hass, name: str) -> bool:
@@ -1617,9 +1639,19 @@ def _exact_on_off(hass, normalized: str, aliases: dict):
     return None
 
 
-async def _single(hass, normalized: str, honorific: str, aliases: dict, device_id):
-    """A command or question about one device: a LocalResult, _DEFER, a
-    _NotFound for a name no device has, or None when nothing matched."""
+@dataclass
+class _Chosen:
+    """The one device a command means, and what to do to it."""
+    action: str
+    entity_id: str
+    shown: str
+    args: dict
+
+
+def _choose(hass, normalized: str, honorific: str, aliases: dict):
+    """What a command about one device means: a _Chosen, a LocalResult that
+    answers a question or asks which device, _DEFER, a _NotFound for a name
+    no device has, or None when nothing matched."""
     addr = _addr(honorific)
     missing = None
     exact = _exact_on_off(hass, normalized, aliases)
@@ -1658,19 +1690,141 @@ async def _single(hass, normalized: str, honorific: str, aliases: dict, device_i
             if reply:
                 return LocalResult(text=reply, success=True)
             continue
-        if _needs_confirmation(hass, action, entity_id, device_id):
-            _LOGGER.info("Local: '%s' on %s needs confirmation — deferring to agent",
-                         action, entity_id)
-            return _DEFER
-        args = _action_args(action, groups)
-        status = await _execute_action_verified(hass, action, entity_id, args, shown,
-                                                device_id=device_id)
-        ok = status != "error"
-        _update_ctx(entity=entity_id, domain=entity_id.split(".")[0], action=action)
-        refusal = "" if ok else await asked_by.refusal(hass, [entity_id])
-        return LocalResult(text=refusal or _resp(action, shown, ok, args, honorific, status=status),
-                           success=ok)
+        return _Chosen(action, entity_id, shown, _action_args(action, groups))
     return None if missing is None else _NotFound(missing)
+
+
+async def _single(hass, normalized: str, honorific: str, aliases: dict, device_id):
+    """A command or question about one device: a LocalResult, _DEFER, a
+    _NotFound for a name no device has, or None when nothing matched."""
+    chosen = _choose(hass, normalized, honorific, aliases)
+    if not isinstance(chosen, _Chosen):
+        return chosen
+    action, entity_id, shown, args = chosen.action, chosen.entity_id, chosen.shown, chosen.args
+    if _needs_confirmation(hass, action, entity_id, device_id):
+        _LOGGER.info("Local: '%s' on %s needs confirmation — deferring to agent",
+                     action, entity_id)
+        return _DEFER
+    status = await _execute_action_verified(hass, action, entity_id, args, shown,
+                                            device_id=device_id)
+    ok = status != "error"
+    _update_ctx(entity=entity_id, domain=entity_id.split(".")[0], action=action)
+    refusal = "" if ok else await asked_by.refusal(hass, [entity_id])
+    return LocalResult(text=refusal or _resp(action, shown, ok, args, honorific, status=status),
+                       success=ok)
+
+
+# ── timed commands ──────────────────────────────────────────────────────────
+
+_TIMED_LIST_RE = re.compile(r"^(?:what|which|list|show|read|are\s+there|do\s+(?:i|you)\s+have)\b"
+                            r".*\btimed\s+(?:actions?|commands?)\b")
+_TIMED_CANCEL_RE = re.compile(
+    r"^(?:please\s+)?(?:cancel|stop|delete|remove|clear)\s+(all\s+)?(?:of\s+)?(?:the\s+|my\s+)?"
+    r"timed\s+(action|command)(s?)(?:\s+(?:for|on)\s+(?:the\s+)?(.+))?$")
+
+
+def _timed_request(action: str, entity_id: str, name: str, args: dict):
+    """The timed_actions.Action for a local action, or None for one that
+    can't be timed."""
+    from .timed_actions import Action
+    if action in _CLIMATE or (action == "dim" and entity_id.startswith("climate.")):
+        # "Set hall to 20" reads as a brightness until the device is known.
+        return Action(entity_id, name, "set_temperature", {
+            "temperature": args.get("temperature", args.get("brightness_pct"))})
+    if action in ("turn_on", "turn_off"):
+        return Action(entity_id, name, action)
+    if action in ("dim", "brighten"):
+        return Action(entity_id, name, "turn_on", {
+            "brightness_pct": args.get("brightness_pct", 100)})
+    return None
+
+
+async def _waiting_timed(hass, normalized: str, addr: str):
+    """"What timed actions are waiting", "cancel the timed action for X"."""
+    cancelling = _TIMED_CANCEL_RE.match(normalized)
+    if not cancelling and not _TIMED_LIST_RE.match(normalized):
+        return None
+    from . import timed_actions
+    rows = await timed_actions.waiting(hass)
+    if not rows:
+        return LocalResult(text=f"No timed actions are waiting{addr}.", success=True)
+    if not cancelling:
+        return LocalResult(text=f"Waiting{addr}: {timed_actions.list_text(rows)}.", success=True)
+    everything, _, plural, name = cancelling.groups()
+    if name:
+        names = [_plain_name(row["action"].name) for row in rows]
+        rows = ([row for row, each in zip(rows, names) if each == name]
+                or [row for row, each in zip(rows, names) if _contains_word(each, name)])
+        if not rows:
+            return LocalResult(text=f"No timed action is waiting for {name}{addr}.",
+                               success=False)
+    if len(rows) > 1 and not (everything or plural):
+        listed = timed_actions.list_text(rows)
+        return LocalResult(text=f"Which one{addr}? {listed[0].upper()}{listed[1:]}.",
+                           success=False)
+    done = await timed_actions.cancel(hass, [row["id"] for row in rows])
+    if done == 1 and len(rows) == 1:
+        text = f"Cancelled{addr}. I won't {timed_actions.list_text(rows)}."
+    else:
+        text = f"Cancelled{addr}: {_plural(done, 'timed action')}."
+    return LocalResult(text=text, success=done > 0)
+
+
+async def _timed(hass, normalized: str, honorific: str, aliases: dict, device_id, force: bool):
+    """A command with a time in it: saved, never run now. None when it has
+    no time, or isn't a command; _DEFER for the agent."""
+    hidden, names = _hide_timed_names(hass, normalized)
+    if not LATER_RE.search(hidden):
+        return None
+    from . import timed_actions
+    from .timed_phrases import split
+    addr = _addr(honorific)
+    said, when = split(hidden, timed_actions.local(timed_actions._now()))
+    verb = _COMMAND_RE.match(LATER_RE.sub("", said).strip(" ,") + " ")
+    if not verb or _contains_word(normalized, "remind"):
+        if _any_word(normalized, _COMMAND_WORDS):
+            _LOGGER.debug("Local: a command with a time inside another request — LLM")
+            return _DEFER
+        return None
+
+    def no(text: str) -> LocalResult:
+        return LocalResult(text=text.format(addr=addr), success=False)
+
+    cannot = no(timed_actions.ERRORS["refused"])
+    if verb.group(1) not in ("turn", "switch", "dim", "brighten", "set"):
+        return cannot
+    if isinstance(when, str):
+        return no(timed_actions.NO_TIME[when])
+    for token, name in names.items():
+        said = said.replace(token, name)
+
+    room = ""
+    chosen = _bulk_targets(hass, said, device_id)
+    if chosen is None:
+        chosen = _choose(hass, said, honorific, aliases)
+        if isinstance(chosen, LocalResult):
+            return chosen
+        # Two devices in one sentence: the agent can take them one by one.
+        several = re.search(r"\band\b|,", said) and not isinstance(
+            _exact_on_off(hass, said, aliases), tuple)
+        if chosen is None or isinstance(chosen, _NotFound) or (several and chosen is not _DEFER):
+            return _DEFER if not force else no(
+                "I couldn't work out which device you mean{addr}, and I'm offline. "
+                "I haven't changed anything.")
+    if chosen is _DEFER:
+        return cannot
+    if isinstance(chosen, _Chosen):
+        actions = [_timed_request(chosen.action, chosen.entity_id, chosen.shown, chosen.args)]
+    elif chosen[1] == "all":
+        return cannot
+    else:
+        room = chosen[3] or ""
+        actions = [_timed_request(chosen[0], eid, name, {}) for eid, name in chosen[2]]
+    if None in actions:
+        return cannot
+    saved = await timed_actions.add(hass, actions, when)
+    return LocalResult(text=timed_actions.reply(saved, actions, addr, room),
+                       success=not saved.error)
 
 
 def _appliance_answer(addr: str) -> LocalResult:
@@ -1729,21 +1883,16 @@ async def try_local(hass, text, honorific="sir", force=False, device_id=None):
 
     aliases = await hass.async_add_executor_job(_read_aliases)
 
-    answer = _answer_question(hass, normalized, honorific)
+    answer = (await _waiting_timed(hass, normalized, addr)
+              or _answer_question(hass, normalized, honorific))
     if answer is not None:
         return answer
     if _READ_ONLY_RE.search(normalized):
         _LOGGER.debug("Local: read-only request, no local action")
         return None
-    if LATER_RE.search(normalized) and LATER_RE.search(_without_timed_names(hass, normalized)):
-        command = _COMMAND_RE.match(LATER_RE.sub("", normalized).strip(" ,"))
-        if command and not _contains_word(normalized, "remind"):
-            return LocalResult(
-                text=(f"I can't do timed actions yet{addr}, so I haven't changed anything. "
-                      "Ask me again when you want it done."), success=False)
-        if _any_word(normalized, _COMMAND_WORDS):
-            _LOGGER.debug("Local: a command with a time inside another request — LLM")
-            return None
+    outcome = await _timed(hass, normalized, honorific, aliases, device_id, force)
+    if outcome is not None:
+        return None if outcome is _DEFER else outcome
 
     for step in (_bulk, _scene):
         outcome = await step(hass, normalized, addr, device_id)

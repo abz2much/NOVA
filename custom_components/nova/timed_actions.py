@@ -96,6 +96,70 @@ def clock_text(moment: datetime, now: datetime, *, bare_today: bool = False) -> 
     return f"{moment:%H:%M}{day}"
 
 
+NO_TIME = {
+    "vague": ("I need a set time for that{addr}, such as \"in 10 minutes\" or \"at 7pm\". "
+              "I haven't changed anything."),
+    "am_pm": "Is that in the morning or the evening{addr}? I haven't set anything.",
+    "too_far": "I can only set things up to 7 days ahead{addr}. I haven't changed anything.",
+}
+ERRORS = {
+    "refused": ("I can't do that one on a timer{addr}. I only time lights, plugs, fans and "
+                "heating. I haven't changed anything."),
+    "full": (f"I can only keep {MAX_WAITING} timed actions waiting{{addr}}, so I haven't "
+             "added this."),
+    "db": "I couldn't save that{addr}, so I haven't changed anything.",
+    "failed": "I tried to {what}{addr}, but it didn't work.",
+    "denied": "",
+}
+
+
+def reply(saved: Saved, actions: list[Action], addr: str, room: str = "") -> str:
+    """What add() did, in words. actions: all that were asked for, the same
+    action on each. room: where they are, when a room was named."""
+    first, now = actions[0], local(_now())
+    if len(actions) == 1:
+        thing = first.name
+    else:
+        # What was done, not what was asked: some may be skipped or refused.
+        count, kind = len(saved.done or actions), first.entity_id.split(".")[0]
+        thing = f"{count} {kind}{'' if count == 1 else 's'}{f' in {room}' if room else ''}"
+    what, many = describe(first, thing), len(saved.done) > 1
+    them = "them" if many else "it"
+    if saved.error:
+        text = ERRORS[saved.error].format(addr=addr, what=what)
+    elif not saved.done:
+        where = {"turn_on": "on", "turn_off": "off"}.get(
+            first.service, f"at {first.data.get('temperature')}°")
+        text = (f"{first.name if len(actions) == 1 else 'They'}"
+                f"{' is' if len(actions) == 1 else ' are'} already {where}{addr}, "
+                "so I haven't set anything.")
+    else:
+        back = "put {} back".format(them)
+        if "temperature" not in first.data and "brightness_pct" not in first.data:
+            back = f"turn {them} " + ("off" if first.service == "turn_on" else "back on")
+        end = clock_text(saved.end, now) if saved.end else ""
+        if saved.due is None:
+            text = (f"I've {what.replace('turn', 'turned', 1)}{addr}. "
+                    f"I'll {back} at {end}.")
+        else:
+            text = f"I'll {what} at {clock_text(saved.due, now)}{addr}"
+            if end:
+                text += f", and {back} at {end}"
+            if saved.replaced:
+                text += f", instead of {clock_text(saved.replaced, now)}"
+            text += "."
+    if saved.failed and saved.done:
+        text += f" It didn't work for {', '.join(a.name for a in saved.failed)}."
+    return f"{text} {saved.refusal}".strip()
+
+
+def list_text(rows: list[dict]) -> str:
+    """The waiting() rows in one line."""
+    now = local(_now())
+    return "; ".join(f"{describe(row['action'])} at {clock_text(row['due'], now)}"
+                     for row in rows)
+
+
 # ── clock and timer, replaced in tests ───────────────────────────────────────
 
 def _now() -> float:
@@ -293,9 +357,11 @@ def _verify(hass, action: Action, row_id) -> None:
 
 async def _act(hass, action: Action, until: Optional[float], user_id,
                limit: bool = False) -> str:
-    """Send one action: "", "full", "db", "failed", or "already" when it had
-    an end and nothing to put back. What puts it back is saved first, so a
-    crash never leaves a heater on."""
+    """Send one action: "", "refused", "full", "db", "failed", or "already"
+    when it had an end and nothing to put back. What puts it back is saved
+    first, so a crash never leaves a heater on."""
+    if refused(hass, action):
+        return "refused"
     job = hass.async_add_executor_job
     undo = None
     if until is not None:

@@ -186,6 +186,13 @@ async def test_only_safe_devices_can_be_timed(ta, home, entity_id, name, refused
     assert len(rows(ta)) == (0 if refused else 1)
 
 
+async def test_the_sender_itself_refuses_what_policy_refuses(ta, home):
+    home.states.set("light.lamp", "off")
+    ta.policy_allows = False
+    assert await ta._act(home, act(ta, "light.lamp", "turn_on"), None, None) == "refused"
+    assert home.service_calls == []
+
+
 @pytest.mark.parametrize("entity_id,service,data,back", [
     ("light.lamp", "turn_on", {}, ("light.lamp", "turn_off", {})),
     ("switch.fan_heater", "turn_off", {}, ("switch.fan_heater", "turn_on", {})),

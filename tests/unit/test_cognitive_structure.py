@@ -191,6 +191,10 @@ SERVICE_CALLERS = {
     # words, after policy.authorize/authorize_now for every target, with an
     # action log row for each (tests/unit/test_authority.py).
     "voice_phrase_runner.py",
+    # 13.1.0: timed actions. Sends one light, switch, fan or climate action a
+    # person asked for at a set time, after policy.authorize_now, with an
+    # action log row for each (tests/unit/test_timed_actions.py).
+    "timed_actions.py",
     # 8.36.0: assist_satellite.announce of a recording prompt on the
     # satellite the user picked in the panel. Never a device action.
     "voice_enrol.py",
