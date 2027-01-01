@@ -54,6 +54,7 @@ _RULES = (
     ("decisions.db", "convenience_patterns", "stopped = 0 AND updated_ts < :cut"),
     ("provider_activity.db", "provider_activity_daily", "day < :day"),
     ("reminders.db", "reminders", "repeat IS NULL AND substr(trigger_at, 1, 10) < :day"),
+    ("reminders.db", "timed_actions", "status != 'waiting' AND due < :cut"),
     ("nova.db", "memory_fts", "substr(timestamp, 1, 10) < :chat_day"),
 )
 

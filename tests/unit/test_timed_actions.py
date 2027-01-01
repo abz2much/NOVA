@@ -1,0 +1,383 @@
+"""A device action at a set time: saved exactly, checked again when due, done
+once, put back after "for an hour", and never lost without saying so."""
+import sqlite3
+import sys
+import types
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+from fakes import FakeHass
+
+NOW = datetime(2027, 1, 1, 18, 0, tzinfo=timezone.utc)
+HOUR = timedelta(hours=1)
+
+
+class Home(FakeHass):
+    """Services change the state, as real devices do, and keep who asked."""
+
+    def __init__(self):
+        super().__init__()
+        self.contexts, self.broken, self.seen_waiting = [], set(), []
+        self.on_call = None
+        self.states.set("light.lamp", "off", friendly_name="Lamp")
+        self.states.set("switch.fan_heater", "on", friendly_name="Fan Heater")
+        self.states.set("climate.hall", "heat", friendly_name="Hall", temperature=19)
+        home = self
+
+        class Services:
+            async def async_call(self, domain, service, data, blocking=False, context=None):
+                entity_id = data["entity_id"]
+                if home.on_call:
+                    home.on_call()
+                if entity_id in home.broken:
+                    raise RuntimeError("no answer")
+                home.contexts.append(context)
+                extra = {k: v for k, v in data.items() if k != "entity_id"}
+                home.service_calls.append((entity_id, service, extra))
+                old = home.states.get(entity_id)
+                attrs = dict(old.attributes)
+                state = {"turn_on": "on", "turn_off": "off"}.get(service, old.state)
+                if "temperature" in extra:
+                    attrs["temperature"] = extra["temperature"]
+                if "brightness_pct" in extra:
+                    attrs["brightness"] = round(extra["brightness_pct"] * 2.55)
+                if "brightness" in extra:
+                    attrs["brightness"] = extra["brightness"]
+                home.states.set(entity_id, state, **attrs)
+        self._services = Services()
+
+
+@pytest.fixture
+def ta(load, tmp_path, monkeypatch):
+    """timed_actions with its own clock, database, timer and account."""
+    mod = load("timed_actions")
+    mod.clock = NOW.timestamp()
+    mod.timers, mod.told, mod.user = [], [], types.SimpleNamespace(is_active=True)
+    mod.may, mod.policy_allows, mod.hidden = True, True, set()
+    monkeypatch.setattr(mod, "_now", lambda: mod.clock)
+    monkeypatch.setattr(mod, "_db_path", lambda: str(tmp_path / "reminders.db"))
+    monkeypatch.setattr(mod, "_call_later", lambda hass, delay, action:
+                        mod.timers.append([delay, action]) or (lambda: mod.timers.clear()))
+    monkeypatch.setattr(mod, "_at_started", lambda hass, action: (
+        hass.async_create_task(action(hass)), lambda: None)[1])
+
+    async def deliver(hass, request):
+        mod.told.append(request.message)
+    monkeypatch.setattr(load("delivery"), "async_deliver", deliver)
+    monkeypatch.setattr(load("policy"), "authorize_now", lambda hass, req:
+                        types.SimpleNamespace(allowed=mod.policy_allows))
+
+    async def not_allowed(hass, ids):
+        return set() if mod.may else set(ids)
+    monkeypatch.setattr(load("asked_by"), "not_allowed", not_allowed)
+
+    async def refusal(hass, ids):
+        return "" if mod.may else "You are not allowed to control Lamp in Home Assistant."
+    monkeypatch.setattr(load("asked_by"), "refusal", refusal)
+
+    async def get_user(user_id):
+        return mod.user
+    mod.auth = types.SimpleNamespace(async_get_user=get_user)
+    monkeypatch.setattr(mod, "assistant_view", lambda hass: types.SimpleNamespace(
+        states=types.SimpleNamespace(
+            get=lambda eid: None if eid in mod.hidden else hass.states.get(eid))))
+    monkeypatch.setattr(mod, "_verify", lambda *args: None)
+    log = load("action_log")
+    monkeypatch.setattr(log, "start", lambda *args, **kwargs: 1)
+    monkeypatch.setattr(log, "set_execution", lambda *args, **kwargs: True)
+    monkeypatch.setattr(sys.modules["homeassistant.core"], "Context",
+                        lambda user_id=None: types.SimpleNamespace(user_id=user_id),
+                        raising=False)
+    mod._STATE.clear()
+    return mod
+
+
+@pytest.fixture
+def home(ta):
+    hass = Home()
+    hass.auth = ta.auth
+    yield hass
+    hass.close_pending()
+
+
+def act(ta, entity_id, service, name="Lamp", **data):
+    return ta.Action(entity_id, name, service, data)
+
+
+async def ask(ta, hass, actions, start=None, lasts=None, end=None):
+    from jc.timed_phrases import When
+    from jc import asked_by
+    with asked_by.request(types.SimpleNamespace(user_id="u1")):
+        return await ta.add(hass, actions, When(start, lasts, end))
+
+
+async def boot(ta, hass):
+    stop = ta.async_start(hass)
+    await hass.drain()
+    return stop
+
+
+async def pass_time(ta, hass, **delta):
+    """Move the clock and run the timer when it is due."""
+    target = ta.clock + timedelta(**delta).total_seconds()
+    while ta.timers:
+        delay, action = ta.timers[-1]
+        if ta.clock + delay > target:
+            ta.timers[-1][0] -= target - ta.clock
+            break
+        ta.clock += delay
+        ta.timers.clear()
+        await action(None)
+        await hass.drain()
+    ta.clock = target
+
+
+def rows(ta):
+    return sorted(ta._rows("1"), key=lambda row: row["id"])
+
+
+async def test_runs_once_at_its_time_as_the_person_who_asked(ta, home):
+    await boot(ta, home)
+    saved = await ask(ta, home, [act(ta, "light.lamp", "turn_on")], NOW + HOUR)
+    assert saved.error == "" and saved.due == NOW + HOUR
+    await pass_time(ta, home, minutes=59)
+    assert home.service_calls == []
+    await pass_time(ta, home, hours=5)
+    assert home.service_calls == [("light.lamp", "turn_on", {})]
+    assert home.contexts[0].user_id == "u1"
+    assert [r["status"] for r in rows(ta)] == ["done"] and ta.told == []
+
+
+@pytest.mark.parametrize("change", ["deleted", "inactive", "permission", "hidden", "policy",
+                                    "gone"])
+async def test_the_checks_run_again_when_due(ta, home, change):
+    await boot(ta, home)
+    await ask(ta, home, [act(ta, "light.lamp", "turn_on")], NOW + HOUR)
+    if change == "deleted":
+        ta.user = None
+    elif change == "inactive":
+        ta.user.is_active = False
+    elif change == "permission":
+        ta.may = False
+    elif change == "hidden":
+        ta.hidden.add("light.lamp")
+    elif change == "policy":
+        ta.policy_allows = False
+    else:
+        home.states.remove("light.lamp")
+    await pass_time(ta, home, hours=2)
+    assert home.service_calls == [] and rows(ta)[0]["status"] == "failed"
+    assert len(ta.told) == 1 and "turn on Lamp at 19:00" in ta.told[0]
+
+
+@pytest.mark.parametrize("entity_id,name,refused", [
+    ("switch.garage_door", "Relay", True), ("switch.side_gate", "Relay", True),
+    ("switch.relay", "Front Lock", True), ("switch.relay", "Door opener", True),
+    ("switch.outdoor_plug", "Outdoor Plug", False), ("switch.clock_radio", "Radio", False),
+    ("light.garage", "Garage", False), ("lock.front", "Front", True),
+    ("cover.blind", "Blind", True), ("alarm_control_panel.home", "Home", True),
+    ("scene.movie", "Movie", True), ("switch.unknown", "", True)])
+async def test_only_safe_devices_can_be_timed(ta, home, entity_id, name, refused):
+    if name:
+        home.states.set(entity_id, "off", friendly_name=name)
+    saved = await ask(ta, home, [act(ta, entity_id, "turn_on", name)], NOW + HOUR)
+    assert saved.error == ("refused" if refused else "")
+    assert len(rows(ta)) == (0 if refused else 1)
+
+
+@pytest.mark.parametrize("entity_id,service,data,back", [
+    ("light.lamp", "turn_on", {}, ("light.lamp", "turn_off", {})),
+    ("switch.fan_heater", "turn_off", {}, ("switch.fan_heater", "turn_on", {})),
+    ("climate.hall", "set_temperature", {"temperature": 21},
+     ("climate.hall", "set_temperature", {"temperature": 19})),
+    ("light.lamp", "turn_on", {"brightness_pct": 40}, ("light.lamp", "turn_off", {})),
+    ("light.desk", "turn_on", {"brightness_pct": 40}, ("light.desk", "turn_on", {"brightness": 200})),
+])
+@pytest.mark.parametrize("later", [None, HOUR])
+async def test_for_an_hour_puts_it_back(ta, home, entity_id, service, data, back, later):
+    home.states.set("light.desk", "on", friendly_name="Desk", brightness=200)
+    await boot(ta, home)
+    start = NOW + later if later else None
+    saved = await ask(ta, home, [act(ta, entity_id, service, **data)], start, HOUR)
+    assert saved.end == (start or NOW) + HOUR
+    await pass_time(ta, home, hours=3)
+    assert home.service_calls == [(entity_id, service, data), back]
+
+
+async def test_put_back_is_skipped_after_a_person_changed_it(ta, home):
+    await boot(ta, home)
+    await ask(ta, home, [act(ta, "climate.hall", "set_temperature", temperature=21)], None, HOUR)
+    home.states.set("climate.hall", "heat", friendly_name="Hall", temperature=17)
+    await pass_time(ta, home, hours=2)
+    assert len(home.service_calls) == 1 and rows(ta)[0]["status"] == "skipped"
+    assert ta.told == []
+
+
+async def test_put_back_is_saved_before_the_call_and_removed_if_it_fails(ta, home):
+    await boot(ta, home)
+    home.on_call = lambda: home.seen_waiting.append([r["service"] for r in rows(ta)])
+    home.broken.add("light.lamp")
+    saved = await ask(ta, home, [act(ta, "light.lamp", "turn_on")], None, HOUR)
+    assert home.seen_waiting == [["turn_off"]]
+    assert saved.error == "failed" and [r["status"] for r in rows(ta)] == ["cancelled"]
+
+
+async def test_off_for_an_hour_leaves_what_was_already_off(ta, home):
+    await boot(ta, home)
+    saved = await ask(ta, home, [act(ta, "light.lamp", "turn_off"),
+                                 act(ta, "switch.fan_heater", "turn_off", "Fan Heater")],
+                      None, HOUR)
+    assert [a.entity_id for a in saved.done] == ["switch.fan_heater"]
+    assert [a.entity_id for a in saved.skipped] == ["light.lamp"]
+    await pass_time(ta, home, hours=2)
+    assert home.states.get("light.lamp").state == "off"
+
+
+async def test_asking_for_longer_still_goes_back_to_the_first_state(ta, home):
+    await boot(ta, home)
+    warm = act(ta, "climate.hall", "set_temperature", "Hall", temperature=21)
+    await ask(ta, home, [warm], None, HOUR)
+    await pass_time(ta, home, minutes=30)
+    await ask(ta, home, [warm], None, HOUR)
+    await pass_time(ta, home, minutes=45)
+    assert home.states.get("climate.hall").attributes["temperature"] == 21
+    await pass_time(ta, home, minutes=30)
+    assert home.states.get("climate.hall").attributes["temperature"] == 19
+
+
+async def test_same_device_and_action_replaces(ta, home):
+    await boot(ta, home)
+    off, on = act(ta, "light.lamp", "turn_off"), act(ta, "light.lamp", "turn_on")
+    await ask(ta, home, [off], NOW + HOUR)
+    await ask(ta, home, [on], NOW + HOUR)
+    saved = await ask(ta, home, [off], NOW + 2 * HOUR)
+    assert saved.replaced == NOW + HOUR
+    assert [(r["service"], r["status"]) for r in rows(ta)] == [
+        ("turn_off", "cancelled"), ("turn_on", "waiting"), ("turn_off", "waiting")]
+
+
+@pytest.mark.parametrize("service,lasts,down,runs", [
+    ("turn_on", None, timedelta(minutes=61), True),      # a minute late
+    ("turn_on", None, 2 * HOUR, False),
+    ("turn_off", None, 2 * HOUR, True),
+    ("turn_off", None, 26 * HOUR, False),
+    ("turn_off", HOUR, 3 * HOUR, False),                 # its put back time has gone too
+])
+async def test_late_after_a_restart(ta, home, service, lasts, down, runs):
+    stop = await boot(ta, home)
+    await ask(ta, home, [act(ta, "light.lamp", service)], NOW + HOUR, lasts)
+    stop()
+    ta.clock += down.total_seconds()
+    await boot(ta, home)
+    await pass_time(ta, home, seconds=1)
+    assert len(home.service_calls) == runs
+    assert ta.told == ([] if runs else [
+        f"I wasn't running at 19:00{' yesterday' if down > 24 * HOUR else ''}, so I didn't "
+        f"{service.replace('_', ' ')} Lamp."])
+
+
+async def test_a_late_put_back_is_still_done(ta, home):
+    stop = await boot(ta, home)
+    await ask(ta, home, [act(ta, "switch.fan_heater", "turn_off")], None, HOUR)
+    stop()
+    await pass_time(ta, home, hours=5)
+    assert len(home.service_calls) == 1
+    await boot(ta, home)
+    await pass_time(ta, home, seconds=1)
+    assert home.service_calls[1] == ("switch.fan_heater", "turn_on", {})
+
+
+@pytest.mark.parametrize("back_after,runs", [(60, True), (None, False)])
+async def test_unavailable_waits_then_tells(ta, home, back_after, runs):
+    await boot(ta, home)
+    await ask(ta, home, [act(ta, "light.lamp", "turn_on")], NOW + HOUR)
+    home.states.set("light.lamp", "unavailable", friendly_name="Lamp")
+    await pass_time(ta, home, hours=1, seconds=60)
+    assert home.service_calls == [] and ta.told == []
+    if back_after:
+        home.states.set("light.lamp", "off", friendly_name="Lamp")
+    await pass_time(ta, home, minutes=10)
+    assert len(home.service_calls) == runs
+    assert ta.told == ([] if runs else
+                       ["Lamp wasn't responding at 19:00, so I couldn't turn it on."])
+
+
+async def test_a_call_that_fails_when_due_is_told(ta, home):
+    await boot(ta, home)
+    await ask(ta, home, [act(ta, "light.lamp", "turn_on")], NOW + HOUR, HOUR)
+    home.broken.add("light.lamp")
+    await pass_time(ta, home, hours=3)
+    assert ta.told == ["I tried to turn on Lamp at 19:00, but it didn't work."]
+    assert [r["status"] for r in rows(ta)] == ["failed", "cancelled"]
+
+
+async def test_cancelled_actions_do_not_run(ta, home):
+    await boot(ta, home)
+    await ask(ta, home, [act(ta, "light.lamp", "turn_on")], NOW + HOUR)
+    row = (await ta.waiting(home))[0]
+    ta.may = False
+    assert await ta.cancel(home, [row["id"]]) == 0 and await ta.waiting(home) == []
+    ta.may = True
+    assert await ta.cancel(home, [row["id"]]) == 1
+    assert await ta.cancel(home, [row["id"]]) == 0
+    await pass_time(ta, home, hours=2)
+    assert home.service_calls == []
+
+
+async def test_cancel_wins_over_a_run_in_the_same_second(ta, home):
+    await boot(ta, home)
+    await ask(ta, home, [act(ta, "light.lamp", "turn_on")], NOW + HOUR)
+    due = ta._due(ta.clock + 3600)
+    await ta.cancel(home, [due[0]["id"]])
+    await ta._run_rows(home, due)
+    assert home.service_calls == []
+
+
+async def test_reload_runs_it_once(ta, home):
+    stop = await boot(ta, home)
+    await ask(ta, home, [act(ta, "light.lamp", "turn_on")], NOW + HOUR)
+    stop()
+    assert ta.timers == []
+    await boot(ta, home)
+    await pass_time(ta, home, hours=2)
+    assert len(home.service_calls) == 1
+
+
+async def test_a_crash_part_way_runs_it_again(ta, home):
+    stop = await boot(ta, home)
+    await ask(ta, home, [act(ta, "light.lamp", "turn_on")], NOW + HOUR)
+    stop()
+    conn = sqlite3.connect(ta._db_path())
+    with conn:
+        conn.execute("UPDATE timed_actions SET status = 'running'")
+    await boot(ta, home)
+    await pass_time(ta, home, hours=2)
+    assert len(home.service_calls) == 1
+
+
+async def test_fifty_waiting_is_the_limit(ta, home):
+    await boot(ta, home)
+    for n in range(51):
+        home.states.set(f"light.l{n}", "off", friendly_name=f"L{n}")
+    first = [act(ta, f"light.l{n}", "turn_on") for n in range(50)]
+    assert (await ask(ta, home, first, NOW + HOUR)).error == ""
+    assert (await ask(ta, home, [act(ta, "light.l50", "turn_on")], NOW + HOUR)).error == "full"
+    # Asking again for the same ones replaces them, so it still fits.
+    assert (await ask(ta, home, first, NOW + 2 * HOUR)).error == ""
+
+
+async def test_nothing_is_sent_when_it_cannot_be_saved(ta, home, monkeypatch):
+    def broken():
+        raise sqlite3.OperationalError("disk is full")
+    await boot(ta, home)
+    monkeypatch.setattr(ta, "_open", broken)
+    for start in (None, NOW + HOUR):
+        assert (await ask(ta, home, [act(ta, "light.lamp", "turn_on")], start, HOUR)).error == "db"
+    assert home.service_calls == []
+
+
+async def test_a_person_who_may_not_control_it_is_refused(ta, home):
+    ta.may = False
+    saved = await ask(ta, home, [act(ta, "light.lamp", "turn_on")], NOW + HOUR)
+    assert saved.error == "denied" and rows(ta) == []

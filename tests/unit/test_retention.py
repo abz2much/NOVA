@@ -108,6 +108,11 @@ CASES = {
         ("INSERT INTO reminders (created, label, trigger_at) VALUES (?, 'b', ?)", (OLD_DAY, NEW_DAY), True),
         ("INSERT INTO reminders (created, label, trigger_at, repeat) VALUES (?, 'c', ?, 'daily')", (OLD_DAY, OLD_DAY), True),
     ]),
+    "timed actions": ("reminders.db", "timed_actions", "timed_actions", [
+        ("INSERT INTO timed_actions (created, due, entity_id, name, service, data, status) VALUES (?, ?, 'light.a', 'A', 'turn_on', '{}', 'done')", (OLD, OLD), False),
+        ("INSERT INTO timed_actions (created, due, entity_id, name, service, data, status) VALUES (?, ?, 'light.a', 'A', 'turn_on', '{}', 'done')", (NEW, NEW), True),
+        ("INSERT INTO timed_actions (created, due, entity_id, name, service, data, status) VALUES (?, ?, 'light.a', 'A', 'turn_on', '{}', 'waiting')", (OLD, OLD), True),
+    ]),
 }
 
 
