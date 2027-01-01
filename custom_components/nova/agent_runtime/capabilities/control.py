@@ -9,6 +9,7 @@ from typing import Optional
 
 from homeassistant.core import HomeAssistant
 
+from ... import asked_by
 from ...safe_errors import tool_error_text
 from ..presentation import display_name
 from .home import area_entity_ids
@@ -174,7 +175,8 @@ async def _exec_control_device(hass: HomeAssistant, args: dict, device_id: Optio
                     "message": note or (f"Confirmation required before "
                                         f"{action.replace('_', ' ')} on {display_name(hass, entity_id)}."),
                 })
-            await hass.services.async_call(svc_domain, svc_name, svc_data, blocking=True)
+            await hass.services.async_call(svc_domain, svc_name, svc_data, blocking=True,
+                                           context=asked_by.current())
         else:
             await hass.async_add_executor_job(
                 lambda: action_log.set_execution(action_id, "failed", reason_code="unknown_action")
@@ -386,7 +388,8 @@ async def _exec_run_scene_script(hass: HomeAssistant, args: dict,
         })
 
     try:
-        await hass.services.async_call(domain, svc, {"entity_id": entity_id}, blocking=True)
+        await hass.services.async_call(domain, svc, {"entity_id": entity_id}, blocking=True,
+                                       context=asked_by.current())
         # HA exposes no reliable "did the scene/script/automation finish"
         # state -- accepted only, never a completion claim.
         await hass.async_add_executor_job(
@@ -561,6 +564,8 @@ async def _exec_bulk_control(hass: HomeAssistant, args: dict,
         )
     )
 
+    # Sent without waiting, so a refusal has to be found first.
+    denied = await asked_by.not_allowed(hass, [p[0] for p in plan if p[3]])
     success = 0
     blocked = 0
     failed: list[dict] = []
@@ -569,8 +574,15 @@ async def _exec_bulk_control(hass: HomeAssistant, args: dict,
         if not will_attempt:
             blocked += 1
             continue
+        if eid in denied:
+            failed.append({"entity_id": eid, "error": asked_by.NOT_ALLOWED})
+            await hass.async_add_executor_job(
+                lambda rid=row_id: action_log.set_execution(rid, "failed", reason_code="not_allowed")
+            )
+            continue
         try:
-            await hass.services.async_call(sd, sn, {"entity_id": eid}, blocking=False)
+            await hass.services.async_call(sd, sn, {"entity_id": eid}, blocking=False,
+                                           context=asked_by.current())
         except Exception as exc:
             # Phase 3: an immediate service-call exception is now recorded,
             # not silently swallowed.
@@ -831,7 +843,7 @@ async def _exec_execute_plan(hass: HomeAssistant, args: dict, device_id: Optiona
 
         try:
             await hass.services.async_call(domain, service, {"entity_id": entity_id, **extra},
-                                           blocking=True)
+                                           blocking=True, context=asked_by.current())
             succeeded += 1
             # No reliable final state for a generic plan step (this is also
             # the only reachable path to alarm_control_panel — the existing
@@ -964,7 +976,8 @@ async def _verify_control(hass: HomeAssistant, entity_id: str, action: str,
             return
         _LOGGER.info("verify: %s not %s after %s — retrying once",
                      entity_id, "/".join(expected), action)
-        await hass.services.async_call(svc_domain, svc_name, dict(svc_data), blocking=True)
+        await hass.services.async_call(svc_domain, svc_name, dict(svc_data), blocking=True,
+                                       context=asked_by.current())
         await _VERIFY_SLEEP(VERIFY_DELAY_SECS)
         ok = _state_ok(hass, entity_id, expected)
         from ... import database

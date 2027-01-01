@@ -267,8 +267,21 @@ Each place a camera watches gets its own camera event entity, such as
 one as an automation trigger, check its `event_type` for what was seen.
 
 Two actions are handy for dashboard buttons. `nova.shush` takes `minutes` to
-lift itself later. `nova.suggestion_dismiss` dismisses a suggestion by its id,
-for administrators only.
+lift itself later. `nova.suggestion_dismiss` dismisses a suggestion by its id.
+
+Some actions are for administrators only:
+
+- `nova.remember` and `nova.forget`
+- `nova.lockdown`, to end a lockdown; anyone can start one
+- `nova.observer_start`, `nova.observer_stop`, `nova.sentinel_start` and
+  `nova.sentinel_stop`
+- `nova.backup`, `nova.restore` and `nova.database_purge`
+- `nova.train_doorbell_backlog`, which is also **Scan backlog** in the panel
+- `nova.suggestion_dismiss` and `nova.security_trust_device`
+
+An automation that starts by itself can use all of them. A dashboard button or
+script that uses one is refused when someone who isn't an administrator presses
+it. Anyone can still ask Nova in Chat to remember or forget something.
 
 ## What it will never do on its own
 

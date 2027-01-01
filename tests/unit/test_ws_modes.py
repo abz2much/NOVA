@@ -26,6 +26,9 @@ class _Conn:
         self.user = types.SimpleNamespace(id=user_id, name=name)
         self.results, self.errors = [], []
 
+    def context(self, msg):
+        return types.SimpleNamespace(user_id=self.user.id)
+
     def send_result(self, msg_id, result=None):
         self.results.append((msg_id, result))
 
@@ -86,7 +89,7 @@ def scenes(load, monkeypatch):
     entered = []
 
     async def apply_mode_entry(hass, mode, **kw):
-        entered.append((mode, kw))
+        entered.append((mode, kw, load("asked_by").current()))
     monkeypatch.setattr(load("mode_scene"), "apply_mode_entry", apply_mode_entry)
     return entered
 
@@ -166,8 +169,10 @@ async def test_mode_set_switches_and_applies_the_scene_as_the_panel_user(ws, mod
                                         "reason": "film night"})
     res = conn.results[0][1]
     assert res["ok"] is True and res["active"] == "movie" and modes.active_mode() == "movie"
-    assert scenes == [("movie", {"source": "panel", "requested_by_user_id": "admin-9",
-                                 "requested_by_name": "Sam"})]
+    [(mode, asked, context)] = scenes
+    assert (mode, asked) == ("movie", {"source": "panel", "requested_by_user_id": "admin-9",
+                                       "requested_by_name": "Sam"})
+    assert context.user_id == "admin-9"           # the lights' history names them
     assert ("MODE", "mode → movie (panel)") in ws._logged
 
 

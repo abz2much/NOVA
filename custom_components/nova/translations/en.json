@@ -296,7 +296,7 @@
     },
     "train_doorbell_backlog": {
       "name": "Learn from past doorbell events",
-      "description": "Looks at the Nest doorbell's stored events with Nova's vision and adds the results to the doorbell training data. Works only as far as the Nest integration makes its stored media available.",
+      "description": "Looks at the Nest doorbell's stored events with Nova's vision and adds the results to the doorbell training data. Works only as far as the Nest integration makes its stored media available. Admin users only.",
       "fields": {
         "limit": {
           "name": "Most events",
@@ -388,7 +388,7 @@
     },
     "remember": {
       "name": "Remember",
-      "description": "Teaches Nova a lasting fact or preference to use in conversation, for example that bin day is Tuesday. It is kept in the knowledge store and shown in the panel's Memory page.",
+      "description": "Teaches Nova a lasting fact or preference to use in conversation, for example that bin day is Tuesday. It is kept in the knowledge store and shown in the panel's Memory page. Admin users only.",
       "fields": {
         "key": {
           "name": "What",
@@ -414,7 +414,7 @@
     },
     "forget": {
       "name": "Forget",
-      "description": "Removes a stored fact, by its id or by its key, optionally only for one subject.",
+      "description": "Removes a stored fact, by its id or by its key, optionally only for one subject. Admin users only.",
       "fields": {
         "id": {
           "name": "Fact id",
@@ -432,11 +432,11 @@
     },
     "observer_start": {
       "name": "Start the observer",
-      "description": "Turns on the observer, which notices changes around the home and speaks up about the interesting ones."
+      "description": "Turns on the observer, which notices changes around the home and speaks up about the interesting ones. Admin users only."
     },
     "observer_stop": {
       "name": "Stop the observer",
-      "description": "Turns the observer off."
+      "description": "Turns the observer off. Admin users only."
     },
     "observer_status": {
       "name": "Observer status",
@@ -444,11 +444,11 @@
     },
     "sentinel_start": {
       "name": "Start Sentinel",
-      "description": "Turns on Sentinel, which watches doors, locks, motion and anything unusual and speaks up when needed."
+      "description": "Turns on Sentinel, which watches doors, locks, motion and anything unusual and speaks up when needed. Admin users only."
     },
     "sentinel_stop": {
       "name": "Stop Sentinel",
-      "description": "Turns Sentinel off."
+      "description": "Turns Sentinel off. Admin users only."
     },
     "nap": {
       "name": "Pause announcements",
@@ -498,7 +498,7 @@
     },
     "lockdown": {
       "name": "Lockdown",
-      "description": "Starts or ends lockdown. Starting it locks every lock and closes every open door. Windows already open stay as they are; a window opened during lockdown counts as a breach.",
+      "description": "Starts or ends lockdown. Starting it locks every lock and closes every open door. Windows already open stay as they are; a window opened during lockdown counts as a breach. Anyone can start it; only admin users can end it.",
       "fields": {
         "state": {
           "name": "State",
@@ -524,7 +524,7 @@
     },
     "database_purge": {
       "name": "Clear old conversations",
-      "description": "Deletes stored conversations older than the number of days given.",
+      "description": "Deletes stored conversations older than the number of days given. Admin users only.",
       "fields": {
         "days": {
           "name": "Days to keep",
@@ -538,7 +538,7 @@
     },
     "backup": {
       "name": "Back up Nova",
-      "description": "Saves Nova's memory, patterns, knowledge and settings to an archive in /config/nova_backups, so a rebuild or move keeps them. Download the file before rebuilding the device."
+      "description": "Saves Nova's memory, patterns, knowledge and settings to an archive in /config/nova_backups, so a rebuild or move keeps them. Download the file before rebuilding the device. Admin users only."
     },
     "restore": {
       "name": "Restore Nova",

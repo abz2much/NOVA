@@ -88,6 +88,7 @@ Most settings are in the Nova panel, under Setup. Which phone to notify, quiet h
 | See what Nova did and why | Activity lists what it told you and what it kept quiet about. Decisions shows the reason and how sure it was, and you can mark one as helpful or not | [Checking what Nova did](docs/safety-and-security.md#checking-what-nova-did) |
 | Find out why something broke | Setup Doctor checks your setup and gives a fix for each problem it finds | [When something is not working](docs/getting-started.md#when-something-is-not-working) |
 | Choose what the AI sees | **Only what Assist can see** limits chat and voice to the devices you exposed to Assist. Safety checks still see everything | [Privacy](docs/privacy.md#what-the-assistant-can-see) |
+| Keep each person to their own limits | Typed requests carry the account they came from, so Home Assistant's history names who asked and Nova controls only what that account may control | [Who may control what](docs/safety-and-security.md#what-each-person-may-control) |
 | Limit what cloud AI costs | Set a daily limit. Over it, chat and voice use Nova's offline commands until midnight, while alerts and camera checks carry on | [AI limit](docs/getting-started.md#when-something-is-not-working) |
 | Show Nova on your dashboards | Entities for its status, last announcement, next reminder, camera events and more | [Dashboard entities](docs/getting-started.md#nova-on-your-dashboards) |
 

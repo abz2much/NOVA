@@ -53,7 +53,7 @@ async def apply_mode_entry(
     try:
         if mode != "movie":
             return
-        from . import audio_routing, nova_config
+        from . import asked_by, audio_routing, nova_config
         area = _movie_area(hass, nova_config, audio_routing)
         if not area:
             return
@@ -63,6 +63,8 @@ async def apply_mode_entry(
             for state in hass.states.async_all("light")
             if audio_routing.entity_area(hass, state.entity_id) == area
         ]
+        denied = await asked_by.not_allowed(hass, lights)
+        lights = [eid for eid in lights if eid not in denied]
         if not lights:
             return
 
@@ -82,7 +84,8 @@ async def apply_mode_entry(
         else:
             service, data = "turn_on", {"entity_id": lights,
                                         "brightness_pct": level}
-        await hass.services.async_call("light", service, data, blocking=False)
+        await hass.services.async_call("light", service, data, blocking=False,
+                                       context=asked_by.current())
         await hass.async_add_executor_job(
             lambda: action_log.set_execution(row, "accepted"))
         _LOGGER.info("Movie mood: dimmed %d light(s) in %s to %d%%",

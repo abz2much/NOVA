@@ -30,6 +30,7 @@ import time
 from dataclasses import dataclass
 from typing import Optional
 
+from . import asked_by
 from .exposure import SECURING_ACTIONS, assistant_view
 
 
@@ -730,13 +731,15 @@ async def _execute_action(hass, action, entity_id, args, device_id=None):
                 return False
             await hass.services.async_call(
                 "climate", "set_temperature",
-                {"entity_id": entity_id, "temperature": float(temperature)}, blocking=True)
+                {"entity_id": entity_id, "temperature": float(temperature)}, blocking=True,
+                context=asked_by.current())
             return True
         if action == "volume_set":
             level = args.get("volume_level", 50)
             await hass.services.async_call(
                 "media_player", "volume_set",
-                {"entity_id": entity_id, "volume_level": level / 100.0}, blocking=True)
+                {"entity_id": entity_id, "volume_level": level / 100.0}, blocking=True,
+                context=asked_by.current())
             return True
         if action in _OWN_DOMAIN:
             domain, service = entity_id.split(".")[0], action
@@ -752,7 +755,8 @@ async def _execute_action(hass, action, entity_id, args, device_id=None):
         data = {"entity_id": entity_id, **_ACTION_EXTRA.get(action, {})}
         if action == "dim" and "brightness_pct" in args:
             data["brightness_pct"] = args["brightness_pct"]
-        await hass.services.async_call(domain, service, data, blocking=True)
+        await hass.services.async_call(domain, service, data, blocking=True,
+                                       context=asked_by.current())
         return True
     except Exception as exc:
         _LOGGER.warning("Local action failed for %s: %s", entity_id, exc)
@@ -1220,6 +1224,22 @@ async def _log_rows(hass, label: str, rows: list) -> dict:
         lambda: action_log.start_many(request_id, label, "chat", rows))
 
 
+async def _refusal(hass, entity_ids) -> str:
+    """Names the devices the person asking may not control, or ""."""
+    denied = await asked_by.not_allowed(hass, entity_ids)
+    names = [_name_of(hass.states.get(eid)) for eid in entity_ids if eid in denied]
+    return (f"You are not allowed to control {' or '.join(names)} in Home Assistant."
+            if names else "")
+
+
+async def _bulk_reply(hass, text: str, done: int, targets: list, success: bool) -> LocalResult:
+    """The reply for many devices, naming any the person may not control."""
+    refusal = await _refusal(hass, [target[0] for target in targets])
+    if refusal and not done:
+        return LocalResult(text=refusal, success=False)
+    return LocalResult(text=f"{text} {refusal}".rstrip(), success=success)
+
+
 async def _act_on_each(hass, action: str, targets: list, row_ids: dict, device_id) -> int:
     """Send action to each (entity_id, ...) target, logging each row. The
     number sent."""
@@ -1270,8 +1290,8 @@ async def _bulk(hass, normalized: str, addr: str, device_id):
                 {"key": eid, "domain": kind, "service": "turn_off", "entity_id": eid}
                 for eid, kind in targets])
             done = await _act_on_each(hass, "turn_off", targets, row_ids, device_id)
-            return LocalResult(text=f"Done{addr}. {_plural(done, 'device')} turned off.",
-                               success=True)
+            return await _bulk_reply(
+                hass, f"Done{addr}. {_plural(done, 'device')} turned off.", done, targets, True)
         if area:
             targets = _find_entities_in_area(hass, area, domain)
         else:
@@ -1289,9 +1309,9 @@ async def _bulk(hass, normalized: str, addr: str, device_id):
             {"key": eid, "domain": domain, "entity_id": eid} for eid, _name in targets])
         done = await _act_on_each(hass, action, targets, row_ids, device_id)
         where = f" in {area}" if area else ""
-        return LocalResult(
-            text=f"Done{addr}. {_plural(done, domain)}{where} {action.replace('_', ' ')}.",
-            success=done > 0)
+        return await _bulk_reply(
+            hass, f"Done{addr}. {_plural(done, domain)}{where} {action.replace('_', ' ')}.",
+            done, targets, done > 0)
     return None
 
 
@@ -1311,7 +1331,7 @@ async def _start_scene(hass, entity_id: str, kind: str, action_name: str, device
         entity_id=entity_id))
     try:
         await hass.services.async_call(kind, "turn_on", {"entity_id": entity_id},
-                                       blocking=True)
+                                       blocking=True, context=asked_by.current())
         await _logged(hass, row_id, "accepted")
         await hass.async_add_executor_job(lambda: action_log.mark_not_checkable(row_id))
     except Exception as exc:
@@ -1358,7 +1378,7 @@ async def _goodnight_lights(hass, request_id: str) -> list:
     for entity_id in on:
         try:
             await hass.services.async_call("light", "turn_off", {"entity_id": entity_id},
-                                           blocking=True)
+                                           blocking=True, context=asked_by.current())
         except Exception:
             if row_ids.get(entity_id) is not None:
                 await _logged(hass, row_ids[entity_id], "failed", "service_call_failed")
@@ -1401,7 +1421,7 @@ async def _goodnight_locks(hass, request_id: str, device_id) -> tuple[list, list
             continue
         try:
             await hass.services.async_call("lock", "lock", {"entity_id": entity_id},
-                                           blocking=True)
+                                           blocking=True, context=asked_by.current())
         except Exception:
             if row_id is not None:
                 await _logged(hass, row_id, "failed", "service_call_failed")
@@ -1430,8 +1450,13 @@ async def _goodnight(hass, addr: str, device_id):
                                success=True)
     from . import action_log
     request_id = action_log.new_request_id()
+    refusal = await _refusal(hass, [
+        s.entity_id for s in hass.states.async_all("light") if s.state == "on"
+    ] + [s.entity_id for s in _unlocked_locks(hass)])
     lights = await _goodnight_lights(hass, request_id)
     locks, notes = await _goodnight_locks(hass, request_id, device_id)
+    if refusal:
+        notes.append(refusal)
     return LocalResult(
         text=(f"Goodnight{addr}. I've sent the command to turn off "
               f"{_plural(len(lights), 'light')} and lock {_plural(len(locks), 'lock')}. "
@@ -1545,7 +1570,8 @@ async def _single(hass, normalized: str, honorific: str, aliases: dict, device_i
                                                 device_id=device_id)
         ok = status != "error"
         _update_ctx(entity=entity_id, domain=entity_id.split(".")[0], action=action)
-        return LocalResult(text=_resp(action, shown, ok, args, honorific, status=status),
+        refusal = "" if ok else await _refusal(hass, [entity_id])
+        return LocalResult(text=refusal or _resp(action, shown, ok, args, honorific, status=status),
                            success=ok)
     return None if missing is None else _NotFound(missing)
 
