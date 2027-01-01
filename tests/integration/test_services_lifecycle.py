@@ -151,11 +151,12 @@ def _delegates_recorded():
         (backup, "create_backup"), (backup, "restore_backup"), (action_log, "start"),
         (proactive_audio, "_alert_buffer"),
     ]
+    results = {"purge_old_records": 0, "forget": 0, "status": {}, "scan_backlog": {}}
     with pytest.MonkeyPatch.context() as mp:
         for mod, name in async_targets:
-            mp.setattr(mod, name, _rec(f"{mod.__name__}.{name}")[1])
+            mp.setattr(mod, name, _rec(f"{mod.__name__}.{name}", results.get(name))[1])
         for mod, name in sync_targets:
-            mp.setattr(mod, name, _rec(f"{mod.__name__}.{name}")[0])
+            mp.setattr(mod, name, _rec(f"{mod.__name__}.{name}", results.get(name))[0])
         mp.setattr(NovaSentinel, "async_start", _rec("sentinel.async_start")[1])
         mp.setattr(NovaSentinel, "async_stop", _rec("sentinel.async_stop")[1])
         yield calls
@@ -546,6 +547,41 @@ async def test_restore_is_for_admins(hass, monkeypatch, caller, allowed):
         with pytest.raises(Unauthorized):
             await call
     assert restored == (["nova-state-test.tar.gz"] if allowed else [])
+
+
+# What the panel keeps for admins, what starts or stops Nova's watching, what
+# deletes or copies its data, and what can run up a large AI bill.
+ADMIN_ONLY = {
+    "backup", "database_purge", "forget", "observer_start", "observer_stop", "remember",
+    "restore", "security_trust_device", "sentinel_start", "sentinel_stop",
+    "suggestion_dismiss", "train_doorbell_backlog",
+}
+
+
+@ADMIN_CALLERS
+async def test_which_services_are_for_admins(hass, caller, allowed):
+    """Every service, so a new one has to be put on one side or the other.
+    Locking down is open to anyone; lifting it is not."""
+    from homeassistant.exceptions import Unauthorized
+    assert await async_setup_component(hass, "persistent_notification", {})
+    await _setup(hass)
+    context = await _context_for(hass, caller)
+    calls = [(name, name, data) for name, data in VALID_DATA.items()]
+    calls += [(f"lockdown {word}", "lockdown", {"state": word})
+              for word in ("off", "lift", "unlock", "engage")]
+    refused = set()
+    for label, service, data in calls:
+        with _delegates_recorded() as delegates:
+            try:
+                await hass.services.async_call(DOMAIN, service, data, blocking=True,
+                                               context=context)
+            except Unauthorized:
+                refused.add(label)
+                assert delegates == [], label
+            except ServiceValidationError:
+                pass                     # past the admin check; made-up ids
+    lifting = {"lockdown off", "lockdown lift", "lockdown unlock"}
+    assert refused == (set() if allowed else ADMIN_ONLY | lifting)
 
 
 # ── Return values and events ────────────────────────────────────────────────

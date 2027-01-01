@@ -338,7 +338,7 @@ async def _execute_action_data(
     # The one authority check (8.24.0). An offer Nova runs on its own is
     # automatic and may only do low risk things; one the user said yes to is
     # checked like any other request.
-    from . import policy
+    from . import asked_by, policy
     automatic = source == "proactive_autonomous"
     for eid in (entity_ids if isinstance(entity_ids, list) else [entity_ids]):
         req = policy.AuthorityRequest(
@@ -359,6 +359,7 @@ async def _execute_action_data(
             domain, service,
             {"entity_id": entity_ids, **extra},
             blocking=True,
+            context=None if automatic else asked_by.current(),
         )
         await hass.async_add_executor_job(
             lambda: action_log.set_execution(action_id, "accepted")

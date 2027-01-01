@@ -273,6 +273,24 @@ speaker is never enough for these.
   the lock, cover or alarm service directly from the automation instead.
 - Everything else typed outside Chat works as it always did.
 
+### What each person may control
+
+A command from Chat, Home Assistant's own Assist dialog, the companion app or
+the movie mode button carries the Home Assistant account it came from (since
+13.0.0).
+
+- The device's history in Home Assistant names the person who asked.
+- If you limit what an account may control in Home Assistant, Nova keeps to
+  the same limits. For a group, such as "turn off all the lights", it does the
+  devices that person may control and names the ones it couldn't, or the first
+  three of a long list. Movie mode in Chat does the same.
+- A group counts as not allowed when any device in it is.
+- Home Assistant lets anyone start a script. Each step inside it still follows
+  the person's limits.
+- A voice satellite sends no account, so a spoken command names nobody and
+  these limits don't apply to it.
+- What Nova does by itself, such as the night sweep, names nobody.
+
 ### Scripts, scenes and automations that unlock
 
 The voice and typing rules also cover a script, scene or automation that

@@ -59,9 +59,10 @@ async def _exec_set_mode(hass: HomeAssistant, args: dict, device_id: Optional[st
         if not switched.get("ok"):
             return json.dumps(switched)
         mode = switched["mode"]
+        refusal = ""
         try:
             from ... import mode_scene
-            await mode_scene.apply_mode_entry(
+            refusal = await mode_scene.apply_mode_entry(
                 hass, mode, source=_source(hass, device_id),
                 requested_by_user_id=user_id or None)
         except Exception:
@@ -73,6 +74,7 @@ async def _exec_set_mode(hass: HomeAssistant, args: dict, device_id: Optional[st
             "description": description,
             "note": "safety (pipe-freeze, intrusion, lockdown) remains fully "
                     "active in every mode",
+            **({"not_allowed": refusal} if refusal else {}),
         })
     except Exception as exc:
         return json.dumps({"error": tool_error_text(exc, "set_mode")})

@@ -12,7 +12,7 @@ import logging
 from dataclasses import dataclass
 from typing import Any, Optional
 
-from . import voice_phrases
+from . import asked_by, voice_phrases
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -152,10 +152,23 @@ async def _run(hass, entry, *, name, addr, device_id, user_id, honorific, may_as
         return RunOutcome(_result(f"I need you to confirm {name} first{addr}.", False), False,
                           "refused", approval)
 
+    # Home Assistant's own permissions, found before the call because some
+    # calls do not wait for its answer. It lets anyone start a script, and a
+    # shell command has no entity.
+    if domain not in ("script", voice_phrases.SHELL_DOMAIN) \
+            and await asked_by.not_allowed(hass, ids):
+        for k in keys:
+            await _log(action_log.set_execution, rows.get(k), "failed",
+                       reason_code="not_allowed")
+        return RunOutcome(_result(f"I couldn't run {name}{addr}. {asked_by.NOT_ALLOWED}", False),
+                          False, "failed")
+
     # Every target is allowed: one call.
     try:
         await hass.services.async_call(domain, service, {**data, **target},
-                                       blocking=domain not in _NON_BLOCKING)
+                                       blocking=(domain not in _NON_BLOCKING
+                                                 or service == "reload"),
+                                       context=asked_by.current())
     except Exception as exc:  # pylint: disable=broad-except
         for k in keys:
             await _log(action_log.set_execution, rows.get(k), "failed",

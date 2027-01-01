@@ -210,8 +210,8 @@ your own device or a medical professional.
   it as well.
 - Nova's config file and its state backups are readable only by Home
   Assistant's own user.
-- Only an administrator, or an automation, can restore a state backup. The
-  archive must be in `/config/nova_backups`, and it may hold only Nova's own
+- Only an administrator, or an automation, can make or restore a state backup.
+  The archive must be in `/config/nova_backups`, and it may hold only Nova's own
   files. An archive with anything else in it is refused whole, and nothing
   is written.
 - Errors shown to the AI and the panel carry only the type of error, not

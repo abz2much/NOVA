@@ -248,11 +248,12 @@ async def ws_mode(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
             nova_log("MODE", f"mode → {result['mode']} (panel)")
             user = connection.user
             try:
-                from . import mode_scene
-                await mode_scene.apply_mode_entry(
-                    hass, result["mode"], source="panel",
-                    requested_by_user_id=getattr(user, "id", None),
-                    requested_by_name=getattr(user, "name", None))
+                from . import asked_by, mode_scene
+                with asked_by.request(connection.context(msg)):
+                    await mode_scene.apply_mode_entry(
+                        hass, result["mode"], source="panel",
+                        requested_by_user_id=getattr(user, "id", None),
+                        requested_by_name=getattr(user, "name", None))
             except Exception:
                 pass
         connection.send_result(msg["id"], {**result, **modes.mode_info()})

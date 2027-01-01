@@ -1,3 +1,14 @@
+## [13.0.0] - 2027-01-01
+
+Nova now tells Home Assistant who asked, and more of its actions are for administrators only. If someone in your home isn't an administrator, read the first two entries before you update.
+
+### Changed
+- **Ten more Nova actions are for administrators only:** `nova.remember`, `nova.forget`, `nova.observer_start`, `nova.observer_stop`, `nova.sentinel_start`, `nova.sentinel_stop`, `nova.database_purge`, `nova.backup`, `nova.train_doorbell_backlog`, and `nova.lockdown` when it ends a lockdown. A dashboard button or script that uses one stops working for anyone who isn't an administrator. Automations that start by themselves still work, anyone can still start a lockdown, and anyone can still ask Nova in Chat to remember or forget something.
+- **Nova keeps to each account's limits.** If you limit what an account may control in Home Assistant, that person can no longer control those devices by typing to Nova. Before, Nova did it for them.
+
+### Added
+- **Home Assistant's history names who asked.** When you type a request to Nova, the device's history shows your account. Voice satellites don't send one, so spoken commands still name nobody.
+
 ## [12.0.2] - 2027-01-01
 
 ### Fixed

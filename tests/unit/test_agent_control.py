@@ -280,7 +280,7 @@ async def test_bulk_lock_only_touches_unlocked_locks_and_counts_failures(ctl, ha
     hass.states.set("lock.shed", "unlocked")
     real = hass.services.async_call
 
-    async def call(domain, service, data=None, blocking=False):
+    async def call(domain, service, data=None, blocking=False, context=None):
         if data["entity_id"] == "lock.shed":
             raise RuntimeError("out of range")
         await real(domain, service, data, blocking)

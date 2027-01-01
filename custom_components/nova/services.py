@@ -34,7 +34,7 @@ from homeassistant.core import HomeAssistant, ServiceCall, callback
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 
-from . import repair_notices
+from . import nova_state, repair_notices
 from .audio_routing import broadcast_target
 from .briefing import async_briefing
 from .camera import async_analyze_camera, async_auto_analyze_on_event
@@ -244,11 +244,22 @@ def async_setup_services(hass: HomeAssistant) -> None:
     registered keeps its handler. Handlers look up the entry, runtime,
     client and settings on each call; nothing is captured here."""
 
-    def _register(name: str, handler, schema: vol.Schema | None = None) -> None:
+    def _register(name: str, handler, schema: vol.Schema | None = None, *,
+                  admin: bool = False) -> None:
         if not hass.services.has_service(DOMAIN, name):
+            if admin:
+                handler = _for_admins(handler)
             if name in RETIRED_SERVICES:
                 handler = _retiring(name, handler)
             hass.services.async_register(DOMAIN, name, handler, schema=schema)
+
+    def _for_admins(handler):
+        """Refuse a person who is not an admin. Automations may still call it."""
+        async def _checked(call: ServiceCall) -> None:
+            async_resolve_loaded(hass)
+            await nova_state.async_check_admin(hass, call)
+            await handler(call)
+        return _checked
 
     def _retiring(name: str, handler):
         """Wrap a service that is being phased out: it still runs, and its
@@ -402,6 +413,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
         vol.Schema({
             vol.Optional("limit", default=40): vol.All(vol.Coerce(int), vol.Range(min=1, max=500)),
         }),
+        admin=True,
     )
     _register(
         "check_packages", _check_packages,
@@ -415,7 +427,6 @@ def async_setup_services(hass: HomeAssistant) -> None:
         entry, runtime = async_resolve_loaded(hass)
         honorific, tts, speakers = _voice(hass, entry, "briefing")
         result = await async_briefing(hass, call, runtime.client, honorific, tts, speakers)
-        from . import nova_state
         await nova_state.async_record_briefing(hass, (result or {}).get("briefing", ""))
 
     async def _add_reminder(call: ServiceCall) -> None:
@@ -479,9 +490,6 @@ def async_setup_services(hass: HomeAssistant) -> None:
 
     async def _nova_restore(call):
         entry, runtime = async_resolve_loaded(hass)
-        # It overwrites Nova's memory and settings: admins and automations only.
-        from . import nova_state
-        await nova_state.async_check_admin(hass, call)
         from .backup import restore_backup
         archive = (call.data or {}).get("archive", "") or ""
         path = await _log_action(hass, "restore", call,
@@ -504,11 +512,12 @@ def async_setup_services(hass: HomeAssistant) -> None:
         entry, runtime = async_resolve_loaded(hass)
         hass.bus.async_fire("nova_db_stats", await hass.async_add_executor_job(get_stats))
 
-    _register("backup", _nova_backup)
-    _register("restore", _nova_restore, vol.Schema({vol.Optional("archive"): str}))
+    _register("backup", _nova_backup, admin=True)
+    _register("restore", _nova_restore, vol.Schema({vol.Optional("archive"): str}), admin=True)
     _register(
         "database_purge", _db_purge,
         vol.Schema({vol.Optional("days", default=30): vol.All(int, vol.Range(min=1, max=365))}),
+        admin=True,
     )
     _register("database_stats", _db_stats)
 
@@ -594,8 +603,8 @@ def async_setup_services(hass: HomeAssistant) -> None:
         hass.bus.async_fire("nova_observer_status", status)
         _LOGGER.info("Observer status: %s", status)
 
-    _register("sentinel_start", _sentinel_start)
-    _register("sentinel_stop", _sentinel_stop)
+    _register("sentinel_start", _sentinel_start, admin=True)
+    _register("sentinel_stop", _sentinel_stop, admin=True)
     _register(
         "nap", _nap,
         vol.Schema({
@@ -619,8 +628,8 @@ def async_setup_services(hass: HomeAssistant) -> None:
             vol.Optional("category"): cv.string,
         }),
     )
-    _register("observer_start", _observer_start)
-    _register("observer_stop", _observer_stop)
+    _register("observer_start", _observer_start, admin=True)
+    _register("observer_stop", _observer_stop, admin=True)
     _register("observer_status", _observer_status)
 
     # ── Lockdown and knowledge ──────────────────────────────────────────────
@@ -634,6 +643,9 @@ def async_setup_services(hass: HomeAssistant) -> None:
         # The schema has turned state into True, False, or a lockdown word.
         state = call.data["state"]
         on = state is True or state in ("engage", "lock")
+        # Anyone may lock down; lifting it lowers a guard, as in the panel.
+        if not on:
+            await nova_state.async_check_admin(hass, call)
         handled = await cognitive_core.request_lockdown(
             on, reason=call.data.get("reason", "requested via service"), hass=hass)
         if handled:
@@ -698,6 +710,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
             vol.Optional("kind"): vol.In(["fact", "preference", "event", "profile"]),
             vol.Optional("ttl_seconds"): vol.All(vol.Coerce(float), vol.Range(min=0, max=31536000)),
         }),
+        admin=True,
     )
     _register(
         "forget", _forget,
@@ -706,6 +719,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
             vol.Optional("key"): cv.string,
             vol.Optional("subject"): cv.string,
         }),
+        admin=True,
     )
 
     # ── Automation suggestions (admin only) ─────────────────────────────────
@@ -713,13 +727,11 @@ def async_setup_services(hass: HomeAssistant) -> None:
     async def _suggestion_dismiss(call: ServiceCall) -> None:
         """Dismiss a suggestion, as the panel does."""
         entry, runtime = async_resolve_loaded(hass)
-        from . import nova_state
         from .ws_automation import async_suggestion_action
-        await nova_state.async_check_admin(hass, call)
         await async_suggestion_action(hass, call.data["suggestion_id"], "dismiss")
 
     _register("suggestion_dismiss", _suggestion_dismiss,
-              vol.Schema({vol.Required("suggestion_id"): vol.Coerce(int)}))
+              vol.Schema({vol.Required("suggestion_id"): vol.Coerce(int)}), admin=True)
 
     # ── Security watch (admin only) ─────────────────────────────────────────
 
@@ -727,13 +739,12 @@ def async_setup_services(hass: HomeAssistant) -> None:
         """Trust one network device the security watch reported, as the
         panel's Trust button does. Writes only Nova's own security store."""
         entry, runtime = async_resolve_loaded(hass)
-        from . import nova_state
         from .security.watch import async_trust_key
-        await nova_state.async_check_admin(hass, call)
         await async_trust_key(hass, call.data["key"])
 
     _register("security_trust_device", _security_trust_device,
-              vol.Schema({vol.Required("key"): vol.All(cv.string, vol.Length(min=1, max=64))}))
+              vol.Schema({vol.Required("key"): vol.All(cv.string, vol.Length(min=1, max=64))}),
+              admin=True)
 
     # ── Tests and diagnostics ───────────────────────────────────────────────
 

@@ -622,12 +622,13 @@ class NovaAgent(conversation.ConversationEntity):
         turn is logged with its trace and answered, rather than surfacing as
         Home Assistant's bare "Unexpected error during intent recognition"."""
         try:
-            from . import policy, voice_learn
+            from . import asked_by, policy, voice_learn
             voice_learn.reset()
             # A Chat tab turn tells the gate so (8.31.0): unlocking, opening,
             # disarming and standing down then need a phone tap, as for voice.
             chat_id = getattr(user_input, "conversation_id", None)
-            with policy.chat_turn(chat_id, _turn_user_id(user_input)):
+            with policy.chat_turn(chat_id, _turn_user_id(user_input)), \
+                    asked_by.request(user_input.context):
                 result = await self._handle_message_impl(user_input, chat_log)
             # The reply exists, so the voice sample may now be learned in the
             # background without delaying it (8.38.0).
