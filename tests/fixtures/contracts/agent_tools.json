@@ -78,6 +78,7 @@
     "set_mode",
     "solar_status",
     "system_diagnostics",
+    "timed_device_action",
     "unignore_entity",
     "update_goal",
     "weather_forecast",
@@ -94,7 +95,8 @@
     "control_device",
     "execute_plan",
     "run_scene_or_script",
-    "run_voice_phrase"
+    "run_voice_phrase",
+    "timed_device_action"
   ],
   "profiles": {
     "homer": {
@@ -141,6 +143,7 @@
     "run_voice_phrase",
     "schedule_followup",
     "set_mode",
+    "timed_device_action",
     "unignore_entity",
     "update_goal",
     "what_changed",
@@ -976,7 +979,7 @@
             "type": "number"
           },
           "instruction": {
-            "description": "The complete instruction for later, e.g. 'Check lock.back_door is locked; if not, lock it and report.'",
+            "description": "The complete instruction for later, e.g. 'Check lock.back_door is locked and report if it is not.'",
             "type": "string"
           }
         },
@@ -1074,6 +1077,53 @@
         "type": "object"
       },
       "required": []
+    },
+    "timed_device_action": {
+      "parameters": {
+        "properties": {
+          "action": {
+            "description": "What to do.",
+            "enum": [
+              "set",
+              "list",
+              "cancel"
+            ],
+            "type": "string"
+          },
+          "do": {
+            "description": "For set.",
+            "enum": [
+              "turn_on",
+              "turn_off",
+              "set_temperature"
+            ],
+            "type": "string"
+          },
+          "entity_id": {
+            "description": "For set: the device, e.g. light.kitchen.",
+            "type": "string"
+          },
+          "id": {
+            "description": "For cancel: the id from list.",
+            "type": "integer"
+          },
+          "value": {
+            "description": "The temperature, or a light's brightness 1-100.",
+            "type": "number"
+          },
+          "when": {
+            "description": "For set: the person's OWN time words, unchanged, e.g. 'in 10 minutes', 'at 7pm', 'for an hour'. Never work out the time yourself.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "type": "object"
+      },
+      "required": [
+        "action"
+      ]
     },
     "unignore_entity": {
       "parameters": {

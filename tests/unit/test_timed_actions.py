@@ -1,5 +1,6 @@
 """A device action at a set time: saved exactly, checked again when due, done
 once, put back after "for an hour", and never lost without saying so."""
+import json
 import sqlite3
 import sys
 import types
@@ -388,3 +389,69 @@ async def test_a_person_who_may_not_control_it_is_refused(ta, home):
     ta.may = False
     saved = await ask(ta, home, [act(ta, "light.lamp", "turn_on")], NOW + HOUR)
     assert saved.error == "denied" and rows(ta) == []
+
+
+# ── the AI's tool ────────────────────────────────────────────────────────────
+
+@pytest.fixture
+def tool(ta, home, load, monkeypatch):
+    planning = load("agent_runtime.capabilities.planning")
+    monkeypatch.setattr(load("exposure"), "assistant_view", ta.assistant_view)
+    home.states.set("light.lamp", "on", friendly_name="Lamp")
+    home.states.set("climate.hall", "heat", friendly_name="Hall", temperature=18)
+    home.states.set("switch.fan", "on", friendly_name="Fan Plug")
+
+    async def call(action="set", **args):
+        return await planning._exec_timed_device_action(home, {"action": action, **args})
+    return call
+
+
+@pytest.mark.parametrize("args,saved", [
+    ({"entity_id": "light.lamp", "do": "turn_off", "when": "In 10 minutes"},
+     ("light.lamp", "turn_off", {}, 10)),
+    ({"entity_id": "light.lamp", "do": "turn_on", "value": "40", "when": "at 7pm"},
+     ("light.lamp", "turn_on", {"brightness_pct": 40}, 60)),
+    ({"entity_id": "climate.hall", "do": "set_temperature", "value": 20.5, "when": "at 7pm"},
+     ("climate.hall", "set_temperature", {"temperature": 20.5}, 60)),
+    ({"entity_id": "switch.fan", "do": "turn_on", "value": 40, "when": "at 7pm"},
+     ("switch.fan", "turn_on", {}, 60))])
+async def test_timed_tool_saves_the_same_record(ta, home, tool, args, saved):
+    from jc import asked_by
+    with asked_by.request(types.SimpleNamespace(user_id="u1")):
+        text = await tool(**args)
+    (row,) = rows(ta)
+    minutes = (row["due"] - ta.clock) / 60
+    assert (row["entity_id"], row["service"], json.loads(row["data"]), minutes) == saved
+    assert row["user_id"] == "u1" and text.startswith("I'll ") and home.service_calls == []
+
+
+@pytest.mark.parametrize("args,says", [
+    ({"entity_id": "lock.front", "do": "turn_on", "when": "at 7pm"}, "on a timer"),
+    ({"entity_id": "light.nope", "do": "turn_on", "when": "at 7pm"}, "No device light.nope"),
+    ({"entity_id": "light.hidden", "do": "turn_on", "when": "at 7pm"}, "No device light.hidden"),
+    ({"entity_id": "light.lamp", "do": "unlock", "when": "at 7pm"}, "on a timer"),
+    ({"entity_id": "light.lamp", "do": "turn_off", "when": "later"}, "a set time"),
+    ({"entity_id": "light.lamp", "do": "turn_off"}, "a set time"),
+    ({"entity_id": "light.lamp", "do": "turn_off", "when": "every day at 7pm"}, "a set time"),
+    ({"entity_id": "climate.hall", "do": "set_temperature", "when": "at 7pm"}, "What temperature"),
+    ({"entity_id": "climate.hall", "do": "set_temperature", "value": "nan", "when": "at 7pm"},
+     "What temperature"),
+    ({"entity_id": "light.lamp", "do": "turn_on", "value": 400, "when": "at 7pm"}, "1 to 100")])
+async def test_timed_tool_refuses_what_chat_refuses(ta, home, tool, args, says):
+    home.states.set("lock.front", "locked", friendly_name="Front")
+    home.states.set("light.hidden", "on", friendly_name="Hidden")
+    ta.hidden = {"light.hidden"}
+    assert says in await tool(**args)
+    assert rows(ta) == [] and home.service_calls == []
+
+
+async def test_timed_tool_lists_and_cancels_by_id(ta, tool):
+    assert await tool("list") == "No timed actions are waiting."
+    await tool(entity_id="light.lamp", do="turn_off", when="in 10 minutes")
+    (row,) = rows(ta)
+    assert f"#{row['id']} turn off Lamp at 18:10" in await tool("list")
+    assert "Which one" in await tool("cancel")
+    assert "No timed action #99" in await tool("cancel", id=99)
+    assert rows(ta)[0]["status"] == "waiting"
+    assert await tool("cancel", id=str(row["id"])) == f"Timed action #{row['id']} cancelled."
+    assert rows(ta)[0]["status"] == "cancelled"

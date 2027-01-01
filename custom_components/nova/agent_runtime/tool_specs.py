@@ -45,7 +45,8 @@ NOVA_TOOLS: list[dict[str, Any]] = [
               "Control one Home Assistant device: switch lights, switches and fans on or "
               "off, lock or unlock, open or close covers (doors, gates, blinds), set "
               "brightness or a thermostat temperature, or control media. Take the entity_id"
-              " from the home context or get_entities results."
+              " from the home context or get_entities results. It acts NOW: for a set time "
+              "or length of time use timed_device_action."
           ), {
         "entity_id": _p("string", "The entity_id, e.g. light.kitchen or lock.front_door."),
         "action": _p("string", "What to do.", enum=["turn_on", "turn_off", "toggle", "lock", "unlock", "open", "close", "set_brightness", "set_temperature", "media_play", "media_pause", "media_next", "volume_up", "volume_down", "volume_set"]),
@@ -252,7 +253,8 @@ NOVA_TOOLS: list[dict[str, Any]] = [
     }, ["entity_id"]),
     _tool("schedule_followup", (
               "Schedule a follow up for YOURSELF: an instruction you will carry out later, "
-              "on your own, with every tool. Use it to check an action took ('check the "
+              "on your own, when you can only look and report, never control a device. Use "
+              "it to check an action took ('check the "
               "back door actually locked'), to recheck once a change has had time ('confirm"
               " the living room reached 72F'), or for a later request ('remind sir the oven"
               " is on in 45 minutes'). Write it to your future self, imperative and "
@@ -261,11 +263,28 @@ NOVA_TOOLS: list[dict[str, Any]] = [
           ), {
         "delay_minutes": _p("number", "Minutes from now."),
         "instruction": _p("string", (
-                "The complete instruction for later, e.g. 'Check lock.back_door is locked; "
-                "if not, lock it and report.'"
+                "The complete instruction for later, e.g. 'Check lock.back_door is locked "
+                "and report if it is not.'"
             )),
         "context": _p("string", "Optional extra context to carry along."),
     }, ["delay_minutes", "instruction"]),
+    _tool("timed_device_action", (
+              "Switch a light, plug or fan, or set a heating temperature, at a set time or "
+              "for a length of time: 'turn the lamp off in 10 minutes', 'heating to 20 at "
+              "7am', 'fan on for an hour'. It is saved and survives a restart. Also lists "
+              "and cancels what is waiting. One device per call, one time only, nothing "
+              "repeating. Locks, covers and alarms cannot be timed. Pass on what it says."
+          ), {
+        "action": _p("string", "What to do.", enum=["set", "list", "cancel"]),
+        "entity_id": _p("string", "For set: the device, e.g. light.kitchen."),
+        "do": _p("string", "For set.", enum=["turn_on", "turn_off", "set_temperature"]),
+        "value": _p("number", "The temperature, or a light's brightness 1-100."),
+        "when": _p("string", (
+                "For set: the person's OWN time words, unchanged, e.g. 'in 10 minutes', 'at "
+                "7pm', 'for an hour'. Never work out the time yourself."
+            )),
+        "id": _p("integer", "For cancel: the id from list."),
+    }, ["action"]),
     _tool("manage_followups", (
               "List or cancel your pending follow ups, when the user asks what is queued or"
               " wants one called off."
@@ -276,12 +295,13 @@ NOVA_TOOLS: list[dict[str, Any]] = [
     _tool("create_goal", (
               "Open a GOAL: an outcome you keep working toward over time, on your own, "
               "until it is done or fails. For requests that cannot finish now: getting "
-              "ready for an event by a deadline, bringing something to a target and "
-              "checking it holds, or watching a situation and acting as it develops. Break "
+              "ready for an event by a deadline, checking something reaches a target and "
+              "holds, or watching a situation and reporting as it develops. Break "
               "the outcome into concrete steps. execute_plan is many actions NOW; "
               "schedule_followup is ONE instruction later; a goal is an OUTCOME with "
               "tracked steps you return to until it closes. You are re-engaged on its "
-              "cadence with every tool and MUST record progress with update_goal each time."
+              "cadence, when you can only look and report, never control a device, and MUST "
+              "record progress with update_goal each time."
               " The user hears when it finishes."
           ), {
         "title": _p("string", "A short name, e.g. 'Guest prep Saturday'."),

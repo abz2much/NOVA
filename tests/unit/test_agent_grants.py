@@ -27,7 +27,7 @@ def _names(spec):
 def test_these_tools_change_the_home_and_wait_for_a_unique_entity(g):
     assert g._MUTATING_TOOL_NAMES == {
         "bulk_control", "control_device", "execute_plan",
-        "run_scene_or_script", "run_voice_phrase"}
+        "run_scene_or_script", "run_voice_phrase", "timed_device_action"}
 
 
 def test_the_delegation_limits(g):
@@ -55,7 +55,7 @@ def test_diagnostics_is_only_an_alias_for_the_homer_profile(g):
 EXPECTED_DENIED = {
     # actuators
     "control_device", "bulk_control", "run_scene_or_script", "execute_plan",
-    "run_voice_phrase",
+    "run_voice_phrase", "timed_device_action",
     # safety and alerts
     "set_mode", "dismiss_intrusion", "acknowledge_alert",
     # what Nova ignores
@@ -81,7 +81,7 @@ EXPECTED_DENIED = {
 
 def test_the_sub_agent_deny_list_is_exactly_this(g):
     assert g._SUBAGENT_DENY == EXPECTED_DENIED
-    assert len(g._SUBAGENT_DENY) == 32
+    assert len(g._SUBAGENT_DENY) == 33
 
 
 def test_the_mutating_tools_are_all_denied_to_sub_agents(g):
@@ -91,7 +91,7 @@ def test_the_mutating_tools_are_all_denied_to_sub_agents(g):
 def test_the_slim_retry_keeps_only_the_essentials(g):
     assert g._SLIM_TOOLS == {
         "get_home_summary", "bulk_control", "get_area_devices", "run_scene_or_script",
-        "search_entities", "get_entity_state", "control_device"}
+        "search_entities", "get_entity_state", "control_device", "timed_device_action"}
 
 
 EXPECTED_HEADLESS = {
@@ -301,3 +301,20 @@ def test_a_run_grant_allows_only_what_it_holds(g):
 
 def test_the_agent_logger_keeps_the_name_it_always_had(g):
     assert g._LOGGER.name == "jc.agent"
+
+
+def test_followup_description_says_it_only_looks(load):
+    """A later run of the agent has the read only tools, so neither tool may
+    promise that it will act."""
+    told = {t["function"]["name"]: str(t["function"])
+            for t in load("agent_runtime.tool_specs").NOVA_TOOLS}
+    for name in ("schedule_followup", "create_goal"):
+        assert "every tool" not in told[name] and "lock it" not in told[name]
+        assert "only look" in told[name]
+
+
+def test_a_command_with_a_time_is_sent_to_the_timed_tool(load):
+    told = {t["function"]["name"]: t["function"]["description"]
+            for t in load("agent_runtime.tool_specs").NOVA_TOOLS}
+    assert "timed_device_action" in told["control_device"]
+    assert "timed_device_action" in load("agent_runtime.loop")._ACT_NOW

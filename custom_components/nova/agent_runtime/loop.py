@@ -293,9 +293,10 @@ def _is_too_large(exc: Exception) -> bool:
 _ACT_NOW = (
     "You replied without calling any tool, so nothing was done. The person "
     "asked you to control a device. Call control_device for it now (or "
-    "bulk_control for several); call search_entities first if you need an "
-    "entity_id. Do not say it is done until a tool has done it. If they only "
-    "asked a question, answer it and do not claim any change.")
+    "bulk_control for several, or timed_device_action if they gave a time); "
+    "call search_entities first if you need an entity_id. Do not say it is "
+    "done until a tool has done it. If they only asked a question, answer it "
+    "and do not claim any change.")
 _NOT_DONE = ("I couldn't carry that out, so nothing was changed. "
              "Please try again or name the device.")
 _UNREADABLE_CALL = "I couldn't carry that out. Please ask again."

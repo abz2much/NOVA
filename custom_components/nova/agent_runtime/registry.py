@@ -68,6 +68,7 @@ from .capabilities.planning import (
     _exec_manage_followups,
     _exec_manage_goals,
     _exec_schedule_followup,
+    _exec_timed_device_action,
     _exec_update_goal,
 )
 from .capabilities.safety_modes import (
@@ -121,6 +122,7 @@ _TOOL_MAP = dict((
     ("create_goal", _exec_create_goal),
     ("update_goal", _exec_update_goal),
     ("manage_goals", _exec_manage_goals),
+    ("timed_device_action", _exec_timed_device_action),
     ("web_research", _exec_web_research),
     ("calendar_agenda", _exec_calendar_agenda),
     ("read_email", _exec_read_email),
@@ -188,6 +190,7 @@ _CLASSIFICATION = {
     "create_goal":                ("planning", False, True, False, _H),
     "update_goal":                ("planning", False, True, False, _H),
     "manage_goals":               ("planning", False, True, False, _H),
+    "timed_device_action":        ("planning", True, True, False, _H),
     "cognitive_status":           ("diagnostics", False, False, False, _H),
     "connectivity_status":        ("diagnostics", False, False, False, _H),
     "system_diagnostics":         ("diagnostics", False, False, True, _H),

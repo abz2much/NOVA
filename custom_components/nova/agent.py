@@ -105,6 +105,7 @@ from .agent_runtime.capabilities.planning import (
     _exec_manage_followups,
     _exec_manage_goals,
     _exec_schedule_followup,
+    _exec_timed_device_action,
     _exec_update_goal,
 )
 from .agent_runtime.capabilities.safety_modes import (
@@ -261,6 +262,7 @@ __all__ = [
     '_exec_set_mode',
     '_exec_solar_status',
     '_exec_system_diagnostics',
+    '_exec_timed_device_action',
     '_exec_unignore',
     '_exec_update_goal',
     '_exec_weather_forecast',
@@ -371,6 +373,7 @@ _OWNERS = {
     '_exec_set_mode': _m_capabilities_safety_modes,
     '_exec_solar_status': _m_capabilities_environment,
     '_exec_system_diagnostics': _m_capabilities_diagnostics,
+    '_exec_timed_device_action': _m_capabilities_planning,
     '_exec_unignore': _m_capabilities_memory,
     '_exec_update_goal': _m_capabilities_planning,
     '_exec_weather_forecast': _m_capabilities_environment,

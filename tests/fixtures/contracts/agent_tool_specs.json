@@ -7,12 +7,13 @@
     "get_entity_state",
     "get_home_summary",
     "run_scene_or_script",
-    "search_entities"
+    "search_entities",
+    "timed_device_action"
   ],
   "tools": [
     {
       "function": {
-        "description": "Control one Home Assistant device: switch lights, switches and fans on or off, lock or unlock, open or close covers (doors, gates, blinds), set brightness or a thermostat temperature, or control media. Take the entity_id from the home context or get_entities results.",
+        "description": "Control one Home Assistant device: switch lights, switches and fans on or off, lock or unlock, open or close covers (doors, gates, blinds), set brightness or a thermostat temperature, or control media. Take the entity_id from the home context or get_entities results. It acts NOW: for a set time or length of time use timed_device_action.",
         "name": "control_device",
         "parameters": {
           "properties": {
@@ -539,7 +540,7 @@
     },
     {
       "function": {
-        "description": "Schedule a follow up for YOURSELF: an instruction you will carry out later, on your own, with every tool. Use it to check an action took ('check the back door actually locked'), to recheck once a change has had time ('confirm the living room reached 72F'), or for a later request ('remind sir the oven is on in 45 minutes'). Write it to your future self, imperative and complete, as you won't have this conversation. The result is announced when it runs.",
+        "description": "Schedule a follow up for YOURSELF: an instruction you will carry out later, on your own, when you can only look and report, never control a device. Use it to check an action took ('check the back door actually locked'), to recheck once a change has had time ('confirm the living room reached 72F'), or for a later request ('remind sir the oven is on in 45 minutes'). Write it to your future self, imperative and complete, as you won't have this conversation. The result is announced when it runs.",
         "name": "schedule_followup",
         "parameters": {
           "properties": {
@@ -552,13 +553,62 @@
               "type": "number"
             },
             "instruction": {
-              "description": "The complete instruction for later, e.g. 'Check lock.back_door is locked; if not, lock it and report.'",
+              "description": "The complete instruction for later, e.g. 'Check lock.back_door is locked and report if it is not.'",
               "type": "string"
             }
           },
           "required": [
             "delay_minutes",
             "instruction"
+          ],
+          "type": "object"
+        }
+      },
+      "type": "function"
+    },
+    {
+      "function": {
+        "description": "Switch a light, plug or fan, or set a heating temperature, at a set time or for a length of time: 'turn the lamp off in 10 minutes', 'heating to 20 at 7am', 'fan on for an hour'. It is saved and survives a restart. Also lists and cancels what is waiting. One device per call, one time only, nothing repeating. Locks, covers and alarms cannot be timed. Pass on what it says.",
+        "name": "timed_device_action",
+        "parameters": {
+          "properties": {
+            "action": {
+              "description": "What to do.",
+              "enum": [
+                "set",
+                "list",
+                "cancel"
+              ],
+              "type": "string"
+            },
+            "do": {
+              "description": "For set.",
+              "enum": [
+                "turn_on",
+                "turn_off",
+                "set_temperature"
+              ],
+              "type": "string"
+            },
+            "entity_id": {
+              "description": "For set: the device, e.g. light.kitchen.",
+              "type": "string"
+            },
+            "id": {
+              "description": "For cancel: the id from list.",
+              "type": "integer"
+            },
+            "value": {
+              "description": "The temperature, or a light's brightness 1-100.",
+              "type": "number"
+            },
+            "when": {
+              "description": "For set: the person's OWN time words, unchanged, e.g. 'in 10 minutes', 'at 7pm', 'for an hour'. Never work out the time yourself.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "action"
           ],
           "type": "object"
         }
@@ -594,7 +644,7 @@
     },
     {
       "function": {
-        "description": "Open a GOAL: an outcome you keep working toward over time, on your own, until it is done or fails. For requests that cannot finish now: getting ready for an event by a deadline, bringing something to a target and checking it holds, or watching a situation and acting as it develops. Break the outcome into concrete steps. execute_plan is many actions NOW; schedule_followup is ONE instruction later; a goal is an OUTCOME with tracked steps you return to until it closes. You are re-engaged on its cadence with every tool and MUST record progress with update_goal each time. The user hears when it finishes.",
+        "description": "Open a GOAL: an outcome you keep working toward over time, on your own, until it is done or fails. For requests that cannot finish now: getting ready for an event by a deadline, checking something reaches a target and holds, or watching a situation and reporting as it develops. Break the outcome into concrete steps. execute_plan is many actions NOW; schedule_followup is ONE instruction later; a goal is an OUTCOME with tracked steps you return to until it closes. You are re-engaged on its cadence, when you can only look and report, never control a device, and MUST record progress with update_goal each time. The user hears when it finishes.",
         "name": "create_goal",
         "parameters": {
           "properties": {
