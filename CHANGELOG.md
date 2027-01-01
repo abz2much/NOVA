@@ -1,3 +1,9 @@
+## [13.0.1] - 2027-01-01
+
+### Fixed
+- **Nova switches the device you name.** With a plug called "Christmas Tree" and a light called "Christmas Tree Lights", "turn off Christmas tree" switched the lights. Nova now looks for a device with exactly the name you said before it tries a light with a similar name. This also works with "my", "please", "switch", "plug" or "fan", and with the room, as in "turn off Christmas tree in the living room". If two devices that aren't lights share the name, Nova asks which one. A room's name still means its lights.
+- **"Turn off the heater in 10 minutes" no longer switches it off straight away.** Nova's quick commands ignored the time. A request for later, or for a length of time, now goes to the AI, which can schedule it. When the AI is offline, Nova says it can't do it.
+
 ## [13.0.0] - 2027-01-01
 
 Nova now tells Home Assistant who asked, and more of its actions are for administrators only. If someone in your home isn't an administrator, read the first two entries before you update.

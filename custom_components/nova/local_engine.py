@@ -259,6 +259,16 @@ _READ_ONLY_RE = re.compile(
     r"\b(?:do\s+not|don'?t|dont|without)\s+(?:" + _CHANGE_VERBS + r")\b"
     r"|\b(?:read[\s-]?only|just\s+(?:list|tell|show))\b")
 
+# A request for later, or for a length of time. Everything here acts at once,
+# so the agent takes these: it can schedule the action.
+_LATER_RE = re.compile(
+    r"\b(?:in|for|after)\s+(?:(?:about|another|the\s+next)\s+)?"
+    r"(?:\d+|an?|half\s+an?|one|two|three|four|five|ten|fifteen|twenty|thirty|forty[\s-]five"
+    r"|a\s+(?:few|couple\s+of))\s+(?:seconds?|secs?|minutes?|mins?|hours?|hrs?|days?)\b"
+    r"|\b(?:at|until|till|after|before)\s+(?:\d{1,2}(?::\d{2}|\s*(?:am|pm|o'?clock))"
+    r"|midnight|noon|midday|sunset|sunrise|bedtime)"
+    r"|\b(?:later|tonight|tomorrow)\b")
+
 _GOODNIGHT_RE = r"^good\s*night(?:\s+nova)?$"
 _BANTER_RE = (r"^(?:(?:hey\s+)?nova,?\s+)?(plain|dry|full)\s+banter"
               r"(?:\s+please)?(?:,?\s+nova)?$")
@@ -1520,11 +1530,86 @@ def _action_args(action: str, groups: tuple) -> dict:
         return {}
 
 
+# "turn on" and "turn off" with a device's whole name.
+_ON_OFF_RE = r"(?:turn|switch)\s+(?:on|off)\s+(?:(?:the|my)\s+)?(.+)$"
+_ON_OFF_TAIL = r"(?:,?\s+(?:please|now|for\s+me|nova|thanks|thank\s+you))+$"
+_KIND_WORDS = {"light": "light", "lights": "light", "switch": "switch",
+               "plug": "switch", "fan": "fan"}
+_AGENT_KINDS = ("input_boolean", "humidifier", "scene", "script")   # left to the agent
+_OTHER_KINDS = ("switch", "fan", "media_player", "climate", "lock", "cover", *_AGENT_KINDS)
+
+
+def _plain_name(name: str) -> str:
+    return _normalize(name).replace("\u2019", "'").removeprefix("the ")
+
+
+def _named(hass, name: str, kinds, only=None) -> list:
+    """The devices of these kinds with exactly this name, among only if given."""
+    return [{"entity_id": state.entity_id, "friendly_name": _name_of(state)}
+            for kind in kinds for state in hass.states.async_all(kind)
+            if (only is None or state.entity_id in only)
+            and _plain_name(state.attributes.get("friendly_name") or "") == name]
+
+
+def _room(hass, name: str):
+    """The ids of everything in the room with exactly this name, or None."""
+    try:
+        area_reg, ent_reg, dev_reg = _registries(hass)
+        for area in area_reg.async_list_areas():
+            if _plain_name(area.name) == name:
+                return {e.entity_id for e in _area_members(hass, area.id, None, ent_reg, dev_reg)}
+    except Exception:
+        pass
+    return None
+
+
+def _exact_on_off(hass, normalized: str, aliases: dict):
+    """The device whose whole name follows "turn on" or "turn off", an
+    _AmbiguousEntity for several, or None to search as usual. The patterns
+    try a light first and accept part of its name, so without this "turn off
+    christmas tree" picks the Christmas Tree Lights over a plug called
+    Christmas Tree. A light wins a shared name unless another kind was said;
+    a taught alias and a room's own name keep their meaning."""
+    match = re.search(_ON_OFF_RE, normalized)
+    if match is None:
+        return None
+    hass = assistant_view(hass)
+    said = _plain_name(match.group(1))
+    short = re.sub(_ON_OFF_TAIL, "", said)
+    tries = [(said, None), (short, None)]
+    inside, _, room = short.rpartition(" in ")
+    members = _room(hass, _plain_name(room)) if inside else None
+    if members is not None:
+        tries.append((inside, members))
+    for name, only in tries:
+        if hass.states.get((aliases or {}).get(name, "")):
+            return None
+        first, _, last = name.rpartition(" ")
+        kind = _KIND_WORDS.get(last)
+        found = (_named(hass, name, ("light",), only) or _named(hass, name, _OTHER_KINDS, only))
+        if found and only is None and _room(hass, name) is not None:
+            return None
+        if not found and kind:
+            found = _named(hass, first, (kind,), only)
+        if len(found) > 1:
+            return _AmbiguousEntity(found)
+        if found:
+            return found[0]["entity_id"], found[0]["friendly_name"]
+    return None
+
+
 async def _single(hass, normalized: str, honorific: str, aliases: dict, device_id):
     """A command or question about one device: a LocalResult, _DEFER, a
     _NotFound for a name no device has, or None when nothing matched."""
     addr = _addr(honorific)
     missing = None
+    exact = _exact_on_off(hass, normalized, aliases)
+    if isinstance(exact, tuple):
+        kind = exact[0].split(".")[0]
+        if kind in _AGENT_KINDS:
+            return _DEFER
+        if kind in ("lock", "cover"):
+            exact = None
     for pattern, action, hint in _DEVICE_PATTERNS:
         match = re.search(pattern, normalized)
         if match is None:
@@ -1537,7 +1622,8 @@ async def _single(hass, normalized: str, honorific: str, aliases: dict, device_i
         name = groups[0] if groups else ""
         if not name:
             continue
-        found = (_find_entity(hass, name, hint, aliases)
+        found = ((exact if action in _OWN_DOMAIN else None)
+                 or _find_entity(hass, name, hint, aliases)
                  or _find_entity(hass, name, None, aliases))
         if isinstance(found, _AmbiguousEntity):
             return LocalResult(text=_build_local_clarification(found.candidates, addr),
@@ -1629,6 +1715,9 @@ async def try_local(hass, text, honorific="sir", force=False, device_id=None):
         return answer
     if _READ_ONLY_RE.search(normalized):
         _LOGGER.debug("Local: read-only request, no local action")
+        return None
+    if _LATER_RE.search(normalized):
+        _LOGGER.debug("Local: request for later, no local action")
         return None
 
     for step in (_bulk, _scene):
