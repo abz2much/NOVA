@@ -32,6 +32,7 @@ from typing import Optional
 
 from . import asked_by
 from .exposure import SECURING_ACTIONS, assistant_view
+from .timed_phrases import LATER_RE
 
 
 _LOGGER = logging.getLogger(__name__)
@@ -259,25 +260,6 @@ _READ_ONLY_RE = re.compile(
     r"\b(?:do\s+not|don'?t|dont|without)\s+(?:" + _CHANGE_VERBS + r")\b"
     r"|\b(?:read[\s-]?only|just\s+(?:list|tell|show))\b")
 
-# A time, a delay or a length of time. Everything here acts at once, and the
-# agent's scheduled runs may only look and report, so a timed command is
-# refused. A bare number counts as a time only up to 12, and not in "50%".
-_HOUR = (r"(?:(?:1[0-2]|0?[1-9])(?!\d|[.:]\d|\s*(?:%|percent|degrees|°))"
-         r"|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|half\s+past|quarter)")
-_LATER_RE = re.compile(
-    r"\b(?:(?:in|for|after|within)\s+(?:\w+\s+){0,3})?(?:\d+\s*)?(?:secs?|seconds?|mins?|minutes?|hrs?|hours?)\b"
-    r"|\b(?:in|for|after|within|every)\s+(?:\d+\s*[smh]|(?:\w+\s+){1,2}(?:days?|weeks?))\b"
-    r"|\b(?:in|for|after)\s+a\s+(?:(?:little|short)\s+)?(?:bit|while|moment)\b"
-    r"|\b(?:at|by|until|till|before|after|from|around)\s+(?:about\s+)?"
-    r"(?:\d{1,2}(?:[:.]\d{2})?\s*(?:[ap]\.?m\b\.?|o'?clock)|\d{1,2}[:.]\d{2}|" + _HOUR
-    + r")(?!\w)"
-    r"|\b(?:in|at|by|for|until|till|before|after|from|every|this|next)\s+(?:the\s+)?"
-    r"(?:midnight|noon|midday|sunset|sunrise|dusk|dawn|day|night|morning|afternoon|evening"
-    r"|week|weekend|bed|bedtime|breakfast|lunch|dinner)\b(?!\s+room)"
-    r"|\b(?:when|whenever|once|as\s+soon\s+as)\b"
-    r"|\bon\s+(?:mon|tues|wednes|thurs|fri|satur|sun)days?\b"
-    r"|\b(?:later|soon|overnight|tonight|tomorrow)\b(?:\s+(?:morning|afternoon|evening|night))?"
-    r"|\bfrom\s+now\b")
 _COMMAND_RE = re.compile(
     r"^(?:(?:hey|ok|okay|nova|please|also|and|now|just|can\s+you|could\s+you|would\s+you"
     r"|will\s+you),?\s+)*"
@@ -1582,7 +1564,7 @@ def _without_timed_names(hass, text: str) -> str:
     """text less any device name that reads like a time, such as "Tonight"."""
     for state in assistant_view(hass).states.async_all():
         name = _plain_name(state.attributes.get("friendly_name") or "")
-        if name in text and _LATER_RE.search(name):
+        if name in text and LATER_RE.search(name):
             text = text.replace(name, "")
     return text
 
@@ -1753,8 +1735,8 @@ async def try_local(hass, text, honorific="sir", force=False, device_id=None):
     if _READ_ONLY_RE.search(normalized):
         _LOGGER.debug("Local: read-only request, no local action")
         return None
-    if _LATER_RE.search(normalized) and _LATER_RE.search(_without_timed_names(hass, normalized)):
-        command = _COMMAND_RE.match(_LATER_RE.sub("", normalized).strip(" ,"))
+    if LATER_RE.search(normalized) and LATER_RE.search(_without_timed_names(hass, normalized)):
+        command = _COMMAND_RE.match(LATER_RE.sub("", normalized).strip(" ,"))
         if command and not _contains_word(normalized, "remind"):
             return LocalResult(
                 text=(f"I can't do timed actions yet{addr}, so I haven't changed anything. "
