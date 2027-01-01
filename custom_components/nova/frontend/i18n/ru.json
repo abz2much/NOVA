@@ -951,7 +951,7 @@
   "Connect cameras (optional)": "Подключите камеры (необязательно)",
   "Nest/Frigate cameras enable visitor alerts, package detection, the live floor plan.": "Камеры Nest/Frigate дают оповещения о гостях, распознавание посылок и живой план дома.",
   "Set up voice (optional)": "Настройте голос (необязательно)",
-  "On HA OS/Supervised Nova installs the voice stack for you. Done when an Assist pipeline uses Nova as its conversation agent (Settings → Voice assistants).": "На HA OS/Supervised Nova сама устанавливает голосовой стек. Готово, когда конвейер Assist использует Nova как агента диалога (Настройки → Голосовые ассистенты).",
+  "On HA OS/Supervised, install Piper, Whisper and openWakeWord first, then turn on \"Create the voice pipeline\" in Setup → Anticipation & Memory. Done when an Assist pipeline uses Nova as its conversation agent (Settings → Voice assistants).": "На HA OS/Supervised сначала установите Piper, Whisper и openWakeWord, затем включите «Создать голосовой конвейер» в разделе Настройка → Предвидение и память. Готово, когда конвейер Assist использует Nova как агента диалога (Настройки → Голосовые ассистенты).",
   "Pick a personality level": "Выберите уровень индивидуальности",
   "Plain, dry or full. Setup → Nova Character & Research.": "Простой, сухой или полный. Настройка → Характер и поиск Nova.",
   "Turn on daily briefings": "Включите ежедневные сводки",

@@ -16,7 +16,7 @@ need nothing else.
 | --- | --- |
 | Conversation, voice and text | Needs an AI provider. |
 | Chat | Typed conversation from the panel, one thread per user. Unlock, open and disarm need a tap on your phone. |
-| Home | Nova's core and rings, and rotating cards. Turn the cards off under Settings, General. |
+| Home | Nova's core and rings, and rotating cards. Turn the cards off in Setup → General. |
 | Local commands and status answers | These work offline through the Local Mind. |
 | Confirmations and "repeat that" | |
 | Voice phrases | These do nothing until you save a phrase. |
@@ -34,7 +34,7 @@ need nothing else.
 ## Optional: off until set up
 
 An optional feature does nothing until you set it up, and the AI is not
-offered its tools before then. In Settings, the Voice ID, Host Health, Cameras
+offered its tools before then. In Setup, the Voice ID, Host Health, Cameras
 and Wellbeing Context cards say "Not set up" until their feature is.
 
 | Feature | How to set it up |

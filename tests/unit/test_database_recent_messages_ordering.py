@@ -10,6 +10,7 @@ existing caller contract.
 Real, isolated SQLite (no mocks) -- inserts more rows than `limit` so a
 naive ascending-then-LIMIT bug would be directly observable.
 """
+from datetime import datetime
 
 
 def test_device_scoped_returns_newest_rows_in_chronological_order(load, tmp_path, monkeypatch):
@@ -79,12 +80,13 @@ def test_ordering_is_deterministic_even_with_identical_timestamps(load, tmp_path
 
     # Force identical timestamps by inserting directly, bypassing
     # save_message's own now() call.
+    stamp = datetime.now().isoformat()
     with db._connect() as conn:
         for i in range(5):
             conn.execute(
                 "INSERT INTO conversations (timestamp, device_id, role, content, subject) "
                 "VALUES (?,?,?,?,?)",
-                ("2026-01-01T00:00:00", "dev1", "user", f"same-ts message {i}", None),
+                (stamp, "dev1", "user", f"same-ts message {i}", None),
             )
 
     rows = db.get_recent_messages(hours=24 * 365, device_id="dev1", limit=3)

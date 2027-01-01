@@ -10,7 +10,7 @@ Nova follows your Home Assistant language. You can choose a different
 language for the panel under **Setup → General → Language**, or leave it
 on Auto.
 
-The language Nova speaks and writes in is a separate setting, **Settings →
+The language Nova speaks and writes in is a separate setting, **Setup →
 General → Nova speaks**. It can differ from both Home Assistant's language
 and the panel's. It keeps the region or script where that changes the
 language, such as Brazilian Portuguese or Traditional Chinese. See

@@ -93,7 +93,7 @@ Sensors are found when Nova starts, so a new one needs a Nova reload.
 In **Security**, on the **Faces** card, add each resident with **ADD RESIDENT**, using the name
 exactly as Frigate or Double Take reports it. Case and spacing do not matter.
 
-**Residents can stand down a new intrusion alert** is in **Settings →
+**Residents can stand down a new intrusion alert** is in **Setup →
 Security Alarm**, and is off by default. When on, a resident recognised at or
 above the recognition confidence on a camera in the last 3 minutes stops Nova
 opening a NEW intrusion investigation. It does not apply if an unknown face or
@@ -104,8 +104,8 @@ a security control.
 ## Limits
 
 - Battery Nest cameras cannot give a still picture while idle. Nova falls back
-  to its own snapshot path, but the restream described in the README works
-  best.
+  to its own snapshot path, but the restream described in
+  [Camera setup](camera-setup.md#nest-cameras) works best.
 - Packages are found by camera name. A camera with the word glued into a
   longer name may not be watched.
 - Nova has no face engine of its own.

@@ -165,6 +165,9 @@ checked. Bulk actions, plans, scenes, scripts and lockdown only claim what
 they observed. Scenes, scripts and automations are marked as not checkable,
 because their effect is not visible to Nova.
 
+For a device command in English, Nova also checks that the AI really ran a
+tool before it passes on a "done". Other languages don't have this check.
+
 ### Sub-agents and HOMER
 
 For a complex, self contained part of a request, Nova can start a focused

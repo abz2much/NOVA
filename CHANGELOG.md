@@ -1,3 +1,15 @@
+## [12.0.1] - 2027-01-01
+
+Nova is now in the HACS default store, so you can install it by searching for "Nova AI Assistant". You no longer need to add it as a custom repository.
+
+### Fixed
+- **The setup list tells you to install the voice apps yourself.** It still said Nova installs them, which stopped in 12.0.0. Corrected in every language.
+- **Nova no longer logs errors while Home Assistant shuts down.** It stops listening for device changes just before Home Assistant stops the part that handles them.
+
+### Documentation
+- The README is shorter, and its install steps use the store. The dashboard entity list is now in Getting started, along with how to remove Nova and which files it leaves behind.
+- The guides use the panel's current page names: Setup and Activity, where some still said Settings and Logs.
+
 ## [12.0.0] - 2026-12-31
 
 Nova no longer installs apps or runs repair fixes, and it reads your automations, exposed devices and voices only through what Home Assistant offers other integrations. Some checks it did before are gone (see below).

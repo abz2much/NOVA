@@ -1301,7 +1301,7 @@
   "Morning and evening summaries. Setup → Briefings.": "Ranné a večerné zhrnutia. Nastavenie a stav → Zhrnutia.",
   "Movie/theater mode — near-silent, only critical alerts, no convenience chatter.": "Filmový/kinový režim – takmer ticho, len kritické upozornenia, žiadne pohodlné táranie.",
   "Nest/Frigate cameras enable visitor alerts, package detection, the live floor plan.": "Kamery Nest/Frigate umožňujú upozornenia na návštevníkov, zisťovanie balíkov a živý pôdorys.",
-  "On HA OS/Supervised Nova installs the voice stack for you. Done when an Assist pipeline uses Nova as its conversation agent (Settings → Voice assistants).": "Na HA OS/Supervised Nova nainštaluje hlasový stack za vás. Hotovo, keď pipeline Assist používa Novu ako agenta rozhovoru (Nastavenia → Hlasoví asistenti).",
+  "On HA OS/Supervised, install Piper, Whisper and openWakeWord first, then turn on \"Create the voice pipeline\" in Setup → Anticipation & Memory. Done when an Assist pipeline uses Nova as its conversation agent (Settings → Voice assistants).": "Na HA OS/Supervised najprv nainštalujte Piper, Whisper a openWakeWord a potom zapnite \"Vytvoriť hlasový kanál\" v Nastavenie a stav → Predvídanie a pamäť. Hotovo, keď pipeline Assist používa Novu ako agenta rozhovoru (Nastavenia → Hlasoví asistenti).",
   "Pick a personality level": "Vyberte úroveň osobnosti",
   "Plain, dry or full. Setup → Nova Character & Research.": "Prostý, suchý alebo plný. Nastavenie a stav → Charakter a výskum Novy.",
   "Processor temperature": "Teplota procesora",

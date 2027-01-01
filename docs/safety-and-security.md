@@ -481,17 +481,17 @@ after you say yes:
 
 After Nova locks or closes something it checks the device afterwards: the
 night sweep, lockdown, the voice "secure" reply and devices you ask it to
-control. **Logs → Actions** shows verified, unverified or failed for each.
+control. **Activity → Actions** shows verified, unverified or failed for each.
 Scenes, scripts and automations are shown as "not checkable", because Nova
 cannot see what they do.
 
 ## The decision log
 
-Every safety decision is written to **Logs → Decisions** in the same form:
+Every safety decision is written to **Activity → Decisions** in the same form:
 what Nova saw (who was home, the alarm, asleep, quiet hours), what it
 concluded, what it did (spoken, sent to phones, or both) and why. Where a
 decision sent commands (lockdown, the night sweep, the voice "secure" reply),
-it lists their request ids, which match the entries in **Logs → Actions**. That covers
+it lists their request ids, which match the entries in **Activity → Actions**. That covers
 intrusion, lockdown, the night sweep, hazards, packages and doors left open.
 Each entry also names the reading it was decided on, and keeps where each
 fact came from and when (for example the person and the phone tracker that

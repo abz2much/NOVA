@@ -555,7 +555,7 @@
   "Off — enable to let Nova use wearable context. Health readings are never diagnosed or alarmed on.": "已关闭——开启后 Nova 可使用可穿戴设备的上下文。健康读数绝不会被诊断或触发警报。",
   "Ollama": "Ollama",
   "Ollama context length": "Ollama 上下文长度",
-  "On HA OS/Supervised Nova installs the voice stack for you. Done when an Assist pipeline uses Nova as its conversation agent (Settings → Voice assistants).": "在 HA OS/Supervised 上，Nova 会为您安装语音组件。当某个 Assist 流程使用 Nova 作为对话代理时即完成（设置 → 语音助手）。",
+  "On HA OS/Supervised, install Piper, Whisper and openWakeWord first, then turn on \"Create the voice pipeline\" in Setup → Anticipation & Memory. Done when an Assist pipeline uses Nova as its conversation agent (Settings → Voice assistants).": "在 HA OS/Supervised 上，请先安装 Piper、Whisper 和 openWakeWord，然后在“设置与状态 → 预判与记忆”中打开“创建语音管道”。当某个 Assist 流程使用 Nova 作为对话代理时即完成（设置 → 语音助手）。",
   "One weather-warning source for your area, with optional earthquake and NASA feeds under Advanced.": "您所在地区的一个天气预警来源，可在“高级”中选择性添加地震和 NASA 订阅源。",
   "Only applies while that person is home alone. With nobody home, or more than one person home, Nova doesn't guess — it drops the address entirely. Anyone without an override here uses the global \"Address me as\" setting (Settings → Devices & Services → Nova → Configure).": "仅在该人独自在家时适用。无人在家或多人在家时，Nova 不会猜测——它会完全省略称呼。没有在此单独设置的人，将使用全局的“称呼我为”设置（设置 → 设备与服务 → Nova → 配置）。",
   "Only when someone's home": "仅当有人在家时",

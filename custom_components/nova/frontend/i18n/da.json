@@ -1301,7 +1301,7 @@
   "Morning and evening summaries. Setup → Briefings.": "Morgen- og aftenresuméer. Opsætning → Resuméer.",
   "Movie/theater mode — near-silent, only critical alerts, no convenience chatter.": "Film-/biografstilstand – næsten lydløs, kun kritiske advarsler, ingen bekvemmelighedssnak.",
   "Nest/Frigate cameras enable visitor alerts, package detection, the live floor plan.": "Nest-/Frigate-kameraer aktiverer besøgsadvarsler, pakkeregistrering og den levende plantegning.",
-  "On HA OS/Supervised Nova installs the voice stack for you. Done when an Assist pipeline uses Nova as its conversation agent (Settings → Voice assistants).": "På HA OS/Supervised installerer Nova stemmepakken for dig. Færdig, når en Assist-pipeline bruger Nova som sin samtaleagent (Indstillinger → Stemmeassistenter).",
+  "On HA OS/Supervised, install Piper, Whisper and openWakeWord first, then turn on \"Create the voice pipeline\" in Setup → Anticipation & Memory. Done when an Assist pipeline uses Nova as its conversation agent (Settings → Voice assistants).": "På HA OS/Supervised skal du først installere Piper, Whisper og openWakeWord og derefter slå \"Opret stemmepipelinen\" til i Opsætning → Forudsigelse og hukommelse. Færdig, når en Assist-pipeline bruger Nova som sin samtaleagent (Indstillinger → Stemmeassistenter).",
   "Pick a personality level": "Vælg et personlighedsniveau",
   "Plain, dry or full. Setup → Nova Character & Research.": "Enkel, tør eller fuld. Opsætning → Novas karakter og research.",
   "Processor temperature": "Processortemperatur",

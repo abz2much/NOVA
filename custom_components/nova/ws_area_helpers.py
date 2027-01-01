@@ -343,7 +343,9 @@ def _get_onboarding_state(hass: HomeAssistant, entry, current_notify: str) -> di
          "label": "Connect cameras (optional)",
          "hint": "Nest/Frigate cameras enable visitor alerts, package detection, the live floor plan."},
         {"id": "voice", "label": "Set up voice (optional)",
-         "hint": "On HA OS/Supervised Nova installs the voice stack for you. Done when "
+         "hint": "On HA OS/Supervised, install Piper, Whisper and openWakeWord "
+                 'first, then turn on "Create the voice pipeline" in Setup → '
+                 "Anticipation & Memory. Done when "
                  "an Assist pipeline uses Nova as its conversation agent "
                  "(Settings → Voice assistants).",
          "done": voice},
