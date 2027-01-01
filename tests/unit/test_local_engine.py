@@ -1456,3 +1456,20 @@ async def test_a_room_named_like_a_time_is_not_a_time(picked, registries):
 async def test_appliance_request_is_not_a_timed_command(le, env):
     result = await le.try_local(FakeHass(), "let me know when the laundry is done")
     assert result is not None and "timed" not in result.text
+
+
+@pytest.mark.parametrize("said,entity_id,service,data", [
+    ("Turn off the lamp in 10 minutes", "light.lamp", "turn_off", {}),
+    ("Turn on the porch light at 7pm", "light.porch", "turn_on", {}),
+    ("Set the hall temperature to 20 tomorrow at 7am", "climate.hall", "set_temperature", {"temperature": 20}),
+    ("Set the hall temperature to 20 at 7am", "climate.hall", "set_temperature", {"temperature": 20}),
+    ("Turn on the desk fan for an hour", "fan.f", "turn_on", {}),
+    ("Turn on the lamp until 9pm", "light.lamp", "turn_on", {}),
+    ("Turn on the lamp at 7pm for an hour", "light.lamp", "turn_on", {}),
+    ("Turn off the heater in 10 minutes", "switch.heater", "turn_off", {})])
+async def test_every_example_in_the_guide_is_saved_as_written(
+        timed, said, entity_id, service, data):
+    reply = await timed.say(said, **{
+        "light.lamp": "Lamp", "light.porch": "Porch Light", "climate.hall": "Hall",
+        "switch.heater": "Heater"})
+    assert [actions for actions, _when in timed.added] == [[(entity_id, service, data)]], reply

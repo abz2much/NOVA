@@ -1,3 +1,14 @@
+## [13.1.0] - 2027-01-01
+
+### Added
+- **Nova can do things at a set time.** Say or type "turn off the heater in 10 minutes", "turn on the porch light at 7pm", "set the hall temperature to 20 tomorrow at 7am" or "turn on the desk fan for an hour". 13.0.1 refused these. It works for lights, plugs, switches, fans and heating temperatures, up to 7 days ahead, with or without the AI. Ask "what timed actions are waiting" to see them, and "cancel the timed action for the heater" to stop one.
+- **Timed actions survive a restart.** If Nova wasn't running at the time, it still switches things off or puts them back, up to 24 hours late. It doesn't switch things on late. It tells you instead.
+- **Locks, doors, covers and alarms can't be timed.** Nova checks your account's permissions when you ask and again when the time comes.
+
+### Fixed
+- **A device named like a time no longer makes Nova act at once.** With a device called "Tonight", "turn off the tree tonight" switched the tree off straight away.
+- **The AI is no longer told that its follow-ups can control devices.** They can only look and report, so it could promise something that never happened.
+
 ## [13.0.1] - 2027-01-01
 
 ### Fixed

@@ -33,8 +33,9 @@ Nothing Nova learns, logs or caches is kept for more than 90 days. Once a
 day Nova deletes what is older and shrinks the files to match. That covers
 what it said, the action log, the Decisions view, AI use totals, learned
 facts and links still waiting for review, removed links, replaced
-suggestions, finished reminders, follow-ups and goals, routines not seen,
-copies of chat turns in memory search (30 days, like chats), trials
+suggestions, finished reminders, timed actions, follow-ups and goals,
+routines not seen, copies of chat turns in memory search (30 days, like
+chats), trials
 nobody has used, learned device and convenience models, the intrusion log,
 the doorbell log, camera summaries, the habit and reasoning caches, the
 fault history and `nova.log`. Chats and the activity log go after 30 days.
@@ -127,6 +128,9 @@ bike" or "child's room adjacent_to hallway", in `knowledge.db`.
 - Home's cards are built from live readings and kept in memory
   only. The reminders card uses `nova/get_reminders`, which sends only each
   reminder's label, time and whether it is due.
+- Timed actions are kept in `reminders.db`: the device, what to do, when, and
+  the Home Assistant account that asked. Finished ones are deleted after 90
+  days.
 - Provider Activity keeps daily totals: number of calls, model, token counts
   and timings. It never keeps the questions, answers, tool details, images
   or keys behind a call.
