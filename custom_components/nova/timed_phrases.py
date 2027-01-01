@@ -17,6 +17,8 @@ MAX_AHEAD = timedelta(days=7)
 # time only up to 12, and not in "50%".
 _HOUR = (r"(?:(?:1[0-2]|0?[1-9])(?!\d|[.:]\d|\s*(?:%|percent|degrees|°))"
          r"|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|half\s+past|quarter)")
+_MONTH = (r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?"
+          r"|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)")
 LATER_RE = re.compile(
     r"\b(?:(?:in|for|after|within)\s+(?:\w+\s+){0,3})?(?:\d+\s*)?(?:secs?|seconds?|mins?|minutes?|hrs?|hours?)\b"
     r"|\b(?:in|for|after|within|every)\s+(?:\d+\s*[smh]|(?:\w+\s+){1,2}(?:days?|weeks?))\b"
@@ -27,17 +29,20 @@ LATER_RE = re.compile(
     r"|\b(?:in|at|by|for|until|till|before|after|from|every|this|next)\s+(?:the\s+)?"
     r"(?:midnight|noon|midday|sunset|sunrise|dusk|dawn|day|night|morning|afternoon|evening"
     r"|week|weekend|bed|bedtime|breakfast|lunch|dinner)\b(?!\s+room)"
-    r"|\b(?:when|whenever|once|as\s+soon\s+as)\b"
-    r"|\bon\s+(?:mon|tues|wednes|thurs|fri|satur|sun)days?\b"
+    r"|\b(?:when|whenever|once|as\s+soon\s+as|if|unless)\b"
+    r"|\b(?:mon|tues|wednes|thurs|fri|satur|sun|week)days?\b"
+    r"|\b(?:daily|nightly|weekly|weekends?|each\s+\w+)\b"
+    r"|\b\d{1,2}(?:st|nd|rd|th)?\s+(?:of\s+)?" + _MONTH + r"\b|\b" + _MONTH + r"\s+\d"
+    r"|\bon\s+the\s+\d{1,2}(?:st|nd|rd|th)\b"
     r"|\b(?:later|soon|overnight|tonight|tomorrow)\b(?:\s+(?:morning|afternoon|evening|night))?"
-    r"|\bfrom\s+now\b")
+    r"|\bfrom\s+(?:now|today)\b")
 
-_ONES = {word: n for n, word in enumerate(
+ONES = {word: n for n, word in enumerate(
     "one two three four five six seven eight nine ten eleven twelve thirteen fourteen "
     "fifteen sixteen seventeen eighteen nineteen".split(), 1)}
 _TENS = {"twenty": 20, "thirty": 30, "forty": 40, "fifty": 50}
-_WORD_NUMBER = (r"(?:(?:" + "|".join(_TENS) + r")(?:[\s-](?:" + "|".join(list(_ONES)[:9])
-                + r"))?|" + "|".join(sorted(_ONES, key=len, reverse=True)) + r"|an?)")
+_WORD_NUMBER = (r"(?:(?:" + "|".join(_TENS) + r")(?:[\s-](?:" + "|".join(list(ONES)[:9])
+                + r"))?|" + "|".join(sorted(ONES, key=len, reverse=True)) + r"|an?)")
 _AMOUNT = r"(?:\d+(?:\.\d+)?|" + _WORD_NUMBER + r")"
 _UNIT = r"(?:seconds?|secs?|s|minutes?|mins?|m|hours?|hrs?|h|days?|weeks?)\b"
 _UNIT_SECONDS = {"s": 1, "m": 60, "h": 3600, "d": 86400, "w": 604800}
@@ -46,10 +51,14 @@ _LENGTH = (r"(?:(?:about|just|the\s+next)\s+)?(?P<NAME>half\s+an?\s+hour|(?:a\s+
            r"|three\s+quarters\s+of\s+an\s+hour"
            r"|" + _PART + r"(?:\s+and\s+a\s+half|(?:,?\s+and)?\s+" + _PART + r")?)")
 
-_CLOCK_HOUR = r"(?:\d{1,2}|" + "|".join(list(_ONES)[:12]) + r")"
+_CLOCK_HOUR = r"(?:\d{1,2}|" + "|".join(list(ONES)[:12]) + r")"
+# The minutes in "seven thirty" and "eight oh five".
+_MINUTES = (r"(?:oh\s+(?:" + "|".join(list(ONES)[:9]) + r")|(?:" + "|".join(_TENS)
+            + r")(?:[\s-](?:" + "|".join(list(ONES)[:9]) + r"))?|" + "|".join(list(ONES)[9:])
+            + r")")
 _CLOCK = (r"(?P<NAME>midnight|noon|midday|half\s+past\s+" + _CLOCK_HOUR
           + r"|quarter\s+(?:past|to)\s+" + _CLOCK_HOUR
-          + r"|\d{1,2}[:.]\d{2}|" + _CLOCK_HOUR + r")"
+          + r"|\d{1,2}[:.]\d{2}|" + _CLOCK_HOUR + r"(?:\s+" + _MINUTES + r"\b)?)"
           r"(?:\s*(?P<NAME_half>[ap])\.?m\b\.?|\s*o'?clock)?"
           # "at ten to eight" and "at 7 or 8" are not ten o'clock and seven.
           r"(?![\w:%°-]|\.\d|\s*(?:percent|degrees)|\s+(?:to|past|or)\b|\s+\d)")
@@ -94,7 +103,7 @@ def _number(text: str) -> float:
         return float(text)
     if text in ("a", "an"):
         return 1
-    return sum(_TENS.get(word) or _ONES[word] for word in re.split(r"[\s-]", text))
+    return sum(_TENS.get(word) or ONES[word] for word in re.split(r"[\s-]", text))
 
 
 def _length(text: str) -> timedelta:
@@ -124,7 +133,7 @@ def _later(moment: datetime, by: timedelta) -> datetime:
 
 
 def _hour(text: str) -> int:
-    return int(text) if text.isdigit() else _ONES[text]
+    return int(text) if text.isdigit() else ONES[text]
 
 
 def _clock(match: re.Match, after: datetime, now: datetime) -> datetime:
@@ -144,7 +153,9 @@ def _clock(match: re.Match, after: datetime, now: datetime) -> datetime:
         hour, minute = int(spoken), int(minutes)
         exact = half is None and (len(spoken) == 2 and spoken[0] == "0" or hour > 12 or hour == 0)
     else:
-        hour = _hour(text)
+        spoken, _, minutes = text.partition(" ")
+        hour = _hour(spoken)
+        minute = int(_number(minutes.removeprefix("oh ").strip())) if minutes else 0
     if minute > 59 or hour > 23 or (not exact and not 1 <= hour <= 12):
         raise _Unclear("vague")
 
@@ -160,7 +171,8 @@ def _clock(match: re.Match, after: datetime, now: datetime) -> datetime:
         elif "afternoon" in day or "evening" in day:
             hours = [pm]
         elif night:
-            hours = [am if am < 6 else pm]
+            # Five tonight is this evening; one tonight is after midnight.
+            hours = [am, pm] if am == 5 else [am if am < 5 else pm]
         elif "tomorrow" in day:
             raise _Unclear("am_pm")
         else:

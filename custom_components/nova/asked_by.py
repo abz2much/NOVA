@@ -34,7 +34,7 @@ def current() -> Optional[Context]:
     return _REQUEST.get()
 
 
-def _checked(hass: HomeAssistant, entity_id: str) -> set[str]:
+def checked(hass: HomeAssistant, entity_id: str) -> set[str]:
     """What Home Assistant checks for a command to this entity: itself and,
     for a group, its members, as most groups pass the command on to them. A
     scene lists its devices the same way but may be started by itself."""
@@ -63,7 +63,7 @@ async def not_allowed(hass: HomeAssistant, entity_ids: Iterable[str]) -> set[str
     user = await hass.auth.async_get_user(context.user_id)
     return {eid for eid in entity_ids
             if user is None or not all(user.permissions.check_entity(member, POLICY_CONTROL)
-                                       for member in _checked(hass, eid))}
+                                       for member in checked(hass, eid))}
 
 
 async def refusal(hass: HomeAssistant, entity_ids: list[str]) -> str:

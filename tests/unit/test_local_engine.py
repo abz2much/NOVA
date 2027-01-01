@@ -1326,6 +1326,9 @@ TREE_OFF = [("switch.tree", "turn_off", {})]
     ("set the study temperature to 20 at 7pm",
      [("climate.study", "set_temperature", {"temperature": 20})],
      "I'll set Study to 20° at 19:00 today, sir."),
+    ("set the study thermostat to 20.5 at 7pm",
+     [("climate.study", "set_temperature", {"temperature": 20.5})],
+     "I'll set Study to 20.5° at 19:00 today, sir."),
     ("turn off the lights in the kitchen at 11pm",
      [("light.k1", "turn_off", {}), ("light.k2", "turn_off", {})],
      "I'll turn off 2 lights in kitchen at 23:00 today, sir."),
@@ -1376,7 +1379,8 @@ _NO_TIME = ("I need a set time for that, sir, such as \"in 10 minutes\" or \"at 
         "tomorrow morning", "this evening", "on monday", "every day", "every day at 7",
         "when i leave", "once the film ends", "in the morning", "after dinner", "until morning",
         "for the night", "before bed", "at the weekend", "overnight", "by 7pm",
-        "in 5-10 minutes")),
+        "in 5-10 minutes", "daily", "on friday", "friday", "on weekdays", "each night",
+        "if i'm out", "unless i'm home")),
     ("turn off festive tree tomorrow at 7",
      "Is that in the morning or the evening, sir? I haven't set anything."),
     ("turn off festive tree in 9 days",
@@ -1398,12 +1402,114 @@ async def test_a_timed_command_with_an_unclear_name_asks_and_saves_nothing(timed
     assert "Desk Left" in reply and "Desk Right" in reply and timed.added == []
 
 
-@pytest.mark.parametrize("said", ["turn off pendant and festive tree in 10 minutes",
-                                  "turn off the purple thing in 10 minutes"])
+@pytest.mark.parametrize("said", [
+    "turn off pendant and festive tree in 10 minutes",
+    "turn off the purple thing in 10 minutes",
+    "turn on festive tree in 10 minutes and turn off the lights",
+    "turn off festive tree in 10 minutes, turn on the desk fan",
+    "turn off festive tree in 2 hours 30", "turn off festive tree a week from today at 7pm", "turn off festive tree at 7pm after work",
+    "turn on pendant at 50% at 9pm"])
 async def test_what_the_quick_commands_cannot_read_goes_to_the_agent(timed, said):
     assert await timed.say(said) is None
     offline = await timed.say(said, force=True)
     assert "I haven't changed anything" in offline and timed.added == []
+
+
+@pytest.fixture
+def heard(le, env, monkeypatch, registries):
+    """Say something untimed in a small home: everything sent, as (entity,
+    action, data), and the reply."""
+    async def say(said, force=False, **extra):
+        sent = []
+
+        async def one(hass, action, entity_id, args=None, *rest, **kwargs):
+            sent.append((entity_id, action, args or {}))
+            return True
+
+        async def verified(*args, **kwargs):
+            await one(*args, **kwargs)
+            return "verified"
+        monkeypatch.setattr(le, "_execute_action", one)
+        monkeypatch.setattr(le, "_execute_action_verified", verified)
+        hass = FakeHass()
+        _home_lights(hass)
+        for entity_id, name in {**TREE, "switch.bh": "Bedroom Heater", "fan.f": "Desk Fan",
+                                "climate.study": "Study", "media_player.k": "Kitchen Speaker",
+                                "lock.f": "Front Door", "cover.b": "Landing Blind",
+                                "light.n2": "Lamp 2", "light.b": "Nightstand Light",
+                                "scene.m": "Movie", **extra}.items():
+            hass.states.set(entity_id, "on", friendly_name=name)
+        result = await le.try_local(hass, said, force=force)
+        return sent, result.text if result else None
+    return say
+
+
+@pytest.mark.parametrize("said", [
+    *(f"turn on the bedroom heater {words}" for words in (
+        "at half seven", "at 19", "at 1930", "at 7ish", "at twenty past seven",
+        "at twenty to eight", "in ten", "in 10", "in 1h30", "for 2", "after work", "today",
+        "and turn off the lights", "and the desk fan", "not now")),
+    "turn on lamp 2 for 2", "turn on lamp 2 in two", "turn on pendant at 50%",
+    "turn off the lights in the kitchen and turn on the desk fan",
+    "lights off in the kitchen at 10", "turn off the desk fan then the lights",
+    "turn off the lamp 2 and activate movie", "lock the front door and turn off the lights",
+    "dim pendant to 40 then 20", "set study to 20 in ten"])
+async def test_a_command_with_words_nova_does_not_understand_is_not_guessed_at(heard, said):
+    assert await heard(said) == ([], None)
+    sent, reply = await heard(said, force=True)
+    assert sent == [] and "I'm offline" in reply
+
+
+async def test_offline_it_says_it_did_not_understand(heard):
+    assert await heard("turn on the bedroom heater at half seven", force=True) == ([], (
+        "I didn't understand all of that, sir, and I'm offline, so I haven't changed anything."))
+
+
+async def test_a_word_inside_a_rooms_name_is_not_that_room(heard, registries):
+    registries.areas[0].name = "Listening Room"
+    assert await heard("turn off the lights in ten") == ([], None)
+    assert len((await heard("turn off the lights in the listening room"))[0]) == 2
+
+
+@pytest.mark.parametrize("said,want", [
+    ("turn on the bedroom heater", ("switch.bh", "turn_on", {})),
+    ("hey nova, could you please turn on my bedroom heater",
+     ("switch.bh", "turn_on", {})),
+    ("i'd like you to turn on the bedroom heater", ("switch.bh", "turn_on", {})),
+    ("turn on bedrom heater", ("switch.bh", "turn_on", {})),
+    ("turn on the bed room heater", ("switch.bh", "turn_on", {})),
+    ("turn on the heater in the bedroom", ("switch.bh", "turn_on", {})),
+    ("turn on the heater", ("switch.bh", "turn_on", {})),
+    ("turn off the pendant light in the kitchen", ("light.k1", "turn_off", {})),
+    ("turn off the hall lights", ("light.h", "turn_off", {})),
+    ("turn on the night stand lamp", ("light.b", "turn_on", {})),
+    ("turn on lamp 2", ("light.n2", "turn_on", {})),
+    ("turn off the lights in the hall", ("light.h", "turn_off", {})),
+    ("turn off all the fans", ("fan.f", "turn_off", {})),
+    ("dim pendant to 40%", ("light.k1", "dim", {"brightness_pct": 40})),
+    ("set the pendant brightness to 40 percent", ("light.k1", "dim", {"brightness_pct": 40})),
+    ("set the study thermostat to 20 degrees", ("climate.study", "set_temp_named", {"temperature": 20})),
+    ("lock the front door", ("lock.f", "lock", {})),
+    ("close the landing blinds", ("cover.b", "close", {})),
+    ("pause the music in the kitchen", ("media_player.k", "media_pause", {})),
+    # Temperatures: whole, with the half kept, and never a light's brightness.
+    ("set study to 20", ("climate.study", "set_temp_named", {"temperature": 20})),
+    ("set study to 20.5", ("climate.study", "set_temp_named", {"temperature": 20.5})),
+    ("set the study temperature to 20.5", ("climate.study", "set_temp_named", {"temperature": 20.5})),
+])
+async def test_an_ordinary_command_still_works_at_once(heard, said, want):
+    sent, reply = await heard(said)
+    assert sent == [want], reply
+
+
+async def test_a_thermostat_and_a_light_with_one_name(heard):
+    both = {"climate.hall": "Hall"}
+    assert (await heard("set the hall thermostat to 20.5", **both))[0] == [
+        ("climate.hall", "set_temp_named", {"temperature": 20.5})]
+    assert (await heard("set the hall to 20 degrees", **both))[0] == [
+        ("climate.hall", "set_temp_named", {"temperature": 20})]
+    assert (await heard("set the hall light to 20", **both))[0] == [
+        ("light.h", "dim", {"brightness_pct": 20})]
 
 
 async def test_waiting_actions_can_be_listed_and_cancelled(timed):

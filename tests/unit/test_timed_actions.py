@@ -1,5 +1,6 @@
 """A device action at a set time: saved exactly, checked again when due, done
 once, put back after "for an hour", and never lost without saying so."""
+import asyncio
 import json
 import sqlite3
 import sys
@@ -76,6 +77,8 @@ def ta(load, tmp_path, monkeypatch):
     async def refusal(hass, ids):
         return "" if mod.may else "You are not allowed to control Lamp in Home Assistant."
     monkeypatch.setattr(load("asked_by"), "refusal", refusal)
+    monkeypatch.setitem(sys.modules, "homeassistant.helpers.group", types.SimpleNamespace(
+        expand_entity_ids=lambda hass, ids: list(ids)))
 
     async def get_user(user_id):
         return mod.user
@@ -252,6 +255,172 @@ async def test_asking_for_longer_still_goes_back_to_the_first_state(ta, home):
     assert home.states.get("climate.hall").attributes["temperature"] == 21
     await pass_time(ta, home, minutes=30)
     assert home.states.get("climate.hall").attributes["temperature"] == 19
+
+
+@pytest.mark.parametrize("first,second,states", [
+    # (service, minutes) twice, 5 minutes apart; the heater's state after
+    # 20 and after 90 minutes. It was off to begin with.
+    (("turn_on", 30), ("turn_off", 10), ("on", "off")),
+    (("turn_on", 30), ("turn_off", 60), ("off", "off")),
+    (("turn_on", 60), ("turn_off", 10), ("on", "off")),
+    (("turn_on", 30), ("turn_on", 60), ("on", "off"))])
+async def test_an_opposite_for_keeps_the_first_end(ta, home, first, second, states):
+    await boot(ta, home)
+    home.states.set("switch.fan_heater", "off", friendly_name="Fan Heater")
+    for service, minutes in (first, second):
+        saved = await ask(ta, home, [act(ta, "switch.fan_heater", service, "Fan Heater")],
+                          None, timedelta(minutes=minutes))
+        await pass_time(ta, home, minutes=5)
+    assert bool(saved.stays) == (second == ("turn_off", 60))
+    await pass_time(ta, home, minutes=10)
+    assert home.states.get("switch.fan_heater").state == states[0]
+    await pass_time(ta, home, minutes=70)
+    assert home.states.get("switch.fan_heater").state == states[1]
+
+
+async def test_the_reply_says_when_nothing_is_put_back(ta, home):
+    await boot(ta, home)
+    heater = act(ta, "switch.fan_heater", "turn_off", "Fan Heater")
+    home.states.set("switch.fan_heater", "off", friendly_name="Fan Heater")
+    await ask(ta, home, [act(ta, "switch.fan_heater", "turn_on", "Fan Heater")], None, HOUR / 2)
+    assert ta.reply(await ask(ta, home, [heater], None, HOUR), [heater], "") == (
+        "I've turned off Fan Heater. "
+        "I'll leave it off, as it was due to go off before then anyway.")
+
+
+@pytest.mark.parametrize("entity_id,state,attributes,service,data", [
+    ("climate.hall", "heat_cool", {"temperature": None}, "set_temperature", {"temperature": 22}),
+    ("climate.hall", "off", {}, "set_temperature", {"temperature": 22}),
+    ("light.lamp", "unavailable", {}, "turn_off", {}),
+    ("light.lamp", "on", {"brightness": None}, "turn_on", {"brightness_pct": 80})])
+async def test_what_it_cannot_read_is_not_called_already_so(
+        ta, home, entity_id, state, attributes, service, data):
+    await boot(ta, home)
+    home.states.set(entity_id, state, friendly_name="Thing", **attributes)
+    wanted = act(ta, entity_id, service, "Thing", **data)
+    reply = ta.reply(await ask(ta, home, [wanted], None, HOUR), [wanted], ", sir")
+    assert reply == ("I can't read what Thing is set to now, sir, so I couldn't put it back "
+                     "afterwards. I haven't changed anything.")
+    if state != "unavailable":
+        await ask(ta, home, [wanted], NOW + HOUR, HOUR)
+        await pass_time(ta, home, hours=3)
+        assert ta.told == [f"I didn't {ta.describe(wanted)} at 19:00: I can't read what it's "
+                           "set to, so I couldn't put it back afterwards."]
+    assert home.service_calls == []
+
+
+async def test_a_light_that_reports_no_brightness_is_still_put_back(ta, home):
+    await boot(ta, home)
+    await ask(ta, home, [act(ta, "light.lamp", "turn_on", brightness_pct=80)], None, HOUR)
+    home.states.set("light.lamp", "on", friendly_name="Lamp", brightness=None)
+    await pass_time(ta, home, hours=2)
+    assert home.states.get("light.lamp").state == "off"
+
+
+@pytest.mark.parametrize("broken", ["_due", "_move", "_next_moment"])
+async def test_a_store_that_fails_once_loses_nothing(ta, home, monkeypatch, broken):
+    """Each way the store is used when something is due, failing once."""
+    await boot(ta, home)
+    await ask(ta, home, [act(ta, "light.lamp", "turn_on")], NOW + HOUR)
+    real, calls = getattr(ta, broken), []
+
+    def fails(*args):
+        calls.append(args)
+        if len(calls) == (2 if broken == "_move" else 1):      # the last move of the row
+            raise sqlite3.OperationalError("database is locked")
+        return real(*args)
+    monkeypatch.setattr(ta, broken, fails)
+    await pass_time(ta, home, hours=1, minutes=10)
+    assert home.service_calls == [("light.lamp", "turn_on", {})]
+    assert [r["status"] for r in rows(ta)] == ["done"] and ta.told == []
+
+
+async def test_a_reload_while_it_is_being_sent_does_not_send_it_again(ta, home):
+    stop = await boot(ta, home)
+    await ask(ta, home, [act(ta, "light.lamp", "turn_on")], NOW + HOUR)
+    sending, sent = asyncio.Event(), asyncio.Event()
+    real = home.services.async_call
+
+    async def slow(*args, **kwargs):
+        sending.set()
+        await sent.wait()
+        await real(*args, **kwargs)
+    home.services.async_call = slow
+    ta.clock += 3600
+    run = asyncio.ensure_future(ta._run_rows(home, ta._due(ta.clock)))
+    await sending.wait()
+    stop()
+    await boot(ta, home)
+    assert [r["status"] for r in rows(ta)] == ["running"]
+    sent.set()
+    await run
+    await pass_time(ta, home, minutes=10)
+    assert len(home.service_calls) == 1 and [r["status"] for r in rows(ta)] == ["done"]
+
+
+async def test_one_device_that_hangs_does_not_hold_up_what_is_told(ta, home, monkeypatch):
+    await boot(ta, home)
+    home.states.set("light.slow", "off", friendly_name="Slow")
+    home.broken.add("light.lamp")
+    await ask(ta, home, [act(ta, "light.lamp", "turn_on"),
+                         act(ta, "light.slow", "turn_on", "Slow")], NOW + HOUR)
+    answered, real = asyncio.Event(), home.services.async_call
+
+    async def call(domain, service, data, **kwargs):
+        if data["entity_id"] == "light.slow":
+            await answered.wait()
+            raise RuntimeError("no answer")
+        await real(domain, service, data, **kwargs)
+    home.services.async_call = call
+    monkeypatch.setattr(ta, "TELL_WAIT", 0.01)
+    ta.clock += 3600
+    run = asyncio.ensure_future(ta._run_rows(home, ta._due(ta.clock)))
+    for _ in range(200):
+        if ta.told:
+            break
+        await asyncio.sleep(0.01)
+    assert ta.told == ["I tried to turn on Lamp at 19:00, but it didn't work."]
+    answered.set()
+    await run
+    assert ta.told[1:] == ["I tried to turn on Slow at 19:00, but it didn't work."]
+
+
+@pytest.mark.parametrize("seconds,checked", [(2, False), (20, False), (60, True), (None, True)])
+async def test_a_short_for_is_not_checked_after_it_is_put_back(ta, home, monkeypatch, seconds,
+                                                              checked):
+    """The check waits some seconds and sends again, which would undo the put back."""
+    seen = []
+    monkeypatch.setattr(ta, "_verify", lambda hass, action, row_id: seen.append(action.service))
+    await boot(ta, home)
+    until = ta.clock + seconds if seconds else None
+    assert await ta._act(home, act(ta, "light.lamp", "turn_on"), until, None) == ""
+    assert seen == (["turn_on"] if checked else [])
+
+
+async def test_a_group_with_a_gate_in_it_is_refused(ta, home):
+    def group(entity_id, name, *members):
+        home.states.set(entity_id, "off", friendly_name=name)
+        home.states.get(entity_id).attributes["entity_id"] = list(members)
+    group("switch.garden", "Garden", "switch.pump", "switch.inner")
+    home.states.set("switch.pump", "off", friendly_name="Pump")
+    group("switch.inner", "Inner", "switch.side_gate")
+    home.states.set("switch.side_gate", "off", friendly_name="Relay")
+    assert (await ask(ta, home, [act(ta, "switch.garden", "turn_on")], NOW + HOUR)
+            ).error == "refused"
+    group("switch.inner", "Inner", "switch.pump")
+    assert (await ask(ta, home, [act(ta, "switch.garden", "turn_on")], NOW + HOUR)).error == ""
+
+
+async def test_the_limit_is_named_when_only_some_fit(ta, home):
+    await boot(ta, home)
+    for n in range(51):
+        home.states.set(f"light.l{n}", "off", friendly_name=f"L{n}")
+    lights = [act(ta, f"light.l{n}", "turn_on", f"L{n}") for n in range(51)]
+    await ask(ta, home, lights[:49], NOW + HOUR)
+    both = lights[49:]
+    reply = ta.reply(await ask(ta, home, both, None, HOUR), both, "")
+    assert reply == ("I've turned on 1 light. I'll turn it off at 19:00 today. I left out "
+                     "L50: I can only keep 50 timed actions waiting.")
 
 
 async def test_same_device_and_action_replaces(ta, home):

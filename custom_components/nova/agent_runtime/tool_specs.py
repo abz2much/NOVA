@@ -106,7 +106,8 @@ NOVA_TOOLS: list[dict[str, Any]] = [
           )),
     _tool("bulk_control", (
               "Control many devices at once, e.g. every light in an area off, or every door"
-              " locked."
+              " locked. It acts NOW: for a set time or length of time use "
+              "timed_device_action."
           ), {
         "domain": _p("string", "The device domain.", enum=["light", "switch", "fan", "lock", "cover"]),
         "action": _p("string", "What to do.", enum=["turn_on", "turn_off", "lock", "unlock", "open", "close"]),
@@ -122,7 +123,8 @@ NOVA_TOOLS: list[dict[str, Any]] = [
               "ready for guests', 'set up movie night', 'morning routine'). Give the "
               "ordered steps, each one device action; they run in order and each reports "
               "its result. Prefer this to many separate calls when one request breaks down "
-              "into several actions."
+              "into several actions. The steps run NOW: for a set time or length of time "
+              "use timed_device_action."
           ), {
         "goal": _p("string", "The goal in plain words, used for the spoken summary."),
         "steps": _p("array", "The actions, in order.", items=_object({

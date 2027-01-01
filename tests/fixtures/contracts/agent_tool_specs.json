@@ -167,7 +167,7 @@
     },
     {
       "function": {
-        "description": "Control many devices at once, e.g. every light in an area off, or every door locked.",
+        "description": "Control many devices at once, e.g. every light in an area off, or every door locked. It acts NOW: for a set time or length of time use timed_device_action.",
         "name": "bulk_control",
         "parameters": {
           "properties": {
@@ -214,7 +214,7 @@
     },
     {
       "function": {
-        "description": "Carry out a goal that needs several device actions in order ('get the house ready for guests', 'set up movie night', 'morning routine'). Give the ordered steps, each one device action; they run in order and each reports its result. Prefer this to many separate calls when one request breaks down into several actions.",
+        "description": "Carry out a goal that needs several device actions in order ('get the house ready for guests', 'set up movie night', 'morning routine'). Give the ordered steps, each one device action; they run in order and each reports its result. Prefer this to many separate calls when one request breaks down into several actions. The steps run NOW: for a set time or length of time use timed_device_action.",
         "name": "execute_plan",
         "parameters": {
           "properties": {

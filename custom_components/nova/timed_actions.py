@@ -8,13 +8,15 @@ afterwards, unless the device is no longer as Nova left it.
 
 One timer waits for the next due row. Rows are in nova/reminders.db with UTC
 times, so they survive a restart and a clock change. An action that could not
-be done is always told to the person; one that worked is only logged.
+be done is told to the person. One that worked is only logged, and so is one
+with nothing left to do: the device was already so, or someone changed it.
 """
 from __future__ import annotations
 
 import asyncio
 import json
 import logging
+import math
 import re
 import time
 from contextlib import closing
@@ -34,6 +36,8 @@ GRACE = 120.0                  # this late still counts as on time
 LATE_LIMIT = 24 * 3600.0       # a late switch off or put back is still done
 UNAVAILABLE_WAIT = 300.0
 UNAVAILABLE_RETRY = 30.0
+TELL_WAIT = 30.0               # a device slower than this is told about later
+CHECK_ROOM = 30.0              # the check that it worked may send it again
 
 _SERVICES = {"light": ("turn_on", "turn_off"), "switch": ("turn_on", "turn_off"),
              "fan": ("turn_on", "turn_off"), "climate": ("set_temperature",)}
@@ -43,7 +47,8 @@ _GUARDED_RE = re.compile(
     r"\b(?:doors?|gates?|garage|locks?|alarms?|sirens?|security|cameras?|openers?)\b")
 
 # The running watcher: hass, the timer's cancel, a counter of schedule calls,
-# and for a device not responding, (first tried, next try) by row id.
+# for a device not responding, (first tried, next try) by row id, and "busy":
+# rows being done, with the status to store once done. busy outlives a reload.
 _STATE: dict = {}
 
 
@@ -57,15 +62,16 @@ class Action:
 
 @dataclass
 class Saved:
-    """What add() did. error: "", "refused", "denied", "full", "db" or
-    "failed"; nothing is waiting when it is set."""
+    """What add() did. error: "", "refused", "denied", "full", "db",
+    "unreadable" or "failed"; nothing is waiting when it is set."""
     error: str = ""
     due: Optional[datetime] = None          # None: done now
     end: Optional[datetime] = None
     replaced: Optional[datetime] = None
     done: list = field(default_factory=list)      # actions saved, or sent when now
     skipped: list = field(default_factory=list)   # already so, nothing to put back
-    failed: list = field(default_factory=list)
+    stays: list = field(default_factory=list)     # done, but due to be so by the end anyway
+    failed: list = field(default_factory=list)    # (action, error)
     refusal: str = ""                       # names what the person may not control
 
 
@@ -109,8 +115,19 @@ ERRORS = {
              "added this."),
     "db": "I couldn't save that{addr}, so I haven't changed anything.",
     "failed": "I tried to {what}{addr}, but it didn't work.",
+    "unreadable": ("I can't read what {thing} is set to now{addr}, so I couldn't put it back "
+                   "afterwards. I haven't changed anything."),
     "denied": "",
 }
+# The same, for some of several.
+SOME = {
+    "full": f"I left out {{names}}: I can only keep {MAX_WAITING} timed actions waiting.",
+    "unreadable": "I left out {names}: I can't read what's set now, so I couldn't put it back.",
+}
+
+
+def _names(actions: list[Action]) -> str:
+    return ", ".join(action.name for action in actions)
 
 
 def reply(saved: Saved, actions: list[Action], addr: str, room: str = "") -> str:
@@ -126,7 +143,7 @@ def reply(saved: Saved, actions: list[Action], addr: str, room: str = "") -> str
     what, many = describe(first, thing), len(saved.done) > 1
     them = "them" if many else "it"
     if saved.error:
-        text = ERRORS[saved.error].format(addr=addr, what=what)
+        text = ERRORS[saved.error].format(addr=addr, what=what, thing=thing)
     elif not saved.done:
         where = {"turn_on": "on", "turn_off": "off"}.get(
             first.service, f"at {first.data.get('temperature')}°")
@@ -139,8 +156,14 @@ def reply(saved: Saved, actions: list[Action], addr: str, room: str = "") -> str
             back = f"turn {them} " + ("off" if first.service == "turn_on" else "back on")
         end = clock_text(saved.end, now) if saved.end else ""
         if saved.due is None:
-            text = (f"I've {what.replace('turn', 'turned', 1)}{addr}. "
-                    f"I'll {back} at {end}.")
+            text = f"I've {what.replace('turn', 'turned', 1)}{addr}."
+            if len(saved.stays) < len(saved.done):
+                text += f" I'll {back} at {end}."
+            if saved.stays:
+                off = first.service.removeprefix("turn_")
+                one = len(actions) == 1
+                text += (f" I'll leave {'it' if one else _names(saved.stays)} {off}, as it was "
+                         f"due to go {off} before then anyway.")
         else:
             text = f"I'll {what} at {clock_text(saved.due, now)}{addr}"
             if end:
@@ -148,8 +171,10 @@ def reply(saved: Saved, actions: list[Action], addr: str, room: str = "") -> str
             if saved.replaced:
                 text += f", instead of {clock_text(saved.replaced, now)}"
             text += "."
-    if saved.failed and saved.done:
-        text += f" It didn't work for {', '.join(a.name for a in saved.failed)}."
+    if saved.done:
+        for error in dict.fromkeys(error for _action, error in saved.failed):
+            text += " " + SOME.get(error, "It didn't work for {names}.").format(
+                names=_names([action for action, each in saved.failed if each == error]))
     return f"{text} {saved.refusal}".strip()
 
 
@@ -200,20 +225,28 @@ def _rows(where: str, params: tuple = ()) -> list[dict]:
             f"SELECT * FROM timed_actions WHERE {where} ORDER BY due, id", params)]
 
 
+def _undoes(row) -> object:
+    """What a put back follows: "on", "off" or "set"; "" for any other row."""
+    only_if = row["only_if"]
+    if isinstance(only_if, str):
+        only_if = json.loads(only_if)
+    return only_if.get("state", "set") if only_if else ""
+
+
 def _save(new: list[dict], *, limit: bool = True) -> tuple[list[int], Optional[float]]:
     """Store rows in one go; their ids, and when the earliest one they
     replace was due. Asking again replaces the same action on the same
-    device. A put back replaces only another put back."""
+    device. A put back replaces only one that undoes the same thing."""
     with closing(_open()) as conn, conn:
         conn.execute("BEGIN IMMEDIATE")
         replaced = []
         for row in new:
-            same = ("only_if IS NOT NULL" if row["only_if"] else "service = ?")
-            params = (row["entity_id"],) + (() if row["only_if"] else (row["service"],))
             old = conn.execute(
-                f"SELECT id, due FROM timed_actions WHERE status = 'waiting' "
-                f"AND entity_id = ? AND {same}", params).fetchall()
+                "SELECT id, due, only_if FROM timed_actions WHERE status = 'waiting' "
+                "AND entity_id = ? AND service = ?", (row["entity_id"], row["service"])).fetchall()
             for each in old:
+                if _undoes(each) != _undoes(row):
+                    continue
                 conn.execute("UPDATE timed_actions SET status = 'cancelled' WHERE id = ?",
                              (each["id"],))
                 replaced.append(each["due"])
@@ -251,10 +284,12 @@ def _next_moment() -> Optional[float]:
 
 
 def _recover() -> None:
-    """A row still running when Nova stopped goes back to waiting. Every
-    action here is safe to send twice."""
+    """A row still running when Home Assistant stopped goes back to waiting,
+    but not one that is still being done after a reload."""
+    busy = list(_STATE.get("busy", {}))
     with closing(_open()) as conn, conn:
-        conn.execute("UPDATE timed_actions SET status = 'waiting' WHERE status = 'running'")
+        conn.execute("UPDATE timed_actions SET status = 'waiting' WHERE status = 'running' "
+                     f"AND id NOT IN ({', '.join('?' * len(busy))})", busy)
 
 
 # ── checks ───────────────────────────────────────────────────────────────────
@@ -262,20 +297,23 @@ def _recover() -> None:
 def refused(hass, action: Action) -> bool:
     """Whether this action can't be timed: the wrong kind of device, one that
     may open or guard something, one not shared with Nova, or one policy
-    would not run without asking."""
-    domain = action.entity_id.split(".")[0]
-    if action.service not in _SERVICES.get(domain, ()):
+    would not run without asking. A group counts as everything in it."""
+    if assistant_view(hass).states.get(action.entity_id) is None:
         return True
-    state = assistant_view(hass).states.get(action.entity_id)
-    if state is None:
-        return True
-    if domain == "switch":
-        words = f"{action.entity_id} {state.attributes.get('friendly_name') or ''} {action.name}"
-        if _GUARDED_RE.search(words.lower().replace("_", " ").replace(".", " ")):
-            return True
     from . import policy
-    return not policy.authorize_now(hass, policy.AuthorityRequest(
-        domain, action.service, action.entity_id)).allowed
+    for entity_id in asked_by.checked(hass, action.entity_id):
+        domain, state = entity_id.split(".")[0], hass.states.get(entity_id)
+        if action.service not in _SERVICES.get(domain, ()):
+            return True
+        if domain == "switch":
+            shown = state.attributes.get("friendly_name") if state else ""
+            words = f"{entity_id} {shown or ''} {action.name}"
+            if _GUARDED_RE.search(words.lower().replace("_", " ").replace(".", " ")):
+                return True
+        if not policy.authorize_now(hass, policy.AuthorityRequest(
+                domain, action.service, entity_id)).allowed:
+            return True
+    return False
 
 
 async def _barred(hass, row: dict) -> str:
@@ -306,16 +344,20 @@ def _holds(state, only_if: dict) -> bool:
         now = state.attributes.get("temperature")
         return isinstance(now, (int, float)) and abs(now - only_if["temperature"]) < 0.5
     if "brightness_pct" in only_if:
-        now = state.attributes.get("brightness")
-        return isinstance(now, (int, float)) and abs(now / 2.55 - only_if["brightness_pct"]) <= 2
+        now = state.attributes.get("brightness")      # not every light reports it
+        return (not isinstance(now, (int, float))
+                or abs(now / 2.55 - only_if["brightness_pct"]) <= 2)
     return True
 
 
-def _put_back(state, action: Action, earlier: list[dict]) -> Optional[dict]:
-    """The row fields that undo action, or None when the device is already
-    so and there is nothing to put back. earlier: put backs already waiting
-    for this device. Asked again while one holds, Nova still goes back to
-    what was there before the first."""
+def _put_back(state, action: Action, earlier: list[dict], until: float) -> dict | str:
+    """The row fields that undo action, or why nothing is put back: "already"
+    so, "unreadable", or "stays" when an earlier put back would have done this
+    before until. earlier: put backs already waiting for this device. Asked
+    again while one holds, Nova still goes back to what was there before the
+    first."""
+    if state.state == "unavailable":
+        return "unreadable"
     if action.service == "set_temperature":
         only_if = {"temperature": action.data["temperature"]}
     elif action.service == "turn_off":
@@ -328,18 +370,25 @@ def _put_back(state, action: Action, earlier: list[dict]) -> Optional[dict]:
                 "state" not in before or before["state"] == only_if["state"]):
             return {"service": row["service"], "data": json.loads(row["data"]),
                     "only_if": only_if}
+        if (row["service"] == action.service and row["due"] <= until and _holds(state, before)
+                and before.get("state") not in (None, only_if.get("state"))):
+            return "stays"
     if action.service == "set_temperature":
         was = state.attributes.get("temperature")
-        if not isinstance(was, (int, float)) or was == action.data["temperature"]:
-            return None
+        if not isinstance(was, (int, float)):
+            return "unreadable"
+        if was == action.data["temperature"]:
+            return "already"
         return {"service": "set_temperature", "data": {"temperature": was}, "only_if": only_if}
     level = state.attributes.get("brightness") if state.state == "on" else None
     data = {"brightness": level} if level else {}
     if action.service == "turn_off":
         if state.state != "on":
-            return None
+            return "already" if state.state == "off" else "unreadable"
         return {"service": "turn_on", "data": data, "only_if": only_if}
-    if "brightness_pct" in action.data and data:
+    if "brightness_pct" in action.data and state.state == "on":
+        if not data:
+            return "unreadable"
         return {"service": "turn_on", "data": data, "only_if": only_if}
     return {"service": "turn_off", "data": {}, "only_if": only_if}
 
@@ -357,25 +406,28 @@ def _verify(hass, action: Action, row_id) -> None:
 
 async def _act(hass, action: Action, until: Optional[float], user_id,
                limit: bool = False) -> str:
-    """Send one action: "", "refused", "full", "db", "failed", or "already"
-    when it had an end and nothing to put back. What puts it back is saved
-    first, so a crash never leaves a heater on."""
+    """Send one action: "" or "stays" when sent, else "refused", "full", "db",
+    "failed", "unreadable" or "already" (see _put_back). What puts it back is
+    saved first, so a crash never leaves a heater on."""
     if refused(hass, action):
         return "refused"
     job = hass.async_add_executor_job
-    undo = None
+    undo, sent = None, ""
     if until is not None:
         state = hass.states.get(action.entity_id)
         try:
             earlier = await job(_rows, "status = 'waiting' AND only_if IS NOT NULL "
                                        "AND entity_id = ?", (action.entity_id,))
-            back = _put_back(state, action, earlier)
-            if back is None:
-                return "already"
-            ids, _ = await job(lambda: _save([{
-                **back, "entity_id": action.entity_id, "name": action.name, "due": until,
-                "until": None, "user_id": user_id}], limit=limit))
-            undo = ids[0]
+            back = _put_back(state, action, earlier, until)
+            if back == "stays":
+                sent = back
+            elif isinstance(back, str):
+                return back
+            else:
+                ids, _ = await job(lambda: _save([{
+                    **back, "entity_id": action.entity_id, "name": action.name, "due": until,
+                    "until": None, "user_id": user_id}], limit=limit))
+                undo = ids[0]
         except _Full:
             return "full"
         except Exception as exc:
@@ -400,8 +452,9 @@ async def _act(hass, action: Action, until: Optional[float], user_id,
                                                    reason_code="service_call_failed"))
         return "failed"
     await job(lambda: action_log.set_execution(log_id, "accepted"))
-    _verify(hass, action, log_id)
-    return ""
+    if until is None or until - _now() > CHECK_ROOM:
+        _verify(hass, action, log_id)
+    return sent
 
 
 async def add(hass, actions: list[Action], when: When) -> Saved:
@@ -427,10 +480,16 @@ async def add(hass, actions: list[Action], when: When) -> Saved:
         results = await asyncio.gather(*(
             _act(hass, action, until, user_id, limit=True) for action in actions))
         for action, result in zip(actions, results):
-            (saved.done if not result else
-             saved.skipped if result == "already" else saved.failed).append(action)
+            if result in ("", "stays"):
+                saved.done.append(action)
+                if result:
+                    saved.stays.append(action)
+            elif result == "already":
+                saved.skipped.append(action)
+            else:
+                saved.failed.append((action, result))
         if saved.failed and not saved.done:
-            saved.error = next(r for r in results if r not in ("", "already"))
+            saved.error = saved.failed[0][1]
     else:
         try:
             _ids, replaced = await hass.async_add_executor_job(lambda: _save([{
@@ -494,8 +553,11 @@ async def _run_due(hass, row: dict) -> tuple[str, str]:
     if row["only_if"] and not _holds(state, json.loads(row["only_if"])):
         return "skipped", ""
     result = await _act(hass, action, row["until"], row["user_id"])
-    if result in ("", "already"):
-        return ("done" if not result else "skipped"), ""
+    if result in ("", "stays", "already"):
+        return ("skipped" if result == "already" else "done"), ""
+    if result == "unreadable":
+        return "failed", (f"I didn't {describe(action)} {at}: I can't read what it's set to, "
+                          "so I couldn't put it back afterwards.")
     return "failed", f"I tried to {describe(action)} {at}, but it didn't work."
 
 
@@ -513,37 +575,71 @@ async def _run_group(hass, rows: list[dict]) -> list[str]:
             status, text = "failed", f"I couldn't {describe(_action(row))}."
         if status != "waiting":
             _STATE.get("retry", {}).pop(row["id"], None)
-        await hass.async_add_executor_job(_move, row["id"], "running", status)
+        _STATE["busy"][row["id"]] = status
+        await _store_finished(hass)
         if text:
             told.append(text)
     return told
 
 
+async def _store_finished(hass) -> None:
+    """Store what became of finished rows. One that can't be stored now is
+    kept and tried again, so it is neither lost nor done twice."""
+    for row_id, status in list(_STATE.get("busy", {}).items()):
+        if status is None:
+            continue
+        try:
+            await hass.async_add_executor_job(_move, row_id, "running", status)
+        except Exception as exc:
+            _LOGGER.warning("Timed action: could not update the store: %s", exc)
+            return
+        _STATE["busy"].pop(row_id, None)
+
+
 async def _run_rows(hass, rows: list[dict]) -> None:
     groups: dict[str, list] = {}
+    busy = _STATE.setdefault("busy", {})
     for row in rows:
+        busy[row["id"]] = None
         try:
             if await hass.async_add_executor_job(_move, row["id"], "waiting", "running"):
                 groups.setdefault(row["entity_id"], []).append(row)
+            else:
+                busy.pop(row["id"], None)
         except Exception as exc:
+            busy.pop(row["id"], None)
             _LOGGER.warning("Timed action: could not update the store: %s", exc)
             _STATE.setdefault("retry", {})[row["id"]] = (None, _now() + UNAVAILABLE_RETRY)
     await _schedule()                 # a slow device never holds up the others
-    told = [text for texts in await asyncio.gather(
-        *(_run_group(hass, group) for group in groups.values())) for text in texts]
-    await _schedule()
-    if told:
-        from . import delivery
-        await delivery.async_deliver(hass, delivery.DeliveryRequest(
-            source="timed_action", message=" ".join(told), category="reminder",
-            requested_by_user=True))
+    running = [asyncio.ensure_future(_run_group(hass, group)) for group in groups.values()]
+    for wait in (TELL_WAIT, None):
+        if not running:
+            return
+        done, _ = await asyncio.wait(running, timeout=wait)
+        await _schedule()
+        told = [text for task in running if task in done for text in task.result()]
+        running = [task for task in running if task not in done]
+        if told:
+            from . import delivery
+            await delivery.async_deliver(hass, delivery.DeliveryRequest(
+                source="timed_action", message=" ".join(told), category="reminder",
+                requested_by_user=True))
 
 
 async def _tick(_moment=None) -> None:
     hass = _STATE.get("hass")
     _STATE["cancel"] = None
-    if hass is not None:
-        await _run_rows(hass, await hass.async_add_executor_job(_due, _now()))
+    if hass is None:
+        return
+    await _store_finished(hass)
+    try:
+        rows = await hass.async_add_executor_job(_due, _now())
+    except Exception as exc:
+        _LOGGER.warning("Timed actions could not be read: %s", exc)
+        _stop_timer()
+        _STATE["cancel"] = _call_later(hass, UNAVAILABLE_RETRY, _tick)
+        return
+    await _run_rows(hass, rows)
 
 
 async def _schedule() -> None:
@@ -558,6 +654,8 @@ async def _schedule() -> None:
     except Exception as exc:
         _LOGGER.warning("Timed actions could not be read: %s", exc)
         moment = _now() + UNAVAILABLE_RETRY
+    if any(_STATE.get("busy", {}).values()):          # finished, but not stored yet
+        moment = min(moment or math.inf, _now() + UNAVAILABLE_RETRY)
     if _STATE.get("turn") != turn or _STATE.get("hass") is None:
         return
     _stop_timer()

@@ -28,11 +28,12 @@ import random
 import re
 import time
 from dataclasses import dataclass
+from difflib import get_close_matches
 from typing import Optional
 
 from . import asked_by
 from .exposure import SECURING_ACTIONS, assistant_view
-from .timed_phrases import LATER_RE
+from .timed_phrases import ONES, LATER_RE
 
 
 _LOGGER = logging.getLogger(__name__)
@@ -119,6 +120,7 @@ def _normalize(text: str) -> str:
 # ── patterns ────────────────────────────────────────────────────────────────
 
 _THE = r"(?:the\s+)?"
+_NUMBER = r"(\d+(?:\.\d+)?)"
 _IN_ROOM = r"(?:\s+(?:in|on)\s+(?:the\s+)?(.+))?$"
 
 # (pattern, action, domain hint), tried in order with re.search. Locks: the
@@ -131,8 +133,10 @@ _INTENT_PATTERNS = [
     (r"switch\s+off\s+" + _THE + r"(.+?)(?:\s+light(?:s)?)?$", "turn_off", "light"),
     (r"lights?\s+on\s+(?:in\s+)?" + _THE + r"(.+)$", "turn_on", "light"),
     (r"lights?\s+off\s+(?:in\s+)?" + _THE + r"(.+)$", "turn_off", "light"),
-    (r"dim\s+" + _THE + r"(.+?)(?:\s+light(?:s)?)?\s+to\s+(\d+)", "dim", "light"),
-    (r"set\s+" + _THE + r"(.+?)(?:\s+light(?:s)?)?\s+(?:brightness\s+)?to\s+(\d+)",
+    (r"set\s+" + _THE + r"(.+?)(?:\s+(?:temperature|thermostat|temp|heating))?\s+(?:to|at)\s+"
+     + _NUMBER + r"\s*(?:degrees?|°)", "set_temp_named", "climate"),
+    (r"dim\s+" + _THE + r"(.+?)(?:\s+light(?:s)?)?\s+to\s+" + _NUMBER, "dim", "light"),
+    (r"set\s+" + _THE + r"(.+?)(?:\s+light(?:s)?)?\s+(?:brightness\s+)?to\s+" + _NUMBER,
      "dim", "light"),
     (r"brighten\s+" + _THE + r"(.+)", "brighten", "light"),
     (r"turn\s+on\s+" + _THE + r"(.+?)(?:\s+switch)?$", "turn_on", "switch"),
@@ -141,11 +145,11 @@ _INTENT_PATTERNS = [
     (r"(?<!un)lock\s+" + _THE + r"(.+?)(?:\s+door)?$", "lock", "lock"),
     (r"open\s+" + _THE + r"(.+?)(?:\s+(?:door|gate|cover|garage))?$", "open", "cover"),
     (r"close\s+" + _THE + r"(.+?)(?:\s+(?:door|gate|cover|garage))?$", "close", "cover"),
-    (r"set\s+" + _THE + r"(?:temperature|thermostat|temp)\s+(?:to|at)\s+(\d+)",
+    (r"set\s+" + _THE + r"(?:temperature|thermostat|temp)\s+(?:to|at)\s+" + _NUMBER,
      "set_temp", "climate"),
-    (r"set\s+" + _THE + r"(.+?)\s+(?:temperature|thermostat|temp)\s+(?:to|at)\s+(\d+)",
+    (r"set\s+" + _THE + r"(.+?)\s+(?:temperature|thermostat|temp)\s+(?:to|at)\s+" + _NUMBER,
      "set_temp_named", "climate"),
-    (r"(?:make\s+it|set\s+it)\s+(?:to\s+)?(\d+)\s*(?:degrees|°)?", "set_temp", "climate"),
+    (r"(?:make\s+it|set\s+it)\s+(?:to\s+)?" + _NUMBER + r"\s*(?:degrees|°)?", "set_temp", "climate"),
     (r"turn\s+on\s+" + _THE + r"(.+?)(?:\s+fan)?$", "turn_on", "fan"),
     (r"turn\s+off\s+" + _THE + r"(.+?)(?:\s+fan)?$", "turn_off", "fan"),
     (r"(?:pause|stop)\s+" + _THE + r"(?:music|media|tv|playback)" + _IN_ROOM,
@@ -1190,6 +1194,9 @@ def _ctx_query(hass, qtype, h="sir", area_match=""):
 
 # A step's answer meaning "policy wants a confirmation: leave it to the agent".
 _DEFER = object()
+# A command with words in it that Nova can't account for: the agent's, and
+# when it can't be reached, said so.
+_UNCLEAR = object()
 
 
 @dataclass
@@ -1268,16 +1275,81 @@ def _spoken_room(hass, device_id):
     return None, None
 
 
+_FILLER = frozenset(
+    "turn switch set dim brighten lock unlock open close make put activate run trigger start "
+    "execute pause stop resume play unpause mute unmute skip on off in to of the my a an all "
+    "it up down out hey ok okay nova please also now just can could would will you i i'd want need "
+    "like go let's thanks thank again".split())
+_KIND_OF_WORD = {
+    "light": "light lights lamp lamps brightness percent %",
+    "switch": "light lights lamp lamps plug plugs socket sockets outlet fan",
+    "fan": "fan fans percent %",
+    "lock": "door doors",
+    "cover": "door doors gate gates garage cover covers blind blinds shade shades",
+    "climate": "temperature thermostat temp heating degree degrees ° at",
+    "media_player": "music media tv television playback volume speaker next track song percent %",
+    "scene": "scene", "script": "script scene routine", "all": "everything"}
+
+
+def _words(text: str) -> list[str]:
+    """The words of text, with a small number as digits."""
+    return [str(ONES.get(word, word)) for word in re.findall(
+        r"\d+\.\d+|[\w']+|[%°]", _plain_name(text).replace("_", " ").replace("&", " and "))]
+
+
+def _understood(said: str, kind: str, known: str, numbers=()) -> bool:
+    """Whether every word of a command is accounted for: by the command
+    itself, the kind of device, or known, the names it goes by. A word Nova
+    would otherwise drop may be a time, a condition or a second command. A
+    misheard name still counts; a number must match, and counts once."""
+    names, filler = _words(known), _FILLER | set(_KIND_OF_WORD.get(kind, "").split())
+    said = re.sub(r"\bfor\s+me\b|\bright\s+(?:now|away)\b|^(?:and|so)\b", " ", said)
+    for text in (said, _stt_corrected(said)):
+        digits = [str(n) for n in numbers] + list({w for w in names if w[0].isdigit()})
+        for word in _words(text):
+            if word[0].isdigit():
+                if word not in digits:
+                    break
+                digits.remove(word)
+            elif not (word in filler or word in names or len(word) > 2 and (
+                    any(name.startswith(word) for name in names)
+                    or get_close_matches(word, names, 1, 0.75))):
+                break
+        else:
+            return True
+    return False
+
+
+def _all_names(hass, entity_id: str, shown: str, aliases: dict) -> str:
+    """Every name a device goes by: its own, its id, its room's and any that
+    were taught."""
+    names = [shown, entity_id.split(".")[1],
+             *(name for name, target in (aliases or {}).items() if target == entity_id)]
+    try:
+        area_reg, ent_reg, dev_reg = _registries(hass)
+        names += [area.name for area in area_reg.async_list_areas() if any(
+            entry.entity_id == entity_id
+            for entry in _area_members(hass, area.id, None, ent_reg, dev_reg))]
+    except Exception:
+        pass
+    return " ".join(names)
+
+
 def _bulk_targets(hass, normalized: str, device_id):
     """Which devices a command for a whole kind means: (action, domain,
     [(entity_id, name)], room name or None). None to carry on (no pattern, or
     nothing of that kind); _DEFER when policy wants a confirmation for the
-    kind."""
+    kind; _UNCLEAR when there is more in the sentence."""
     for pattern, action, domain, scope in _BULK_PATTERNS:
         match = re.search(pattern, normalized)
         if not match:
             continue
         area = match.group(1) if scope == "area" and match.lastindex else None
+        room = _room_name(hass, area) if area else ""
+        if area and not room:
+            continue
+        if not _understood(normalized, domain, room):
+            return _UNCLEAR
         if _needs_confirmation(hass, action, "", device_id):
             _LOGGER.info("Local: bulk '%s' needs confirmation — deferring to agent", action)
             return _DEFER
@@ -1304,9 +1376,9 @@ def _bulk_targets(hass, normalized: str, device_id):
 
 async def _bulk(hass, normalized: str, addr: str, device_id):
     """A command for a whole kind of device. None to carry on; _DEFER when
-    policy wants a confirmation for the kind."""
+    policy wants a confirmation for the kind, _UNCLEAR as _bulk_targets."""
     chosen = _bulk_targets(hass, normalized, device_id)
-    if chosen is None or chosen is _DEFER:
+    if chosen is None or chosen in (_DEFER, _UNCLEAR):
         return chosen
     action, domain, targets, area = chosen
     if domain == "all":
@@ -1352,7 +1424,7 @@ async def _start_scene(hass, entity_id: str, kind: str, action_name: str, device
 
 async def _scene(hass, normalized: str, addr: str, device_id):
     """"Activate X": a scene or script by name. _DEFER when policy wants a
-    confirmation first."""
+    confirmation first, _UNCLEAR when there is more in the sentence."""
     for pattern, action, _hint in _INTENT_PATTERNS:
         if action != "scene":
             continue
@@ -1362,6 +1434,8 @@ async def _scene(hass, normalized: str, addr: str, device_id):
         if not found:
             continue
         entity_id, shown, kind = found
+        if not _understood(normalized, kind, f"{shown} {entity_id.split('.')[1]}"):
+            return _UNCLEAR
         error = await _start_scene(hass, entity_id, kind,
                                    "scene_activation" if kind == "scene" else "script_run",
                                    device_id)
@@ -1524,7 +1598,7 @@ def _action_args(action: str, groups: tuple) -> dict:
     volume."""
     extra = groups[1] if len(groups) > 1 else None
     if action == "dim":
-        return {"brightness_pct": int(extra)} if extra else {}
+        return {"brightness_pct": round(float(extra))} if extra else {}
     keys = {"set_temp": "temperature", "set_temp_named": "temperature",
             "volume_set": "volume_level"}
     if action not in keys:
@@ -1533,7 +1607,7 @@ def _action_args(action: str, groups: tuple) -> dict:
     if spoken is None:
         return {}
     try:
-        return {keys[action]: int(spoken)}
+        return {keys[action]: float(spoken) if "." in spoken else int(spoken)}
     except (TypeError, ValueError):
         return {}
 
@@ -1591,11 +1665,12 @@ def _hide_timed_names(hass, text: str) -> tuple[str, dict]:
     return text, names
 
 
-def _in_a_room_name(hass, name: str) -> bool:
+def _room_name(hass, part: str) -> str:
+    """The name of the first room with part in its name, or ""."""
     try:
-        return _first_area(_registries(hass)[0], name) is not None
+        return _first_area(_registries(hass)[0], part).name
     except Exception:
-        return False
+        return ""
 
 
 def _exact_on_off(hass, normalized: str, aliases: dict):
@@ -1626,7 +1701,7 @@ def _exact_on_off(hass, normalized: str, aliases: dict):
                 _room(hass, name) is not None
                 # Often named after their room, so part of its name counts too.
                 or (found[0]["entity_id"].split(".")[0] in ("climate", "media_player")
-                    and _in_a_room_name(hass, name))):
+                    and _room_name(hass, name))):
             return None
         if not found and kind:
             if hass.states.get((aliases or {}).get(first, "")):
@@ -1637,6 +1712,10 @@ def _exact_on_off(hass, normalized: str, aliases: dict):
         if found:
             return found[0]["entity_id"], found[0]["friendly_name"]
     return None
+
+
+_NEEDS_KIND = {"dim": "light", "brighten": "light", "set_temp": "climate",
+               "set_temp_named": "climate"}
 
 
 @dataclass
@@ -1650,10 +1729,11 @@ class _Chosen:
 
 def _choose(hass, normalized: str, honorific: str, aliases: dict):
     """What a command about one device means: a _Chosen, a LocalResult that
-    answers a question or asks which device, _DEFER, a _NotFound for a name
-    no device has, or None when nothing matched."""
+    answers a question or asks which device, _DEFER, _UNCLEAR when a device
+    fits but there is more in the sentence, a _NotFound for a name no device
+    has, or None when nothing matched."""
     addr = _addr(honorific)
-    missing = None
+    missing, unclear = None, False
     exact = _exact_on_off(hass, normalized, aliases)
     if isinstance(exact, tuple):
         kind = exact[0].split(".")[0]
@@ -1676,7 +1756,14 @@ def _choose(hass, normalized: str, honorific: str, aliases: dict):
         found = ((exact if action in _OWN_DOMAIN else None)
                  or _find_entity(hass, name, hint, aliases)
                  or _find_entity(hass, name, None, aliases))
+        numbers = [g for g in groups if g and re.fullmatch(_NUMBER, g)]
         if isinstance(found, _AmbiguousEntity):
+            if not action.startswith("query_") and not any(
+                    _understood(normalized, each["entity_id"].split(".")[0], _all_names(
+                        hass, each["entity_id"], each["friendly_name"], aliases), numbers)
+                    for each in found.candidates):
+                unclear = True
+                continue
             return LocalResult(text=_build_local_clarification(found.candidates, addr),
                                success=False)
         if not found:
@@ -1690,12 +1777,23 @@ def _choose(hass, normalized: str, honorific: str, aliases: dict):
             if reply:
                 return LocalResult(text=reply, success=True)
             continue
+        kind = entity_id.split(".")[0]
+        if action == "dim" and kind == "climate":
+            action = "set_temp_named"      # "set hall to 20"
+        if _NEEDS_KIND.get(action, kind) != kind:
+            missing = name
+            continue
+        if not _understood(normalized, kind, _all_names(hass, entity_id, shown, aliases), numbers):
+            unclear = True
+            continue
         return _Chosen(action, entity_id, shown, _action_args(action, groups))
+    if unclear:
+        return _UNCLEAR
     return None if missing is None else _NotFound(missing)
 
 
 async def _single(hass, normalized: str, honorific: str, aliases: dict, device_id):
-    """A command or question about one device: a LocalResult, _DEFER, a
+    """A command or question about one device: a LocalResult, _DEFER, _UNCLEAR, a
     _NotFound for a name no device has, or None when nothing matched."""
     chosen = _choose(hass, normalized, honorific, aliases)
     if not isinstance(chosen, _Chosen):
@@ -1727,10 +1825,8 @@ def _timed_request(action: str, entity_id: str, name: str, args: dict):
     """The timed_actions.Action for a local action, or None for one that
     can't be timed."""
     from .timed_actions import Action
-    if action in _CLIMATE or (action == "dim" and entity_id.startswith("climate.")):
-        # "Set hall to 20" reads as a brightness until the device is known.
-        return Action(entity_id, name, "set_temperature", {
-            "temperature": args.get("temperature", args.get("brightness_pct"))})
+    if action in _CLIMATE:
+        return Action(entity_id, name, "set_temperature", {"temperature": args["temperature"]})
     if action in ("turn_on", "turn_off"):
         return Action(entity_id, name, action)
     if action in ("dim", "brighten"):
@@ -1772,7 +1868,7 @@ async def _waiting_timed(hass, normalized: str, addr: str):
 
 async def _timed(hass, normalized: str, honorific: str, aliases: dict, device_id, force: bool):
     """A command with a time in it: saved, never run now. None when it has
-    no time, or isn't a command; _DEFER for the agent."""
+    no time, or isn't a command; _DEFER or _UNCLEAR for the agent."""
     hidden, names = _hide_timed_names(hass, normalized)
     if not LATER_RE.search(hidden):
         return None
@@ -1804,13 +1900,12 @@ async def _timed(hass, normalized: str, honorific: str, aliases: dict, device_id
         chosen = _choose(hass, said, honorific, aliases)
         if isinstance(chosen, LocalResult):
             return chosen
-        # Two devices in one sentence: the agent can take them one by one.
-        several = re.search(r"\band\b|,", said) and not isinstance(
-            _exact_on_off(hass, said, aliases), tuple)
-        if chosen is None or isinstance(chosen, _NotFound) or (several and chosen is not _DEFER):
+        if chosen is None or isinstance(chosen, _NotFound):
             return _DEFER if not force else no(
                 "I couldn't work out which device you mean{addr}, and I'm offline. "
                 "I haven't changed anything.")
+    if chosen is _UNCLEAR:
+        return _UNCLEAR
     if chosen is _DEFER:
         return cannot
     if isinstance(chosen, _Chosen):
@@ -1867,14 +1962,16 @@ def _bare_name(hass, normalized: str, addr: str, aliases: dict):
 async def try_local(hass, text, honorific="sir", force=False, device_id=None):
     """Answer the request here, or return None for the agent.
 
-    force means the agent cannot be reached. It changes only one reply: a
-    device that cannot be found is said so plainly instead of returning
-    None. What is handled is otherwise the same online and offline (8.49.0).
+    force means the agent cannot be reached. It changes only the replies: a
+    device that cannot be found, or a command Nova doesn't fully understand,
+    is said so plainly instead of returning None. What is handled is otherwise the same online and offline (8.49.0).
 
     device_id is the requesting device (conversation.py passes the voice
     satellite's). It goes to every policy check, so a spoken unlock or open
     defers to the agent's guarded path, and offline does not run at all."""
     addr = _addr(honorific)
+    unclear = LocalResult(text=f"I didn't understand all of that{addr}, and I'm offline, so I "
+                               "haven't changed anything.", success=False) if force else None
     normalized = _normalize(text)
     complexity = score_complexity(text)
     if complexity >= _AGENT_SCORE:
@@ -1891,11 +1988,15 @@ async def try_local(hass, text, honorific="sir", force=False, device_id=None):
         _LOGGER.debug("Local: read-only request, no local action")
         return None
     outcome = await _timed(hass, normalized, honorific, aliases, device_id, force)
+    if outcome is _UNCLEAR:
+        return unclear
     if outcome is not None:
         return None if outcome is _DEFER else outcome
 
     for step in (_bulk, _scene):
         outcome = await step(hass, normalized, addr, device_id)
+        if outcome is _UNCLEAR:
+            return unclear
         if outcome is _DEFER:
             return None
         if outcome is not None:
@@ -1910,6 +2011,8 @@ async def try_local(hass, text, honorific="sir", force=False, device_id=None):
         return await _banter(hass, banter.group(1), addr)
 
     outcome = await _single(hass, normalized, honorific, aliases, device_id)
+    if outcome is _UNCLEAR:
+        return unclear
     if outcome is _DEFER:
         return None
     if isinstance(outcome, _NotFound):

@@ -57,6 +57,10 @@ def tp(load):
     ("turn on lamp at 11pm until 6am", "turn on lamp", (at(23), None, at(6, day=2))),
     ("set hall to 20 at 7pm", "set hall to 20", (at(19), None, None)),
     ("turn off lamp in 3 days", "turn off lamp", (at(18, day=4), None, None)),
+    ("turn off lamp at seven thirty", "turn off lamp", (at(19, 30), None, None)),
+    ("turn off lamp at 6 thirty", "turn off lamp", (at(18, 30), None, None)),
+    ("turn off lamp at eight oh five pm", "turn off lamp", (at(20, 5), None, None)),
+    ("turn off lamp at ten forty five", "turn off lamp", (at(22, 45), None, None)),
 ])
 def test_a_set_time_is_read(tp, said, command, want):
     assert tp.split(said, NOW) == (command, tp.When(*want))
@@ -71,10 +75,21 @@ def test_a_set_time_is_read(tp, said, command, want):
         "when i leave", "by 7pm", "in 5-10 minutes", "for a while", "soon", "on monday at 7pm",
         "at 25:00", "at 13pm", "before 7pm", "in the morning", "at 7pm and at 9pm",
         "in 10 minutes for 5 minutes until 9pm", "in 0 minutes", "within 10 minutes",
-        "tomorrow in 10 minutes", "at ten to eight", "at 7 or 8", "today at 5pm")),
+        "tomorrow in 10 minutes", "at ten to eight", "at 7 or 8", "today at 5pm",
+        "wednesday at 7pm", "at 7pm wednesday", "on 5 january at 7pm", "on the 5th at 7pm",
+        "on january 5 at 7pm", "a week from today", "daily at 7pm", "at 7pm on weekdays",
+        "at 7pm each night", "nightly at 7pm", "at 7pm if i'm out", "at 7pm unless i'm home")),
 ])
 def test_any_other_time_is_turned_down(tp, said, why):
     assert tp.split(said, NOW)[1] == why
+
+
+@pytest.mark.parametrize("hour,said,want", [
+    (15, "at 5 tonight", at(17)), (18, "at 5 tonight", at(5, day=2)),
+    (15, "at 1 tonight", at(1, day=2)), (15, "at 9 tonight", at(21)),
+    (15, "tomorrow night at 5", at(17, day=2))])
+def test_tonight_means_the_evening_while_it_is_still_ahead(tp, hour, said, want):
+    assert tp.split(f"turn off lamp {said}", at(hour))[1].start == want
 
 
 def test_clock_change_keeps_the_wall_time(tp):
