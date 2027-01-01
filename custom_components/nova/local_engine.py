@@ -259,15 +259,30 @@ _READ_ONLY_RE = re.compile(
     r"\b(?:do\s+not|don'?t|dont|without)\s+(?:" + _CHANGE_VERBS + r")\b"
     r"|\b(?:read[\s-]?only|just\s+(?:list|tell|show))\b")
 
-# A request for later, or for a length of time. Everything here acts at once,
-# so the agent takes these: it can schedule the action.
+# A time, a delay or a length of time. Everything here acts at once, and the
+# agent's scheduled runs may only look and report, so a timed command is
+# refused. A bare number counts as a time only up to 12, and not in "50%".
+_HOUR = (r"(?:(?:1[0-2]|0?[1-9])(?!\d|[.:]\d|\s*(?:%|percent|degrees|°))"
+         r"|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|half\s+past|quarter)")
 _LATER_RE = re.compile(
-    r"\b(?:in|for|after)\s+(?:(?:about|another|the\s+next)\s+)?"
-    r"(?:\d+|an?|half\s+an?|one|two|three|four|five|ten|fifteen|twenty|thirty|forty[\s-]five"
-    r"|a\s+(?:few|couple\s+of))\s+(?:seconds?|secs?|minutes?|mins?|hours?|hrs?|days?)\b"
-    r"|\b(?:at|until|till|after|before)\s+(?:\d{1,2}(?::\d{2}|\s*(?:am|pm|o'?clock))"
-    r"|midnight|noon|midday|sunset|sunrise|bedtime)"
-    r"|\b(?:later|tonight|tomorrow)\b")
+    r"\b(?:(?:in|for|after|within)\s+(?:\w+\s+){0,3})?(?:\d+\s*)?(?:secs?|seconds?|mins?|minutes?|hrs?|hours?)\b"
+    r"|\b(?:in|for|after|within|every)\s+(?:\d+\s*[smh]|(?:\w+\s+){1,2}(?:days?|weeks?))\b"
+    r"|\b(?:in|for|after)\s+a\s+(?:(?:little|short)\s+)?(?:bit|while|moment)\b"
+    r"|\b(?:at|by|until|till|before|after|from|around)\s+(?:about\s+)?"
+    r"(?:\d{1,2}(?:[:.]\d{2})?\s*(?:[ap]\.?m\b\.?|o'?clock)|\d{1,2}[:.]\d{2}|" + _HOUR
+    + r")(?!\w)"
+    r"|\b(?:in|at|by|for|until|till|before|after|from|every|this|next)\s+(?:the\s+)?"
+    r"(?:midnight|noon|midday|sunset|sunrise|dusk|dawn|day|night|morning|afternoon|evening"
+    r"|week|weekend|bed|bedtime|breakfast|lunch|dinner)\b(?!\s+room)"
+    r"|\b(?:when|whenever|once|as\s+soon\s+as)\b"
+    r"|\bon\s+(?:mon|tues|wednes|thurs|fri|satur|sun)days?\b"
+    r"|\b(?:later|soon|overnight|tonight|tomorrow)\b(?:\s+(?:morning|afternoon|evening|night))?"
+    r"|\bfrom\s+now\b")
+_COMMAND_RE = re.compile(
+    r"^(?:(?:hey|ok|okay|nova|please|also|and|now|just|can\s+you|could\s+you|would\s+you"
+    r"|will\s+you),?\s+)*"
+    r"(?:turn|switch|lock|unlock|open|close|dim|brighten|arm|disarm|activate|pause|mute|unmute"
+    r"|set(?!\s+(?:an?|another|my)\s+(?:.+\s)?(?:timer|alarm|reminder)))\s")
 
 _GOODNIGHT_RE = r"^good\s*night(?:\s+nova)?$"
 _BANTER_RE = (r"^(?:(?:hey\s+)?nova,?\s+)?(plain|dry|full)\s+banter"
@@ -1535,8 +1550,8 @@ _ON_OFF_RE = r"(?:turn|switch)\s+(?:on|off)\s+(?:(?:the|my)\s+)?(.+)$"
 _ON_OFF_TAIL = r"(?:,?\s+(?:please|now|for\s+me|nova|thanks|thank\s+you))+$"
 _KIND_WORDS = {"light": "light", "lights": "light", "switch": "switch",
                "plug": "switch", "fan": "fan"}
-_AGENT_KINDS = ("input_boolean", "humidifier", "scene", "script")   # left to the agent
-_OTHER_KINDS = ("switch", "fan", "media_player", "climate", "lock", "cover", *_AGENT_KINDS)
+_AGENT_KINDS = ("lock", "input_boolean", "humidifier", "scene", "script")   # left to the agent
+_OTHER_KINDS = ("switch", "fan", "media_player", "climate", "cover", *_AGENT_KINDS)
 
 
 def _plain_name(name: str) -> str:
@@ -1563,6 +1578,22 @@ def _room(hass, name: str):
     return None
 
 
+def _without_timed_names(hass, text: str) -> str:
+    """text less any device name that reads like a time, such as "Tonight"."""
+    for state in assistant_view(hass).states.async_all():
+        name = _plain_name(state.attributes.get("friendly_name") or "")
+        if name in text and _LATER_RE.search(name):
+            text = text.replace(name, "")
+    return text
+
+
+def _in_a_room_name(hass, name: str) -> bool:
+    try:
+        return _first_area(_registries(hass)[0], name) is not None
+    except Exception:
+        return False
+
+
 def _exact_on_off(hass, normalized: str, aliases: dict):
     """The device whose whole name follows "turn on" or "turn off", an
     _AmbiguousEntity for several, or None to search as usual. The patterns
@@ -1582,14 +1613,20 @@ def _exact_on_off(hass, normalized: str, aliases: dict):
     if members is not None:
         tries.append((inside, members))
     for name, only in tries:
+        first, _, last = name.rpartition(" ")
         if hass.states.get((aliases or {}).get(name, "")):
             return None
-        first, _, last = name.rpartition(" ")
         kind = _KIND_WORDS.get(last)
         found = (_named(hass, name, ("light",), only) or _named(hass, name, _OTHER_KINDS, only))
-        if found and only is None and _room(hass, name) is not None:
+        if found and only is None and (
+                _room(hass, name) is not None
+                # Often named after their room, so part of its name counts too.
+                or (found[0]["entity_id"].split(".")[0] in ("climate", "media_player")
+                    and _in_a_room_name(hass, name))):
             return None
         if not found and kind:
+            if hass.states.get((aliases or {}).get(first, "")):
+                return None
             found = _named(hass, first, (kind,), only)
         if len(found) > 1:
             return _AmbiguousEntity(found)
@@ -1608,7 +1645,7 @@ async def _single(hass, normalized: str, honorific: str, aliases: dict, device_i
         kind = exact[0].split(".")[0]
         if kind in _AGENT_KINDS:
             return _DEFER
-        if kind in ("lock", "cover"):
+        if kind == "cover":
             exact = None
     for pattern, action, hint in _DEVICE_PATTERNS:
         match = re.search(pattern, normalized)
@@ -1716,9 +1753,15 @@ async def try_local(hass, text, honorific="sir", force=False, device_id=None):
     if _READ_ONLY_RE.search(normalized):
         _LOGGER.debug("Local: read-only request, no local action")
         return None
-    if _LATER_RE.search(normalized):
-        _LOGGER.debug("Local: request for later, no local action")
-        return None
+    if _LATER_RE.search(normalized) and _LATER_RE.search(_without_timed_names(hass, normalized)):
+        command = _COMMAND_RE.match(_LATER_RE.sub("", normalized).strip(" ,"))
+        if command and not _contains_word(normalized, "remind"):
+            return LocalResult(
+                text=(f"I can't do timed actions yet{addr}, so I haven't changed anything. "
+                      "Ask me again when you want it done."), success=False)
+        if _any_word(normalized, _COMMAND_WORDS):
+            _LOGGER.debug("Local: a command with a time inside another request — LLM")
+            return None
 
     for step in (_bulk, _scene):
         outcome = await step(hass, normalized, addr, device_id)
