@@ -221,6 +221,7 @@ def _install(monkeypatch, load, world: World):
             _live_honorific=lambda hass: "boss"),
         "output_gate": _mod("output_gate", load_mutes=sync("output_gate.load_mutes"),
                             async_watch_expiry=lambda hass: (lambda: None)),
+        "timed_actions": _mod("timed_actions", async_start=lambda hass: (lambda: None)),
         "face_roster": _mod("face_roster", load=sync("face_roster.load")),
         "nova_config": _mod(
             "nova_config", load=sync("nova_config.load"),

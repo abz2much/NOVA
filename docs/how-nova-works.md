@@ -210,6 +210,17 @@ address (`n8n_webhook_base_url`) and the shared secret
 (`nova_specialist_webhook_key` in `secrets.yaml`). There is no built in
 address, redirects are never followed, and sub-agents can't call them.
 
+### Timed actions
+
+"Turn off the lamp in 10 minutes" is saved as one fixed action in the
+`timed_actions` table of `nova/reminders.db`, and run at its time without the
+AI. The quick commands read the time. The AI can save the same record with
+`timed_device_action`, passing on the person's own time words, so one parser
+reads every time. Each action goes through the authority check, the exposure
+setting and the person's own permissions when it is saved and again when it
+runs. What you can say and what is refused is in
+[Voice and speakers](voice-and-speakers.md#timed-actions).
+
 ### Goals and follow-ups
 
 Goals (`create_goal`, `update_goal`, `manage_goals`) and follow-ups

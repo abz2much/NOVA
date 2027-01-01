@@ -360,6 +360,26 @@ async def test_cancelled_waiter_does_not_cancel_a_shared_build(mgr, routing):
     assert client.closes == 0 and manager.bound("b") is client
 
 
+async def test_closing_ends_when_a_close_finished_but_is_still_listed(mgr, monkeypatch):
+    # Gathering only finished tasks doesn't yield, so a close task's own
+    # callback never ran and the loop blocked Home Assistant for ever.
+    manager, _ = _manager(mgr)
+    real, calls = asyncio.gather, []
+
+    def counted(*tasks, **kw):
+        calls.append(tasks)
+        if len(calls) > 5:
+            raise AssertionError("closing never ends")
+        return real(*tasks, **kw)
+
+    monkeypatch.setattr(mgr.asyncio, "gather", counted)
+    manager._spawn_close(object())      # nothing to close: done in one step
+    await asyncio.sleep(0)
+    assert manager._pending and all(t.done() for t in manager._pending)
+    await manager.async_close()
+    assert not manager._pending
+
+
 async def test_cancelled_chat_propagates_and_is_not_recorded(mgr, routing, activity, monkeypatch):
     started, release = threading.Event(), threading.Event()
     recorded = []

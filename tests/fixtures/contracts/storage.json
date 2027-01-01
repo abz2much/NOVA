@@ -226,7 +226,8 @@
       "sightings",
       "spoken_history",
       "state_changes",
-      "suggestions"
+      "suggestions",
+      "timed_actions"
     ]
   },
   "person_patterns": {
@@ -305,6 +306,12 @@
   "spoken_history": {
     "paths": [
       "nova/conversations.db"
+    ],
+    "tables": []
+  },
+  "timed_actions": {
+    "paths": [
+      "nova/reminders.db"
     ],
     "tables": []
   },

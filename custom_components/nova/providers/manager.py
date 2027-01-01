@@ -255,7 +255,11 @@ class ProviderManager:
 
     async def _drain(self) -> None:
         while self._pending:
-            await asyncio.gather(*list(self._pending), return_exceptions=True)
+            closing = list(self._pending)
+            await asyncio.gather(*closing, return_exceptions=True)
+            # Gathering finished tasks doesn't yield, so their own done
+            # callback may never get to run: drop them here.
+            self._pending.difference_update(closing)
 
     async def _close_client(self, client: Any) -> None:
         """Close one client exactly once."""

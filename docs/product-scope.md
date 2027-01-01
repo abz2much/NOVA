@@ -23,6 +23,7 @@ need nothing else.
 | Safety alarms | Smoke, carbon monoxide, gas and water leak sensors are announced everywhere, quiet hours included, and pushed to phones. Freeze warnings, intrusion checks, lockdown and alarm sync run too. None of this needs the Observer. |
 | Sentinel | Warns about doors, windows and locks left open. |
 | Presence, quiet hours, sleep and modes | |
+| Timed actions | Lights, plugs, fans and heating only. |
 | Reminders and briefings | Briefings stay off until you pick a time. |
 | Calendar reader | Reads Home Assistant calendars. |
 | Root cause ("why did that happen") | |

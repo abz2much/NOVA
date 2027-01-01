@@ -52,6 +52,47 @@ the whole house, say "all the lights".
 - Locks, blinds and garage doors, and anything typed in chat, are not
   narrowed to a room.
 
+## Timed actions
+
+Give a command a time and Nova saves it, then does it when the time comes.
+This works by voice and in Chat. Put the command first, as in the table, and it
+works without the AI. Said another way, such as "turn the lamp off in 10
+minutes", it goes to the AI.
+
+| You say | Nova does |
+| --- | --- |
+| "Turn off the lamp in 10 minutes" | Turns it off then |
+| "Turn on the porch light at 7pm", "set the hall temperature to 20 tomorrow at 7am" | Does it then |
+| "Turn on the desk fan for an hour", "turn on the lamp until 9pm" | Turns it on now and off afterwards |
+| "Turn on the lamp at 7pm for an hour" | Turns it on at 7pm and off at 8pm |
+| "What timed actions are waiting?" | Lists them |
+| "Cancel the timed action for the lamp", "cancel all timed actions" | Cancels them |
+
+- It works for lights, plugs, switches, fans and heating temperatures.
+- It never works for locks, covers, alarms, scenes, scripts or media. Nova
+  also refuses a switch with a word such as door, gate, garage, lock or alarm
+  in its name, because it may open or guard something. A group with one in it
+  is refused too. Nova can't tell what a switch does if its name doesn't say.
+- Nova needs one set time, up to 7 days ahead. It changes nothing for "later",
+  "every day", "on Friday", "at sunset", "if I'm out" or "when I leave".
+- "At 7" means the next 7 o'clock, morning or evening. With "tomorrow", Nova
+  asks which one you mean.
+- Asking again for the same device and action replaces the earlier time. Up to
+  50 can wait at once.
+- "For an hour" needs something to go back to. If Nova can't read how the device
+  is set now, it says so and changes nothing.
+- After "for an hour", Nova puts the device back only if nobody has changed it
+  since.
+- If a second "for" on the same device does the opposite, both ends still count.
+  "On for 30 minutes" and then "off for 10 minutes" turns it back on after the
+  10, and off when the 30 are up.
+- Timed actions survive a restart. If Nova wasn't running at the time, it still
+  switches things off or puts them back, up to 24 hours late. It doesn't switch
+  things on late. It tells you instead.
+- If the device isn't responding, Nova tries for 5 minutes and then tells you.
+- Nova checks again when the time comes. If you can no longer control the
+  device, or it is no longer shared with Nova, nothing happens and Nova says so.
+
 ## The voice
 
 Nova speaks with Home Assistant's default voice and never forces one of its

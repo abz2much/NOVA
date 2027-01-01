@@ -68,7 +68,7 @@ _EXPECTED_DENIED = [
     "set_mode", "dismiss_intrusion", "acknowledge_alert",
     "ignore_entity", "unignore_entity",
     "create_goal", "update_goal", "manage_goals",
-    "schedule_followup", "manage_followups",
+    "schedule_followup", "manage_followups", "timed_device_action",
     "dismiss_suggestion", "review_suggestions",
     "manage_autonomy", "remember", "ingest_documents", "delegate_task",
 ]

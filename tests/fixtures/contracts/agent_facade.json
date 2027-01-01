@@ -78,6 +78,7 @@
     "_exec_set_mode",
     "_exec_solar_status",
     "_exec_system_diagnostics",
+    "_exec_timed_device_action",
     "_exec_unignore",
     "_exec_update_goal",
     "_exec_weather_forecast",

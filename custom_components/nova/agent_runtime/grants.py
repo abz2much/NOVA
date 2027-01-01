@@ -19,7 +19,7 @@ _LOGGER = logging.getLogger(__name__.partition(".agent_runtime")[0] + ".agent")
 # cannot reach a service call (Phase 3; see the dispatch loop in run_agent).
 _MUTATING_TOOL_NAMES = {
     "control_device", "bulk_control", "run_scene_or_script",
-    "execute_plan", "run_voice_phrase",
+    "execute_plan", "run_voice_phrase", "timed_device_action",
 }
 
 
@@ -69,7 +69,7 @@ _LEGACY_CAPABILITY_PROFILE_ALIASES: dict = {"diagnostics": "homer"}
 _SUBAGENT_DENY: set = set().union(
     # actuators
     {"control_device", "bulk_control", "run_scene_or_script", "execute_plan",
-     "run_voice_phrase"},
+     "run_voice_phrase", "timed_device_action"},
     # safety posture and alerts
     {"set_mode", "dismiss_intrusion", "acknowledge_alert"},
     # what Nova ignores
@@ -179,6 +179,7 @@ def _scoped_tool_list(allowed_tools: Optional[set]) -> list:
 _SLIM_TOOLS = {
     "get_home_summary", "get_entity_state", "search_entities", "get_area_devices",
     "control_device", "bulk_control", "run_scene_or_script",
+    "timed_device_action",            # without it a timed request would run now
 }
 
 

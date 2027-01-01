@@ -119,7 +119,7 @@ def _tool_messages(client):
 
 def test_registry_classifies_every_offered_tool(agent, registry):
     offered = [t["function"]["name"] for t in agent.NOVA_TOOLS]
-    assert len(offered) == 55
+    assert len(offered) == 56
     assert set(offered) == set(registry.TOOL_REGISTRY)
     for name, row in registry.TOOL_REGISTRY.items():
         assert row.executor is agent._TOOL_MAP.get(name)
@@ -165,6 +165,7 @@ _HEADLESS_FORBIDDEN = [
     "ask_executive_assistant", "ask_marketing_agent", "ask_security_privacy_agent",
     "ask_homelab_infra_agent", "ask_house_manager_agent", "delegate_task",
     "create_goal", "schedule_followup", "manage_followups", "manage_goals",
+    "timed_device_action",
 ]
 
 
@@ -238,6 +239,8 @@ async def test_non_dict_arguments_never_raise_out_of_run_agent(agent, monkeypatc
     ("delegate_task", {"objective": "x", "capability": "home_state"}),
     ("create_goal", {"title": "t", "outcome": "o"}),
     ("schedule_followup", {"delay_minutes": 5, "instruction": "x"}),
+    ("timed_device_action", {"action": "set", "entity_id": "light.hall", "do": "turn_on",
+                             "when": "for an hour"}),
 ])
 async def test_headless_run_refuses_forced_actuators(agent, monkeypatch, tool, args):
     """Sabotage: a headless (no user_input) run regaining an actuator."""

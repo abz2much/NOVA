@@ -331,7 +331,8 @@ async def test_local_engine_bulk_area_shortcut_batches(le, fake_hass, isolated_d
     # synthetic HA stub doesn't provide -- monkeypatch it directly instead,
     # matching this module's own test conventions.
     with _um.patch.object(le, "_find_entities_in_area",
-                           return_value=[("light.kitchen_1", "Kitchen 1")]):
+                           return_value=[("light.kitchen_1", "Kitchen 1")]), \
+            _um.patch.object(le, "_room_name", return_value="Kitchen"):
         result = await le.try_local(fake_hass, "turn on all lights in kitchen", honorific="sir")
 
     assert result is not None

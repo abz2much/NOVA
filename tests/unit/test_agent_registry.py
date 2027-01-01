@@ -78,6 +78,7 @@ EXECUTORS = {
         "create_goal": "_exec_create_goal",
         "update_goal": "_exec_update_goal",
         "manage_goals": "_exec_manage_goals",
+        "timed_device_action": "_exec_timed_device_action",
     },
     "safety_modes": {
         "dismiss_intrusion": "_exec_dismiss_intrusion",
@@ -133,6 +134,7 @@ RULES = {
         "create_goal": (False, True, False, False),
         "update_goal": (False, True, False, False),
         "manage_goals": (False, True, False, False),
+        "timed_device_action": (True, True, False, False),
     },
     "diagnostics": {
         "cognitive_status": (False, False, False, False),
@@ -192,7 +194,7 @@ def test_each_tool_runs_the_function_from_its_capability_module(reg):
 
 def test_the_dispatch_table_holds_exactly_these_tools(reg):
     assert set(reg._TOOL_MAP) == set(_flat(EXECUTORS))
-    assert len(reg._TOOL_MAP) == 54
+    assert len(reg._TOOL_MAP) == 55
     assert "delegate_task" not in reg._TOOL_MAP
 
 

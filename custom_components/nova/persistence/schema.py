@@ -611,6 +611,20 @@ _COMPONENTS = (
             "CREATE INDEX IF NOT EXISTS idx_trigger_at ON reminders(trigger_at)",
         ),
     ),
+    # Device actions at a set time (timed_actions.py). due and until are epoch
+    # seconds; only_if marks a row that puts an earlier action back.
+    Component(
+        name="timed_actions",
+        version=1,
+        tables=("timed_actions",),
+        statements=(
+            "CREATE TABLE IF NOT EXISTS timed_actions ("
+            "id INTEGER PRIMARY KEY AUTOINCREMENT, created REAL NOT NULL, "
+            "due REAL NOT NULL, until REAL, entity_id TEXT NOT NULL, name TEXT NOT NULL, "
+            "service TEXT NOT NULL, data TEXT NOT NULL, only_if TEXT, user_id TEXT, "
+            "status TEXT NOT NULL DEFAULT 'waiting')",
+        ),
+    ),
     # ── nova/scene_memory.db ─────────────────────────────────────────────
     Component(
         name="scene_memory",
@@ -680,7 +694,7 @@ STORES: tuple[Store, ...] = (
     Store("decisions", "nova/decisions.db", ("decision_records", "convenience"), wal=True),
     Store("provider_activity", "nova/provider_activity.db",
           ("provider_activity",), wal=True),
-    Store("reminders", "nova/reminders.db", ("reminders",), wal=True),
+    Store("reminders", "nova/reminders.db", ("reminders", "timed_actions"), wal=True),
     Store("security", "nova/security.db", ("security",), wal=True),
     Store("scene_memory", "nova/scene_memory.db", ("scene_memory",), wal=True),
     Store("nova", "nova.db",

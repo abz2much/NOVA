@@ -1331,6 +1331,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: NovaConfigEntry) -> bool
     from . import output_gate
     resources.add_unsub(output_gate.async_watch_expiry(hass))
 
+    # Device actions people asked for at a set time.
+    from . import timed_actions
+    resources.add_unsub(timed_actions.async_start(hass))
+
     # Built only now that every field exists, so it is never seen half made.
     # It is the one place the entry keeps state.
     runtime = NovaRuntime(
