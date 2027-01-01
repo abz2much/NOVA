@@ -1,3 +1,8 @@
+## [12.0.2] - 2027-01-01
+
+### Fixed
+- **Nova stops everything it runs when Home Assistant shuts down.** 12.0.1 said this was fixed, but it stopped only one of Nova's listeners. The repairs watcher, update approvals, reminders and others could still log "Executor shutdown has been called" during a slow shutdown. Nova now stops all its timers and listeners just before Home Assistant closes. Smoke, leak and alarm announcements keep working until then.
+
 ## [12.0.1] - 2027-01-01
 
 Nova is now in the HACS default store, so you can install it by searching for "Nova AI Assistant". You no longer need to add it as a custom repository.

@@ -12,6 +12,7 @@ import pytest
 from homeassistant.setup import async_setup_component
 
 from .conftest import MockConfigEntry
+from .test_runtime_data import _restore_nova_config  # noqa: F401  (autouse fixture)
 from .test_wiring_smoke import _make_entry
 
 DOMAIN = "nova"
@@ -421,11 +422,12 @@ async def test_update_config_cannot_change_the_endpoint_under_a_cached_list(
     from custom_components.nova import nova_config
     await _setup_nova(hass)
     entry = hass.config_entries.async_entries("nova")[0]
-    nova_config.set("llm_base_url", "https://old.example.test/v1")
-    entry.runtime_data.runtime_config["llm_base_url"] = "https://old.example.test/v1"
+    # An address, not a name: looking up a name needs a network.
+    nova_config.set("llm_base_url", "https://192.0.2.10/v1")
+    entry.runtime_data.runtime_config["llm_base_url"] = "https://192.0.2.10/v1"
     client = await hass_ws_client(hass)
 
-    aioclient_mock.get("https://old.example.test/v1/models", json={"data": [{"id": "old-model"}]})
+    aioclient_mock.get("https://192.0.2.10/v1/models", json={"data": [{"id": "old-model"}]})
     await client.send_json_auto_id({"type": "nova/list_models", "provider": "custom"})
     first = await client.receive_json()
     assert first["result"]["models"] == ["old-model"]
@@ -435,8 +437,8 @@ async def test_update_config_cannot_change_the_endpoint_under_a_cached_list(
     })
     refused = await client.receive_json()
     assert refused["success"] is False and refused["error"]["code"] == "invalid_key"
-    assert nova_config.get("llm_base_url") == "https://old.example.test/v1"
-    assert entry.runtime_data.runtime_config["llm_base_url"] == "https://old.example.test/v1"
+    assert nova_config.get("llm_base_url") == "https://192.0.2.10/v1"
+    assert entry.runtime_data.runtime_config["llm_base_url"] == "https://192.0.2.10/v1"
 
     await client.send_json_auto_id({"type": "nova/list_models", "provider": "custom"})
     second = await client.receive_json()

@@ -20,7 +20,8 @@ from types import SimpleNamespace
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.const import EVENT_HOMEASSISTANT_CLOSE
+from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.event import (
     async_track_state_change_event,
@@ -1355,6 +1356,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: NovaConfigEntry) -> bool
         entry.async_on_unload(reminder_watcher.async_stop)
         entry.async_on_unload(sentinel.async_stop)
         entry.async_on_unload(resources.async_close_all)
+
+        # Home Assistant shuts down without unloading anything, and its worker
+        # threads end right after this event. Not at the earlier stop event:
+        # smoke, leaks and the alarm are still announced until now.
+        async def _on_close(_event: Event) -> None:
+            from . import intrusion
+            intrusion.cancel_copy_timers()
+            await _stop_running(hass, entry)
+        entry.async_on_unload(
+            hass.bus.async_listen(EVENT_HOMEASSISTANT_CLOSE, _on_close))
     except Exception:
         # Home Assistant does not unload an entry whose setup raised, so
         # every listener and sweep above would outlive it. Unload copes with
@@ -1494,15 +1505,25 @@ async def async_unload_entry(hass: HomeAssistant, entry: NovaConfigEntry) -> boo
     Also used to undo a setup that failed part way, so every step tolerates
     a missing runtime. Services stay registered: with no loaded entry they
     fail with a translated error."""
+    # A reload keeps the panel: removing it would send whoever is looking at it
+    # to their default dashboard.
+    if entry.disabled_by:
+        async_unregister_panel(hass)
+    await _stop_running(hass, entry)
+    unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if unloaded:
+        clear_runtime(entry)
+        _forget_voice_sessions()
+    return unloaded
+
+
+async def _stop_running(hass: HomeAssistant, entry: NovaConfigEntry) -> None:
+    """Stop every timer, listener and task of the entry."""
     # No runtime is a valid state here: setup failed before building it, or
     # this is a second unload. The domain-level teardown still runs.
     runtime = lifecycle_runtime(entry)
     observer_was_running = runtime is not None and runtime.observer_running
 
-    # A reload keeps the panel: removing it would send whoever is looking at it
-    # to their default dashboard.
-    if entry.disabled_by:
-        async_unregister_panel(hass)
     if runtime is not None:
         if runtime.sentinel:
             await runtime.sentinel.async_stop()
@@ -1538,9 +1559,3 @@ async def async_unload_entry(hass: HomeAssistant, entry: NovaConfigEntry) -> boo
     await _attempt("Proactive-audio unload note: %s",
                    lambda: async_unload_proactive_audio(hass, entry),
                    level=logging.DEBUG)
-
-    unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
-    if unloaded:
-        clear_runtime(entry)
-        _forget_voice_sessions()
-    return unloaded

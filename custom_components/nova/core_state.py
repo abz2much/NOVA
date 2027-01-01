@@ -42,7 +42,6 @@ class _CoreState:
         self.running: bool = False
         self.task: Optional[asyncio.Task] = None
         self.unsub: Optional[object] = None
-        self.close_unsub: Optional[object] = None
         # alarm_control_panel listener that keeps lockdown in step.
         self.alarm_unsub: Optional[object] = None
 

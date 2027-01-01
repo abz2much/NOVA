@@ -12,18 +12,24 @@ unload path, so these drive async_setup_entry / async_unload_entry for real:
   for the process lifetime) and a call then fails with not_loaded,
 * the bootstrap task is cancelled on unload and a reload doesn't stack a
   second one,
-* repeated unload and a failed observer start leave nothing behind.
+* repeated unload and a failed observer start leave nothing behind,
+* Home Assistant shutting down, which unloads nothing, stops Nova too.
 
 No device is touched: there are no lock, alarm or cover entities here, and
 nothing arms, disarms, unlocks or opens anything.
 """
 import asyncio
+import sys
+from datetime import timedelta
 from unittest.mock import patch
 
 import pytest
 from homeassistant.config_entries import ConfigEntryState
+from homeassistant.const import EVENT_HOMEASSISTANT_FINAL_WRITE
 from homeassistant.setup import async_setup_component
+from homeassistant.util import dt as dt_util
 
+from .ha_test_common import async_fire_time_changed
 from .test_wiring_smoke import DOMAIN, _make_entry
 from homeassistant.core import CoreState
 
@@ -245,6 +251,83 @@ async def test_bootstrap_task_cancelled_on_unload_and_not_stacked(hass):
         assert await hass.config_entries.async_unload(entry.entry_id)
         await hass.async_block_till_done()
         assert _live_bootstrap_tasks() == []
+
+
+# ── Home Assistant shutting down ──────────────────────────────────────────────
+
+def _called_by_nova(target) -> bool:
+    """Whether Nova asked for this worker thread job, itself or as a listener
+    Home Assistant runs in a worker thread."""
+    frame = sys._getframe(2)
+    while frame:
+        if "custom_components/nova/" in frame.f_code.co_filename:
+            return True
+        frame = frame.f_back
+    return "custom_components.nova" in (getattr(target, "__module__", None) or "")
+
+
+async def test_nova_needs_no_worker_thread_once_home_assistant_has_closed(
+        hass, monkeypatch, tmp_path):
+    """Home Assistant ends its worker threads right after its close event, but
+    timers and listeners run on until it exits. Every feature with one is on
+    here. The state listener must stay until then: it announces smoke, leaks
+    and the alarm."""
+    from custom_components.nova import core_runtime, eufy, output_gate, recognition
+
+    async def _loop_forever():
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(core_runtime, "_loop", _loop_forever)
+    monkeypatch.setattr(eufy, "all_camera_roles", lambda _hass: {
+        "camera.example_porch": {"ringing": "binary_sensor.example_ring"}})
+    monkeypatch.setattr(recognition, "_write_log", lambda rows: None)
+    monkeypatch.setattr(output_gate, "_mutes_path", lambda: str(tmp_path / "mutes.json"))
+    sensors = {"binary_sensor.example_ring": "occupancy",
+               "binary_sensor.example_porch_motion": "motion",
+               "binary_sensor.example_mailbox": "opening",
+               "binary_sensor.example_front_door": "door"}
+    for entity_id, kind in sensors.items():
+        hass.states.async_set(entity_id, "off", {"device_class": kind})
+    hass.states.async_set("sensor.example_washer_power", "900", {"device_class": "power"})
+    await _setup(hass, observer_enabled=True, package_detection=True)
+    output_gate.shush(category="comfort", minutes=5)
+    output_gate.reschedule_expiry()
+    recognition._schedule_save()
+    await hass.async_block_till_done()
+    core = core_runtime._core()
+    assert core.task and not core.task.done() and recognition._SAVE_HANDLE
+
+    listening = []
+    hass.bus.async_listen_once(EVENT_HOMEASSISTANT_FINAL_WRITE,
+                               lambda _event: listening.append(core.unsub is not None))
+    await hass.async_stop(force=True)
+    assert listening == [True]
+    assert core.task is None or core.task.done()
+
+    late = []
+    run = hass.loop.run_in_executor
+
+    def _spy(executor, target, *args):
+        if _called_by_nova(target):
+            late.append(getattr(target, "__qualname__", repr(target)))
+        return run(executor, target, *args)
+
+    monkeypatch.setattr(hass.loop, "run_in_executor", _spy)
+    for minutes in (1, 16, 61, 24 * 60 + 1):
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=minutes),
+                                fire_all=True)
+        await hass.async_block_till_done()
+    for entity_id, kind in sensors.items():
+        hass.states.async_set(entity_id, "on", {"device_class": kind})
+    for event, data in (
+            ("automation_triggered", {"entity_id": "automation.example", "name": "Example"}),
+            ("automation_reloaded", {}), ("nest_event", {}), ("frigate_event", {}),
+            ("entity_registry_updated", {"action": "update", "entity_id": "light.new",
+                                         "old_entity_id": "light.old",
+                                         "changes": {"entity_id": "light.old"}})):
+        hass.bus.async_fire(event, data)
+    await hass.async_block_till_done()
+    assert sorted(set(late)) == []
 
 
 # ── the platform question and provider holds ──────────────────────────────────
