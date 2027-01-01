@@ -9,9 +9,8 @@ of the panel. Each main feature has its own guide, listed at the end.
 
 - [ ] **Home Assistant 2026.10.0 or newer.**
 - [ ] **A way to install community integrations.** From Home Assistant
-  2026.11 it is built in: the Marketplace, under Settings → Marketplace. It
-  asks you to connect GitHub before you add Nova. On 2026.10 you need
-  [HACS](https://hacs.xyz).
+  2026.11 it is built in: the Marketplace, under Settings → Marketplace. On
+  2026.10 you need [HACS](https://hacs.xyz).
 - [ ] **At least one AI provider**: a key for Groq, Anthropic, OpenAI or
   Gemini, the address of an Ollama server on your network, or any
   OpenAI-compatible server. You can use more than one.
@@ -26,11 +25,9 @@ optional.
 
 ## Installing
 
-1. Add `abz2much/NOVA` and install "Nova AI Assistant", then restart Home
-   Assistant. In the Marketplace (2026.11 and newer): **Settings →
-   Marketplace → Add from link**. In HACS (2026.10): add
-   `https://github.com/abz2much/NOVA` as a custom repository with the
-   category **Integration**.
+1. Search for "Nova AI Assistant" and install it, then restart Home
+   Assistant. In 2026.11 and newer, search in **Settings → Marketplace**. In
+   2026.10, search in HACS.
 2. Go to **Settings → Devices & Services → Add Integration → Nova**.
 3. **Set up Nova.** Enter a key for each cloud provider you use (Groq API key,
    Anthropic API key, OpenAI API key, Gemini API key), your Ollama address,
@@ -49,8 +46,26 @@ Keys are kept in Nova's own settings in Home Assistant, one per provider (see
 When setup finishes, a "Nova is ready" notification lists anything that needs
 attention. Nova also appears in the sidebar.
 
-After an update, refresh the browser with `Ctrl+Shift+R` so the new panel
-loads.
+## Updating and removing Nova
+
+**To update**, install the new version in the Marketplace or HACS and restart
+Home Assistant. Then refresh the browser with `Ctrl+Shift+R` (`Cmd+Shift+R` on
+a Mac) so the new panel loads.
+
+**To remove Nova**, delete it under **Settings → Devices & Services → Nova**,
+then uninstall it in the Marketplace or HACS and restart Home Assistant. Your
+data stays, so you can install Nova again and carry on. To erase it, delete
+these from Home Assistant's config folder:
+
+- `nova/`: settings, learned routines, facts, chats and documents. Copy out
+  any documents you want to keep first.
+- `nova.db`: conversation memory and the document index.
+- `nova_backups/`: backups you made with the `nova.backup` action.
+- `nova_memory/`: only there if you used a version before 8.40.0.
+- `nova_persona.txt`: only there if you wrote your own character for Nova.
+
+An Assist pipeline Nova created also stays. Delete it in **Settings → Voice
+assistants**.
 
 ## The AI roles
 
@@ -222,7 +237,38 @@ and put you in its name, ready to type over.
 Changes are kept only once you press **Save Layout**: until then the editor
 says "Unsaved changes." **Reset Default** asks before it replaces your plan.
 
-**Doorbell Training** is a card in the Cameras group of Settings.
+**Doorbell Training** is a card in the Cameras group of Setup.
+
+Every button and field in the panel tells a screen reader what it is and
+whether it is on. With the keyboard, a visible ring shows where you are, and
+focus stays in place after you save.
+
+## Nova on your dashboards
+
+Nova adds these entities to its device, so any dashboard or automation can use
+them.
+
+| Entity | Shows |
+|---|---|
+| Status | ready, quiet, napping, lockdown or observer off |
+| Quiet | on while anything is shushed, with what is muted and until when |
+| Nap ends | when the current nap ends |
+| Lockdown | on while lockdown is active |
+| Last announcement | when Nova last spoke, and what it said |
+| Next reminder | how many reminders are due in the next 24 hours, and the first five |
+| Briefing | when the latest briefing ran, and its text |
+| Camera summary | the latest camera summary and the last five |
+| Energy note | one sentence on today's energy use against the same time yesterday |
+| Suggestions | how many automation suggestions are waiting, and the first ten |
+| Camera event | what a camera last saw at one place, such as a person, a vehicle or a delivered package |
+
+Each place a camera watches gets its own camera event entity, such as
+"Driveway camera event", the first time a camera there sees something. To use
+one as an automation trigger, check its `event_type` for what was seen.
+
+Two actions are handy for dashboard buttons. `nova.shush` takes `minutes` to
+lift itself later. `nova.suggestion_dismiss` dismisses a suggestion by its id,
+for administrators only.
 
 ## What it will never do on its own
 
@@ -253,9 +299,9 @@ Start with **Setup › Health & Diagnostics**.
   unavailable?" or "why is Nova slow?" and it looks into it, then tells you
   the likely cause, how sure it is, and what to try next.
 
-To see why Nova did or did not say something, open **Logs → Decisions**.
+To see why Nova did or did not say something, open **Activity → Decisions**.
 Each decision shows what Nova saw, how sure it was and which model decided.
-**Logs → Actions** lists every command Nova sent
+**Activity → Actions** lists every command Nova sent
 and whether it was confirmed.
 
 ## Troubleshooting
@@ -263,7 +309,7 @@ and whether it was confirmed.
 | You see | What to do |
 |---|---|
 | A provider fails its test during setup | Check the key, or that the Ollama address answers from Home Assistant. You can pick another model or provider on the same screen. |
-| "Nova is ready" lists problems | Each line has a suggested fix. Run the checks again in Diagnostics, Setup Doctor. |
+| "Nova is ready" lists problems | Each line has a suggested fix. Run Setup Doctor again in Setup → Health & Diagnostics. |
 | The panel looks old after an update | Refresh with `Ctrl+Shift+R`. |
 | Vision is "Not now" | Add a vision capable model later in Setup → AI Models. |
 

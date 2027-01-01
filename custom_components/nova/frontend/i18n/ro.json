@@ -1301,7 +1301,7 @@
   "Morning and evening summaries. Setup → Briefings.": "Rezumate de dimineață și de seară. Configurare → Rezumate.",
   "Movie/theater mode — near-silent, only critical alerts, no convenience chatter.": "Mod film/cinema – aproape mut, doar alerte critice, fără discuții de conveniență.",
   "Nest/Frigate cameras enable visitor alerts, package detection, the live floor plan.": "Camerele Nest/Frigate activează alertele despre vizitatori, detectarea coletelor și planul live.",
-  "On HA OS/Supervised Nova installs the voice stack for you. Done when an Assist pipeline uses Nova as its conversation agent (Settings → Voice assistants).": "Pe HA OS/Supervised Nova instalează stiva vocală pentru tine. Gata când o conductă Assist folosește Nova ca agent de conversație (Setări → Asistenți vocali).",
+  "On HA OS/Supervised, install Piper, Whisper and openWakeWord first, then turn on \"Create the voice pipeline\" in Setup → Anticipation & Memory. Done when an Assist pipeline uses Nova as its conversation agent (Settings → Voice assistants).": "Pe HA OS/Supervised instalează mai întâi Piper, Whisper și openWakeWord, apoi activează \"Creează fluxul vocal\" în Configurare → Anticipare și memorie. Gata când o conductă Assist folosește Nova ca agent de conversație (Setări → Asistenți vocali).",
   "Pick a personality level": "Alege un nivel de personalitate",
   "Plain, dry or full. Setup → Nova Character & Research.": "Simplu, sec sau complet. Configurare → Caracterul și cercetarea Novei.",
   "Processor temperature": "Temperatura procesorului",

@@ -1301,7 +1301,7 @@
   "Morning and evening summaries. Setup → Briefings.": "Resumos da manhã e da noite. Configuração → Resumos.",
   "Movie/theater mode — near-silent, only critical alerts, no convenience chatter.": "Modo filme/cinema — quase silencioso, só alertas críticos, sem conversa de conveniência.",
   "Nest/Frigate cameras enable visitor alerts, package detection, the live floor plan.": "As câmaras Nest/Frigate ativam avisos de visitantes, a deteção de encomendas e a planta em direto.",
-  "On HA OS/Supervised Nova installs the voice stack for you. Done when an Assist pipeline uses Nova as its conversation agent (Settings → Voice assistants).": "No HA OS/Supervised a Nova instala a pilha de voz por si. Concluído quando um pipeline do Assist usa a Nova como agente de conversa (Definições → Assistentes de voz).",
+  "On HA OS/Supervised, install Piper, Whisper and openWakeWord first, then turn on \"Create the voice pipeline\" in Setup → Anticipation & Memory. Done when an Assist pipeline uses Nova as its conversation agent (Settings → Voice assistants).": "No HA OS/Supervised, instale primeiro o Piper, o Whisper e o openWakeWord e depois ative \"Criar o pipeline de voz\" em Configuração → Antecipação e memória. Concluído quando um pipeline do Assist usa a Nova como agente de conversa (Definições → Assistentes de voz).",
   "Pick a personality level": "Escolha um nível de personalidade",
   "Plain, dry or full. Setup → Nova Character & Research.": "Simples, seco ou completo. Configuração → Personalidade e pesquisa da Nova.",
   "Processor temperature": "Temperatura do processador",

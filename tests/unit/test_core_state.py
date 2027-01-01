@@ -10,7 +10,7 @@ def cs(load):
 
 EXPECTED = {
     "hass": None, "config": {}, "running": False, "task": None, "unsub": None,
-    "alarm_unsub": None, "ignore_mgr": None, "safety_mgr": None,
+    "alarm_unsub": None, "close_unsub": None, "ignore_mgr": None, "safety_mgr": None,
     "lockdown_mgr": None, "proactive_mgr": None, "autonomy_mgr": None,
     "state_logger": None, "automation_contexts": None, "entry": None,
     "tick_count": 0, "actions_taken": 0, "offers_made": 0,

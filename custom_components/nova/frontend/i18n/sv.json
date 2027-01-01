@@ -951,7 +951,7 @@
   "Connect cameras (optional)": "Anslut kameror (valfritt)",
   "Nest/Frigate cameras enable visitor alerts, package detection, the live floor plan.": "Nest/Frigate-kameror ger besöksaviseringar, paketidentifiering och live-planritningen.",
   "Set up voice (optional)": "Konfigurera röst (valfritt)",
-  "On HA OS/Supervised Nova installs the voice stack for you. Done when an Assist pipeline uses Nova as its conversation agent (Settings → Voice assistants).": "På HA OS/Supervised installerar Nova röststacken åt dig. Klart när en Assist-pipeline använder Nova som konversationsagent (Inställningar → Röstassistenter).",
+  "On HA OS/Supervised, install Piper, Whisper and openWakeWord first, then turn on \"Create the voice pipeline\" in Setup → Anticipation & Memory. Done when an Assist pipeline uses Nova as its conversation agent (Settings → Voice assistants).": "På HA OS/Supervised installerar du först Piper, Whisper och openWakeWord och slår sedan på \"Skapa röstpipelinen\" i Inställning → Förutseende & minne. Klart när en Assist-pipeline använder Nova som konversationsagent (Inställningar → Röstassistenter).",
   "Pick a personality level": "Välj personlighetsnivå",
   "Plain, dry or full. Setup → Nova Character & Research.": "Enkel, torr eller full. Inställning → Novas karaktär och sökning.",
   "Turn on daily briefings": "Slå på dagliga genomgångar",

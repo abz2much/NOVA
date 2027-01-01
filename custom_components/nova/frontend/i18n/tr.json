@@ -1301,7 +1301,7 @@
   "Morning and evening summaries. Setup → Briefings.": "Sabah ve akşam özetleri. Kurulum → Özetler.",
   "Movie/theater mode — near-silent, only critical alerts, no convenience chatter.": "Film/sinema modu – neredeyse sessiz, yalnızca kritik uyarılar, kolaylık sohbeti yok.",
   "Nest/Frigate cameras enable visitor alerts, package detection, the live floor plan.": "Nest/Frigate kameraları ziyaretçi uyarılarını, paket algılamayı ve canlı kat planını etkinleştirir.",
-  "On HA OS/Supervised Nova installs the voice stack for you. Done when an Assist pipeline uses Nova as its conversation agent (Settings → Voice assistants).": "HA OS/Supervised'da Nova ses yığınını sizin için kurar. Bir Assist işlem hattı Nova'yı konuşma ajanı olarak kullandığında tamamlanır (Ayarlar → Sesli asistanlar).",
+  "On HA OS/Supervised, install Piper, Whisper and openWakeWord first, then turn on \"Create the voice pipeline\" in Setup → Anticipation & Memory. Done when an Assist pipeline uses Nova as its conversation agent (Settings → Voice assistants).": "HA OS/Supervised'da önce Piper, Whisper ve openWakeWord'ü yükleyin, ardından Kurulum → Öngörü ve bellek bölümünde \"Ses hattını oluştur\" seçeneğini açın. Bir Assist işlem hattı Nova'yı konuşma ajanı olarak kullandığında tamamlanır (Ayarlar → Sesli asistanlar).",
   "Pick a personality level": "Bir kişilik düzeyi seçin",
   "Plain, dry or full. Setup → Nova Character & Research.": "Sade, kuru veya tam. Kurulum → Nova Karakteri ve Araştırma.",
   "Processor temperature": "İşlemci sıcaklığı",

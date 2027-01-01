@@ -28,7 +28,7 @@ inbox, check your calendar and look things up on the web.
 - [ ] **For email:** **Configure → Email**, and the password saved in
   `secrets.yaml` under the key you name there.
 - [ ] **For the calendar:** `calendar.*` entities in Home Assistant.
-- [ ] **For web research:** choose DuckDuckGo or SearXNG under **Settings →
+- [ ] **For web research:** choose DuckDuckGo or SearXNG under **Setup →
   Nova Character & Research → Web research backend**.
 - [ ] **Optional: an Ollama server** with an embedding model (for example
   `ollama pull nomic-embed-text`) for search by meaning.

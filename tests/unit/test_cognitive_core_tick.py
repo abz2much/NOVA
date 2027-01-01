@@ -698,13 +698,19 @@ def lifecycle(cc, fake_hass, env, monkeypatch):
         unsubs.append(event)
         return lambda: unsubs.append(f"unsub:{event}")
     fake_hass.bus.async_listen = listen
+    once = {}
+
+    def listen_once(event, handler):
+        once[event] = handler
+        return lambda: once.pop(event)
+    fake_hass.bus.async_listen_once = listen_once
 
     async def never_ticks():
         await asyncio.sleep(3600)
     monkeypatch.setattr(cc, "_loop", never_ticks)
     cog = sys.modules["jc.cognition"]
     cog.load_from_db = lambda path: None
-    return types.SimpleNamespace(tasks=tasks, bus=unsubs)
+    return types.SimpleNamespace(tasks=tasks, bus=unsubs, once=once)
 
 
 async def test_start_builds_every_manager_listens_and_starts_one_task(cc, fake_hass, lifecycle, clock):
@@ -775,6 +781,23 @@ async def test_start_survives_the_lockdown_wiring_and_cognition_load_failing(
     await cc.start(fake_hass, {})
     assert cc._CORE.running is True
     await cc.stop()
+
+
+async def test_the_pattern_listener_goes_when_home_assistant_closes(cc, fake_hass, lifecycle):
+    """Its worker threads stop right after that event, and every state change
+    still sent to the listener was logged as an error. It must not go earlier:
+    it also announces smoke, leaks and the alarm."""
+    await cc.start(fake_hass, {})
+    assert list(lifecycle.once) == ["EVENT_HOMEASSISTANT_CLOSE"]
+    lifecycle.once.pop("EVENT_HOMEASSISTANT_CLOSE")(None)
+    assert lifecycle.bus.count("unsub:state_changed") == 1 and cc._CORE.unsub is None
+    await cc.stop()                                                                    # the fired listener is not removed again
+
+
+async def test_stop_drops_the_closing_listener(cc, fake_hass, lifecycle):
+    await cc.start(fake_hass, {})
+    await cc.stop()
+    assert lifecycle.once == {}
 
 
 async def test_stop_cancels_the_task_unsubscribes_once_and_clears_the_offer(cc, fake_hass, lifecycle):

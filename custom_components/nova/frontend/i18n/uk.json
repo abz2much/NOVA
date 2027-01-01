@@ -1301,7 +1301,7 @@
   "Morning and evening summaries. Setup → Briefings.": "Ранкові та вечірні зведення. Налаштування → Зведення.",
   "Movie/theater mode — near-silent, only critical alerts, no convenience chatter.": "Режим фільму/кінотеатру – майже тиша, лише критичні сповіщення, жодної буденної балаканини.",
   "Nest/Frigate cameras enable visitor alerts, package detection, the live floor plan.": "Камери Nest/Frigate вмикають сповіщення про відвідувачів, виявлення посилок і живий план поверху.",
-  "On HA OS/Supervised Nova installs the voice stack for you. Done when an Assist pipeline uses Nova as its conversation agent (Settings → Voice assistants).": "На HA OS/Supervised Nova встановлює голосовий стек за вас. Готово, коли конвеєр Assist використовує Nova як агента розмови (Налаштування → Голосові асистенти).",
+  "On HA OS/Supervised, install Piper, Whisper and openWakeWord first, then turn on \"Create the voice pipeline\" in Setup → Anticipation & Memory. Done when an Assist pipeline uses Nova as its conversation agent (Settings → Voice assistants).": "На HA OS/Supervised спочатку встановіть Piper, Whisper і openWakeWord, потім увімкніть «Створити голосовий конвеєр» у розділі Налаштування → Передбачення та пам'ять. Готово, коли конвеєр Assist використовує Nova як агента розмови (Налаштування → Голосові асистенти).",
   "Pick a personality level": "Виберіть рівень особистості",
   "Plain, dry or full. Setup → Nova Character & Research.": "Простий, сухий або повний. Налаштування → Характер і дослідження Nova.",
   "Processor temperature": "Температура процесора",

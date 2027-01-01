@@ -62,7 +62,7 @@ Assist pipeline instead, for example Home Assistant Cloud or ElevenLabs.
 ## Voice phrases
 
 Link something you say to something Nova runs. Say "Nova, the house is
-cold" and Nova runs your heating boost script. Set them up in **Settings →
+cold" and Nova runs your heating boost script. Set them up in **Setup →
 Voice & Speakers → Voice Phrases**.
 
 ### Add a phrase

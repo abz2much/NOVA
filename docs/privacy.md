@@ -141,8 +141,8 @@ index and vectors. Nova only ever reads inside that folder.
 Off by default, and you choose to turn it on. When on, Nova keeps the text
 of what its cameras described, never images or faces, in `scene_memory.db`,
 so it can answer "where did I last see my keys?". Entries expire after 14
-days by default (you can choose 1 to 90 in Settings), each camera keeps a
-limited number, and Settings has a button to forget everything. Questions
+days by default (you can choose 1 to 90 in Setup), each camera keeps a
+limited number, and Setup has a button to forget everything. Questions
 you ask about a camera are never stored.
 
 ### Camera pictures
