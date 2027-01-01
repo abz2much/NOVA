@@ -4,6 +4,7 @@ looks like, and the activity boundary propagates cancellation. Fakes only."""
 from __future__ import annotations
 
 import asyncio
+import gc
 import threading
 
 import pytest
@@ -313,6 +314,32 @@ async def test_cancelled_acquire_does_not_leak_the_client(mgr, routing):
     await manager._drain()
     assert built[0].closes == 1
     assert manager.bound("primary") is None
+
+
+async def test_a_build_outlived_by_its_manager_reports_no_error(mgr, routing):
+    """Setup cancelled while a client is built, then Nova closed: nobody is
+    left to receive the build's "Nova is unloading"."""
+    gate = threading.Event()
+    reported = []
+    asyncio.get_running_loop().set_exception_handler(
+        lambda _loop, context: reported.append(context["message"]))
+
+    def slow(spec):
+        gate.wait(5)
+        return SyncClient()
+
+    manager = mgr.ProviderManager(_Hass(), builder=slow)
+    task = asyncio.ensure_future(manager.async_acquire(_spec(routing), binding="primary"))
+    await asyncio.sleep(0.05)
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    closing = asyncio.ensure_future(manager.async_close())
+    await asyncio.sleep(0)
+    gate.set()
+    await closing
+    gc.collect()
+    assert reported == []
 
 
 async def test_cancelled_waiter_does_not_cancel_a_shared_build(mgr, routing):

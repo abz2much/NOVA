@@ -2,6 +2,7 @@
 
 ### Fixed
 - **Nova stops everything it runs when Home Assistant shuts down.** 12.0.1 said this was fixed, but it stopped only one of Nova's listeners. The repairs watcher, update approvals, reminders and others could still log "Executor shutdown has been called" during a slow shutdown. Nova now stops all its timers and listeners just before Home Assistant closes. Smoke, leak and alarm announcements keep working until then.
+- **Nova also stops cleanly when Home Assistant shuts down while Nova is still loading.** Its timers and listeners used to stay on.
 
 ## [12.0.1] - 2027-01-01
 

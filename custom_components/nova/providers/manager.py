@@ -154,13 +154,17 @@ class ProviderManager:
         task = self._building.get(fp)
         if task is None:
             task = asyncio.ensure_future(self._build(spec, fp, factory))
+            # With every caller cancelled, nobody else reads a failure.
+            task.add_done_callback(lambda done: done.cancelled() or done.exception())
             self._building[fp] = task
         self._waiters[fp] = self._waiters.get(fp, 0) + 1
         try:
-            # Shielded: one caller's cancellation never cancels a build other
+            # Waited on, not awaited: one caller's cancellation never cancels a build other
             # callers are waiting on. A build nobody is waiting for any more
             # retires its client as soon as it finishes (see _build).
-            client = await asyncio.shield(task)
+            # asyncio.shield would report a late failure as unhandled.
+            await asyncio.wait([task])
+            client = task.result()
         finally:
             remaining = self._waiters.get(fp, 0) - 1
             if remaining > 0:
@@ -278,10 +282,7 @@ class ProviderManager:
         for task in list(self._building.values()):
             # A build still running closes its own client when it finishes
             # (see _build); wait for it so nothing outlives the manager.
-            try:
-                await asyncio.shield(task)
-            except Exception:
-                pass
+            await asyncio.wait([task])
         for client in clients:
             await self._close_client(client)
         await self._drain()
