@@ -11,6 +11,7 @@
 ### Fixed
 - **Half degrees are kept, and a temperature never dims a light.** "Set the hall thermostat to 20.5" set 20, or dimmed a light called Hall to 20%. "Set the hall to 20" now sets a thermostat called Hall. If a light has that name too, say "20 degrees" or "thermostat".
 - **A device named like a time no longer makes Nova act at once.** With a device called "Tonight", "turn off the tree tonight" switched the tree off straight away.
+- **Nova can no longer freeze Home Assistant while closing its AI connections.** With unlucky timing, a reload, a shutdown or a change of AI provider could leave Nova in an endless loop that blocked everything else.
 - **The AI is no longer told that its follow-ups can control devices.** They can only look and report, so it could promise something that never happened.
 
 ## [13.0.1] - 2027-01-01

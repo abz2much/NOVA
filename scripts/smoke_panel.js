@@ -6214,6 +6214,7 @@ if (require.main === module) setTimeout(async () => {
     // This panel edits its own copy of the panel data, never the shared
     // fake data later checks are given.
     P._liveData = structuredClone(P._liveData);
+    P._fetchLiveData = async () => {};   // the 20 s refresh would swap the shared data back in
     const fresh = () => {
       P._liveData.config = { floor_plan_units: "imperial" };
       P._editingPlan = { tf: { label: "Test Floor", viewBox: "0 0 260 200", rooms: [{ name: "Den", x: 20, y: 20, w: 60, h: 40, type: "room" },
