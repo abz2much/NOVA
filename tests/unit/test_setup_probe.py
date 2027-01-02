@@ -3,16 +3,8 @@ from __future__ import annotations
 
 import asyncio
 import base64
-import sys
-import types
 
 import pytest
-
-if "aiohttp" not in sys.modules:
-    _aiohttp = types.ModuleType("aiohttp")
-    _aiohttp.ClientTimeout = lambda **kw: None
-    _aiohttp.ClientSession = object
-    sys.modules["aiohttp"] = _aiohttp
 
 
 def test_rejects_images_matches_groq_text_only_error(load):

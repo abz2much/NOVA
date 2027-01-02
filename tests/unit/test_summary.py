@@ -16,6 +16,7 @@ class _Reply:
 
 @pytest.fixture
 def env(load, monkeypatch):
+    load("providers.activity")   # the real one first; the fake below replaces it
     s = load("summary")
     lang = load("output_language")
     e = types.SimpleNamespace(mod=s, history=[], reads=[], stored=[], spoken=[],

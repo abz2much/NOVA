@@ -20,23 +20,10 @@ import ast
 import json
 import pathlib
 import sys
-import types
 
 import pytest
 
 import yaml
-
-# Stub aiohttp + the HA aiohttp client helper before bootstrap is imported
-# (same stubs as test_bootstrap.py; whichever file runs first installs them).
-if "aiohttp" not in sys.modules:
-    _aiohttp = types.ModuleType("aiohttp")
-    _aiohttp.ClientTimeout = lambda **kw: None
-    _aiohttp.ClientSession = object
-    sys.modules["aiohttp"] = _aiohttp
-if "homeassistant.helpers.aiohttp_client" not in sys.modules:
-    _ac = types.ModuleType("homeassistant.helpers.aiohttp_client")
-    _ac.async_get_clientsession = lambda hass: None
-    sys.modules["homeassistant.helpers.aiohttp_client"] = _ac
 
 COMP = pathlib.Path(__file__).resolve().parents[2] / "custom_components" / "nova"
 

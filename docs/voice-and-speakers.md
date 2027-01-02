@@ -55,9 +55,11 @@ the whole house, say "all the lights".
 ## Timed actions
 
 Give a command a time and Nova saves it, then does it when the time comes.
-This works by voice and in Chat. Put the command first, as in the table, and it
-works without the AI. Said another way, such as "turn the lamp off in 10
-minutes", it goes to the AI.
+This works in Chat and by voice, but by voice Home Assistant may take the
+command before Nova (see
+[When Home Assistant takes it first](#when-home-assistant-takes-it-first)).
+Put the command first, as in the table, and it works without the AI. Said
+another way, such as "turn the lamp off in 10 minutes", it goes to the AI.
 
 | You say | Nova does |
 | --- | --- |
@@ -92,6 +94,33 @@ minutes", it goes to the AI.
 - If the device isn't responding, Nova tries for 5 minutes and then tells you.
 - Nova checks again when the time comes. If you can no longer control the
   device, or it is no longer shared with Nova, nothing happens and Nova says so.
+
+### When Home Assistant takes it first
+
+Home Assistant has delayed commands and timers of its own. When **Prefer
+handling commands locally** is on in your Assist pipeline, it checks each
+command before Nova and keeps the ones it understands. This covers voice and
+Home Assistant's own Assist box, not Nova's Chat. The switch is in
+**Settings → Voice assistants**, inside the pipeline, and is on by default
+when you create a pipeline there.
+
+| You say | Who takes it with the switch on |
+| --- | --- |
+| "Turn off the lamp in 10 minutes", "in 1 hour" | Home Assistant |
+| "Set a timer for 5 minutes" | Home Assistant |
+| "Turn off the lamp at 7pm", "in an hour", "for 30 minutes" | Nova |
+
+A reply such as "Command will be executed in 10 minutes" comes from Home
+Assistant, even though you hear it in the same voice. For a delayed command
+like that one:
+
+- Nova doesn't know about it, so it can't list or cancel it. "Cancel all
+  timers" doesn't cancel it either.
+- Home Assistant forgets it if it restarts.
+- When the time comes, Home Assistant sends the command to Nova as if you had
+  just said it.
+
+With the switch off, everything in this table goes to Nova.
 
 ## The voice
 
@@ -201,7 +230,8 @@ Chat and while the AI is offline. Only picking by meaning needs the AI.
 1. Home Assistant answers first when it can. A sentence trigger in one of
    your own automations with the same words wins. So does anything Home
    Assistant handles itself when **Prefer handling commands locally** is on
-   in your Assist pipeline.
+   in your Assist pipeline, including some
+   [timed commands](#when-home-assistant-takes-it-first).
 2. Then your voice phrases.
 3. Then Nova's own built in commands, such as "turn on the kitchen light".
 4. Then the AI.
