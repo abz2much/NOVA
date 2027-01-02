@@ -3,22 +3,13 @@ ask_marketing_agent, ask_security_privacy_agent, ask_homelab_infra_agent,
 ask_house_manager_agent) added to agent.py alongside the Nova unification
 webhooks.
 
-Follows test_bootstrap.py's convention: aiohttp + the HA aiohttp_client helper
-are stubbed before the module under test is loaded, since neither is
-installed/needed in this sandbox.
+aiohttp and the HA aiohttp_client helper are the stand-ins from conftest.py.
 """
 import json
 import sys
-import types
 from pathlib import Path
 
 import pytest
-
-if "aiohttp" not in sys.modules:
-    _aiohttp = types.ModuleType("aiohttp")
-    _aiohttp.ClientTimeout = lambda **kw: kw
-    _aiohttp.ClientSession = object
-    sys.modules["aiohttp"] = _aiohttp
 
 
 _BASE_KEY = "n8n_webhook_base_url"

@@ -12,15 +12,6 @@ import types
 
 import pytest
 
-# _check_assist_pipeline lazily imports bootstrap (for _find_nova_agent),
-# which imports aiohttp at module level — stub it the same way
-# test_bootstrap.py does, so that import succeeds regardless of collection order.
-if "aiohttp" not in sys.modules:
-    _aiohttp = types.ModuleType("aiohttp")
-    _aiohttp.ClientTimeout = lambda **kw: None
-    _aiohttp.ClientSession = object
-    sys.modules["aiohttp"] = _aiohttp
-
 
 @pytest.fixture
 def sh(load):

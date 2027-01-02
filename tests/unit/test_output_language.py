@@ -11,15 +11,6 @@ import types
 import pytest
 from core_sources import core_text
 
-if "aiohttp" not in sys.modules:           # camera.py imports it; same stub the n8n tests use
-    try:
-        import aiohttp  # noqa: F401
-    except ImportError:
-        _aiohttp = types.ModuleType("aiohttp")
-        _aiohttp.ClientTimeout = lambda **kw: kw
-        _aiohttp.ClientSession = object
-        sys.modules["aiohttp"] = _aiohttp
-
 COMP = pathlib.Path(__file__).resolve().parents[2] / "custom_components" / "nova"
 ROOT = COMP.parents[1]
 

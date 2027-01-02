@@ -11,12 +11,6 @@ import types
 
 import pytest
 
-if "aiohttp" not in sys.modules:
-    _aiohttp = types.ModuleType("aiohttp")
-    _aiohttp.ClientTimeout = lambda **kw: None
-    _aiohttp.ClientSession = object
-    sys.modules["aiohttp"] = _aiohttp
-
 
 @pytest.fixture
 def welcome(load):

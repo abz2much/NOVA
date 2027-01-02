@@ -104,6 +104,12 @@ def _ha_modules() -> dict[str, types.ModuleType]:
     llm = _module("homeassistant.helpers.llm",
                   async_get_api=lambda *a, **k: None,
                   ToolInput=type("ToolInput", (), {"__init__": _tool_input_init}))
+    # reminders.py and the camera modules import these two when they load, so
+    # the same goes for them. Tests that watch a timer or a request patch in
+    # their own.
+    event = _module("homeassistant.helpers.event",
+                    async_track_time_interval=lambda *a, **k: (lambda: None))
+    aiohttp = _module("aiohttp", ClientTimeout=lambda **kw: kw, ClientSession=object)
     helpers = _module("homeassistant.helpers", **registries)
 
     # runtime.current_runtime() compares an entry's state with LOADED.
@@ -130,7 +136,8 @@ def _ha_modules() -> dict[str, types.ModuleType]:
                    config_entries=config_entries, const=const)
 
     found = {mod.__name__: mod for mod in (
-        root, core, util, dt, helpers, llm, config_entries, const, components, camera)}
+        root, core, util, dt, helpers, llm, event, aiohttp, config_entries, const,
+        components, camera)}
     found.update({mod.__name__: mod for mod in registries.values()})
     return found
 
